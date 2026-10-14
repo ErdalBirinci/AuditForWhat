@@ -1,6 +1,8 @@
 # Codeforwhat Sovereign Auditor
 
-A regulatory compliance and web-telemetry platform for data protection officers, cybersecurity auditors and legal teams. Point it at a public target; it crawls the site, resolves where it is actually hosted, and assesses it against the instruments that bind that controller — producing a tamper-evident evidence trail and a set of remediation documents you can deploy.
+A regulatory compliance and web-telemetry platform for data protection officers, cybersecurity auditors and legal teams. Point it at a public target; it crawls the site, resolves where it is actually hosted, and assesses it against the instruments that bind that controller - producing a tamper-evident evidence trail and a set of remediation documents you can deploy.
+
+**Live preview:** https://erdalbirinci.github.io/Codeforwhat-Audit/ — a static build carrying a recorded audit of `example.com`. It browses, verifies its evidence chain and exports the dossier; it does not crawl, because a static host runs no server. [How that works](#preview-deployment).
 
 ```bash
 cp .env.example .env      # optional; all defaults work
@@ -123,4 +125,38 @@ npm run lint        # strict TypeScript, both projects
 npm test            # engine unit tests
 npm run build       # production bundle
 npm start           # run the API without a build step
+npm run sample      # re-freeze src/sample/ from this server's own code
 ```
+
+## Preview deployment
+
+The link at the top is this repository built by `.github/workflows/pages.yml`
+and served by GitHub Pages, which runs no process: there is no `health` to
+answer, no audit to run, no ledger to verify against.
+
+The client probes `/api/health` once and branches on what comes back. A 404, a
+non-JSON body and a refused connection all resolve the same way — there is no
+service — and it then serves `src/sample/` instead of failing. The start screen
+says plainly that no audit service is attached and offers the recorded report;
+an unknown audit id still raises 404 rather than resolving to the sample; and
+starting an audit refuses with a message naming what is missing, rather than a
+network error that would send an operator to check a connection they are
+already using to read the page. Nothing here is a second implementation: the
+report, the five remediation documents and the evidence-verification answer
+were produced by this server's own `generate()` and `verifyChain()`, frozen
+once and committed.
+
+The dossier export works there because the PDF is built in the browser. Only
+the optional server-side download transport is skipped when there is no server
+— a POST to a missing endpoint answers with an HTML page saved under the
+PDF's filename, which is a file that exists, has the right name, and is not
+the dossier.
+
+`npm run sample` regenerates that directory. It reads `data/audits` when the
+directory is present and falls back to the committed record when it is not, so
+CI re-checks the frozen answers against the engine as it stands — without
+needing the audit data, which is gitignored because an audit of somebody's
+site is not this repository's to publish.
+
+The base path comes from `VITE_BASE`, set by the workflow from the repository
+name, so renaming or forking the repository needs no code change.
