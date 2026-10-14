@@ -58,18 +58,37 @@ function ThemeToggle({ t }: { t: T }) {
 }
 
 /** Language picker, same segmented treatment for the same reason. */
-function LocalePicker({
+/**
+ * The four-language switcher, shared by the auditor and the sales page.
+ *
+ * Exported rather than copied for the part that is not the markup: the
+ * keyboard contract. One tab stop for the group, arrows to move between
+ * options, `aria-checked` on the current one. A second implementation of that
+ * is a second place to get it wrong, and the two would be maintained on
+ * different days — which is how one of them ends up untabbable.
+ *
+ * `tone` changes only the colour. The auditor mounts this on its dark
+ * navigation pane; the sales page sits on the page surface, where the nav
+ * variant would be invisible.
+ */
+export function LocalePicker({
   locale,
   onChange,
   t,
+  tone = "nav",
 }: {
   locale: Locale;
   onChange: (l: Locale) => void;
   t: T;
+  tone?: "nav" | "page";
 }) {
   const index = LOCALES.findIndex((l) => l.id === locale);
   return (
-    <div className="seg seg-on-nav" role="radiogroup" aria-label={t("app.name")}>
+    <div
+      className={tone === "nav" ? "seg seg-on-nav" : "seg"}
+      role="radiogroup"
+      aria-label={t("app.language")}
+    >
       {LOCALES.map((option, i) => (
         <button
           key={option.id}

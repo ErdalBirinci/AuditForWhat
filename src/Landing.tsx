@@ -1,4 +1,7 @@
 import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
+import { translate, type Locale, type T } from "./i18n";
+import { useLocale } from "./lib/useLocale";
+import { LocalePicker } from "./components/Chrome";
 
 /**
  * The sales page. It is the site's front door, so it renders at the base path
@@ -15,6 +18,11 @@ import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
  * anything, so a reader who learns them on this page meets the same
  * assignment in the dossier. Everything decorative runs on blue, violet,
  * teal and indigo, which carry no verdict anywhere in the product.
+ *
+ * The copy runs through the same four-language dictionary as the auditor.
+ * This page and the product must agree on what a finding is called before a
+ * reader reaches it, and they were written a month apart — so the landing
+ * takes the dictionary rather than keeping a private English one.
  */
 const BASE = String(import.meta.env.BASE_URL);
 const API_BASE = String(import.meta.env.VITE_API_BASE ?? "");
@@ -25,6 +33,14 @@ const DEMO_URL = `${BASE}demo/?audit=${SAMPLE_AUDIT_ID}`;
 
 const CONTACT_EMAIL = "erdalbirinci@gmail.com";
 const PRICE = "29,99 €";
+
+/* Counts of the things that are enumerated in the dictionary rather than
+   held here. The strings moved to i18n.ts, so these lists no longer exist
+   as data — a framework's name and its note are two keys looked up at render
+   time, which is also the only way the list can follow a language change. */
+const FRAMEWORK_COUNT = 10;
+const STEP_COUNT = 4;
+const LIMIT_COUNT = 4;
 
 /* Type and spacing, written out rather than tokenised because they belong to
    this page alone and the auditor has its own scale. The values follow it: a
@@ -114,73 +130,6 @@ const HUES: ReadonlyArray<{ rail: string; tint: string }> = [
 const FALLBACK_HUE = HUES[0] ?? { rail: "var(--color-vivid-blue)", tint: "var(--color-tint-blue)" };
 const hueAt = (index: number): { rail: string; tint: string } => HUES[index % HUES.length] ?? FALLBACK_HUE;
 
-const FRAMEWORKS: ReadonlyArray<{ name: string; note: string }> = [
-  {
-    name: "GDPR and UK GDPR",
-    note: "Consent, lawful basis, processor disclosure, retention and data-subject rights.",
-  },
-  {
-    name: "ePrivacy and PECR",
-    note: "Whether tracking technology is set before it has been consented to — the Planet49 question.",
-  },
-  {
-    name: "European Accessibility Act",
-    note: "EN 301 549 and WCAG 2.1 AA: semantics, names, focus order, live regions.",
-  },
-  {
-    name: "Digital Services Act",
-    note: "Dark patterns, recommender transparency, notice and action mechanisms.",
-  },
-  {
-    name: "EU AI Act",
-    note: "AI systems, chatbots and profiling — disclosure duties and prohibited practices.",
-  },
-  { name: "NIS 2", note: "Security measures and incident reporting for entities in scope." },
-  { name: "German DDG § 5", note: "Impressum obligations for services available in Germany." },
-  {
-    name: "CCPA / CPRA",
-    note: "California notice, opt-out and sensitive-data rules. The thresholds a page cannot reveal are stated as a limitation, never assumed away.",
-  },
-  { name: "LGPD", note: "Brazilian legal bases and data-subject rights." },
-  {
-    name: "APAC baseline",
-    note: "Singapore PDPA, Thailand PDPA, Indonesia PDP Law and Japan APPI, gated on the same hosting evidence.",
-  },
-];
-
-const STEPS: ReadonlyArray<{ title: string; body: string }> = [
-  {
-    title: "You pay.",
-    body: "The address and your email are attached to the payment itself, so an order cannot come apart from the person it belongs to.",
-  },
-  {
-    title: "The crawl runs.",
-    body: "A bounded crawl reads the public HTML, the response headers and DNS. Where a plain fetch is refused it re-reads the page in a browser, but nothing is clicked, typed or scrolled.",
-  },
-  {
-    title: "Jurisdiction is settled first.",
-    body: "Hosting IP, ASN and operator are resolved, and every instrument is gated on that country before a single finding is graded.",
-  },
-  {
-    title: "The PDF arrives.",
-    body: "Within two hours, at the address you gave. Five remediation documents are generated from your own findings.",
-  },
-];
-
-const LIMITS: ReadonlyArray<string> = [
-  "Anything behind a login. Anything that appears only after someone interacts — that is inferred from source, not observed.",
-  "Colour contrast and target size need a rendered check. Markup alone cannot compute a colour.",
-  "Document obligations — the Article 30 record, the DPIA, the transfer impact assessment, NIS 2 risk measures — are invisible from outside. They are reported as manual work, never as failures.",
-  "Territoriality rests on hosting infrastructure. It is a strong default, not a substitute for your own establishment analysis.",
-];
-
-/** The three claims that answer the objections before they are raised. */
-const PROOF: ReadonlyArray<{ value: string; label: string; hue: number }> = [
-  { value: "2 hours", label: "From payment to PDF in your inbox.", hue: 1 },
-  { value: PRICE, label: "One price, all taxes included.", hue: 0 },
-  { value: "10", label: "Frameworks, each gated on your own hosting.", hue: 3 },
-];
-
 /** Accepts `example.com` or a full URL; returns an absolute URL or null. */
 function normalizeSite(raw: string): string | null {
   const value = raw.trim();
@@ -200,6 +149,14 @@ function validEmail(raw: string): boolean {
   return /^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(raw.trim());
 }
 
+/** The dictionary lookups in one place: a component takes `t`, the page
+ *  derives it from locale, and nothing reads a language other than through
+ *  this — so switching a control re-renders every string on screen. */
+function useT(): { locale: Locale; t: T; setLocale: (next: Locale) => void } {
+  const [locale, setLocale] = useLocale();
+  return { locale, t: (key: string) => translate(locale, key), setLocale };
+}
+
 /**
  * A miniature of the thing being sold.
  *
@@ -208,7 +165,7 @@ function validEmail(raw: string): boolean {
  * figure — because a product shot whose only content is colour would be the
  * one part of this page that fails the audit the page is selling.
  */
-function ReportPreview() {
+function ReportPreview({ t }: { t: T }) {
   const overall = 48;
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
@@ -254,16 +211,23 @@ function ReportPreview() {
           }}
         >
           <span style={{ fontSize: HINT, fontWeight: 600, color: "var(--color-ink-2)" }}>example.com</span>
-          <span
-            className="badge badge-fail"
-            style={{ fontSize: HINT, padding: "3px 9px", borderRadius: 999 }}
-          >
-            Non-conforming
+          <span className="badge badge-fail" style={{ fontSize: HINT, padding: "3px 9px", borderRadius: 999 }}>
+            {t("landing.preview.badge")}
           </span>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: INSET }}>
-          <svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label={`Overall score 48 out of 100`}>
+          {/* The accessible name is the same sentence as the caption below:
+              `role="img"` hides the `<text>` glyph from a screen reader, so
+              if the label were the bare number the reader would hear "48"
+              with nothing to say 48 out of what. */}
+          <svg
+            viewBox="0 0 120 120"
+            width="104"
+            height="104"
+            role="img"
+            aria-label={t("landing.preview.aria").replace("{score}", String(overall))}
+          >
             <circle cx="60" cy="60" r={radius} fill="none" stroke="var(--color-surface-2)" strokeWidth="11" />
             <circle
               cx="60"
@@ -289,15 +253,17 @@ function ReportPreview() {
           </svg>
 
           <div style={{ minWidth: 0, flex: 1 }}>
-            <p style={{ ...PARA, margin: 0, fontSize: HINT }}>
-              Overall score across the instruments your hosting makes binding.
-            </p>
+            <p style={{ ...PARA, margin: 0, fontSize: HINT }}>{t("landing.preview.score")}</p>
           </div>
         </div>
 
         <ul style={{ listStyle: "none", padding: 0, margin: `${INSET} 0 0`, display: "grid", gap: 9 }}>
           {rows.map((row) => (
-            <li key={row.name} className="grid" style={{ gridTemplateColumns: "54px 1fr 30px", alignItems: "center", gap: 10 }}>
+            <li
+              key={row.name}
+              className="grid"
+              style={{ gridTemplateColumns: "54px 1fr 30px", alignItems: "center", gap: 10 }}
+            >
               <span style={{ fontSize: HINT, color: "var(--color-ink-2)" }}>{row.name}</span>
               <span
                 style={{
@@ -325,10 +291,19 @@ function ReportPreview() {
           ))}
         </ul>
 
-        <figcaption style={{ ...RULE_TOP, marginTop: INSET, paddingTop: INSET, fontSize: HINT, lineHeight: 1.5, color: "var(--color-ink-2)" }}>
-          A real finished dossier.{" "}
+        <figcaption
+          style={{
+            ...RULE_TOP,
+            marginTop: INSET,
+            paddingTop: INSET,
+            fontSize: HINT,
+            lineHeight: 1.5,
+            color: "var(--color-ink-2)",
+          }}
+        >
+          {t("landing.preview.caption")}{" "}
           <a href={DEMO_URL} style={{ color: "var(--color-accent-ink)", borderRadius: "var(--r-inner)" }}>
-            Open the full report
+            {t("landing.preview.open")}
           </a>
           .
         </figcaption>
@@ -344,28 +319,25 @@ function ReportPreview() {
  * the page explains what happens next rather than offering the sales form a
  * second time to someone who has just completed it.
  */
-function Confirmation() {
+function Confirmation({ t }: { t: T }) {
   return (
     <div
       className="tint"
       role="status"
       style={{ "--tint": "var(--color-tint-green)", padding: `clamp(20px, 4vw, 28px)` } as CSSProperties}
     >
-      <h2 style={HEADING}>Payment received.</h2>
-      <p style={{ ...PARA, marginTop: MICRO }}>
-        Your order is in. The audit runs against your public pages and the PDF reaches the address you gave within two
-        hours. Nothing further is required from you.
-      </p>
+      <h2 style={HEADING}>{t("landing.confirm.title")}</h2>
+      <p style={{ ...PARA, marginTop: MICRO }}>{t("landing.confirm.body")}</p>
       <p style={{ ...PARA, marginTop: INSET, fontSize: HINT }}>
-        If it has not arrived, check the spam folder first and then write to{" "}
+        {t("landing.confirm.missing")}{" "}
         <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: "var(--color-accent-ink)" }}>
           {CONTACT_EMAIL}
         </a>
-        , quoting the address you ordered with.
+        {t("landing.confirm.quote")}
       </p>
       <p style={{ ...RULE_TOP, marginTop: INSET, paddingTop: INSET, fontSize: BODY }}>
         <a href={BASE} style={{ color: "var(--color-accent-ink)" }}>
-          Order another audit
+          {t("landing.confirm.again")}
         </a>
       </p>
     </div>
@@ -374,7 +346,7 @@ function Confirmation() {
 
 /** The order form. Its own component because the fields, their validation and
  *  the checkout call form one unit of state that nothing else reads. */
-function OrderForm() {
+function OrderForm({ t }: { t: T }) {
   const [site, setSite] = useState("");
   const [email, setEmail] = useState("");
   const [siteError, setSiteError] = useState<string | null>(null);
@@ -388,10 +360,8 @@ function OrderForm() {
 
     const nextSite = normalizeSite(site);
     const nextEmail = email.trim();
-    const siteProblem = nextSite
-      ? null
-      : "Enter a web address, for example example.com or https://example.com.";
-    const emailProblem = validEmail(nextEmail) ? null : "Enter the address the report should go to.";
+    const siteProblem = nextSite ? null : t("landing.pay.error.site");
+    const emailProblem = validEmail(nextEmail) ? null : t("landing.pay.error.email");
 
     setSiteError(siteProblem);
     setEmailError(emailProblem);
@@ -408,12 +378,18 @@ function OrderForm() {
 
       const payload = (await response.json().catch(() => null)) as { url?: string; error?: string } | null;
       if (!response.ok || !payload?.url) {
-        throw new Error(payload?.error ?? `The payment service answered ${response.status}.`);
+        /* The status is interpolated rather than translated from a table of
+           codes: there are four of them and every one of them means the same
+           thing to the person reading it — the payment service did not
+           answer — while its number is what the operator needs to report. */
+        throw new Error(payload?.error ?? t("landing.pay.answered").replace("{status}", String(response.status)));
       }
 
       window.location.assign(payload.url);
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : "The payment service could not be reached.");
+      setFailure(
+        error instanceof Error ? error.message : t("landing.pay.unreachable"),
+      );
       setSending(false);
     }
   }
@@ -426,12 +402,12 @@ function OrderForm() {
       ? `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
           `Website audit — ${typedSite}`,
         )}&body=${encodeURIComponent(
-          `Website: ${typedSite}\nReport to: ${email.trim()}\n\nI would like the €29,99 audit.`,
+          `Website: ${typedSite}\nReport to: ${email.trim()}\n\nI would like the ${PRICE} audit.`,
         )}`
       : `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Website audit")}`;
 
   return (
-    <form onSubmit={(event) => void onSubmit(event)} noValidate style={PANEL}>
+    <form onSubmit={(event) => void onSubmit(event)} noValidate style={{ ...PANEL, position: "relative" }}>
       {/* The one gradient on the page, spent on the one object that converts.
           It runs the full length of the panel so the card reads as a single
           designed thing rather than a form with a coloured header pasted on. */}
@@ -448,7 +424,7 @@ function OrderForm() {
 
       <div>
         <label htmlFor="audit-site" style={LABEL}>
-          Website address
+          {t("landing.pay.site")}
         </label>
         <input
           id="audit-site"
@@ -477,7 +453,7 @@ function OrderForm() {
 
       <div style={{ marginTop: INSET }}>
         <label htmlFor="audit-email" style={LABEL}>
-          Email for the report
+          {t("landing.pay.email")}
         </label>
         <input
           id="audit-email"
@@ -528,7 +504,7 @@ function OrderForm() {
             {PRICE}
           </div>
           <div style={{ fontSize: HINT, color: "var(--color-ink-2)", marginTop: 2 }}>
-            All taxes included. Two-hour delivery.
+            {t("landing.pay.note")}
           </div>
         </div>
 
@@ -549,24 +525,25 @@ function OrderForm() {
             fontFamily: "inherit",
             cursor: sending ? "progress" : "pointer",
             opacity: sending ? 0.7 : 1,
-            boxShadow: "0 1px 2px rgb(16 24 40 / 0.12), 0 6px 16px -6px color-mix(in srgb, var(--color-accent) 55%, transparent)",
+            boxShadow:
+              "0 1px 2px rgb(16 24 40 / 0.12), 0 6px 16px -6px color-mix(in srgb, var(--color-accent) 55%, transparent)",
           }}
         >
-          {sending ? "Opening secure checkout…" : `Pay ${PRICE} and start`}
+          {sending ? t("landing.pay.busy") : t("landing.pay.button").replace("{price}", PRICE)}
         </button>
       </div>
 
       <p role="status" aria-live="polite" style={{ marginTop: INSET, fontSize: HINT, lineHeight: 1.5 }}>
         {failure ? (
           <>
-            {failure} You can still order by{" "}
+            {failure} {t("landing.pay.still.order")}{" "}
             <a href={fallbackHref} style={{ color: "var(--color-accent-ink)" }}>
-              email
+              {t("landing.pay.still.email")}
             </a>
             .
           </>
         ) : (
-          "The audit reads your public pages only. Nothing is submitted, typed or signed into, and no account is created."
+          t("landing.pay.status")
         )}
       </p>
     </form>
@@ -577,6 +554,7 @@ export function Landing() {
   /* Stripe sends the customer back here after paying. Read once on mount:
      this is a redirect target, not a control. */
   const [ordered] = useState(() => new URLSearchParams(window.location.search).has("ordered"));
+  const { locale, t, setLocale } = useT();
 
   /* Always light. This is a sales page and its palette is designed on white;
      following the system preference here would put the one page a prospective
@@ -592,6 +570,16 @@ export function Landing() {
     };
   }, []);
 
+  /* Built at render, not at module load: the three claims are language
+     dependent, and a module-level constant would be evaluated once — in
+     whatever language happened to be current at import — and then never
+     follow the switcher. */
+  const proof: ReadonlyArray<{ value: string; label: string; hue: number }> = [
+    { value: t("landing.proof.0.value"), label: t("landing.proof.0.label"), hue: 1 },
+    { value: PRICE, label: t("landing.proof.1.label"), hue: 0 },
+    { value: String(FRAMEWORK_COUNT), label: t("landing.proof.2.label"), hue: 3 },
+  ];
+
   return (
     <div style={{ minHeight: "100dvh", backgroundColor: "var(--color-page)", color: "var(--color-ink)" }}>
       <header
@@ -603,6 +591,7 @@ export function Landing() {
           padding: `${INSET} clamp(20px, 5vw, 48px)`,
           maxWidth: "1040px",
           margin: "0 auto",
+          flexWrap: "wrap",
         }}
       >
         <a
@@ -617,21 +606,29 @@ export function Landing() {
         >
           Codeforwhat
         </a>
-        <a
-          href={DEMO_URL}
-          style={{
-            color: "var(--color-accent-ink)",
-            textDecoration: "none",
-            fontSize: HINT,
-            fontWeight: 600,
-            padding: "7px 14px",
-            borderRadius: 999,
-            background: "var(--color-tint-blue)",
-            border: "1px solid color-mix(in srgb, var(--color-vivid-blue) 34%, var(--color-tint-blue))",
-          }}
-        >
-          Live demo
-        </a>
+
+        {/* Language before the demo link, because a reader who cannot read the
+            page needs the switcher before they need anything else on it. The
+            picker is the auditor's own, mounted on the page surface rather
+            than the navigation pane. */}
+        <div style={{ display: "flex", alignItems: "center", gap: INSET, flexWrap: "wrap" }}>
+          <LocalePicker locale={locale} onChange={setLocale} t={t} tone="page" />
+          <a
+            href={DEMO_URL}
+            style={{
+              color: "var(--color-accent-ink)",
+              textDecoration: "none",
+              fontSize: HINT,
+              fontWeight: 600,
+              padding: "7px 14px",
+              borderRadius: 999,
+              background: "var(--color-tint-blue)",
+              border: "1px solid color-mix(in srgb, var(--color-vivid-blue) 34%, var(--color-tint-blue))",
+            }}
+          >
+            {t("landing.live.demo")}
+          </a>
+        </div>
       </header>
 
       <main
@@ -653,23 +650,18 @@ export function Landing() {
                   margin: 0,
                 }}
               >
-                Find out what a regulator would find on your website.
+                {t("landing.hero.title")}
               </h1>
               <p style={{ ...PARA, ...MEASURE, marginTop: INSET, fontSize: "17px", lineHeight: 1.5 }}>
-                Give us a URL. Two hours later a PDF arrives: where your site is actually served from, which privacy and
-                accessibility laws that hosting makes apply to it, every third party it contacts, and a hash-chained
-                ledger proving the findings were not edited afterwards.
+                {t("landing.hero.lede")}
               </p>
             </div>
 
             {/* The three claims that answer the objection before it is raised,
                 each on its own tint so the row reads as three separate
                 answers rather than as one sentence split into thirds. */}
-            <ul
-              className="landing-proof"
-              style={{ listStyle: "none", padding: 0, margin: "clamp(24px, 3.5vw, 36px) 0 0" }}
-            >
-              {PROOF.map((item) => (
+            <ul className="landing-proof" style={{ listStyle: "none", padding: 0, margin: "clamp(24px, 3.5vw, 36px) 0 0" }}>
+              {proof.map((item) => (
                 <li
                   key={item.label}
                   className="tint"
@@ -701,25 +693,25 @@ export function Landing() {
           style={{ marginTop: "clamp(32px, 5vw, 48px)" }}
         >
           <h2 id="order-heading" className="visually-hidden">
-            Order an audit
+            {t("landing.order.heading")}
           </h2>
-          {ordered ? <Confirmation /> : <OrderForm />}
-          <ReportPreview />
+          {ordered ? <Confirmation t={t} /> : <OrderForm t={t} />}
+          <ReportPreview t={t} />
         </section>
 
         <section aria-labelledby="steps-heading" style={SECTION}>
           <h2 id="steps-heading" style={HEADING}>
-            How it works
+            {t("landing.steps.heading")}
           </h2>
           <ol style={{ listStyle: "none", padding: 0, margin: `${MICRO} 0 0`, ...MEASURE }}>
-            {STEPS.map((step, index) => {
+            {Array.from({ length: STEP_COUNT }, (_, index) => {
               /* A pale field inside a vivid ring: the vivid hue alone could
                  not carry a numeral at this size, and the numeral is the
                  only thing here that is not repeated in the prose. */
               const stepHue = hueAt(index);
               return (
                 <li
-                  key={step.title}
+                  key={index}
                   style={{
                     ...RULE_TOP,
                     display: "grid",
@@ -747,8 +739,10 @@ export function Landing() {
                     {index + 1}
                   </span>
                   <div>
-                    <h3 style={{ fontSize: BODY, fontWeight: 600, margin: 0 }}>{step.title}</h3>
-                    <p style={{ ...PARA, margin: "0.3em 0 0" }}>{step.body}</p>
+                    <h3 style={{ fontSize: BODY, fontWeight: 600, margin: 0 }}>
+                      {t(`landing.step.${index}.title`)}
+                    </h3>
+                    <p style={{ ...PARA, margin: "0.3em 0 0" }}>{t(`landing.step.${index}.body`)}</p>
                   </div>
                 </li>
               );
@@ -758,24 +752,20 @@ export function Landing() {
 
         <section aria-labelledby="instruments-heading" style={SECTION}>
           <h2 id="instruments-heading" style={HEADING}>
-            What it examines
+            {t("landing.examines.heading")}
           </h2>
-          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
-            Ten frameworks, applied only where the target&rsquo;s own hosting makes them binding. A service hosted in
-            Germany is measured against the EU instruments and excludes CCPA — with the exclusion&rsquo;s trigger
-            written down, because a framework nobody tested cannot be reported as inapplicable.
-          </p>
+          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>{t("landing.examines.body")}</p>
 
           {/* Kept as a description list because that is what it is: a set of
               names with definitions. The tint and the rail carry which hue
               belongs to which row; nothing about the pairing means anything,
               which is exactly why only verdict-free hues are used for it. */}
           <dl style={{ ...MEASURE, margin: "clamp(20px, 3vw, 28px) 0 0", display: "grid", gap: 8 }}>
-            {FRAMEWORKS.map((framework, index) => {
+            {Array.from({ length: FRAMEWORK_COUNT }, (_, index) => {
               const frameworkHue = hueAt(index);
               return (
                 <div
-                  key={framework.name}
+                  key={index}
                   className="tint"
                   style={{
                     "--tint": frameworkHue.tint,
@@ -784,8 +774,8 @@ export function Landing() {
                     borderRadius: 12,
                   } as CSSProperties}
                 >
-                  <dt style={{ fontSize: BODY, fontWeight: 600 }}>{framework.name}</dt>
-                  <dd style={{ ...PARA, margin: "0.3em 0 0" }}>{framework.note}</dd>
+                  <dt style={{ fontSize: BODY, fontWeight: 600 }}>{t(`landing.fw.${index}.name`)}</dt>
+                  <dd style={{ ...PARA, margin: "0.3em 0 0" }}>{t(`landing.fw.${index}.note`)}</dd>
                 </div>
               );
             })}
@@ -810,30 +800,29 @@ export function Landing() {
           }
         >
           <h2 id="limits-heading" style={HEADING}>
-            What this audit cannot see
+            {t("landing.limits.heading")}
           </h2>
-          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
-            Stated here and in every dossier, because a tool that overstates its coverage is worse than one that states
-            its limits.
-          </p>
+          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>{t("landing.limits.body")}</p>
 
           <ul style={{ ...MEASURE, margin: `${MICRO} 0 0`, padding: 0, listStyle: "none" }}>
-            {LIMITS.map((limit) => (
-              <li key={limit} style={{ ...RULE_TOP, ...PARA, padding: `${INSET} 0`, color: "var(--color-ink-2)" }}>
-                {limit}
+            {Array.from({ length: LIMIT_COUNT }, (_, index) => (
+              <li
+                key={index}
+                style={{ ...RULE_TOP, ...PARA, padding: `${INSET} 0`, color: "var(--color-ink-2)" }}
+              >
+                {t(`landing.limit.${index}`)}
               </li>
             ))}
           </ul>
 
           <p style={{ ...MEASURE, marginTop: INSET, fontSize: BODY, fontWeight: 600, lineHeight: 1.5 }}>
-            An automated audit is evidence, not a legal opinion.
+            {t("landing.limits.evidence")}
           </p>
 
           <p style={{ ...PARA, ...MEASURE, marginTop: MICRO }}>
-            Every automated claim in the report carries the observation it rests on, so a qualified reviewer can confirm
-            or reject it.{" "}
+            {t("landing.limits.claim")}{" "}
             <a href={DEMO_URL} style={{ color: "var(--color-accent-ink)", borderRadius: "var(--r-inner)" }}>
-              Read a finished one — a full audit of example.com
+              {t("landing.limits.read")}
             </a>
             .
           </p>
@@ -852,14 +841,12 @@ export function Landing() {
         }}
       >
         <p style={{ margin: 0 }}>
-          {PRICE} all taxes included. Two-hour delivery to the address you give. Questions before you order:{" "}
+          {t("landing.footer.price").replace("{price}", PRICE)}{" "}
           <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: "var(--color-accent-ink)", borderRadius: "var(--r-inner)" }}>
             {CONTACT_EMAIL}
           </a>
         </p>
-        <p style={{ margin: `${MICRO} 0 0` }}>
-          Codeforwhat. The audit reads public pages only and never submits a form, signs in, or types into a field.
-        </p>
+        <p style={{ margin: `${MICRO} 0 0` }}>{t("landing.footer.note")}</p>
       </footer>
     </div>
   );

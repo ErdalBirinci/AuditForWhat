@@ -2,42 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, History } from "lucide-react";
 import type { AuditEvent, AuditResult, PhaseRecord, TimelineEntry } from "./types";
 import { api, ApiError, probeRuntime, summary, type AuditSummary, type Runtime } from "./api";
-import { LOCALES, translate, verdictLabel, type Locale, type T } from "./i18n";
+import { translate, verdictLabel, type T } from "./i18n";
 import { Hud } from "./components/Hud";
 import { Report } from "./components/Report";
 import { Sidebar } from "./components/Chrome";
 import { Empty, Notice } from "./components/ui";
+import { useLocale } from "./lib/useLocale";
 
 /** `restoring` exists so a shared link does not flash the start form for a
  *  frame before its report arrives — the reader would see the page decide
  *  what it is. */
 type Stage = "idle" | "scanning" | "done" | "restoring";
-
-function useLocale(): [Locale, (next: Locale) => void] {
-  const [locale, setLocale] = useState<Locale>(() => {
-    if (typeof window === "undefined") return "en";
-    const stored = window.localStorage.getItem("cw_locale");
-    if (stored && LOCALES.some((l) => l.id === stored)) return stored as Locale;
-    const navigatorLocale = window.navigator.language.slice(0, 2);
-    return LOCALES.some((l) => l.id === navigatorLocale) ? (navigatorLocale as Locale) : "en";
-  });
-
-  const update = useCallback((next: Locale) => {
-    setLocale(next);
-    try {
-      window.localStorage.setItem("cw_locale", next);
-      document.documentElement.lang = next;
-    } catch {
-      /* storage unavailable */
-    }
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.lang = locale;
-  }, [locale]);
-
-  return [locale, update];
-}
 
 export function App() {
   const [locale, setLocale] = useLocale();

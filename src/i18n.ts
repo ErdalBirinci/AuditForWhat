@@ -259,6 +259,113 @@ const en: Dict = {
     "Enter a public target above. The audit issues a bounded number of requests, respects robots.txt beyond the landing page, and sends no payload: no form is submitted and nothing is typed. Pages a plain fetch is refused are re-read in a local browser, the way a visitor's own browser would read them.",
   "disclaimer":
     "An automated audit is evidence, not a legal opinion. Every finding carries the observation it rests on so a qualified reviewer can confirm or reject it.",
+
+  /* ── Landing ── The sales page at the base path. It was English-only while
+     the auditor already spoke four languages, which put the one page a
+     prospective customer sees before the product into a language they may not
+     read — then handed them a tool that speaks theirs. */
+  "app.language": "Language",
+  "landing.live.demo": "Live demo",
+  "landing.order.heading": "Order an audit",
+
+  "landing.hero.title": "Find out what a regulator would find on your website.",
+  "landing.hero.lede":
+    "Give us a URL. Two hours later a PDF arrives: where your site is actually served from, which privacy and accessibility laws that hosting makes apply to it, every third party it contacts, and a hash-chained ledger proving the findings were not edited afterwards.",
+
+  "landing.proof.0.value": "2 hours",
+  "landing.proof.0.label": "From payment to PDF in your inbox.",
+  "landing.proof.1.label": "One price, all taxes included.",
+  "landing.proof.2.label": "Frameworks, each gated on your own hosting.",
+
+  "landing.pay.site": "Website address",
+  "landing.pay.email": "Email for the report",
+  "landing.pay.error.site": "Enter a web address, for example example.com or https://example.com.",
+  "landing.pay.error.email": "Enter the address the report should go to.",
+  "landing.pay.note": "All taxes included. Two-hour delivery.",
+  "landing.pay.button": "Pay {price} and start",
+  "landing.pay.busy": "Opening secure checkout…",
+  "landing.pay.status":
+    "The audit reads your public pages only. Nothing is submitted, typed or signed into, and no account is created.",
+  "landing.pay.unreachable": "The payment service could not be reached.",
+  "landing.pay.answered": "The payment service answered {status}.",
+  "landing.pay.still.order": "You can still order by",
+  "landing.pay.still.email": "email",
+
+  "landing.confirm.title": "Payment received.",
+  "landing.confirm.body":
+    "Your order is in. The audit runs against your public pages and the PDF reaches the address you gave within two hours. Nothing further is required from you.",
+  "landing.confirm.missing": "If it has not arrived, check the spam folder first and then write to",
+  "landing.confirm.quote": ", quoting the address you ordered with.",
+  "landing.confirm.again": "Order another audit",
+
+  "landing.steps.heading": "How it works",
+  "landing.examines.heading": "What it examines",
+  "landing.limits.heading": "What this audit cannot see",
+
+  "landing.examines.body":
+    "Ten frameworks, applied only where the target’s own hosting makes them binding. A service hosted in Germany is measured against the EU instruments and excludes CCPA — with the exclusion’s trigger written down, because a framework nobody tested cannot be reported as inapplicable.",
+  "landing.limits.body":
+    "Stated here and in every dossier, because a tool that overstates its coverage is worse than one that states its limits.",
+  "landing.limits.evidence": "An automated audit is evidence, not a legal opinion.",
+  "landing.limits.claim":
+    "Every automated claim in the report carries the observation it rests on, so a qualified reviewer can confirm or reject it.",
+  "landing.limits.read": "Read a finished one — a full audit of example.com",
+
+  "landing.footer.price": "{price} all taxes included. Two-hour delivery to the address you give. Questions before you order:",
+  "landing.footer.note":
+    "Codeforwhat. The audit reads public pages only and never submits a form, signs in, or types into a field.",
+
+  "landing.preview.badge": "Non-conforming",
+  "landing.preview.aria": "Overall score {score} out of 100",
+  "landing.preview.score": "Overall score across the instruments your hosting makes binding.",
+  "landing.preview.caption": "A real finished dossier.",
+  "landing.preview.open": "Open the full report",
+
+  "landing.step.0.title": "You pay.",
+  "landing.step.0.body":
+    "The address and your email are attached to the payment itself, so an order cannot come apart from the person it belongs to.",
+  "landing.step.1.title": "The crawl runs.",
+  "landing.step.1.body":
+    "A bounded crawl reads the public HTML, the response headers and DNS. Where a plain fetch is refused it re-reads the page in a browser, but nothing is clicked, typed or scrolled.",
+  "landing.step.2.title": "Jurisdiction is settled first.",
+  "landing.step.2.body":
+    "Hosting IP, ASN and operator are resolved, and every instrument is gated on that country before a single finding is graded.",
+  "landing.step.3.title": "The PDF arrives.",
+  "landing.step.3.body":
+    "Within two hours, at the address you gave. Five remediation documents are generated from your own findings.",
+
+  "landing.limit.0":
+    "Anything behind a login. Anything that appears only after someone interacts — that is inferred from source, not observed.",
+  "landing.limit.1":
+    "Colour contrast and target size need a rendered check. Markup alone cannot compute a colour.",
+  "landing.limit.2":
+    "Document obligations — the Article 30 record, the DPIA, the transfer impact assessment, NIS 2 risk measures — are invisible from outside. They are reported as manual work, never as failures.",
+  "landing.limit.3":
+    "Territoriality rests on hosting infrastructure. It is a strong default, not a substitute for your own establishment analysis.",
+
+  "landing.fw.0.name": "GDPR and UK GDPR",
+  "landing.fw.0.note": "Consent, lawful basis, processor disclosure, retention and data-subject rights.",
+  "landing.fw.1.name": "ePrivacy and PECR",
+  "landing.fw.1.note":
+    "Whether tracking technology is set before it has been consented to — the Planet49 question.",
+  "landing.fw.2.name": "European Accessibility Act",
+  "landing.fw.2.note": "EN 301 549 and WCAG 2.1 AA: semantics, names, focus order, live regions.",
+  "landing.fw.3.name": "Digital Services Act",
+  "landing.fw.3.note": "Dark patterns, recommender transparency, notice and action mechanisms.",
+  "landing.fw.4.name": "EU AI Act",
+  "landing.fw.4.note": "AI systems, chatbots and profiling — disclosure duties and prohibited practices.",
+  "landing.fw.5.name": "NIS 2",
+  "landing.fw.5.note": "Security measures and incident reporting for entities in scope.",
+  "landing.fw.6.name": "German DDG § 5",
+  "landing.fw.6.note": "Impressum obligations for services available in Germany.",
+  "landing.fw.7.name": "CCPA / CPRA",
+  "landing.fw.7.note":
+    "California notice, opt-out and sensitive-data rules. The thresholds a page cannot reveal are stated as a limitation, never assumed away.",
+  "landing.fw.8.name": "LGPD",
+  "landing.fw.8.note": "Brazilian legal bases and data-subject rights.",
+  "landing.fw.9.name": "APAC baseline",
+  "landing.fw.9.note":
+    "Singapore PDPA, Thailand PDPA, Indonesia PDP Law and Japan APPI, gated on the same hosting evidence.",
 };
 
 const tr: Dict = {
@@ -510,6 +617,107 @@ const tr: Dict = {
     "Yukarıya genel erişime açık bir hedef girin. Denetim sınırlı sayıda istek gönderir, açılış sayfasının ötesinde robots.txt kurallarına uyar ve hedefe yük göndermez: hiçbir form gönderilmez, hiçbir şey yazılmaz. Düz indirmenin reddettiği sayfalar yerel bir tarayıcıda, tıpkı bir ziyaretçinin tarayıcısının okuyacağı gibi yeniden okunur.",
   "disclaimer":
     "Otomatik bir denetim kanıttır, hukuki görüş değildir. Her bulgu, üzerine dayandığı gözlemle birlikte sunulur; yetkili bir inceleyici doğrulayabilir veya reddedebilir.",
+  "app.language": "Dil",
+  "landing.live.demo": "Canlı demo",
+  "landing.order.heading": "Denetim siparişi",
+
+  "landing.hero.title": "Düzenleyicinin sitenizde ne bulacağını öğrenin.",
+  "landing.hero.lede":
+    "Bize bir URL verin. İki saat sonra bir PDF gelir: siteniz fiilen nereden sunuluyor, bu barındırma hangi gizlilik ve erişilebilirlik yasalarını dayatıyor, üçüncü taraflarla hangi temaslar kuruluyor ve bulguların sonradan değiştirilmediğini kanıtlayan, hash ile zincirlenmiş bir defter.",
+
+  "landing.proof.0.value": "2 saat",
+  "landing.proof.0.label": "Ödemeden gelen kutunuza PDF'e kadar.",
+  "landing.proof.1.label": "Tek fiyat, tüm vergiler dahil.",
+  "landing.proof.2.label": "Çerçeveler, her biri sizin barındırmanıza göre sınırlanır.",
+
+  "landing.pay.site": "Web sitesi adresi",
+  "landing.pay.email": "Raporun gideceği e-posta",
+  "landing.pay.error.site": "Bir web adresi girin, örneğin example.com veya https://example.com.",
+  "landing.pay.error.email": "Raporun gideceği adresi girin.",
+  "landing.pay.note": "Tüm vergiler dahil. İki saatte teslim.",
+  "landing.pay.button": "{price} öde ve başla",
+  "landing.pay.busy": "Güvenli ödeme açılıyor…",
+  "landing.pay.status":
+    "Denetim yalnızca genel erişimli sayfalarınızı okur. Hiçbir form gönderilmez, hiçbir alana yazı yazılmaz, sisteme giriş yapılmaz ve hesap oluşturulmaz.",
+  "landing.pay.unreachable": "Ödeme hizmetine ulaşılamadı.",
+  "landing.pay.answered": "Ödeme hizmeti {status} yanıtı verdi.",
+  "landing.pay.still.order": "Yine de şu yolla sipariş verebilirsiniz:",
+  "landing.pay.still.email": "e-posta",
+
+  "landing.confirm.title": "Ödeme alındı.",
+  "landing.confirm.body":
+    "Siparişiniz elimize ulaştı. Denetim genel sayfalarınızda çalışır ve PDF, verdiğiniz adrese iki saat içinde ulaşır. Sizden başka bir işlem beklenmiyor.",
+  "landing.confirm.missing": "Ulaşmadıysa önce gereksiz klasörü kontrol edin, ardından şu adrese yazın",
+  "landing.confirm.quote": " — sipariş verdiğiniz adresi belirterek.",
+  "landing.confirm.again": "Başka bir denetim sipariş edin",
+
+  "landing.steps.heading": "Nasıl çalışır",
+  "landing.examines.heading": "Neyi inceler",
+  "landing.limits.heading": "Bu denetim neyi göremez",
+
+  "landing.examines.body":
+    "On çerçeve; yalnızca hedefin kendi barındırması onları bağlayıcı kılıyorsa uygulanır. Almanya'da barındırılan bir hizmet AB araçlarına göre ölçülür ve CCPA dışlanır — dışlamanın gerekçesi yazıyla belirtilir; kimse test etmediği bir çerçeve uygulanamaz rapor edilemez.",
+  "landing.limits.body":
+    "Hem burada hem her dosyada belirtilir: kapsamını abartan bir araç, sınırlarını açıkça söyleyen bir araçtan daha kötüdür.",
+  "landing.limits.evidence": "Otomatik bir denetim kanıttır, hukuki görüş değildir.",
+  "landing.limits.claim":
+    "Rapor içindeki her otomatik iddia, dayandığı gözlemi taşır; böylece yetkin bir inceleyen onu doğrulayabilir ya da reddedebilir.",
+  "landing.limits.read": "Tamamlanmış bir örnek okuyun — example.com denetiminin tamamı",
+
+  "landing.footer.price":
+    "Tüm vergiler dahil {price}. Belirttiğiniz adrese iki saatte teslim. Siparişten önce sorularınız olursa:",
+  "landing.footer.note":
+    "Codeforwhat. Denetim yalnızca genel sayfaları okur; hiçbir form göndermez, sisteme girmez ve hiçbir alana yazı yazmaz.",
+
+  "landing.preview.badge": "Uyumlu değil",
+  "landing.preview.aria": "Genel puan {score} / 100",
+  "landing.preview.score": "Barındırmanızı bağlayan araçlara göre genel puan.",
+  "landing.preview.caption": "Gerçek ve tamamlanmış bir dosya.",
+  "landing.preview.open": "Tam raporu açın",
+
+  "landing.step.0.title": "Ödersiniz.",
+  "landing.step.0.body":
+    "Adres ve e-postanız ödemenin kendisine bağlıdır; böylece sipariş, sahibinden kopamaz.",
+  "landing.step.1.title": "Tarama çalışır.",
+  "landing.step.1.body":
+    "Sınırlı sayıdaki istek genel HTML'i, yanıt başlıklarını ve DNS'i okur. Düz istek reddedildiğinde sayfa tarayıcıda yeniden okunur; ancak hiçbir şeye tıklanmaz, yazılmaz ya da kaydırılmaz.",
+  "landing.step.2.title": "Öncelikle yetki alanı belirlenir.",
+  "landing.step.2.body":
+    "Barındırma IP'si, ASN ve operatör çözümlenir; tek bir bulgu puanlanmadan önce her araç o ülkeye göre sınırlanır.",
+  "landing.step.3.title": "PDF ulaşır.",
+  "landing.step.3.body":
+    "Verdiğiniz adrese iki saat içinde. Kendi bulgularınızdan beş düzeltme belgesi üretilir.",
+
+  "landing.limit.0":
+    "Girişin arkasındaki her şey. Bir kişi etkileşime geçtikten sonra beliren her şey — kaynak koddan çıkarılır, gözlemlenmez.",
+  "landing.limit.1": "Renk kontrastı ve hedef boyutu gerçek bir çizim kontrolü ister. İşaretleme tek başına rengi hesaplayamaz.",
+  "landing.limit.2":
+    "Belge yükümlülükleri — 30. Madde kaydı, ETK, veri aktarım etkisi değerlendirmesi, NIS 2 risk önlemleri — dışarıdan görünmezdir. Bunlar başarısızlık olarak değil, manuel iş olarak raporlanır.",
+  "landing.limit.3":
+    "Yetki alanı, barındırma altyapısına dayanır. Bu güçlü bir varsayımdır; kendi tesis analizinizin yerine geçmez.",
+
+  "landing.fw.0.name": "GDPR ve UK GDPR",
+  "landing.fw.0.note": "Rıza, hukuki dayanak, işleyenin ifşası, saklama süresi ve veri sahibi hakları.",
+  "landing.fw.1.name": "ePrivacy ve PECR",
+  "landing.fw.1.note": "İzleme teknolojisinin rıza alınmadan önce kurulup kurulmadığı — Planet49 sorusu.",
+  "landing.fw.2.name": "Avrupa Erişilebilirlik Yasası",
+  "landing.fw.2.note": "EN 301 549 ve WCAG 2.1 AA: anlamsallık, adlar, odak sırası, canlı bölgeler.",
+  "landing.fw.3.name": "Dijital Hizmetler Yasası",
+  "landing.fw.3.note": "Karanlık kalıplar, öneri şeffaflığı, bildirim ve eylem mekanizmaları.",
+  "landing.fw.4.name": "AB Yapay Zeka Yasası",
+  "landing.fw.4.note": "YZ sistemleri, sohbet robotları ve profil oluşturma — açıklama yükümlülükleri ve yasaklı uygulamalar.",
+  "landing.fw.5.name": "NIS 2",
+  "landing.fw.5.note": "Kapsamdaki kuruluşlar için güvenlik önlemleri ve olay bildirimi.",
+  "landing.fw.6.name": "Alman DDG § 5",
+  "landing.fw.6.note": "Almanya'da sunulan hizmetler için Impressum yükümlülükleri.",
+  "landing.fw.7.name": "CCPA / CPRA",
+  "landing.fw.7.note":
+    "California bildirimi, vazgeçme ve hassas veri kuralları. Bir sayfanın ortaya çıkaramayacağı eşikler bir sınırlama olarak belirtilir, asla varsayılmaz.",
+  "landing.fw.8.name": "LGPD",
+  "landing.fw.8.note": "Brezilya hukuki dayanakları ve veri sahibi hakları.",
+  "landing.fw.9.name": "APAC temel çerçevesi",
+  "landing.fw.9.note":
+    "Singapur PDPA, Tayland PDPA, Endonezya PDP Yasası ve Japonya APPI; aynı barındırma kanıtına bağlanır.",
 };
 
 const de: Dict = {
@@ -762,6 +970,108 @@ const de: Dict = {
     "Geben Sie oben ein öffentliches Ziel ein. Die Prüfung sendet eine begrenzte Anzahl von Anfragen, beachtet robots.txt jenseits der Startseite und sendet nichts an das Ziel: kein Formular wird abgeschickt, nichts wird eingegeben. Seiten, die ein direkter Abruf abweist, werden in einem lokalen Browser erneut gelesen, so wie es der Browser eines Besuchers täte.",
   "disclaimer":
     "Eine automatisierte Prüfung ist ein Beweis, keine Rechtsberatung. Jeder Befund nennt die Beobachtung, auf der er beruht, damit ihn ein qualifizierter Prüfer bestätigen oder verwerfen kann.",
+  "app.language": "Sprache",
+  "landing.live.demo": "Live-Demo",
+  "landing.order.heading": "Audit beauftragen",
+
+  "landing.hero.title": "Finden Sie heraus, was eine Aufsichtsbehörde auf Ihrer Website finden würde.",
+  "landing.hero.lede":
+    "Geben Sie uns eine URL. Zwei Stunden später kommt ein PDF: wo Ihre Website tatsächlich ausgeliefert wird, welche Datenschutz- und Barrierefreiheitsgesetze dieses Hosting für Sie macht, jeden Dritten, den die Seite kontaktiert, und eine hash-verkettete Niederschrift, die belegt, dass die Befunde nachträglich nicht bearbeitet wurden.",
+
+  "landing.proof.0.value": "2 Stunden",
+  "landing.proof.0.label": "Von der Zahlung bis zur PDF in Ihrem Posteingang.",
+  "landing.proof.1.label": "Ein Preis, alle Steuern enthalten.",
+  "landing.proof.2.label": "Richtlinien, jede davon an Ihr eigenes Hosting gebunden.",
+
+  "landing.pay.site": "Website-Adresse",
+  "landing.pay.email": "E-Mail für den Bericht",
+  "landing.pay.error.site": "Geben Sie eine Webadresse ein, zum Beispiel example.com oder https://example.com.",
+  "landing.pay.error.email": "Geben Sie die Adresse ein, an die der Bericht gehen soll.",
+  "landing.pay.note": "Alle Steuern enthalten. Lieferung in zwei Stunden.",
+  "landing.pay.button": "Für {price} beauftragen",
+  "landing.pay.busy": "Sichere Zahlung wird geöffnet…",
+  "landing.pay.status":
+    "Das Audit liest ausschließlich Ihre öffentlich erreichbaren Seiten. Es wird kein Formular abgeschickt, nichts ausgefüllt und keine Anmeldung erstellt.",
+  "landing.pay.unreachable": "Der Zahlungsdienst war nicht erreichbar.",
+  "landing.pay.answered": "Der Zahlungsdienst antwortete mit {status}.",
+  "landing.pay.still.order": "Sie können auch weiterhin bestellen:",
+  "landing.pay.still.email": "E-Mail",
+
+  "landing.confirm.title": "Zahlung erhalten.",
+  "landing.confirm.body":
+    "Ihre Bestellung ist eingegangen. Das Audit läuft gegen Ihre öffentlichen Seiten, und das PDF erreicht die von Ihnen angegebene Adresse innerhalb von zwei Stunden. Weitere Schritte sind nicht nötig.",
+  "landing.confirm.missing": "Ist nichts angekommen, prüfen Sie zuerst den Spam-Ordner und schreiben Sie dann an",
+  "landing.confirm.quote": " — mit Angabe der Adresse, mit der Sie bestellt haben.",
+  "landing.confirm.again": "Ein weiteres Audit bestellen",
+
+  "landing.steps.heading": "So funktioniert es",
+  "landing.examines.heading": "Was es prüft",
+  "landing.limits.heading": "Was dieses Audit nicht sehen kann",
+
+  "landing.examines.body":
+    "Zehn Richtlinien, angewendet nur dort, wo das eigene Hosting des Ziels sie verbindlich macht. Ein in Deutschland gehosteter Dienst wird an den EU-Instrumenten gemessen und schließt CCPA aus — mit festgehaltener Begründung, weil eine Richtlinie, die niemand geprüft hat, nicht als unanwendbar gemeldet werden kann.",
+  "landing.limits.body":
+    "Hier und in jeder Akte genannt, denn ein Werkzeug, das seinen Prüfumfang übertreibt, ist schlechter als eines, das seine Grenzen benennt.",
+  "landing.limits.evidence": "Ein automatisiertes Audit ist Beweis, keine Rechtsberatung.",
+  "landing.limits.claim":
+    "Jede automatisierte Aussage im Bericht trägt die Beobachtung, auf der sie beruht, damit eine qualifizierte Person sie bestätigen oder verwerfen kann.",
+  "landing.limits.read": "Lesen Sie eine fertige — das vollständige Audit von example.com",
+
+  "landing.footer.price":
+    "{price} alle Steuern enthalten. Lieferung in zwei Stunden an Ihre Adresse. Fragen vor der Bestellung:",
+  "landing.footer.note":
+    "Codeforwhat. Das Audit liest nur öffentliche Seiten und schickt nie ein Formular ab, meldet sich nirgends an und tippt nichts in ein Feld.",
+
+  "landing.preview.badge": "Nicht konform",
+  "landing.preview.aria": "Gesamtergebnis {score} von 100",
+  "landing.preview.score": "Gesamtergebnis über die Instrumente, die Ihr Hosting verbindlich macht.",
+  "landing.preview.caption": "Eine echte fertige Akte.",
+  "landing.preview.open": "Vollständigen Bericht öffnen",
+
+  "landing.step.0.title": "Sie zahlen.",
+  "landing.step.0.body":
+    "Adresse und E-Mail hängen an der Zahlung selbst, damit eine Bestellung nicht von der Person getrennt werden kann, der sie gehört.",
+  "landing.step.1.title": "Der Crawl läuft.",
+  "landing.step.1.body":
+    "Ein begrenzter Crawl liest das öffentliche HTML, die Antworthauptzeilen und DNS. Wo ein einfacher Abruf abgelehnt wird, liest ein Browser die Seite erneut — es wird jedoch nichts geklickt, getippt oder gescrollt.",
+  "landing.step.2.title": "Zuerst wird der Rechtsraum festgestellt.",
+  "landing.step.2.body":
+    "Hosting-IP, ASN und Betreiber werden aufgelöst, und jedes Instrument wird an dieses Land gebunden, bevor ein einziger Befund bewertet wird.",
+  "landing.step.3.title": "Das PDF kommt an.",
+  "landing.step.3.body":
+    "Innerhalb von zwei Stunden an die von Ihnen angegebene Adresse. Aus Ihren eigenen Befunden werden fünf Maßnahmepapiere erzeugt.",
+
+  "landing.limit.0":
+    "Alles hinter einer Anmeldung. Alles, was erst nach einer Interaktion erscheint — das wird aus dem Quelltext abgeleitet, nicht beobachtet.",
+  "landing.limit.1":
+    "Farbkontrast und Zielgröße erfordern einen gerenderten Prüf. Aus reinem Markup lässt sich keine Farbe berechnen.",
+  "landing.limit.2":
+    "Dokumentenpflichten — das Verzeichnis nach Artikel 30, die DSFA, die Übermittlungsfolgenabschätzung, die NIS-2-Risikomaßnahmen — sind von außen unsichtbar. Sie werden als manuelle Arbeit gemeldet, nie als Mängel.",
+  "landing.limit.3":
+    "Der Rechtsraum beruht auf der Hosting-Infrastruktur. Das ist eine starke Annahme, kein Ersatz für Ihre eigene Niederlassungsanalyse.",
+
+  "landing.fw.0.name": "GDPR und UK GDPR",
+  "landing.fw.0.note": "Einwilligung, Rechtsgrundlage, Auftragsverarbeitung, Aufbewahrung und Rechte der betroffenen Person.",
+  "landing.fw.1.name": "ePrivacy und PECR",
+  "landing.fw.1.note": "Ob Tracking-Technologie gesetzt wird, bevor eingewilligt wurde — die Planet49-Frage.",
+  "landing.fw.2.name": "EU-Barrierefreiheitsgesetz (BFSG)",
+  "landing.fw.2.note": "EN 301 549 und WCAG 2.1 AA: Semantik, Namen, Fokusreihenfolge, Live-Regionen.",
+  "landing.fw.3.name": "Digital Services Act (DSA)",
+  "landing.fw.3.note": "Dark Patterns, Transparenz von Empfehlungssystemen, Hinweis- und Aktionsmechanismen.",
+  "landing.fw.4.name": "EU AI Act",
+  "landing.fw.4.note": "KI-Systeme, Chatbots und Profiling — Offenlegungspflichten und verbotene Praktiken.",
+  "landing.fw.5.name": "NIS 2",
+  "landing.fw.5.note": "Sicherheitsmaßnahmen und Vorfallmeldung für Unternehmen im Anwendungsbereich.",
+  "landing.fw.6.name": "Deutsches DDG § 5",
+  "landing.fw.6.note": "Impressumspflichten für in Deutschland angebotene Dienste.",
+  "landing.fw.7.name": "CCPA / CPRA",
+  "landing.fw.7.note":
+    "Californische Hinweis-, Opt-out- und Sensitivdaten-Regeln. Schwellen, die eine Seite nicht enthüllen kann, werden als Einschränkung benannt, nie stillschweigend vorausgesetzt.",
+  "landing.fw.8.name": "LGPD",
+  "landing.fw.8.note": "Brasilianische Rechtsgrundlagen und Rechte der betroffenen Personen.",
+  "landing.fw.9.name": "APAC-Grundlinie",
+  "landing.fw.9.note":
+    "Singapur PDPA, Thailand PDPA, indonesisches PDP-Gesetz und Japan APPI, gebunden an dieselben Hosting-Nachweise.",
 };
 
 const fr: Dict = {
@@ -1014,6 +1324,108 @@ const fr: Dict = {
     "Saisissez une cible publique ci-dessus. L'audit émet un nombre limité de requêtes, respecte robots.txt au-delà de la page d'accueil et n'envoie rien à la cible : aucun formulaire n'est soumis, rien n'est saisi. Les pages refusées par une simple requête sont relues dans un navigateur local, comme le ferait le navigateur d'un visiteur.",
   "disclaimer":
     "Un audit automatisé est une preuve, non un avis juridique. Chaque constat porte l'observation sur laquelle il repose, afin qu'un réviseur qualifié puisse le confirmer ou le rejeter.",
+  "app.language": "Langue",
+  "landing.live.demo": "Démo en direct",
+  "landing.order.heading": "Commander un audit",
+
+  "landing.hero.title": "Découvrez ce qu'un régulateur trouverait sur votre site.",
+  "landing.hero.lede":
+    "Donnez-nous une URL. Deux heures plus tard, un PDF arrive : où votre site est réellement servi, quelles lois sur la vie privée et l'accessibilité cet hébergement rend applicables, chaque tiers qu'il contacte, et un registre chaîné par empreinte prouvant que les constats n'ont pas été modifiés après coup.",
+
+  "landing.proof.0.value": "2 heures",
+  "landing.proof.0.label": "Du paiement au PDF dans votre boîte de réception.",
+  "landing.proof.1.label": "Un prix unique, toutes taxes comprises.",
+  "landing.proof.2.label": "Des cadres, chacun conditionné par votre propre hébergement.",
+
+  "landing.pay.site": "Adresse du site",
+  "landing.pay.email": "E-mail pour le rapport",
+  "landing.pay.error.site": "Saisissez une adresse web, par exemple example.com ou https://example.com.",
+  "landing.pay.error.email": "Saisissez l'adresse à laquelle le rapport doit être envoyé.",
+  "landing.pay.note": "Toutes taxes comprises. Livraison en deux heures.",
+  "landing.pay.button": "Payer {price} et commencer",
+  "landing.pay.busy": "Ouverture du paiement sécurisé…",
+  "landing.pay.status":
+    "L'audit ne lit que vos pages publiques. Aucun formulaire n'est soumis, rien n'est saisi, aucune connexion n'est ouverte et aucun compte n'est créé.",
+  "landing.pay.unreachable": "Le service de paiement est injoignable.",
+  "landing.pay.answered": "Le service de paiement a répondu {status}.",
+  "landing.pay.still.order": "Vous pouvez aussi commander par :",
+  "landing.pay.still.email": "e-mail",
+
+  "landing.confirm.title": "Paiement reçu.",
+  "landing.confirm.body":
+    "Votre commande est enregistrée. L'audit s'exécute sur vos pages publiques et le PDF parvient à l'adresse que vous avez donnée dans les deux heures. Rien d'autre n'est demandé.",
+  "landing.confirm.missing": "S'il n'est pas arrivé, vérifiez d'abord les indésirables, puis écrivez à",
+  "landing.confirm.quote": " en indiquant l'adresse utilisée pour commander.",
+  "landing.confirm.again": "Commander un autre audit",
+
+  "landing.steps.heading": "Comment cela fonctionne",
+  "landing.examines.heading": "Ce qu'il examine",
+  "landing.limits.heading": "Ce que cet audit ne peut pas voir",
+
+  "landing.examines.body":
+    "Dix cadres, appliqués uniquement là où l'hébergement de la cible elle-même les rend contraignants. Un service hébergé en Allemagne est mesuré selon les instruments de l'UE et exclut la CCPA — avec la raison de l'exclusion écrite noir sur blanc, car un cadre que personne n'a testé ne peut être déclaré inapplicable.",
+  "landing.limits.body":
+    "Énoncé ici et dans chaque dossier, parce qu'un outil qui surestime sa couverture est pire qu'un outil qui énonce ses limites.",
+  "landing.limits.evidence": "Un audit automatisé est une preuve, pas un avis juridique.",
+  "landing.limits.claim":
+    "Chaque affirmation automatisée du rapport porte l'observation sur laquelle elle repose, afin qu'un vérificateur qualifié puisse la confirmer ou la rejeter.",
+  "landing.limits.read": "Lisez un dossier terminé : l'audit complet sur example.com",
+
+  "landing.footer.price":
+    "{price} toutes taxes comprises. Livraison en deux heures à l'adresse que vous donnez. Une question avant de commander :",
+  "landing.footer.note":
+    "Codeforwhat. L'audit ne lit que les pages publiques et ne soumet jamais de formulaire, ne se connecte nulle part et ne saisit rien dans un champ.",
+
+  "landing.preview.badge": "Non conforme",
+  "landing.preview.aria": "Score global {score} sur 100",
+  "landing.preview.score": "Score global sur les instruments rendus contraignants par votre hébergement.",
+  "landing.preview.caption": "Un dossier réellement terminé.",
+  "landing.preview.open": "Ouvrir le rapport complet",
+
+  "landing.step.0.title": "Vous payez.",
+  "landing.step.0.body":
+    "L'adresse et votre e-mail sont rattachés au paiement lui-même, si bien qu'une commande ne peut pas se détacher de la personne à qui elle appartient.",
+  "landing.step.1.title": "L'exploration s'exécute.",
+  "landing.step.1.body":
+    "Une exploration bornée lit le HTML public, les en-têtes de réponse et le DNS. Lorsqu'un simple fetch est refusé, la page est relue dans un navigateur — mais rien n'est cliqué, saisi ni fait défiler.",
+  "landing.step.2.title": "La juridiction est tranchée d'abord.",
+  "landing.step.2.body":
+    "L'IP d'hébergement, l'ASN et l'opérateur sont résolus, et chaque instrument est conditionné à ce pays avant qu'un seul constat ne soit noté.",
+  "landing.step.3.title": "Le PDF arrive.",
+  "landing.step.3.body":
+    "Dans les deux heures, à l'adresse que vous avez donnée. Cinq documents de remédiation sont générés à partir de vos propres constats.",
+
+  "landing.limit.0":
+    "Tout ce qui se trouve derrière une authentification. Tout ce qui n'apparaît qu'après une interaction — c'est déduit du code source, pas observé.",
+  "landing.limit.1":
+    "Le contraste des couleurs et la taille des cibles exigent un contrôle rendu. Du balisage seul ne permet pas de calculer une couleur.",
+  "landing.limit.2":
+    "Les obligations documentaires — le registre de l'article 30, l'ETD, l'évaluation d'impact des transferts, les mesures de risque NIS 2 — sont invisibles de l'extérieur. Elles sont signalées comme un travail manuel, jamais comme des manquements.",
+  "landing.limit.3":
+    "La territorialité repose sur l'infrastructure d'hébergement. C'est une présomption solide, pas un substitut à votre propre analyse d'établissement.",
+
+  "landing.fw.0.name": "RGPD et UK GDPR",
+  "landing.fw.0.note": "Consentement, base légale, divulgation des sous-traitants, conservation et droits des personnes concernées.",
+  "landing.fw.1.name": "ePrivacy et PECR",
+  "landing.fw.1.note": "Si les technologies de traçage sont déposées avant consentement — la question Planet49.",
+  "landing.fw.2.name": "Loi européenne sur l'accessibilité (EAA)",
+  "landing.fw.2.note": "EN 301 549 et WCAG 2.1 AA : sémantique, noms, ordre de focus, zones dynamiques.",
+  "landing.fw.3.name": "Règlement sur les services numériques (DSA)",
+  "landing.fw.3.note": "Dark patterns, transparence des systèmes de recommandation, mécanismes de signalement.",
+  "landing.fw.4.name": "Règlement européen sur l'IA",
+  "landing.fw.4.note": "Systèmes d'IA, chatbots et profilage — obligations de divulgation et pratiques interdites.",
+  "landing.fw.5.name": "NIS 2",
+  "landing.fw.5.note": "Mesures de sécurité et déclaration d'incidents pour les entités concernées.",
+  "landing.fw.6.name": "§ 5 DDG allemand",
+  "landing.fw.6.note": "Obligations d'impressum pour les services disponibles en Allemagne.",
+  "landing.fw.7.name": "CCPA / CPRA",
+  "landing.fw.7.note":
+    "Avis, droit d'opt-out et données sensibles de Californie. Les seuils qu'une page ne peut pas révéler sont énoncés comme une limite, jamais supposés.",
+  "landing.fw.8.name": "LGPD",
+  "landing.fw.8.note": "Bases légales brésiliennes et droits des personnes concernées.",
+  "landing.fw.9.name": "Socle APAC",
+  "landing.fw.9.note":
+    "Singapour PDPA, Thaïlande PDPA, loi indonésienne PDP et Japon APPI, conditionnés par les mêmes preuves d'hébergement.",
 };
 
 const DICTS: Record<Locale, Dict> = { en, tr, de, fr };
