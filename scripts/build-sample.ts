@@ -45,20 +45,53 @@ interface AuditSummary {
 
 const DOCUMENTS = ["privacy-policy", "cookie-banner", "security-txt", "accessibility-statement", "ai-disclosure"];
 
-/** Newest audit of the sample target, so a re-run after more data lands still
- *  picks one record rather than whichever file the directory listed first. */
+/**
+ * The source record to freeze.
+ *
+ * Locally that is the newest audit of the sample target on disk. In CI there is
+ * no `data/` at all: it is gitignored, because an audit of somebody's site is
+ * not this repository's to publish, so the checkout has no records to read and
+ * the committed sample stands in as the input.
+ *
+ * Falling back does not weaken the step, which is the only reason it runs in
+ * CI. What it checks is that `generate` and `verifyChain`, as the engine stands
+ * today, still produce the answers the committed files hold. Reading those
+ * files back as input keeps that check running on a machine holding no other
+ * copy of the audit, and a change to either function surfaces as a diff — which
+ * is the deploy picking up the engine it actually shipped rather than the one
+ * the freeze was originally taken against.
+ */
 async function pickAudit(): Promise<AuditResult> {
-  const files = (await readdir(AUDITS)).filter((f) => f.endsWith(".json"));
+  let files: string[] = [];
+  try {
+    files = (await readdir(AUDITS)).filter((f) => f.endsWith(".json"));
+  } catch {
+    /* no data directory on this machine — the committed record is the source */
+  }
+
   const matches: AuditResult[] = [];
   for (const file of files) {
-    const parsed = JSON.parse(await readFile(join(AUDITS, file), "utf8")) as AuditResult;
-    if (parsed.canonicalUrl === SAMPLE_CANONICAL) matches.push(parsed);
+    try {
+      const parsed = JSON.parse(await readFile(join(AUDITS, file), "utf8")) as AuditResult;
+      if (parsed.canonicalUrl === SAMPLE_CANONICAL) matches.push(parsed);
+    } catch {
+      /* an unreadable record is not a reason to fail the freeze */
+    }
   }
-  if (matches.length === 0) {
-    throw new Error(`No audit of ${SAMPLE_CANONICAL} in ${AUDITS}. Run an audit first.`);
+  if (matches.length > 0) {
+    matches.sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : -1));
+    return matches[0] as AuditResult;
   }
-  matches.sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : -1));
-  return matches[0] as AuditResult;
+
+  try {
+    const committed = JSON.parse(await readFile(join(OUT, "audit.json"), "utf8")) as AuditResult;
+    if (committed.canonicalUrl === SAMPLE_CANONICAL) return committed;
+  } catch {
+    /* nothing to fall back to */
+  }
+  throw new Error(
+    `No audit of ${SAMPLE_CANONICAL} in ${AUDITS} and no committed sample in ${OUT}. Run an audit first.`,
+  );
 }
 
 /**
