@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { normalizeSite, validEmail } from "../src/shared/url";
 
 /**
  * Shared plumbing for the two order endpoints.
@@ -98,27 +99,11 @@ export function stripe(): Stripe {
   return stripeClient;
 }
 
-/** Accepts `example.com` or a full URL. Mirrors the check the browser makes,
- *  but the browser's is advisory — this one is the one that matters. */
-export function normalizeSite(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const value = raw.trim();
-  if (!value || value.length > 2048) return null;
-
-  const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    if (!parsed.hostname.includes(".")) return null;
-    return parsed.href;
-  } catch {
-    return null;
-  }
-}
-
-export function validEmail(raw: unknown): raw is string {
-  return typeof raw === "string" && /^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(raw.trim()) && raw.trim().length <= 320;
-}
+/* Both had grown a second copy over the third one in src/. The pair lives in
+   one module now; this file keeps the names because checkout.ts and webhook.ts
+   import them from here, and moving the call sites would be churn with no
+   behaviour in it. */
+export { normalizeSite, validEmail };
 
 /** The operator's inbox. Deliberately an environment variable rather than a
  *  constant in the client bundle, where it would be readable by anyone. */

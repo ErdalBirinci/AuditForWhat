@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
 import { translate, type Locale, type T } from "./i18n";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker } from "./components/Chrome";
+import { normalizeSite, validEmail } from "./shared/url";
 
 /**
  * The sales page. It is the site's front door, so it renders at the base path
@@ -130,24 +131,7 @@ const HUES: ReadonlyArray<{ rail: string; tint: string }> = [
 const FALLBACK_HUE = HUES[0] ?? { rail: "var(--color-vivid-blue)", tint: "var(--color-tint-blue)" };
 const hueAt = (index: number): { rail: string; tint: string } => HUES[index % HUES.length] ?? FALLBACK_HUE;
 
-/** Accepts `example.com` or a full URL; returns an absolute URL or null. */
-function normalizeSite(raw: string): string | null {
-  const value = raw.trim();
-  if (!value) return null;
-  const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    if (!parsed.hostname.includes(".")) return null;
-    return parsed.href;
-  } catch {
-    return null;
-  }
-}
-
-function validEmail(raw: string): boolean {
-  return /^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(raw.trim());
-}
+/** `normalizeSite` and `validEmail` moved to ./shared/url — see the note there. */
 
 /** The dictionary lookups in one place: a component takes `t`, the page
  *  derives it from locale, and nothing reads a language other than through

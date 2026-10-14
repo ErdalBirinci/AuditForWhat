@@ -1,6 +1,7 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
 import { Resend } from "resend";
+import { MAX_URL_LENGTH, validEmail } from "../src/shared/url.js";
 import { config } from "./config.js";
 import { findBrowser } from "./util/browser.js";
 import { runAudit } from "./engine/orchestrator.js";
@@ -148,7 +149,7 @@ export function buildApp(): express.Express {
       res.status(400).json({ error: "A target URL is required." });
       return;
     }
-    if (target.length > 2048) {
+    if (target.length > MAX_URL_LENGTH) {
       res.status(400).json({ error: "The target URL is too long." });
       return;
     }
@@ -364,7 +365,7 @@ export function buildApp(): express.Express {
       res.status(400).json({ error: "The request must name the audit whose dossier is being sent." });
       return;
     }
-    if (email.length > 320 || !/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(email)) {
+    if (!validEmail(email)) {
       res.status(400).json({ error: "That is not an address a dossier can be sent to." });
       return;
     }
