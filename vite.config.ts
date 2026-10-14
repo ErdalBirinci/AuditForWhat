@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -35,5 +36,21 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: true,
+    /**
+     * Two HTML shells, one entry. The sales page emits `dist/index.html` and
+     * the auditor emits `dist/demo/index.html`.
+     *
+     * This exists because the host has no SPA fallback: a request for
+     * `/demo/` is a request for a file called `demo/index.html`, and without
+     * that file in the build the auditor404s on every deployment that
+     * matters. Declaring both here also keeps the chunks shared, so the
+     * auditor is not downloaded twice by a visitor who opens both pages.
+     */
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        demo: fileURLToPath(new URL("./demo/index.html", import.meta.url)),
+      },
+    },
   },
 });

@@ -2,7 +2,7 @@
 
 A regulatory compliance and web-telemetry platform for data protection officers, cybersecurity auditors and legal teams. Point it at a public target; it crawls the site, resolves where it is actually hosted, and assesses it against the instruments that bind that controller - producing a tamper-evident evidence trail and a set of remediation documents you can deploy.
 
-**Live preview:** https://erdalbirinci.github.io/Codeforwhat-Audit/ — a static build carrying a recorded audit of `example.com`. It browses, verifies its evidence chain and exports the dossier; it does not crawl, because a static host runs no server. [How that works](#preview-deployment).
+**Live site:** https://erdalbirinci.github.io/Codeforwhat-Audit/ — the sales page. Its [live demo](https://erdalbirinci.github.io/Codeforwhat-Audit/demo/?audit=audit_b168f9a4-d84c-4c33-a663-7a41635eaafd) is a static build carrying a recorded audit of `example.com`: it browses, verifies its evidence chain and exports the dossier, but it does not crawl, because a static host runs no server. [How that works](#preview-deployment).
 
 ```bash
 cp .env.example .env      # optional; all defaults work
@@ -97,6 +97,45 @@ The chain verifies from the entries alone, and `GET /api/audits/:id/evidence/ver
 | `POST` | `/api/remediation/:id` | Generate a remediation document |
 | `GET` | `/api/health` | Engine and configuration status |
 
+## Selling an audit
+
+The front page takes a website address and an email, charges €29.99 with all
+taxes included, and puts both into the operator's inbox so the audit can be run
+by hand and the PDF sent within two hours.
+
+The site is static and hosted on GitHub Pages, so the two things a static host
+cannot do — take a payment and raise an order — live in `api/` and deploy
+separately to Vercel:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/checkout` | Validate the form and open a Stripe Checkout session. |
+| `POST` | `/api/webhook` | Verify Stripe's signature and email the order. |
+
+The address and the report destination are written into the Checkout session's
+`metadata`, not carried in a redirect parameter. That is what makes an order a
+single record: whoever opens the payment sees the site it was for and the inbox
+it goes to, and nothing on the customer's side can edit metadata after the
+session is created. The webhook reads those same fields back, so the mail it
+raises already contains both.
+
+Configuration is in `.env.example`. Two variables are required before the
+endpoint will take money: `STRIPE_SECRET_KEY`, and `SITE_BASE` — Stripe
+redirects the customer back to a URL that includes the path the site is served
+under, and the Origin header does not carry a path, so it cannot be derived
+from the request. The endpoint refuses rather than guessing. `RESEND_API_KEY`
+is optional — without it the order still lands in the Stripe dashboard with its
+metadata intact and the webhook logs a warning instead of mailing. The webhook
+verifies Stripe's signature against the raw request body, which is why
+`bodyParser` is disabled for that function: a parsed body can never reproduce
+the bytes the signature was computed over.
+
+`VITE_API_BASE` is read by the sales page at build time. Left empty the browser
+posts same-origin, which is what the dev server proxies to the audit service;
+set it to the deployed API origin for the Pages build. If checkout cannot be
+reached the page offers an email link prefilled with what was typed, rather than
+a button that goes nowhere.
+
 ## No external dependencies to configure
 
 The auditor needs no API key, no account and no outbound integration to produce a complete dossier. Every phase — geolocation, crawling, control scoring, narrative, dossier assembly and sealing — runs locally. The only outbound traffic is the audit itself: the target's pages, its DNS records, and the optional geolocation providers listed in `.env.example` (which can be set to `builtin` to run fully offline against the embedded jurisdiction table).
@@ -133,6 +172,13 @@ npm run sample      # re-freeze src/sample/ from this server's own code
 The link at the top is this repository built by `.github/workflows/pages.yml`
 and served by GitHub Pages, which runs no process: there is no `health` to
 answer, no audit to run, no ledger to verify against.
+
+The build emits two HTML shells. The sales page takes the base path and the
+auditor takes `/demo/`, because Pages serves no SPA fallback — a request for
+`/demo/` has to find a file called `demo/index.html`, and without that second
+shell the auditor would 404 on the one deployment that matters. Both load the
+same entry; the pathname decides which is on screen, and a `?audit=` parameter
+opens the report even from a link minted before the split.
 
 The client probes `/api/health` once and branches on what comes back. A 404, a
 non-JSON body and a refused connection all resolve the same way — there is no

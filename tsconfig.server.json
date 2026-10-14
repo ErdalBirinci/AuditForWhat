@@ -17,5 +17,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["server"]
+  "include": ["server", "api"]
 }

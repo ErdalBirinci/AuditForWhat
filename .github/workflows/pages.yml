@@ -51,6 +51,13 @@ jobs:
         run: npm run build
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
+          # The order endpoints do not run on Pages, so the sales page is told
+          # where they are at build time. A secret rather than a constant,
+          # because that deployment is not tied to one API host forever. Empty
+          # when unset, which makes the browser post same-origin and the page
+          # fall back to its email link — a degraded checkout, not a broken
+          # page.
+          VITE_API_BASE: ${{ secrets.ORDER_API_ORIGIN }}
 
       - uses: actions/configure-pages@v5
 

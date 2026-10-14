@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "//": "Vercel hosts the two order endpoints only. The site itself is served by GitHub Pages, which is why the sales page posts across origins and why ALLOWED_ORIGINS has to name it.",
+  "functions": {
+    "api/**/*.ts": {
+      "runtime": "nodejs20.x"
+    }
+  }
+}
