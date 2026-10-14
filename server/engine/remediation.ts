@@ -35,6 +35,34 @@ function vendorsFrom(audit: AuditResult | null, fallback: string[]): string[] {
   return observed.length ? observed : fallback;
 }
 
+/**
+ * The path a generated consent record points at for the privacy notice.
+ *
+ * `new URL` rejects a root-relative value without a base, and the value the
+ * fallback exists for is precisely the root-relative one: a target that
+ * publishes no privacy policy URL has `privacyPolicyUrl: null`, so the `??`
+ * supplies `"/privacy-policy"` and `new URL` then throws. That made the whole
+ * cookie banner generation fail on exactly the targets that most need a banner
+ * written for them — a 500 where a document was asked for.
+ *
+ * So an absolute URL is unwrapped to its path, and anything already path-shaped
+ * is passed through untouched. The result is interpolated into generated source
+ * as a quoted string, so it is escaped for that context rather than trusted to
+ * be inert: a target controls this field, and a quote in it would otherwise
+ * close the literal early.
+ */
+function policyPath(audit: AuditResult | null): string {
+  const value = audit?.transparency.privacyPolicyUrl ?? "/privacy-policy";
+  let path = value;
+  try {
+    path = new URL(value).pathname;
+  } catch {
+    /* not absolute — it is already the path the record should carry */
+  }
+  if (!path.startsWith("/")) path = "/privacy-policy";
+  return path.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]/g, "");
+}
+
 export function privacyPolicy(audit: AuditResult | null, req: RemediationRequest): RemediationDoc {
   const controller = req.controllerName?.trim() || "[Controller legal name]";
   const address = req.controllerAddress?.trim() || "[Registered postal address]";
@@ -156,7 +184,7 @@ export function cookieBanner(audit: AuditResult | null, req: RemediationRequest)
       // under Art. 7(1). Keep them.
       givenAt: new Date().toISOString(),
       method: "explicit-choice",
-      policyUrl: "${new URL(audit?.transparency.privacyPolicyUrl ?? "/privacy-policy").pathname}",
+      policyUrl: "${policyPath(audit)}",
       controller: "${controllerLiteral(req)}",
       userAgent: navigator.userAgent.slice(0, 120)
     };
@@ -296,7 +324,7 @@ export function cookieBanner(audit: AuditResult | null, req: RemediationRequest)
         }, "cw-accept")
       ]),
       el("p", { class: "cw-legal" }, [
-        "Read the ", el("a", { href: "${new URL(audit?.transparency.privacyPolicyUrl ?? "/privacy-policy").pathname}" }, ["privacy notice"]),
+        "Read the ", el("a", { href: "${policyPath(audit)}" }, ["privacy notice"]),
         " for who receives the data and for how long."
       ])
     ]);

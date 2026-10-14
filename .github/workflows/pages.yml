@@ -1,0 +1,69 @@
+name: Deploy to GitHub Pages
+
+# Static only. The workflow builds the client and publishes `dist/`; nothing
+# here starts a server, because GitHub Pages does not run one — the bundle
+# detects that on its own and serves the frozen sample dossier instead of
+# pretending an audit service is answering.
+#
+# The base path comes from the repository name rather than being hardcoded, so
+# renaming the repository or forking it needs no edit here.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Check
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      # Re-freeze the sample from the server's own code rather than trusting
+      # whatever is committed. A stale `src/sample/` would ship a preview that
+      # disagreed with the engine it is supposed to represent.
+      - name: Freeze the sample
+        run: npm run sample
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

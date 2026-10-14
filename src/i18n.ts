@@ -244,6 +244,9 @@ const en: Dict = {
 
   "error.invalid": "Enter a host or an https:// address.",
   "error.network": "The audit service did not answer. Check that it is running on port 5181.",
+  "error.static": "This copy has no audit service behind it, so an audit cannot be started here.",
+  "static.notice": "This deployment is a preview with no audit service attached, so a new target cannot be crawled.",
+  "static.open": "Open the sample audit",
   "empty.title": "No audit yet",
   "empty.body":
     "Enter a public target above. The audit issues a bounded number of requests, respects robots.txt beyond the landing page, and sends no payload: no form is submitted and nothing is typed. Pages a plain fetch is refused are re-read in a local browser, the way a visitor's own browser would read them.",
@@ -484,6 +487,10 @@ const tr: Dict = {
 
   "error.invalid": "Bir alan adı veya https:// adresi girin.",
   "error.network": "Denetim servisi yanıt vermedi. 5181 numaralı portta çalıştığından emin olun.",
+  "error.static": "Bu kopyanın arkasında denetim servisi yok, bu yüzden burada denetim başlatılamaz.",
+  "static.notice":
+    "Bu dağıtım, denetim servisi bağlı olmayan bir önizlemedir; bu yüzden yeni bir hedef taranamaz.",
+  "static.open": "Örnek denetimi aç",
   "empty.title": "Henüz denetim yok",
   "empty.body":
     "Yukarıya genel erişime açık bir hedef girin. Denetim sınırlı sayıda istek gönderir, açılış sayfasının ötesinde robots.txt kurallarına uyar ve hedefe yük göndermez: hiçbir form gönderilmez, hiçbir şey yazılmaz. Düz indirmenin reddettiği sayfalar yerel bir tarayıcıda, tıpkı bir ziyaretçinin tarayıcısının okuyacağı gibi yeniden okunur.",
@@ -724,6 +731,11 @@ const de: Dict = {
 
   "error.invalid": "Geben Sie einen Host oder eine https://-Adresse ein.",
   "error.network": "Der Prüfungsdienst antwortet nicht. Prüfen Sie Port 5181.",
+  "error.static":
+    "Dieser Stand hat keinen Prüfungsdienst im Hintergrund, daher kann hier keine Prüfung gestartet werden.",
+  "static.notice":
+    "Diese Bereitstellung ist eine Vorschau ohne angeschlossenen Prüfungsdienst; ein neues Ziel kann nicht gecrawlt werden.",
+  "static.open": "Beispielprüfung öffnen",
   "empty.title": "Noch keine Prüfung",
   "empty.body":
     "Geben Sie oben ein öffentliches Ziel ein. Die Prüfung sendet eine begrenzte Anzahl von Anfragen, beachtet robots.txt jenseits der Startseite und sendet nichts an das Ziel: kein Formular wird abgeschickt, nichts wird eingegeben. Seiten, die ein direkter Abruf abweist, werden in einem lokalen Browser erneut gelesen, so wie es der Browser eines Besuchers täte.",
@@ -964,6 +976,11 @@ const fr: Dict = {
 
   "error.invalid": "Saisissez un hôte ou une adresse https://.",
   "error.network": "Le service d'audit ne répond pas. Vérifiez le port 5181.",
+  "error.static":
+    "Cette copie n'a aucun service d'audit derrière elle : impossible de lancer un audit ici.",
+  "static.notice":
+    "Ce déploiement est un aperçu sans service d'audit associé ; une nouvelle cible ne peut pas être explorée.",
+  "static.open": "Ouvrir l'audit d'exemple",
   "empty.title": "Aucun audit pour l'instant",
   "empty.body":
     "Saisissez une cible publique ci-dessus. L'audit émet un nombre limité de requêtes, respecte robots.txt au-delà de la page d'accueil et n'envoie rien à la cible : aucun formulaire n'est soumis, rien n'est saisi. Les pages refusées par une simple requête sont relues dans un navigateur local, comme le ferait le navigateur d'un visiteur.",

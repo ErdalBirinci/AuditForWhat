@@ -10,6 +10,8 @@
     "server": "tsx server/index.ts",
     "build": "vite build",
     "icons": "node scripts/gen-icons.mjs",
+    "sample": "node --import tsx scripts/build-sample.ts",
+    "predeploy": "npm run lint && npm test && npm run sample && npm run build",
     "preview": "vite preview --port=5180",
     "start": "node --import tsx server/index.ts",
     "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",

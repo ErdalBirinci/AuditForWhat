@@ -1,5 +1,6 @@
 import type { AuditResult } from "../types";
 import { FRAMEWORK_SHORT } from "../i18n";
+import { endpoint, probeRuntime } from "../api";
 
 const PAGE = { width: 595.28, height: 841.89 }; // A4 at 72dpi
 const MARGIN = 48;
@@ -354,10 +355,15 @@ export type SaveOutcome =
  * unverifiable download is still a better outcome than no download.
  */
 async function saveBlob(blob: Blob, filename: string): Promise<SaveOutcome> {
-  // The navigation first. Everything else on this screen either needs a user
-  // gesture the page cannot guarantee is still current, or reports nothing at
-  // all about what happened.
-  if (await downloadViaNavigation(blob, filename)) {
+  // Server transport first, but only when there is a server.
+  //
+  // Against a static host this would POST to an endpoint that does not exist,
+  // receive the host's 404 page, and hand the operator a file with the right
+  // name that is not the dossier — the exact failure shape this function has
+  // already been burned by. A deployment with no process behind it answers the
+  // same way to the picker and the anchor, both of which are local, so the
+  // branch costs nothing.
+  if ((await probeRuntime()) === "live" && (await downloadViaNavigation(blob, filename))) {
     return { kind: "saved", filename };
   }
 
@@ -435,7 +441,7 @@ function downloadViaNavigation(blob: Blob, filename: string): Promise<boolean> {
 
       const form = document.createElement("form");
       form.method = "POST";
-      form.action = `/api/download?filename=${encodeURIComponent(filename)}`;
+      form.action = `${endpoint("/api/download")}?filename=${encodeURIComponent(filename)}`;
       form.target = frameName;
       form.enctype = "application/x-www-form-urlencoded";
       form.style.display = "none";

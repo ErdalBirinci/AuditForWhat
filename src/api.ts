@@ -1,5 +1,19 @@
 import type { AuditEvent, AuditResult, DossierSection } from "./types";
 import type { Locale } from "./i18n";
+import sampleAudit from "./sample/audit.json";
+import summaryJson from "./sample/summary.json";
+
+/**
+ * The one record this build carries.
+ *
+ * Exported because the start screen links to it: a reader arriving without a
+ * server needs a target for "open the sample", and that target has to be the
+ * same id the router will accept — not a second copy typed into a component.
+ */
+export const summary = summaryJson as AuditSummary;
+import verify from "./sample/verify.json";
+import remediation from "./sample/remediation.json";
+import healthJson from "./sample/health.json";
 
 export interface AuditSummary {
   id: string;
@@ -36,6 +50,16 @@ export interface HealthInfo {
   crawl: { maxPages: number; maxDepth: number; userAgent: string };
 }
 
+/** What `evidence/verify` answers: the chain check, the root comparison, and
+ *  the seal it was both checked against. */
+export interface EvidenceVerificationResponse {
+  auditId: string;
+  chain: { ok: boolean; brokenAt: number | null; reason: string | null };
+  rootMatches: boolean;
+  seal: Record<string, unknown>;
+  instructions: string;
+}
+
 export class ApiError extends Error {
   constructor(message: string, readonly status?: number) {
     super(message);
@@ -43,10 +67,75 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Whether there is a process behind this bundle.
+ *
+ * A static host serves files and nothing else: there is no `health` to answer,
+ * no audit to run, no ledger to verify against. That is not a failure state to
+ * be reported as an error — it is a different deployment — so it is resolved
+ * once here and every call below branches on it.
+ *
+ * Probing `/api/health` rather than reading a build flag is deliberate: the
+ * same bundle then works against a server whenever one is in front of it and
+ * against the frozen sample whenever one is not, with no second build and no
+ * flag to get wrong. A 404, a non-JSON body (a SPA fallback page answering for
+ * an API path) and a network refusal all resolve the same way.
+ */
+export type Runtime = "live" | "static";
+
+let runtime: Runtime | null = null;
+let probing: Promise<Runtime> | null = null;
+
+/**
+ * Resolve an API path against wherever this build is mounted.
+ *
+ * A project page is served one level below the domain root, so `/api/health`
+ * would ask the wrong host entirely and answer with a 404 page — which the
+ * probe reads as "no server", and which would then silently route a live
+ * deployment onto the frozen sample. `BASE_URL` is `/` locally, so this is the
+ * same string the proxy already expects.
+ */
+function endpoint(path: string): string {
+  return `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;
+}
+export { endpoint };
+
+export function probeRuntime(): Promise<Runtime> {
+  probing ??= (async (): Promise<Runtime> => {
+    let resolved: Runtime = "static";
+    try {
+      const response = await fetch(endpoint("/api/health"), { cache: "no-store" });
+      if (response.ok && (response.headers.get("content-type") ?? "").includes("application/json")) {
+        const body = (await response.json()) as { ok?: boolean };
+        if (body?.ok === true) resolved = "live";
+      }
+    } catch {
+      // refused, offline, or blocked — a server is not there to be reached
+    }
+    runtime = resolved;
+    return resolved;
+  })();
+  return probing;
+}
+
+/** The resolved runtime, if the probe has already run. Never blocks. */
+export function knownRuntime(): Runtime | null {
+  return runtime;
+}
+
+/**
+ * Branch once per call instead of at each site, so a new endpoint cannot be
+ * added against a static host without somebody remembering this rule.
+ */
+async function serve<T>(sample: T | (() => T), live: () => Promise<T>): Promise<T> {
+  if ((await probeRuntime()) === "static") return typeof sample === "function" ? (sample as () => T)() : sample;
+  return live();
+}
+
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, init);
+    response = await fetch(endpoint(path), init);
   } catch {
     throw new ApiError("network");
   }
@@ -63,24 +152,61 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+/**
+ * The frozen answers.
+ *
+ * These are the same objects the server would return, produced once by
+ * `scripts/build-sample.ts` calling this server's own `generate` and
+ * `verifyChain`, then committed. Nothing here recomputes a result — a preview
+ * that derived its own verdict would be a second implementation quietly
+ * disagreeing with the first.
+ *
+ * `sampleOrMiss` keeps the router's rule that an id names one record: an
+ * unknown id still raises 404 rather than resolving to the sample, so a stale
+ * deep link into the preview behaves as it does against a server.
+ */
+const sampleHealthBody: HealthInfo = healthJson as HealthInfo;
+
+function sampleOrMiss<T>(auditId: unknown, resolve: () => T): () => T {
+  return () => {
+    if (auditId !== summary.id) throw new ApiError("not found", 404);
+    return resolve();
+  };
+}
+
+/**
+ * Remediation is addressed by document id, so the sample is a keyed map and
+ * the route still answers 404 for an id it does not hold — matching a server
+ * whose generators are looked up by name.
+ */
+function sampleDocument(docId: string, auditId: unknown): { doc: RemediationDoc; sourceAudit: string | null; personalised: boolean } {
+  const docs = remediation as Record<string, { doc: RemediationDoc; sourceAudit: string | null; personalised: boolean }>;
+  const found = docs[docId];
+  if (!found || auditId !== summary.id) throw new ApiError("not found", 404);
+  return found;
+}
+
 export const api = {
-  health: () => json<HealthInfo>("/api/health"),
-  listAudits: () => json<AuditSummary[]>("/api/audits"),
-  getAudit: (id: string) => json<AuditResult>(`/api/audits/${encodeURIComponent(id)}`),
+  health: () => serve(sampleHealthBody, () => json<HealthInfo>("/api/health")),
+
+  listAudits: () => serve(() => [summary] as AuditSummary[], () => json<AuditSummary[]>("/api/audits")),
+
+  getAudit: (id: string) =>
+    serve(sampleOrMiss(id, () => sampleAudit as unknown as AuditResult), () =>
+      json<AuditResult>(`/api/audits/${encodeURIComponent(id)}`),
+    ),
 
   verifyEvidence: (id: string) =>
-    json<{
-      auditId: string;
-      chain: { ok: boolean; brokenAt: number | null; reason: string | null };
-      rootMatches: boolean;
-      seal: Record<string, unknown>;
-      instructions: string;
-    }>(`/api/audits/${encodeURIComponent(id)}/evidence/verify`),
+    serve(sampleOrMiss(id, () => verify as EvidenceVerificationResponse), () =>
+      json<EvidenceVerificationResponse>(`/api/audits/${encodeURIComponent(id)}/evidence/verify`),
+    ),
 
   remediation: (id: string, body: Record<string, unknown>) =>
-    json<{ doc: RemediationDoc; sourceAudit: string | null; personalised: boolean }>(
-      `/api/remediation/${encodeURIComponent(id)}`,
-      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+    serve(() => sampleDocument(id, body.auditId), () =>
+      json<{ doc: RemediationDoc; sourceAudit: string | null; personalised: boolean }>(
+        `/api/remediation/${encodeURIComponent(id)}`,
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      ),
     ),
 
   /**
@@ -88,6 +214,15 @@ export const api = {
    *
    * The server speaks SSE over a POST response because the request carries a
    * body, so this reads the stream directly rather than using EventSource.
+   *
+   * There is no static answer for this one, and the distinction in the message
+   * matters. Every other call here has a frozen reply because it asks about a
+   * record that already exists; starting an audit asks for work nobody has done
+   * yet. So the refusal names the missing server. Reporting it as a network
+   * failure instead — the other option, since that is where the fetch lands —
+   * would tell an operator their connection is down and send them to check a
+   * cable, when the truth is that the file they are looking at cannot run
+   * crawls at all.
    */
   async runAudit(
     url: string,
@@ -98,9 +233,11 @@ export const api = {
       locale: Locale;
     },
   ): Promise<void> {
+    if ((await probeRuntime()) === "static") throw new ApiError("static");
+
     let response: Response;
     try {
-      response = await fetch("/api/audits", {
+      response = await fetch(endpoint("/api/audits"), {
         method: "POST",
         headers: { "content-type": "application/json", "accept-language": handlers.locale },
         body: JSON.stringify({ url, operator }),

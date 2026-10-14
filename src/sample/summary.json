@@ -1,0 +1,1 @@
+{"id":"audit_b168f9a4-d84c-4c33-a663-7a41635eaafd","target":"https://example.com/","canonicalUrl":"https://example.com/","finishedAt":"2026-10-14T00:04:05.627Z","durationMs":810,"score":48,"verdict":"fail","hostingRegion":"US","bindingFrameworks":4,"engine":"heuristic"}

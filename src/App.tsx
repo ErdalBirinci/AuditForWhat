@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, History } from "lucide-react";
 import type { AuditEvent, AuditResult, PhaseRecord, TimelineEntry } from "./types";
-import { api, type AuditSummary } from "./api";
+import { api, ApiError, probeRuntime, summary, type AuditSummary, type Runtime } from "./api";
 import { LOCALES, translate, verdictLabel, type Locale, type T } from "./i18n";
 import { Hud } from "./components/Hud";
 import { Report } from "./components/Report";
@@ -70,6 +70,27 @@ export function App() {
 
   const refreshHistory = useCallback(() => {
     api.listAudits().then(setHistory).catch(() => setHistory([]));
+  }, []);
+
+  /**
+   * Is this build in front of a server?
+   *
+   * Resolved once for the start screen only. The result drives what the form
+   * says, not whether it exists: leaving the form usable means an operator who
+   * reaches this build without a server still sees what the product is and how
+   * an audit is started, and gets told the reason the run cannot go ahead
+   * instead of finding a disabled box with no explanation.
+   */
+  const [runtime, setRuntime] = useState<Runtime | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    probeRuntime().then((value) => {
+      if (!cancelled) setRuntime(value);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -191,7 +212,20 @@ export function App() {
       });
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") return;
-      setError(err instanceof Error && err.message === "network" ? t("error.network") : err instanceof Error ? err.message : String(err));
+      // "static" is not a network condition. It names the absence of the
+      // service this deployment was never given, and printing it verbatim
+      // would show the operator the word "static" where a reason belongs —
+      // while the generic network message below would send them to check a
+      // connection they are already using to read this page.
+      const message =
+        err instanceof ApiError && err.message === "static"
+          ? t("error.static")
+          : err instanceof Error && err.message === "network"
+            ? t("error.network")
+            : err instanceof Error
+              ? err.message
+              : String(err);
+      setError(message);
       setStage("idle");
     }
   };
@@ -301,6 +335,22 @@ export function App() {
             <p className="mx-auto mt-4 max-w-[58ch] text-[15.5px] leading-relaxed text-ink-2">
               {t("app.description")}
             </p>
+
+            {runtime === "static" && (
+              <div className="mt-5 text-left">
+                <Notice tone="info">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <AlertCircle size={14} aria-hidden />
+                    <span>
+                      {t("static.notice")}{" "}
+                      <a className="link" href={`?audit=${summary.id}`}>
+                        {t("static.open")}
+                      </a>
+                    </span>
+                  </span>
+                </Notice>
+              </div>
+            )}
 
             <form onSubmit={start} className="panel mt-8 p-5 text-left">
               <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
