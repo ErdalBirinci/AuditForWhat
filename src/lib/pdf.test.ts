@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { isAbort } from "./pdf";
+import { dossierAttachment, isAbort } from "./pdf";
+import type { AuditResult } from "../types";
 
 /**
  * Regression tests for the outcome the export reports, which used to be the
@@ -42,5 +44,51 @@ describe("isAbort", () => {
     assert.equal(isAbort(undefined), false);
     assert.equal(isAbort(null), false);
     assert.equal(isAbort("AbortError"), false);
+  });
+});
+
+/**
+ * The dossier itself, which nothing else in the suite builds.
+ *
+ * Everything asserted about `isAbort` above is about how a failure is
+ * reported. Nothing asserted what is being reported *on*: the layout engine
+ * that wraps every line at the page width and opens a new page when the
+ * current one runs out is the paid deliverable, and it had no test at all —
+ * a regression there ships a document with the findings cut off, to a
+ * customer, as a PDF, and the failure is only visible weeks later when
+ * someone reads it.
+ *
+ * It runs against the frozen sample rather than a fixture so the document
+ * grows when the sample grows: a change that adds a section exercises the
+ * pagination here instead of quietly not being covered.
+ */
+describe("dossierAttachment", () => {
+  const audit = JSON.parse(
+    readFileSync(new URL("../sample/audit.json", import.meta.url), "utf8"),
+  ) as AuditResult;
+
+  it("builds a real PDF from the sample audit", async () => {
+    const { base64, filename } = await dossierAttachment(audit, "en");
+    const bytes = Buffer.from(base64, "base64");
+
+    assert.match(filename, /^sovereign-auditor-.+\.pdf$/);
+    assert.equal(bytes.subarray(0, 5).toString("latin1"), "%PDF-", "not a PDF at all");
+    // base64 inflates by a third, so the round trip must not silently lose
+    // the file it was handed.
+    assert.ok(base64.length > 5000, "the document came out empty");
+    assert.ok(bytes.length > 5000, "the document came out empty");
+  });
+
+  it("paginates a full audit instead of drawing past the last page", async () => {
+    const { base64 } = await dossierAttachment(audit, "en");
+    const text = Buffer.from(base64, "base64").toString("latin1");
+
+    // `/Type /Page` but not the `/Type /Pages` tree node that groups them.
+    const pages = (text.match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+
+    assert.ok(pages >= 2, `expected the sample audit to span pages, PDF reports ${pages}`);
+    // A report this size fitting on one page means the content is missing
+    // rather than that the layout got better.
+    assert.ok(pages <= 40, `PDF reports ${pages} pages, which points at a wrap that never stops`);
   });
 });
