@@ -1,0 +1,554 @@
+@import "tailwindcss";
+
+/* --------------------------------------------------------------------------
+   Design tokens.
+   Radius expresses nesting, not decoration: the outermost container carries
+   --r-surface, controls inside it carry --r-control, and nested data rows
+   carry almost none. A single radius applied to everything would assert that
+   an input inside a panel is the same kind of object as the panel itself.
+   -------------------------------------------------------------------------- */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-page: #f5f5f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #fbfbfc;
+  --color-ink: #1d1d1f;
+  --color-ink-2: #5a5a5f;
+  --color-ink-3: #78787e;
+  --color-line: #dedee2;
+  --color-line-soft: #ececef;
+
+  --color-accent: #0b62c4;
+  --color-accent-ink: #084c9c;
+  /* The text colour that sits on the accent, and it has to be a token rather
+     than a constant because the accent inverts between schemes. White is 6.3:1
+     on the light accent and 2.4:1 on the dark one; a near-black is the
+     reverse. Hard-coding either leaves one scheme failing SC 1.4.3 the moment
+     someone switches appearance. */
+  --color-accent-on: #ffffff;
+  /* Deliberately not the accent colour. "Conforming" and "the brand colour"
+     used to be the same teal, so a focus ring and a passing control were
+     indistinguishable — the report audits SC 1.4.1 and should not commit it. */
+  --color-pass: #0f7a3d;
+  --color-warn: #8a5a00;
+  --color-fail: #b3261e;
+  /* Tinted pill backgrounds. Without these `bg-pass-soft` and `bg-fail-soft`
+     resolve to nothing and StatusChip renders as bare coloured text — the
+     class exists, the token behind it did not. */
+  --color-pass-soft: #e8f3ec;
+  --color-fail-soft: #fbeae9;
+  --color-unknown: #5a5a5f;
+  /* Only ever mixed, never drawn as text: the second stop of the brand
+     gradient and the page wash. */
+  --color-violet: #6e4bd8;
+
+  /* The navigation pane. It is a different surface from the reading pane in
+     both schemes, because it is chrome: it holds still while the document
+     changes underneath the reader, and a pane that cannot be mistaken for the
+     thing it indexes is easier to find in peripheral vision.
+
+     Navy, not a light grey, in light mode. A grey sidebar beside a white pane
+     is the same material at two brightnesses, which reads as an unfinished
+     layout rather than as a hierarchy — and the two-tone split is the entire
+     reason to divide the screen this way instead of centring everything in one
+     column again. */
+  --color-nav-bg: #0b1120;
+  --color-nav-raised: #17223d;
+  --color-nav-line: rgb(255 255 255 / 0.09);
+  --color-nav-ink: #e9eef8;
+  --color-nav-ink-2: #a5b5cf;
+  --color-nav-ink-3: #71839f;
+
+  --r-surface: 18px;
+  --r-control: 10px;
+  --r-inner: 6px;
+
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px -12px rgb(0 0 0 / 0.18);
+  --shadow-modal: 0 2px 6px rgb(0 0 0 / 0.06), 0 28px 60px -20px rgb(0 0 0 / 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  /* `:not([data-theme="light"])` is what lets an explicit choice beat the
+     system preference. Without it the media query would win and the Light
+     option would do nothing. */
+  :root:not([data-theme="light"]) {
+    --color-page: #161617;
+    --color-surface: #1f1f21;
+    --color-surface-2: #262629;
+    --color-ink: #f5f5f7;
+    --color-ink-2: #a1a1a6;
+    --color-ink-3: #8e8e93;
+    --color-line: #38383b;
+    --color-line-soft: #2c2c2f;
+
+    --color-accent: #4da3ff;
+    --color-accent-ink: #6fb4ff;
+    --color-accent-on: #071018;
+    --color-pass: #30d158;
+    --color-warn: #ffb74d;
+    --color-fail: #ff8a80;
+    --color-pass-soft: #0f2a1b;
+    --color-fail-soft: #301614;
+    --color-unknown: #a1a1a6;
+    --color-violet: #9b7bff;
+
+    /* The pane darkens further than the document does. If it merely matched
+       the page surface the split would vanish in dark mode, which is exactly
+       where the boundary is doing the most work — the report is long and the
+       reader needs the edge to anchor on. */
+    --color-nav-bg: #060a12;
+    --color-nav-raised: #111a2c;
+
+    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+    --shadow-modal: 0 2px 6px rgb(0 0 0 / 0.5), 0 28px 60px -20px rgb(0 0 0 / 0.7);
+  }
+}
+
+/* The same values again for a chosen dark mode. A media query cannot be
+   merged into a selector list, so the duplication is unavoidable — keeping
+   the two blocks adjacent is what stops them drifting. */
+:root[data-theme="dark"] {
+  --color-page: #161617;
+  --color-surface: #1f1f21;
+  --color-surface-2: #262629;
+  --color-ink: #f5f5f7;
+  --color-ink-2: #a1a1a6;
+  --color-ink-3: #8e8e93;
+  --color-line: #38383b;
+  --color-line-soft: #2c2c2f;
+
+  --color-accent: #4da3ff;
+  --color-accent-ink: #6fb4ff;
+  --color-pass: #30d158;
+  --color-warn: #ffb74d;
+  --color-fail: #ff8a80;
+  --color-pass-soft: #0f2a1b;
+  --color-fail-soft: #301614;
+  --color-unknown: #a1a1a6;
+  --color-violet: #9b7bff;
+
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-modal: 0 2px 6px rgb(0 0 0 / 0.5), 0 28px 60px -20px rgb(0 0 0 / 0.7);
+}
+
+@layer base {
+  /* env() is mirrored once, here, so every consumer reads the same variable
+     and the resolved value stays visible to getComputedStyle. It deliberately
+     lives in @layer base rather than @theme: Tailwind v4's @theme is for
+     static design values, and env() resolves per device.
+
+     A zero inset is a legitimate answer — no notch, any landscape on some
+     models, and standalone on iOS 26.1. Every rule below is written as
+     `base + inset`, never as the inset alone, so a 0px reading degrades to
+     the ordinary desktop layout instead of collapsing it. */
+  :root {
+    --safe-area-inset-top: env(safe-area-inset-top);
+    --safe-area-inset-right: env(safe-area-inset-right);
+    --safe-area-inset-bottom: env(safe-area-inset-bottom);
+    --safe-area-inset-left: env(safe-area-inset-left);
+
+    /* The sticky header this used to pad for is gone: navigation lives in a
+       fixed left pane that never overlaps the top of the document, and on a
+       narrow screen the pane scrolls away with everything else. The old 4rem
+       would now park every anchor target a full screen below the section it
+       names — the exact failure the value existed to prevent, inverted. */
+    scroll-padding-top: 1rem;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    position: relative;
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Two soft washes behind everything, the way a product page lights its
+     backdrop rather than sitting on flat paper. Fixed, so they stay put while
+     the report scrolls and cost nothing per frame.
+
+     z-index -1 keeps them behind the content but above the body background,
+     which paints first. pointer-events none is what stops a full-screen layer
+     from swallowing every click on the page. Both colours are mixed from
+     tokens, so the washes follow the chosen appearance instead of fighting it. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(64rem 34rem at 10% -10%, color-mix(in srgb, var(--color-accent) 11%, transparent), transparent 68%),
+      radial-gradient(52rem 30rem at 92% -14%, color-mix(in srgb, var(--color-violet) 9%, transparent), transparent 64%);
+  }
+
+  /* Removing the default outline breaks SC 2.4.7 outright, and this product
+     audits that exact criterion. The ring is 2px with a 2px offset so it
+     clears the control edge at 3:1 against adjacent colour (SC 1.4.11). */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--r-inner);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.014em;
+    text-wrap: balance;
+  }
+
+  /* No fixed heights on text containers: SC 1.4.12 fails the moment someone
+     raises their default font size, and a fixed height clips rather than
+     reflows. */
+  p, li, dd, dt, td, th, label, legend {
+    min-width: 0;
+  }
+
+  code, pre {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+
+  /* The grey tap flash is redundant now that every control answers its own
+     press (see :active below). touch-action: manipulation removes the
+     double-tap zoom delay on tappable elements while leaving pinch zoom
+     alone — this product audits that criterion, so it is never suppressed
+     with user-scalable=no. */
+  :where(*) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(button, a, [role="tab"], [role="radio"], [role="button"]) {
+    touch-action: manipulation;
+  }
+
+  /* Chrome, not content. A findings row is a button carrying evidence a
+     reader may want to select, so it is deliberately left out of this. */
+  :where(header, nav, .seg) {
+    user-select: none;
+  }
+
+  /* With the tap flash gone, a control that stays still under a finger reads
+     as broken. Every tappable surface reports its own press. */
+  :where(button, [role="tab"], [role="radio"], [role="button"]):active {
+    opacity: 0.72;
+  }
+}
+
+@layer components {
+  /* Translucent layering is a deliberate choice here, not a default: the
+     scanning HUD floats above the report and must read as a separate plane
+     without hiding what it sits on. Static content panels are flat. */
+  .glass {
+    background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border: 1px solid var(--color-line-soft);
+  }
+
+  .glass-rail {
+    background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  /* The navigation pane is the only element that reaches the top-left corner
+     of the screen, so it is the only one that owes the status bar its space.
+     `black-translucent` hands the clock our pixels in standalone mode, so
+     without this the wordmark sits under it. At inset 0 every term is a no-op
+     and the rule disappears into the layout it describes. */
+  .nav-safe {
+    padding-top: var(--safe-area-inset-top);
+    padding-left: var(--safe-area-inset-left);
+    padding-bottom: var(--safe-area-inset-bottom);
+  }
+
+  /* Content gutter. With viewport-fit=cover the notch intrudes in landscape,
+     where a fixed 20px would put the report underneath it. max() keeps the
+     designed gutter and steps aside only when the device asks for more. */
+  .gutter-x {
+    padding-left: max(1.25rem, var(--safe-area-inset-left));
+    padding-right: max(1.25rem, var(--safe-area-inset-right));
+  }
+
+  /* Same reasoning at the other edge: the home indicator still reserves its
+     space even when it auto-hides. */
+  .pb-safe {
+    padding-bottom: calc(6rem + var(--safe-area-inset-bottom));
+  }
+
+  .panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-surface);
+    /* The specular top edge: a lit surface has a hairline where the light
+       catches it. Inset so it never alters layout, and tuned per scheme —
+       the same white highlight that reads as glass in light mode reads as
+       dust in dark mode. */
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-surface) 60%, #fff 40%);
+  }
+
+  /* The one place the report is allowed to be purely visual. Two radial washes
+     in the brand hues over the panel surface, so the hero sits in light the
+     rest of the document does not need. Mixed from tokens, so an appearance
+     change restyles it rather than leaving it lit for the wrong scheme. */
+  .hero {
+    background:
+      radial-gradient(120% 150% at 6% -10%, color-mix(in srgb, var(--color-accent) 13%, transparent), transparent 56%),
+      radial-gradient(95% 130% at 96% 6%, color-mix(in srgb, var(--color-violet) 11%, transparent), transparent 52%),
+      var(--color-surface);
+  }
+
+  /* Sections arrive as the report mounts. Deliberately a single soft rise and
+     not a stagger: a cascade across sixteen sections would delay reading the
+     one the reader came for, and there is no interaction to reward. */
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .rise { animation: rise 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+  .rule {
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  .label {
+    font-size: 12px;
+    color: var(--color-ink-2);
+    font-weight: 500;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: var(--r-control);
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease,
+      transform 140ms ease;
+  }
+
+  /* Scale, not just colour: a finger covering the button cannot see a
+     background change on the part of it that is visible. */
+  .btn:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .btn-primary {
+    background: var(--color-ink);
+    color: var(--color-surface);
+  }
+  .btn-primary:hover:not(:disabled) { opacity: 0.82; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* The one filled accent in the product, spent on the action that starts an
+     audit — the thing the app exists to do. Deliberately not `.btn-primary`,
+     which is ink-on-surface: that button is designed to sit on a light panel
+     and reads as a near-black rectangle dropped onto the navy pane. */
+  .btn-accent {
+    background: var(--color-accent);
+    color: var(--color-accent-on);
+  }
+  .btn-accent:hover:not(:disabled) { opacity: 0.88; }
+  .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-secondary {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border-color: var(--color-line);
+  }
+  .btn-secondary:hover:not(:disabled) { background: var(--color-surface-2); }
+  .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-quiet {
+    background: transparent;
+    color: var(--color-ink);
+    border-color: transparent;
+  }
+  .btn-quiet:hover:not(:disabled) { background: var(--color-surface-2); }
+
+  .field {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: var(--r-control);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 15px;
+  }
+  .field::placeholder { color: var(--color-ink-3); }
+
+  /* Status is carried by a glyph and a word as well as a colour. A hue-only
+     signal fails SC 1.4.1, and this product audits that criterion too. */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.6;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+  .badge-pass { color: var(--color-pass); border-color: color-mix(in srgb, var(--color-pass) 34%, transparent); background: color-mix(in srgb, var(--color-pass) 9%, transparent); }
+  .badge-warn { color: var(--color-warn); border-color: color-mix(in srgb, var(--color-warn) 34%, transparent); background: color-mix(in srgb, var(--color-warn) 9%, transparent); }
+  .badge-fail { color: var(--color-fail); border-color: color-mix(in srgb, var(--color-fail) 34%, transparent); background: color-mix(in srgb, var(--color-fail) 9%, transparent); }
+  .badge-unknown { color: var(--color-unknown); border-color: var(--color-line); background: var(--color-surface-2); }
+  .badge-na { color: var(--color-unknown); border-color: var(--color-line); background: transparent; }
+
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-line-soft);
+  }
+  .seg button {
+    min-height: 30px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-ink-2);
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+  }
+  .seg button[aria-checked="true"] {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .scroll-fade {
+    mask-image: linear-gradient(to bottom, transparent, black 12px, black calc(100% - 12px), transparent);
+  }
+
+  /* A navigation list that may still overflow on a short screen — a phone in
+     landscape, or a window dragged down to half height. Kept scrollable,
+     because wheel, trackpad and keyboard still have to reach the last sections;
+     what is removed is the *track*, which is the part a scrollbar exists to
+     announce. The moz supplement covers Firefox, where the `scroller-color`
+     shorthand does not understand `transparent` as "no scrollbar". */
+  .nav-scroll {
+    scrollbar-width: none;
+  }
+  .nav-scroll::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  /* The contents list. A ragged right edge against a fixed left one is what
+     makes a vertical scan fast, so the item is a block that hugs its text
+     rather than a card that equalises every label into the same box — the
+     section names differ in length by a factor of four, and pretending
+     otherwise costs the reader the shape of the list.
+
+     8px rather than --r-control: these sit inside the pane, and radius that
+     does not step down with nesting is the single-radius tell. */
+  .nav-link {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--color-nav-ink-2);
+    text-align: left;
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .nav-link:hover {
+    background: rgb(255 255 255 / 0.05);
+    color: var(--color-nav-ink);
+  }
+  .nav-link[aria-current="true"] {
+    background: var(--color-nav-raised);
+    color: var(--color-nav-ink);
+    font-weight: 500;
+  }
+
+  /* The segmented control, on the navigation pane instead of on the document.
+     Its surface values come from the pane; reusing --color-surface here would
+     paint a light pill onto navy. The checked state drops the shadow as well —
+     a shadow on a dark surface is dust, the same reason the .panel specular
+     edge is tuned per scheme. */
+  .seg-on-nav {
+    background: rgb(255 255 255 / 0.06);
+    border-color: var(--color-nav-line);
+  }
+  .seg-on-nav button { color: var(--color-nav-ink-3); }
+  .seg-on-nav button:hover { color: var(--color-nav-ink-2); }
+  .seg-on-nav button[aria-checked="true"] {
+    background: var(--color-nav-raised);
+    color: var(--color-nav-ink);
+    box-shadow: none;
+  }
+
+  /* The start screen's headline. One step larger than the report's, and
+     balanced so it breaks where the sentence breathes rather than wherever the
+     column happens to run out. Deliberately not coloured: an accent on a word
+     chosen because it looked good is emphasis on an arbitrary word, and this
+     sentence's important word changes with the translation. */
+  .hero-title {
+    font-size: clamp(30px, 4.4vw, 44px);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.032em;
+    text-wrap: balance;
+  }
+}
+
+/* The scan indicator is the one continuous animation in the product, and it
+   reports live progress rather than decorating idle space. It stops entirely
+   under prefers-reduced-motion, which is what the media feature obliges, and
+   the phase text carries the same information in either case. */
+@keyframes sweep {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.scan-sweep { animation: sweep 1600ms cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+.pulse-dot { animation: pulse-dot 1200ms ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-sweep, .pulse-dot, .rise { animation: none; }
+  *, *::before, *::after {
+    transition-duration: 1ms !important;
+  }
+}

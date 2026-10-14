@@ -1,0 +1,666 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BadgeCheck, Cookie, Eye, FileCode2, Globe2, Landmark, Lock, Radar, ScrollText,
+  CheckCircle2,
+} from "lucide-react";
+import type { AuditResult } from "../types";
+import { FRAMEWORK_SHORT, verdictLabel, type Locale, type T } from "../i18n";
+import { exportDossier, exportJson, warmPdf, type SaveOutcome } from "../lib/pdf";
+import { compareAudits } from "../lib/compare";
+import { Comparison } from "./Comparison";
+import { Findings } from "./Findings";
+import { FindingsMatrix } from "./FindingsMatrix";
+import { EvidenceCaptures } from "./EvidenceCaptures";
+import { Evidence } from "./Evidence";
+import { Remediation } from "./Remediation";
+import { VerdictHero } from "./VerdictHero";
+import { AiActBadge } from "./AiActBadge";
+import { Overview } from "./Overview";
+import { KeyValue, Meter, Notice, Section, SeverityMark, StatusChip, Tone, VerdictBadge } from "./ui";
+import { CrawlMap, PhaseBar, Ring, Waterfall } from "./charts";
+
+/**
+ * Split an analysis paragraph into its conclusion and its support.
+ *
+ * The engine writes one paragraph per block. Splitting at the first sentence
+ * lets the report set the conclusion larger than the reasoning behind it —
+ * an editorial hierarchy that no amount of raw prose can provide. Falls back
+ * to presenting everything as the lead if the text has no sentence boundary,
+ * so a malformed or single-sentence paragraph is never silently dropped.
+ */
+function splitLead(text: string): { lead: string; rest: string } {
+  const trimmed = text.trim();
+  const match = /^([^.!?]+[.!?])[\s]+([\s\S]+)$/.exec(trimmed);
+  const lead = match?.[1];
+  const rest = match?.[2];
+  if (!lead) return { lead: trimmed, rest: "" };
+  return { lead: lead.trim(), rest: (rest ?? "").trim() };
+}
+
+function FrameworkTile({ result, locale, t }: { result: AuditResult; locale: Locale; t: T }) {
+  const binding = result.frameworks.filter((f) => f.binding);
+  const excluded = result.frameworks.filter((f) => !f.binding);
+
+  return (
+    <div>
+      {/* Binding instruments are elevated because they are the ones that can
+          produce a penalty. Equal treatment would misrepresent the difference. */}
+      <div className="grid gap-3 md:grid-cols-2">
+        {binding.map((framework) => {
+          const tone = Tone({ verdict: framework.verdict });
+          return (
+            <article key={framework.id} className="rounded-[var(--r-control)] border border-line bg-surface p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-[14px] font-semibold">{framework.short}</h3>
+                  <p className="mt-0.5 text-[12px] text-ink-2">{framework.citation}</p>
+                </div>
+                <span className={`tabular text-[19px] font-semibold ${
+                  framework.verdict === "fail" ? "text-fail" : framework.verdict === "warn" ? "text-warn" : "text-pass"
+                }`}>
+                  {framework.score}
+                </span>
+              </div>
+              <div className="mt-3">
+                <Meter value={framework.score} tone={tone} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <VerdictBadge verdict={framework.verdict} label={verdictLabel(locale, framework.verdict)} />
+                <span className="text-[12px] text-ink-2">
+                  {framework.findings.filter((f) => f.verdict === "fail").length} {t("verdict.fail").toLowerCase()} ·{" "}
+                  {framework.needsManualReview} {t("findings.manual").toLowerCase()}
+                </span>
+              </div>
+              <p className="mt-3 text-[12px] leading-relaxed text-ink-2">{framework.applicability}</p>
+            </article>
+          );
+        })}
+      </div>
+
+      {excluded.length > 0 && (
+        <div className="mt-5">
+          <p className="label mb-2">{t("territoriality.excluded")}</p>
+          <ul className="divide-y divide-line-soft rounded-[var(--r-control)] border border-line-soft">
+            {excluded.map((framework) => (
+              <li key={framework.id} className="px-4 py-3">
+                <p className="text-[13px] font-medium">{framework.name}</p>
+                <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-2">{framework.applicability}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Report({ result, locale, t, onNewAudit, baseline, series }: {
+  result: AuditResult;
+  locale: Locale;
+  t: T;
+  onNewAudit: () => void;
+  /** The most recent earlier audit of the same target, when one exists. */
+  baseline?: AuditResult | null;
+  /** Every stored score for this target, oldest first. */
+  series?: { label: string; value: number }[];
+}) {
+  const { headers, infrastructure, consent, accessibility, trackers, territoriality } = result;
+  // The export used to be `void exportDossier(...)`: any failure became a
+  // rejected promise nobody was watching, so a broken export looked exactly
+  // like a working one. State is kept so the button can say which it was.
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  /**
+   * What became of the last export.
+   *
+   * Not the file — the *outcome*. The save dialog runs before the bytes exist
+   * and after, so by the time it resolves the download is either on disk or
+   * cancelled, and the interface knows which instead of printing a warning and
+   * hoping.
+   */
+  const [saved, setSaved] = useState<SaveOutcome | null>(null);
+  // The one outcome where the page still owns the byte source is a URL it has
+  // to give back, so it is tracked outside render to be revocable on unmount
+  // or when a later export supersedes it.
+  const offeredUrl = useRef<string | null>(null);
+
+  const releaseOffered = useCallback(() => {
+    if (offeredUrl.current) {
+      URL.revokeObjectURL(offeredUrl.current);
+      offeredUrl.current = null;
+    }
+  }, []);
+
+  // Warm the PDF library once the report is on screen rather than when the
+  // button is pressed. See warmPdf(): loading it on click puts the download
+  // outside the user gesture, and Chrome drops the file without a word.
+  useEffect(() => {
+    const timer = window.setTimeout(() => warmPdf(), 1200);
+    return () => {
+      window.clearTimeout(timer);
+      releaseOffered();
+    };
+  }, [releaseOffered]);
+  const summary = splitLead(result.engine.intelligence?.summary ?? "");
+  const diff = useMemo(
+    () => (baseline ? compareAudits(baseline, result) : null),
+    [baseline, result],
+  );
+  const baselineLabel = baseline
+    ? new Date(baseline.finishedAt).toLocaleDateString(locale, { dateStyle: "long" })
+    : "";
+  // Shown as its own section only when there is something in it. An empty
+  // "captures" panel would read as a failure rather than as a switch being off.
+  const hasCaptures = result.crawl.pages.some((page) => page.screenshot);
+  // The audit's own telemetry, which the report otherwise leaves on the floor:
+  // which pages were reached and in what state, and where the seconds went.
+  const phaseSegments = result.phases
+    .filter((phase) => phase.startedAt && phase.finishedAt)
+    .map((phase) => ({
+      label: t(`phase.${phase.id}`),
+      ms: Math.max(
+        0,
+        Date.parse(phase.finishedAt as string) - Date.parse(phase.startedAt as string),
+      ),
+    }))
+    .filter((segment) => segment.ms > 0);
+  const waterfallEntries = result.timeline
+    .map((entry) => ({
+      at: Date.parse(entry.at),
+      label: entry.url,
+      method: entry.method,
+      status: entry.status,
+      ms: entry.ms,
+      bytes: entry.bytes,
+      outcome: entry.outcome,
+    }))
+    .filter((entry) => Number.isFinite(entry.at))
+    .sort((a, b) => a.at - b.at);
+  const headerRows = [
+    { key: "HTTPS", value: headers.https ? t("headers.present") : t("headers.absent") },
+    { key: t("headers.hsts"), value: headers.hsts.present ? headers.hsts.value ?? t("headers.present") : t("headers.absent") },
+    { key: t("headers.csp"), value: headers.csp.present ? `${headers.csp.value?.slice(0, 160) ?? t("headers.present")}${headers.csp.unsafeInline ? " — includes 'unsafe-inline'" : ""}` : t("headers.absent") },
+    { key: t("headers.xfo"), value: headers.xFrameOptions.value ?? t("headers.absent") },
+    { key: t("headers.referrer"), value: headers.referrerPolicy.value ?? t("headers.absent") },
+    { key: t("headers.xcto"), value: headers.xContentTypeOptions.value ?? t("headers.absent") },
+    { key: t("headers.permissions"), value: headers.permissionsPolicy.present ? t("headers.present") : t("headers.absent") },
+    { key: t("headers.cookies"), value: `${headers.setCookie.count}${headers.setCookie.secure ? " · Secure" : ""}${headers.setCookie.httpOnly ? " · HttpOnly" : ""}${headers.setCookie.sameSite ? ` · SameSite=${headers.setCookie.sameSite}` : ""}` },
+    {
+      key: t("headers.securityTxt"),
+      value: headers.securityTxt.foundAt
+        ? `${headers.securityTxt.foundAt} — ${headers.securityTxt.valid ? "valid" : headers.securityTxt.issues.join(" ")}`
+        : headers.securityTxt.issues.join(" "),
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <VerdictHero result={result} locale={locale} t={t} />
+
+      {/* Score, then what it is made of, then the actions on it. */}
+      <Overview result={result} t={t} />
+
+      {diff && (
+        <Comparison diff={diff} series={series ?? []} baselineLabel={baselineLabel} locale={locale} t={t} />
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={exporting}
+          onClick={() => {
+            setExporting(true);
+            setExportError(null);
+            // Drop the previous offer first: two live blob URLs for the same
+            // audit is a file the operator can no longer trace.
+            releaseOffered();
+            setSaved(null);
+            exportDossier(result, locale)
+              .then((outcome) => {
+                setExporting(false);
+                // Backing out of the dialog is a decision, not an event worth
+                // announcing; the operator cancelled it themselves.
+                if (outcome.kind !== "cancelled") {
+                  if (outcome.kind === "offered") offeredUrl.current = outcome.url;
+                  setSaved(outcome);
+                }
+              })
+              .catch((err: unknown) => {
+                setExporting(false);
+                setExportError(err instanceof Error ? err.message : String(err));
+              });
+          }}
+          className="btn btn-primary"
+        >
+          <FileCode2 size={15} aria-hidden />
+          {exporting ? t("action.exporting") : t("action.exportPdf")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            releaseOffered();
+            setExportError(null);
+            void exportJson(result)
+              .then((outcome) => {
+                if (outcome.kind !== "cancelled") {
+                  if (outcome.kind === "offered") offeredUrl.current = outcome.url;
+                  setSaved(outcome);
+                }
+              })
+              .catch((err: unknown) => {
+                setExportError(err instanceof Error ? err.message : String(err));
+              });
+          }}
+          className="btn btn-secondary"
+        >
+          {t("action.exportJson")}
+        </button>
+        <button type="button" onClick={onNewAudit} className="btn btn-quiet">
+          {t("action.newAudit")}
+        </button>
+      </div>
+
+      {/* One line for a file on disk, one for a file merely offered. The
+          second only appears on the anchor path, where the page cannot tell
+          the difference between "saved" and "silently dropped" — the message
+          used to be unconditional, which trained every reader to see a
+          successful export as a failed one. */}
+      {saved?.kind === "saved" && (
+        <p className="flex items-center gap-1.5 text-[12.5px] text-pass">
+          <CheckCircle2 size={14} aria-hidden />
+          {t("action.savedTo")}{" "}
+          <span className="font-medium break-all">{saved.filename}</span>
+        </p>
+      )}
+
+      {saved?.kind === "offered" && (
+        <p className="text-[12.5px] text-ink-2">
+          {t("action.exportSaved")}{" "}
+          <a
+            href={saved.url}
+            download={saved.filename}
+            className="font-medium text-accent underline underline-offset-2"
+          >
+            {t("action.downloadFallback")}
+          </a>
+        </p>
+      )}
+
+      {exportError && (
+        <Notice tone="warn">
+          <strong className="mr-1.5">{t("action.exportFailed")}</strong>
+          {exportError}
+        </Notice>
+      )}
+
+      <Section
+        title={t("section.intelligence")}
+        description={`${t("engine.note")}${result.engine.latencyMs > 0 ? ` ${result.engine.latencyMs}ms.` : ""}`}
+      >
+        {result.engine.intelligence && (
+          <div className="space-y-7">
+            <div>
+              <h3 className="text-[14.5px] font-semibold">{t("engine.summary")}</h3>
+              {/* The first sentence is the conclusion the engine reached; the
+                  rest is its support. Setting them at different sizes gives
+                  the reader a place to stop if they only want the answer, and
+                  costs nothing in words. */}
+              <p className="mt-2.5 max-w-[68ch] text-[15.5px] font-medium leading-[1.6] text-ink">
+                {summary.lead}
+              </p>
+              {summary.rest && (
+                <p className="mt-2.5 max-w-[72ch] text-[14px] leading-[1.8] text-ink-2">{summary.rest}</p>
+              )}
+            </div>
+
+            <div className="border-t border-line pt-5">
+              <h3 className="text-[14.5px] font-semibold">{t("engine.jurisdiction")}</h3>
+              <p className="mt-2.5 max-w-[74ch] text-[13.5px] leading-[1.8] text-ink-2">
+                {result.engine.intelligence.jurisdictionReasoning}
+              </p>
+            </div>
+
+            <div className="border-t border-line pt-5">
+              <h3 className="text-[14.5px] font-semibold">{t("engine.priority")}</h3>
+              <ol className="mt-3 divide-y divide-line-soft rounded-[var(--r-control)] border border-line-soft">
+                {result.engine.intelligence.priorityActions.map((action, index) => (
+                  <li key={index} className="flex gap-3 px-4 py-3">
+                    <span className="tabular mt-0.5 w-5 shrink-0 text-[12px] text-ink-3">{index + 1}</span>
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] font-medium">{action.action}</p>
+                      <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-2">{action.rationale}</p>
+                      <span className="badge badge-unknown mt-1.5">
+                        {FRAMEWORK_SHORT[action.framework as keyof typeof FRAMEWORK_SHORT] ?? action.framework}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="border-t border-line pt-5">
+              <h3 className="text-[14.5px] font-semibold">{t("engine.residual")}</h3>
+              <p className="mt-2.5 max-w-[72ch] text-[13.5px] leading-[1.8] text-ink-2">
+                {result.engine.intelligence.residualRisk}
+              </p>
+            </div>
+          </div>
+        )}
+      </Section>
+
+      <Section title={t("section.territoriality")} description={t("territoriality.note")}>
+        <KeyValue
+          items={[
+            { key: t("territoriality.hosting"), value: `${infrastructure.country ?? t("verdict.unknown")} (${infrastructure.countryCode ?? "--"}) · ${territoriality.hostingRegion}` },
+            { key: t("territoriality.confidence"), value: `${infrastructure.confidence} · ${infrastructure.resolverSource}` },
+            { key: t("territoriality.binding"), value: territoriality.binding.map((id) => FRAMEWORK_SHORT[id]).join(", ") || "—" },
+          ]}
+        />
+        <div className="mt-4 space-y-2">
+          {territoriality.reasoning.slice(0, 6).map((reason, index) => (
+            <p key={index} className="text-[12.5px] leading-relaxed text-ink-2">
+              {reason}
+            </p>
+          ))}
+        </div>
+      </Section>
+
+      <Section title={t("section.crawl")} description={t("crawl.note")}>
+        <CrawlMap pages={result.crawl.pages} caption={t("section.crawl")} />
+        <div className="mt-5 border-t border-line pt-5">
+          <KeyValue
+            items={[
+              { key: t("crawl.requested"), value: `${result.crawl.requested}` },
+              { key: t("crawl.fetched"), value: `${result.crawl.fetched}` },
+              {
+                key: t("crawl.robots"),
+                value: !result.crawl.robots.fetched
+                  ? t("crawl.robotsAbsent")
+                  : result.crawl.robots.respected
+                    ? t("crawl.robotsRespected")
+                    : t("crawl.robotsIgnored"),
+              },
+              { key: t("crawl.waf"), value: result.crawl.waf ?? "—" },
+              {
+                key: t("crawl.blocked"),
+                value: result.crawl.blocked ? t("common.yes") : t("common.no"),
+              },
+            ]}
+          />
+        </div>
+      </Section>
+
+      {hasCaptures && (
+        <Section title={t("section.captures")} description={t("captures.note")}>
+          <EvidenceCaptures result={result} t={t} />
+        </Section>
+      )}
+
+      <Section title={t("section.timing")} description={t("timing.note")}>
+        <p className="label mb-2">{t("timing.phases")}</p>
+        <PhaseBar segments={phaseSegments} caption={t("timing.phases")} />
+
+        {waterfallEntries.length > 0 && (
+          <div className="mt-6 border-t border-line pt-5">
+            <p className="label mb-2.5">{t("timing.waterfall")}</p>
+            <Waterfall entries={waterfallEntries} caption={t("timing.waterfall")} />
+          </div>
+        )}
+      </Section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Section title={t("section.infrastructure")}>
+          <KeyValue
+            items={[
+              { key: "Host", value: infrastructure.hostname },
+              { key: t("infra.ip"), value: infrastructure.primaryIp ?? "—", mono: true },
+              { key: t("infra.reverse"), value: infrastructure.reverseDns ?? "—", mono: true },
+              { key: t("infra.asn"), value: infrastructure.asn ?? "—" },
+              { key: t("infra.operator"), value: infrastructure.organization ?? "—" },
+              { key: t("infra.nameservers"), value: infrastructure.nameservers.map((n) => n.host).join(", ") || "—" },
+              {
+                key: t("infra.mail"),
+                value: (
+                  <span className="flex flex-wrap gap-1.5">
+                    {([
+                      ["SPF", Boolean(infrastructure.mailPolicy.spf)],
+                      ["DMARC", Boolean(infrastructure.mailPolicy.dmarc)],
+                      ["MTA-STS", Boolean(infrastructure.mailPolicy.mtasts)],
+                    ] as [string, boolean][]).map(([name, ok]) => (
+                      <StatusChip key={name} ok={ok} yes={name} no={name} />
+                    ))}
+                  </span>
+                ),
+              },
+            ]}
+          />
+          {infrastructure.notes.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {infrastructure.notes.map((note, index) => (
+                <Notice key={index}>{note}</Notice>
+              ))}
+            </div>
+          )}
+        </Section>
+
+        <Section
+          title={t("headers.title")}
+          description={`Security header score ${headers.score}/100`}
+        >
+          <KeyValue items={headerRows} />
+        </Section>
+      </div>
+
+      <Section title={t("section.frameworks")}>
+        <FrameworkTile result={result} locale={locale} t={t} />
+      </Section>
+
+      <Section title={t("section.findings")}>
+        <FindingsMatrix frameworks={result.frameworks} locale={locale} t={t} />
+        <div className="mt-6 border-t border-line pt-6">
+          <Findings frameworks={result.frameworks} locale={locale} t={t} />
+        </div>
+      </Section>
+
+      <Section
+        title={t("section.trackers")}
+        description={`${trackers.length} ${t("trackers.vendors")} · ${trackers.filter((x) => x.transfersOutsideEu).length} ${t("trackers.transfers")}`}
+      >
+        {trackers.length === 0 ? (
+          <p className="py-6 text-center text-[13px] text-ink-2">{t("trackers.empty")}</p>
+        ) : (
+          <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+            <table className="w-full border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-line-soft bg-surface-2 text-left">
+                  <th scope="col" className="px-4 py-2.5 font-medium">{t("trackers.vendors")}</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">{t("trackers.category")}</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">{t("trackers.establishment")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-medium">{t("trackers.requests")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {trackers.slice(0, 30).map((tracker) => (
+                  <tr key={`${tracker.name}|${tracker.domain}`}>
+                    <td className="px-4 py-2.5">
+                      <span className="block font-medium">{tracker.name}</span>
+                      <span className="block font-mono text-[11.5px] text-ink-3">{tracker.domain}</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-ink-2">{tracker.category}</td>
+                    <td className="px-4 py-2.5">
+                      <span className={tracker.transfersOutsideEu ? "text-warn" : "text-ink-2"}>
+                        {tracker.countryHint ?? "—"}
+                        {tracker.transfersOutsideEu ? " · transfer" : ""}
+                      </span>
+                    </td>
+                    <td className="tabular px-4 py-2.5 text-right text-ink-2">{tracker.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Section title={t("section.consent")}>
+          <KeyValue
+            items={[
+              { key: t("consent.banner"), value: consent.bannerDetected ? t("headers.present") : t("consent.none") },
+              { key: t("consent.library"), value: consent.bannerLibrary ?? "—" },
+              { key: t("consent.accept"), value: consent.acceptAllLabel ?? "—" },
+              { key: t("consent.reject"), value: consent.rejectAllLabel ?? "—" },
+              { key: t("consent.parity"), value: <StatusChip ok={consent.rejectParity} yes={t("common.yes")} no={t("common.no")} /> },
+              { key: t("consent.granular"), value: <StatusChip ok={consent.granularCategories} yes={t("common.yes")} no={t("common.no")} /> },
+              { key: t("consent.withdrawal"), value: <StatusChip ok={consent.withdrawalMechanism} yes={t("common.yes")} no={t("common.no")} /> },
+              { key: t("consent.policy"), value: <StatusChip ok={consent.cookiePolicyLink} yes={t("common.yes")} no={t("common.no")} /> },
+              {
+                key: t("consent.preconsent"),
+                value: consent.priorConsent
+                  ? "None detected"
+                  : `${consent.preConsentCookies.map((c) => c.name).join(", ") || "—"}${consent.preConsentScripts.length ? ` · ${consent.preConsentTrackers.join(", ")}` : ""}`,
+              },
+            ]}
+          />
+          {consent.suspiciousPatterns.length > 0 && (
+            <div className="mt-4">
+              <p className="label mb-2 flex items-center gap-1.5">
+                <Cookie size={12} aria-hidden />
+                {t("consent.suspicious")}
+              </p>
+              <ul className="space-y-2">
+                {consent.suspiciousPatterns.map((pattern, index) => (
+                  <li key={index} className="text-[12.5px] leading-relaxed text-ink-2">
+                    {pattern}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Section>
+
+        <Section title={t("section.accessibility")} description={`WCAG marker score ${accessibility.score}/100`}>
+          {/* The score, shown rather than described in the caption. */}
+          <div className="mb-5 flex items-center gap-5">
+            <Ring
+              value={accessibility.score}
+              size={104}
+              stroke={9}
+              tone={accessibility.score >= 80 ? "pass" : accessibility.score >= 50 ? "warn" : "fail"}
+              valueText={String(accessibility.score)}
+              label="WCAG marker score"
+            />
+            <p className="text-[12.5px] leading-relaxed text-ink-2">
+              {t("accessibility.explainer")}
+            </p>
+          </div>
+
+          <KeyValue
+            items={[
+              { key: "Language", value: accessibility.markers.hasLang ? accessibility.markers.langValue ?? t("common.yes") : <StatusChip ok={false} yes={t("common.yes")} no={t("common.no")} /> },
+              { key: "Title", value: accessibility.markers.hasTitle ? accessibility.markers.titleValue ?? t("common.yes") : <StatusChip ok={false} yes={t("common.yes")} no={t("common.no")} /> },
+              { key: "Images without alt", value: `${accessibility.markers.imagesWithoutAlt} / ${accessibility.markers.imagesTotal}` },
+              { key: "Unlabelled controls", value: `${accessibility.markers.unlabelledControls} / ${accessibility.markers.formControls}` },
+              { key: "Zoom", value: <StatusChip ok={!accessibility.markers.zoomDisabled} yes={t("accessibility.zoomOk")} no={t("accessibility.zoomBlocked")} /> },
+              { key: "Focus indicator", value: <StatusChip ok={!accessibility.markers.focusOutlineRemoved} yes={t("accessibility.focusOk")} no={t("accessibility.focusSuppressed")} /> },
+              { key: "Skip link", value: <StatusChip ok={accessibility.markers.hasSkipLink} yes={t("common.yes")} no={t("common.no")} /> },
+              { key: "Heading skips", value: `${accessibility.markers.headingsSkips}` },
+              { key: "Captions", value: `${accessibility.markers.videosWithoutCaptions} video(s) without captions` },
+              { key: "Statement", value: <StatusChip ok={accessibility.accessibilityStatement.present} yes={t("common.yes")} no={t("common.no")} /> },
+            ]}
+          />
+          {result.darkPatterns.score < 100 && (
+            <div className="mt-4">
+              <p className="label mb-1.5 flex items-center gap-1.5">
+                <Eye size={12} aria-hidden />
+                DSA Art. 25 interface signals
+              </p>
+              <p className="text-[12.5px] text-ink-2">
+                Dark-pattern score {result.darkPatterns.score}/100 ·{" "}
+                {[result.darkPatterns.confirmshaming.length, result.darkPatterns.preselection.length, result.darkPatterns.misleadingHierarchy.length, result.darkPatterns.hiddenInformation.length].reduce((a, b) => a + b, 0)} construct(s) flagged
+              </p>
+            </div>
+          )}
+          {result.aiAct.aiSurfaces.length > 0 && (
+            <div className="mt-4">
+              <AiActBadge
+                disclosurePresent={result.aiAct.disclosurePresent}
+                surfaceCount={result.aiAct.aiSurfaces.length}
+                t={t}
+              />
+              <ul className="mt-2.5 space-y-1">
+                {result.aiAct.aiSurfaces.slice(0, 5).map((surface, index) => (
+                  <li key={index} className="text-[12.5px] text-ink-2">
+                    {surface.kind} {surface.vendor ? `(${surface.vendor})` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {result.impressum.detected && (
+            <div className="mt-4">
+              <p className="label mb-1.5 flex items-center gap-1.5">
+                <Landmark size={12} aria-hidden />
+                DDG § 5 Impressum
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-2">
+                {/* Icon and colour both, never colour alone: this is the
+                    statutory identity duty, and "did they publish an email"
+                    should not be answerable only by hue. */}
+                {[
+                  ["Name", result.impressum.hasCompanyName],
+                  ["Address", result.impressum.hasPostalAddress],
+                  ["Phone", result.impressum.hasPhone],
+                  ["Email", result.impressum.hasEmail],
+                  ["Register", result.impressum.hasRegisterEntry],
+                  ["VAT", result.impressum.hasVatId],
+                ].map(([label, ok]) => (
+                  <StatusChip
+                    key={String(label)}
+                    ok={Boolean(ok)}
+                    yes={String(label)}
+                    no={String(label)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </Section>
+      </div>
+
+      <Section title={t("section.evidence")} description={result.seal.verificationInstructions}>
+        <Evidence result={result} t={t} />
+      </Section>
+
+      <Section title={t("section.remediation")}>
+        <Remediation result={result} t={t} />
+      </Section>
+
+      <Section title={t("section.limitations")}>
+        <ul className="space-y-2.5">
+          {result.limitations.map((limitation, index) => (
+            <li key={index} className="flex gap-2.5 text-[13px] leading-relaxed text-ink-2">
+              <Radar size={14} className="mt-0.5 shrink-0 text-ink-3" aria-hidden />
+              <span className="max-w-[78ch]">{limitation}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <p className="flex items-start gap-2.5 px-2 pb-2 text-[12.5px] leading-relaxed text-ink-2">
+        <ScrollText size={14} className="mt-0.5 shrink-0" aria-hidden />
+        <span className="max-w-[78ch]">{t("disclaimer")}</span>
+      </p>
+
+      <p className="flex items-center gap-2 px-2 pb-6 text-[12px] text-ink-3">
+        <BadgeCheck size={13} aria-hidden />
+        <span className="font-mono">{result.seal.root}</span>
+        <Lock size={11} aria-hidden />
+        <span>{result.seal.signatureAlgorithm}</span>
+        <Globe2 size={11} aria-hidden />
+        <span>{t("territoriality.hosting")} {result.territoriality.hostingRegion}</span>
+        <SeverityMark severity="info" label="" />
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,216 @@
+import type { ReactNode } from "react";
+import { Monitor, Moon, Plus, Shield, Sun } from "lucide-react";
+import type { Verdict } from "../types";
+import type { AuditSummary } from "../api";
+import { LOCALES, verdictLabel, type Locale, type T } from "../i18n";
+import { useTheme, type ThemeMode } from "../lib/useTheme";
+import { SectionRail } from "./SectionRail";
+
+/**
+ * Appearance control, Cupertino-style segmented, exposed as a radiogroup so
+ * arrow keys move between options.
+ *
+ * It always renders on the navigation pane, so it carries that pane's own
+ * surface values rather than the document's — a light pill dropped onto navy
+ * is what happens if this is reused on a content surface without a decision.
+ */
+function ThemeToggle({ t }: { t: T }) {
+  const [mode, setMode] = useTheme();
+  const options: { id: ThemeMode; label: string; icon: ReactNode }[] = [
+    { id: "system", label: t("theme.system"), icon: <Monitor size={14} /> },
+    { id: "light", label: t("theme.light"), icon: <Sun size={14} /> },
+    { id: "dark", label: t("theme.dark"), icon: <Moon size={14} /> },
+  ];
+
+  const step = (delta: number) => {
+    const index = options.findIndex((option) => option.id === mode);
+    const next = options[(index + delta + options.length) % options.length];
+    if (next) setMode(next.id);
+  };
+
+  return (
+    <div className="seg seg-on-nav" role="radiogroup" aria-label={t("theme.label")}>
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          role="radio"
+          aria-checked={mode === option.id}
+          aria-label={option.label}
+          tabIndex={mode === option.id ? 0 : -1}
+          title={option.label}
+          onClick={() => setMode(option.id)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight") {
+              event.preventDefault();
+              step(1);
+            } else if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              step(-1);
+            }
+          }}
+        >
+          <span aria-hidden>{option.icon}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Language picker, same segmented treatment for the same reason. */
+function LocalePicker({
+  locale,
+  onChange,
+  t,
+}: {
+  locale: Locale;
+  onChange: (l: Locale) => void;
+  t: T;
+}) {
+  const index = LOCALES.findIndex((l) => l.id === locale);
+  return (
+    <div className="seg seg-on-nav" role="radiogroup" aria-label={t("app.name")}>
+      {LOCALES.map((option, i) => (
+        <button
+          key={option.id}
+          type="button"
+          role="radio"
+          aria-checked={locale === option.id}
+          tabIndex={locale === option.id ? 0 : -1}
+          title={option.label}
+          onClick={() => onChange(option.id)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight") {
+              event.preventDefault();
+              onChange(LOCALES[(i + 1) % LOCALES.length]?.id ?? option.id);
+            }
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              onChange(LOCALES[(i - 1 + LOCALES.length) % LOCALES.length]?.id ?? option.id);
+            }
+          }}
+        >
+          {option.id.toUpperCase()}
+        </button>
+      ))}
+      <span className="sr-only">{LOCALES[index]?.label}</span>
+    </div>
+  );
+}
+
+interface SidebarProps {
+  t: T;
+  locale: Locale;
+  onLocaleChange: (l: Locale) => void;
+  /** A report is on screen, so there is a document to index and a reason to
+   *  start another one. */
+  open: boolean;
+  /** The host and verdict of that document. Deliberately not the score: the
+   *  hero already says the score, and saying it twice turns the one number the
+   *  report exists to communicate into wallpaper. */
+  subject?: { label: string; verdict: Verdict } | null;
+  history: AuditSummary[];
+  onOpenAudit: (id: string) => void;
+  onNewAudit: () => void;
+}
+
+/**
+ * The navigation pane.
+ *
+ * Dark in both schemes, and fixed on a wide screen, static above it. It is the
+ * one part of the interface that does not change when the document does, which
+ * is the whole argument for giving it its own surface: the reader is eighty
+ * findings deep and still knows where the controls are without re-reading the
+ * screen.
+ *
+ * The recent list is rendered on a wide screen only. Below `lg` the main pane
+ * shows it instead, because a 280px column stacked above a phone's content is
+ * a scroll the reader has to do before reaching anything.
+ */
+export function Sidebar({
+  t,
+  locale,
+  onLocaleChange,
+  open,
+  subject,
+  history,
+  onOpenAudit,
+  onNewAudit,
+}: SidebarProps) {
+  return (
+    <aside className="nav-safe bg-nav-bg text-nav-ink z-40 flex w-full flex-col border-b border-nav-line lg:fixed lg:inset-y-0 lg:left-0 lg:w-[280px] lg:border-b-0 lg:border-r">
+      <div className="flex items-center gap-2.5 px-5 pt-4 lg:px-6 lg:pt-7">
+        {/* The mark is neutral on purpose. A filled accent tile would spend the
+            product's one accent on decoration, leaving the primary action to
+            compete with the logo for the same colour. */}
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[7px] bg-white/10">
+          <Shield size={15} aria-hidden />
+        </span>
+        <span className="min-w-0 truncate text-[14.5px] font-semibold tracking-[-0.01em]">
+          {t("app.name")}
+        </span>
+      </div>
+
+      {open && subject && (
+        <div className="mx-5 mt-4 rounded-[10px] border border-nav-line bg-white/[0.04] px-3 py-2.5 lg:mx-6">
+          <p className="truncate text-[12.5px] text-nav-ink-2" title={subject.label}>
+            {subject.label}
+          </p>
+          <p className="mt-0.5 truncate text-[11.5px] text-nav-ink-3">
+            {verdictLabel(locale, subject.verdict)}
+          </p>
+        </div>
+      )}
+
+      {open && (
+        // Natural height, never a squeezed `flex-1`. The contents list and the
+        // history block below each used to claim an equal share of the leftover
+        // space, so on a short-but-not-tiny screen the list was forced to half
+        // the height it needed and a scrollbar appeared in the one place the
+        // reader did not want to find one. Sizing to content first, and only
+        // then to whatever is left over, is what keeps the pane still.
+        <nav
+          aria-label={t("rail.contents")}
+          className="nav-scroll mt-4 max-h-[38vh] min-h-0 flex-1 overflow-y-auto px-3 lg:max-h-none lg:flex-none"
+        >
+          <SectionRail ready={open} />
+        </nav>
+      )}
+
+      {open && (
+        <div className="flex-none px-5 pt-4 lg:px-6">
+          <button type="button" onClick={onNewAudit} className="btn btn-accent w-full justify-center">
+            <Plus size={15} aria-hidden />
+            {t("action.newAudit")}
+          </button>
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="hidden flex-none lg:flex lg:flex-col lg:max-h-[22vh] lg:min-h-0">
+          <p className="px-6 pb-1 text-[11.5px] text-nav-ink-3">{t("section.history")}</p>
+          <ul className="nav-scroll min-h-0 overflow-y-auto px-3 pb-1">
+            {history.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenAudit(item.id)}
+                  className="nav-link flex items-center gap-2.5"
+                  title={item.target}
+                >
+                  <span className="tabular w-6 shrink-0 text-[13px] font-semibold">{item.score}</span>
+                  <span className="min-w-0 flex-1 truncate text-[12.5px]">{item.target}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-nav-line px-5 py-3 lg:px-6">
+        <ThemeToggle t={t} />
+        <LocalePicker locale={locale} onChange={onLocaleChange} t={t} />
+      </div>
+    </aside>
+  );
+}

@@ -1,0 +1,126 @@
+# Codeforwhat Sovereign Auditor
+
+A regulatory compliance and web-telemetry platform for data protection officers, cybersecurity auditors and legal teams. Point it at a public target; it crawls the site, resolves where it is actually hosted, and assesses it against the instruments that bind that controller — producing a tamper-evident evidence trail and a set of remediation documents you can deploy.
+
+```bash
+cp .env.example .env      # optional; all defaults work
+npm install
+npm run dev:server        # API on :5181
+npm run dev               # UI on :5180
+```
+
+---
+
+## What it assesses
+
+**EU.** GDPR (Reg. (EU) 2016/679), ePrivacy (Dir. 2002/58/EC as construed in C-673/17, *Planet49*), European Accessibility Act (Dir. (EU) 2019/882 with EN 301 549 and WCAG 2.1 AA), Digital Services Act (Reg. (EU) 2022/2065, Art. 25 dark patterns), EU AI Act (Reg. (EU) 2024/1689, Art. 50), NIS 2 (Dir. (EU) 2022/2555), and German DDG § 5 (Impressum).
+
+**Global.** CCPA/CPRA, ADA Title III, FTC Act § 5, UK GDPR, PECR, LGPD, and an APAC baseline (Singapore PDPA, Thailand PDPA, Indonesia PDP Law, Japan APPI).
+
+## Sovereign territoriality
+
+The auditor resolves the target's IP, ASN, operator and country, then gates every instrument on that jurisdiction. A service hosted in Germany is assessed against the seven EU instruments and *excludes* CCPA, ADA and FTC Act — but each exclusion records the excluded instrument's own extraterritorial trigger, because a framework nobody tested cannot be reported as inapplicable.
+
+The gate is deliberately conservative in one direction only: it never excludes an instrument whose trigger it cannot rule out. CCPA turns on revenue and data-volume thresholds that a web page cannot reveal, so a non-US service is marked out of the binding set with that limitation stated, not silently dropped.
+
+## Architecture
+
+```
+server/
+  config.ts                 environment, bounded crawl and timeout budgets
+  types.ts                  the domain contract shared by engine, API and UI
+  util/http.ts              resilient HTTP client, DNS, bounded concurrency
+  util/browser.ts           browser transport: clears managed challenges, renders post-script DOM
+  engine/
+    orchestrator.ts         phase machine, event stream, evidence recording
+    jurisdiction.ts         geo resolution + the applicability matrix
+    crawler.ts              BFS crawler, robots.txt parser
+    headers.ts              security headers + RFC 9116 security.txt
+    trackers.ts             vendor knowledge base, cookie classification
+    consent.ts              ePrivacy / Planet49 consent validation
+    a11y.ts                 WCAG 2.1 AA static markers
+    darkPatterns.ts         DSA Art. 25 heuristics
+    aiAct.ts                AI Act Art. 50 surfaces
+    impressum.ts            DDG § 5 disclosure extraction
+    transparency.ts         privacy notice and rights analysis
+    evaluators.ts           observations → control verdicts + remediation
+    frameworks.ts           instrument and control registry
+    scoring.ts              framework scoring, scorecard, dossier assembly
+    intelligence.ts         deterministic analysis narrative engine
+    ledger.ts               SHA-256 evidence chain + HMAC seal
+    remediation.ts          deployable document generators
+  routes.ts                 SSE audit stream, evidence verification
+src/
+  App.tsx                   audit lifecycle, live state
+  components/               HUD, report, findings, evidence, remediation
+  i18n.ts                   EN / TR / DE / FR
+  lib/pdf.ts                jsPDF dossier export
+```
+
+### The browser transport
+
+When a page is refused by the plain HTTP fetch, it is re-read in a browser already installed on the host — Chrome, Edge or Chromium, whichever is found; nothing is downloaded. A managed challenge is a JavaScript gate, so running the page's own script is how it is meant to be passed, and the render returns the post-script DOM: injected third-party tags and the consent banner are observed rather than inferred from markup.
+
+Three details are worth stating plainly, because each was measured rather than assumed:
+
+- **A persistent profile is worse than a throwaway one.** A `cf_clearance` cookie is bound to the session that minted it. Carried across runs it goes stale, and once stale the target rejects it on every navigation: the tab sat in an endless challenge loop for the full timeout. With a fresh profile the same target returned 200 in about a second. Within one audit the profile is shared, so a clearance minted for the landing page gets the subpages through; across audits it is dropped.
+- **A challenge resolves in place.** Reloading restarts the gate and guarantees it never finishes. The transport waits; that is the whole mechanism.
+- **Repeated refusal is rate limiting, not a gate.** After two consecutive refusals the remaining pages are recorded as unreachable instead of each costing a challenge timeout. Continuing to knock costs the audit minutes and makes the limiter stricter.
+
+If no browser is found the audit runs fetch-only and says so in its own coverage statement and in `/api/health`.
+
+### The analysis engine
+
+The narrative layer is a deterministic rule engine, not a model. It writes from the same evidence the controls were scored on, in the same order of legal exposure, and it never calls out to anything: there is no key to configure, no network dependency, and no path by which an audit can stall waiting for one.
+
+Every assertion it makes is traceable to an observation the deterministic engine already produced. It does not add findings, and it does not soften them. Priority actions are gated on the territoriality matrix, so an instrument outside the binding set is never recommended as a priority to a controller it does not bind.
+
+### Cryptographic proof
+
+Each observation is appended to a hash chain: `chain_n = SHA-256(chain_{n-1} || digest_n)`, where each digest commits to the canonical JSON of the entry. The root is then sealed with HMAC-SHA-256 under operator key material that never leaves the server, so an attacker who can rewrite stored entries cannot forge a signature over a root they did not compute.
+
+The chain verifies from the entries alone, and `GET /api/audits/:id/evidence/verify` does exactly that. The signature does not — that asymmetry is the point.
+
+---
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/audits` | Run an audit. Returns an SSE stream of phase, timeline and log events. |
+| `GET` | `/api/audits` | Session summaries |
+| `GET` | `/api/audits/:id` | Full result |
+| `GET` | `/api/audits/:id/dossier` | Downloadable dossier JSON |
+| `GET` | `/api/audits/:id/evidence/verify` | Recompute and verify the chain |
+| `POST` | `/api/remediation/:id` | Generate a remediation document |
+| `GET` | `/api/health` | Engine and configuration status |
+
+## No external dependencies to configure
+
+The auditor needs no API key, no account and no outbound integration to produce a complete dossier. Every phase — geolocation, crawling, control scoring, narrative, dossier assembly and sealing — runs locally. The only outbound traffic is the audit itself: the target's pages, its DNS records, and the optional geolocation providers listed in `.env.example` (which can be set to `builtin` to run fully offline against the embedded jurisdiction table).
+
+## Running an audit responsibly
+
+The crawler issues a bounded number of requests, respects `robots.txt` beyond the landing page, and degrades rather than failing when a WAF answers. It sends no payload to the target: forms are not submitted, nothing is signed into, and no input is ever typed. When the plain fetch is refused it re-reads the page in a browser already on the host, which does run the target's own JavaScript in that browser — exactly as any visitor's visit does — because that is the only way past a JavaScript gate. The landing page is always inspected: a public audit of a public page serves a legitimate regulatory purpose, and a robots rule that blocks the homepage is itself a finding worth reporting.
+
+---
+
+## What this audit cannot see
+
+Stated in full in every dossier, because a tool that overstates its coverage is worse than one that states its limits:
+
+- It reads served HTML, response headers and DNS, and re-reads refused pages in a local browser, so their markup is post-script. But the browser is never driven — nothing is clicked, typed or scrolled — so anything that appears only after interaction is inferred from source, not observed. With no browser on the host it is fetch-only throughout.
+- Contrast and target size need a rendered check; the markup alone cannot compute a colour.
+- Document obligations — the Art. 30 record, the DPIA, the transfer impact assessment, NIS 2 risk measures — are invisible from outside and are reported as manual workstream items, never as failures.
+- Territoriality rests on hosting infrastructure. It is a strong default, not a substitute for the controller's own establishment analysis.
+
+**An automated audit is evidence, not a legal opinion.** Every finding carries the observation it rests on, so a qualified reviewer can confirm or reject it.
+
+## Development
+
+```bash
+npm run lint        # strict TypeScript, both projects
+npm test            # engine unit tests
+npm run build       # production bundle
+npm start           # run the API without a build step
+```

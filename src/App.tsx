@@ -1,0 +1,441 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertCircle, History } from "lucide-react";
+import type { AuditEvent, AuditResult, PhaseRecord, TimelineEntry } from "./types";
+import { api, type AuditSummary } from "./api";
+import { LOCALES, translate, verdictLabel, type Locale, type T } from "./i18n";
+import { Hud } from "./components/Hud";
+import { Report } from "./components/Report";
+import { Sidebar } from "./components/Chrome";
+import { Empty, Notice } from "./components/ui";
+
+/** `restoring` exists so a shared link does not flash the start form for a
+ *  frame before its report arrives — the reader would see the page decide
+ *  what it is. */
+type Stage = "idle" | "scanning" | "done" | "restoring";
+
+function useLocale(): [Locale, (next: Locale) => void] {
+  const [locale, setLocale] = useState<Locale>(() => {
+    if (typeof window === "undefined") return "en";
+    const stored = window.localStorage.getItem("cw_locale");
+    if (stored && LOCALES.some((l) => l.id === stored)) return stored as Locale;
+    const navigatorLocale = window.navigator.language.slice(0, 2);
+    return LOCALES.some((l) => l.id === navigatorLocale) ? (navigatorLocale as Locale) : "en";
+  });
+
+  const update = useCallback((next: Locale) => {
+    setLocale(next);
+    try {
+      window.localStorage.setItem("cw_locale", next);
+      document.documentElement.lang = next;
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  return [locale, update];
+}
+
+export function App() {
+  const [locale, setLocale] = useLocale();
+  const t: T = useCallback((key) => translate(locale, key), [locale]);
+
+  const [stage, setStage] = useState<Stage>(() => {
+    if (typeof window === "undefined") return "idle";
+    return new URLSearchParams(window.location.search).get("audit") ? "restoring" : "idle";
+  });
+  const [target, setTarget] = useState("");
+  const [operator, setOperator] = useState("");
+  const [phases, setPhases] = useState<PhaseRecord[]>([]);
+  const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
+  const [logs, setLogs] = useState<{ level: string; message: string }[]>([]);
+  const [result, setResult] = useState<AuditResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [startedAt, setStartedAt] = useState(0);
+  const [history, setHistory] = useState<AuditSummary[]>([]);
+  const [baseline, setBaseline] = useState<AuditResult | null>(null);
+  const [series, setSeries] = useState<{ label: string; value: number }[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  // Hoisted so the JSX below does not narrow `stage`. The explicit `boolean`
+  // is load-bearing: an inferred boolean is treated as an alias for the
+  // condition, so inside `{showStart && …}` TypeScript would narrow `stage`
+  // to "idle" and reject the form's own `disabled={stage === "scanning"}`.
+  const showStart: boolean = stage === "idle";
+  /** The report is on screen, so its sections exist to be indexed. */
+  const showReport: boolean = stage === "done";
+
+  const refreshHistory = useCallback(() => {
+    api.listAudits().then(setHistory).catch(() => setHistory([]));
+  }, []);
+
+  useEffect(() => {
+    refreshHistory();
+  }, [refreshHistory]);
+
+  /**
+   * Find what to compare the open report against.
+   *
+   * Comparison is only meaningful against an earlier audit of the same
+   * canonical target, so peers are matched on that rather than on the string
+   * the operator typed — a redirect to the www host must not split the
+   * history into two unrelated runs.
+   */
+  useEffect(() => {
+    if (!result) {
+      setBaseline(null);
+      setSeries([]);
+      return;
+    }
+
+    const seen = new Set<string>();
+    const timeline = [
+      ...history
+        .filter((h) => h.canonicalUrl === result.canonicalUrl)
+        .map((h) => ({ id: h.id, at: h.finishedAt, score: h.score })),
+      { id: result.id, at: result.finishedAt, score: result.scorecard.overall },
+    ]
+      .filter((entry) => (seen.has(entry.id) ? false : (seen.add(entry.id), true)))
+      .sort((a, b) => (a.at < b.at ? -1 : 1));
+
+    setSeries(
+      timeline.map((entry) => ({
+        label: new Date(entry.at).toLocaleDateString(locale, { day: "2-digit", month: "short" }),
+        value: entry.score,
+      })),
+    );
+
+    const previous = [...timeline]
+      .reverse()
+      .find((entry) => entry.id !== result.id && entry.at < result.finishedAt);
+
+    if (!previous) {
+      setBaseline(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getAudit(previous.id)
+      .then((audit) => {
+        if (!cancelled) setBaseline(audit);
+      })
+      .catch(() => {
+        if (!cancelled) setBaseline(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [result, history, locale]);
+
+  const start = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const value = target.trim();
+    if (!value) {
+      setError(t("error.invalid"));
+      return;
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setError(null);
+    setResult(null);
+    setPhases([]);
+    setTimeline([]);
+    setLogs([]);
+    setStartedAt(Date.now());
+    setStage("scanning");
+
+    try {
+      await api.runAudit(value, operator.trim() || null, {
+        locale,
+        signal: controller.signal,
+        onEvent: (event: AuditEvent) => {
+          if (event.type === "phase") {
+            setPhases((current) => {
+              const next = current.filter((p) => p.id !== event.phase.id);
+              next.push(event.phase);
+              return next;
+            });
+          } else if (event.type === "timeline") {
+            setTimeline((current) => [...current.slice(-400), event.entry]);
+          } else if (event.type === "log") {
+            setLogs((current) => [...current.slice(-60), { level: event.level, message: event.message }]);
+          } else if (event.type === "page") {
+            setTimeline((current) => [
+              ...current.slice(-400),
+              { at: new Date().toISOString(), seq: -Math.random(), method: "GET", url: `page · ${event.page.title ?? event.page.url}`, status: event.page.status, ms: event.page.ms, bytes: event.page.bytes, outcome: "ok" },
+            ]);
+          } else if (event.type === "done") {
+            setResult(event.result);
+            setStage("done");
+            markAudit(event.result.id);
+            refreshHistory();
+            window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+          } else if (event.type === "failed") {
+            setError(event.message);
+            setStage("idle");
+          }
+        },
+      });
+      // The stream ended without a `done` frame, which means the server
+      // stopped before the audit completed.
+      setStage((current) => {
+        if (current === "scanning") {
+          setError((e) => e ?? t("error.network"));
+          return "idle";
+        }
+        return current;
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      setError(err instanceof Error && err.message === "network" ? t("error.network") : err instanceof Error ? err.message : String(err));
+      setStage("idle");
+    }
+  };
+
+  const cancel = () => {
+    abortRef.current?.abort();
+    setStage("idle");
+  };
+
+  /**
+   * Put the open audit in the URL.
+   *
+   * The findings filters already live in the query string, and they are only
+   * meaningful next to the audit they came from — a link saying "the critical
+   * GDPR failures" is useless if the reader lands on a different report. So
+   * the id travels with them, which is also what makes the link in the first
+   * place restorable.
+   */
+  const markAudit = useCallback((id: string) => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    params.set("audit", id);
+    window.history.replaceState(null, "", `?${params.toString()}${window.location.hash}`);
+  }, []);
+
+  /**
+   * Back to the start form, and take the audit out of the URL with it.
+   *
+   * Installed as a standalone app there is no browser back button to reach
+   * this state with, so the header's mark is the only way out — and if the id
+   * stayed in the query string, refreshing right after leaving would silently
+   * reopen the report the operator just walked away from. Filters go too: they
+   * only mean anything next to the audit they belong to.
+   *
+   * `replaceState`, not a history entry, for the same reason the filters use
+   * it — going home is a change of view, not a step the operator needs to
+   * backtrack through.
+   */
+  const goHome = useCallback(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      for (const key of ["audit", "verdict", "severity"]) params.delete(key);
+      const query = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+      );
+    }
+    setResult(null);
+    setStage("idle");
+  }, []);
+
+  const loadFromHistory = async (id: string, options: { scroll?: boolean; quiet?: boolean } = {}) => {
+    try {
+      const audit = await api.getAudit(id);
+      setResult(audit);
+      setStage("done");
+      markAudit(audit.id);
+      if (options.scroll !== false) {
+        window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      }
+    } catch (err) {
+      // A restored link can point at an audit this store no longer holds. That
+      // is not an error the reader caused, so an auto-restore stays silent and
+      // leaves the start form ready.
+      if (!options.quiet) setError(err instanceof Error ? err.message : String(err));
+      setStage("idle");
+    }
+  };
+
+  // Open whatever the link points at, once, before anything else is drawn.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const id = new URLSearchParams(window.location.search).get("audit");
+    if (id) void loadFromHistory(id, { scroll: false, quiet: true });
+    // Deliberately mount-only: re-running this on every state change would
+    // re-open the report each time a fresh audit finished.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="min-h-screen lg:pl-[280px]">
+      <Sidebar
+        t={t}
+        locale={locale}
+        onLocaleChange={setLocale}
+        open={showReport}
+        subject={result ? { label: result.target, verdict: result.scorecard.verdict } : null}
+        history={history}
+        onOpenAudit={loadFromHistory}
+        onNewAudit={goHome}
+      />
+
+      {/* Left-aligned again rather than centred in the remaining width. The
+          stack now has a destination — the pane at the left edge — and a ragged
+          left edge that lines up with it reads as one document instead of two
+          floating columns that happen to be adjacent. */}
+      <main className="gutter-x pb-safe mx-auto max-w-[1180px] pt-10 lg:pt-14">
+        {showStart && (
+          /* Centred, and the only thing on the screen that is. The report it
+             leads into is a left-aligned reading surface; making the entry
+             point look like a page of the report would promise a reading order
+             this screen does not have. */
+          <section className="mx-auto max-w-[760px] pt-2 text-center">
+            <h1 className="hero-title">{t("app.tagline")}</h1>
+            <p className="mx-auto mt-4 max-w-[58ch] text-[15.5px] leading-relaxed text-ink-2">
+              {t("app.description")}
+            </p>
+
+            <form onSubmit={start} className="panel mt-8 p-5 text-left">
+              <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+                <div className="min-w-0">
+                  <label htmlFor="target" className="label mb-1.5 block">
+                    {t("field.target")}
+                  </label>
+                  <input
+                    id="target"
+                    name="target"
+                    className="field"
+                    placeholder={t("field.placeholder")}
+                    value={target}
+                    onChange={(event) => setTarget(event.target.value)}
+                    autoComplete="url"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    disabled={stage === "scanning"}
+                    aria-describedby="target-hint"
+                  />
+                  <p id="target-hint" className="mt-1.5 text-[12.5px] text-ink-3">
+                    {t("field.target.hint")}
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  className="btn btn-primary sm:mb-[26px]"
+                  disabled={stage === "scanning" || !target.trim()}
+                >
+                  {stage === "scanning" ? t("action.running") : t("action.audit")}
+                </button>
+              </div>
+
+              <div className="mt-4 border-t border-line-soft pt-4">
+                <label htmlFor="operator" className="label mb-1.5 block">
+                  {t("field.operator")}
+                </label>
+                <input
+                  id="operator"
+                  name="operator"
+                  className="field !min-h-[38px] !py-1.5 text-[14px]"
+                  value={operator}
+                  onChange={(event) => setOperator(event.target.value)}
+                  disabled={stage === "scanning"}
+                  aria-describedby="operator-hint"
+                />
+                <p id="operator-hint" className="mt-1.5 text-[12.5px] text-ink-3">
+                  {t("field.operator.hint")}
+                </p>
+              </div>
+            </form>
+
+            {error && (
+              <div className="mt-4">
+                <Notice tone="warn">
+                  <span className="flex items-center gap-2">
+                    <AlertCircle size={14} aria-hidden />
+                    {error}
+                  </span>
+                </Notice>
+              </div>
+            )}
+          </section>
+        )}
+
+        {stage === "scanning" && (
+          <div className="mt-6">
+            <Hud
+              phases={phases}
+              timeline={timeline}
+              target={target}
+              startedAt={startedAt}
+              logs={logs}
+              onCancel={cancel}
+              t={t}
+            />
+          </div>
+        )}
+
+        <div ref={resultRef} className={stage === "done" ? "mt-8" : "mt-8"}>
+          {stage === "done" && result && (
+            <Report
+              result={result}
+              locale={locale}
+              t={t}
+              onNewAudit={goHome}
+              baseline={baseline}
+              series={series}
+            />
+          )}
+        </div>
+
+        {/* The recent list lives in the pane above `lg`; below it the pane is
+            a strip, so the list comes back down here where it can take the
+            full width. One rendering, two owners by width — the pane owns the
+            wide case, the page the narrow one. */}
+        {stage === "idle" && !error && (
+          <div className="mt-6 grid gap-5 lg:grid-cols-1">
+            <Empty title={t("empty.title")} body={t("empty.body")} />
+            <aside className="panel p-5 lg:hidden">
+              <p className="label mb-3 flex items-center gap-1.5">
+                <History size={12} aria-hidden />
+                {t("section.history")}
+              </p>
+              {history.length === 0 ? (
+                <p className="text-[13px] text-ink-3">—</p>
+              ) : (
+                <ul className="divide-y divide-line-soft">
+                  {history.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => loadFromHistory(item.id)}
+                        className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-surface-2"
+                      >
+                        <span className="tabular w-8 shrink-0 text-[15px] font-semibold">{item.score}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-medium">{item.target}</span>
+                          <span className="block text-[12px] text-ink-2">
+                            {item.hostingRegion} · {verdictLabel(locale, item.verdict)}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </aside>
+          </div>
+        )}
+
+        <footer className="mt-16 border-t border-line-soft pt-6 text-[12.5px] text-ink-3">
+          <p className="max-w-[78ch]">{t("disclaimer")}</p>
+        </footer>
+      </main>
+    </div>
+  );
+}

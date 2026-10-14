@@ -1,0 +1,472 @@
+import crypto from "node:crypto";
+import type {
+  AuditEvent, AuditResult, EngineInfo, FrameworkId, Infrastructure, PhaseId, PhaseRecord,
+  Territoriality, TimelineEntry,
+} from "../types.js";
+import { config } from "../config.js";
+import { request, isLoopbackHost } from "../util/http.js";
+import { resetBrowser } from "../util/browser.js";
+import { crawl, collectResources, type PageArtifact } from "./crawler.js";
+import { resolveInfrastructure, applicability, regionLabel, EU_EEA } from "./jurisdiction.js";
+import { analyseSecurityHeaders, analyseSecurityTxt } from "./headers.js";
+import { buildTrackerInventory, parseSetCookie } from "./trackers.js";
+import { analyseConsent } from "./consent.js";
+import { analyseAccessibility } from "./a11y.js";
+import { analyseDarkPatterns } from "./darkPatterns.js";
+import { analyseAiAct } from "./aiAct.js";
+import { analyseImpressum, IMPRESSUM_LINK } from "./impressum.js";
+import { analyseTransparency, PRIVACY_LINK } from "./transparency.js";
+import {
+  evalSecurity, evalConsent, evalTrackers, evalTransparency, evalA11y, evalDarkPatterns,
+  evalAiAct, evalImpressum, evalDsaExtras, manualControls, type EvalMap,
+} from "./evaluators.js";
+import { assessFramework, buildScorecard, buildDossier } from "./scoring.js";
+import { heuristicNarrative } from "./intelligence.js";
+import { EvidenceLedger } from "./ledger.js";
+import { FRAMEWORKS, CONTROLS_BY_ID } from "./frameworks.js";
+
+const PHASE_ORDER: PhaseId[] = [
+  "resolve", "robots", "headers", "crawl", "scripts", "consent",
+  "accessibility", "regulatory", "intelligence", "seal",
+];
+
+export interface AuditOptions {
+  url: string;
+  operator?: string | null;
+  emit: (event: AuditEvent) => void;
+  signal?: AbortSignal;
+}
+
+export async function runAudit(options: AuditOptions): Promise<AuditResult> {
+  const { emit, signal } = options;
+  const startedAt = new Date();
+  const t0 = performance.now();
+  // Minted here rather than where the result is assembled, because a rendered
+  // page is written to disk as evidence while the crawl is still running and
+  // has to know which audit it is evidence for.
+  const auditId = `audit_${crypto.randomUUID()}`;
+  const ledger = new EvidenceLedger();
+  const timeline: TimelineEntry[] = [];
+  let seq = 0;
+
+  const phases: PhaseRecord[] = PHASE_ORDER.map((id) => ({ id, status: "pending", progress: 0 }));
+  const emitPhase = (id: PhaseId, patch: Partial<PhaseRecord>) => {
+    const phase = phases.find((p) => p.id === id);
+    if (!phase) return;
+    Object.assign(phase, patch);
+    emit({ type: "phase", phase: { ...phase } });
+  };
+  const startPhase = (id: PhaseId) => emitPhase(id, { status: "running", startedAt: new Date().toISOString(), progress: 0.02 });
+  const finishPhase = (id: PhaseId, note?: string) =>
+    emitPhase(id, { status: "done", finishedAt: new Date().toISOString(), progress: 1, ...(note ? { note } : {}) });
+  const progress = (id: PhaseId, value: number, note?: string) =>
+    emitPhase(id, { progress: Math.min(0.99, Math.max(0.02, value)), ...(note ? { note } : {}) });
+  const log = (level: "info" | "warn" | "error", message: string) =>
+    emit({ type: "log", level, message, at: new Date().toISOString() });
+
+  const observer = (o: { url: string; method: string; status: number | null; ms: number; bytes: number; outcome: TimelineEntry["outcome"]; detail?: string }) => {
+    timeline.push({ at: new Date().toISOString(), seq: seq++, method: o.method, url: o.url, status: o.status, ms: o.ms, bytes: o.bytes, outcome: o.outcome, detail: o.detail });
+    emit({ type: "timeline", entry: timeline[timeline.length - 1] as TimelineEntry });
+  };
+
+  const limitations: string[] = [
+    "Pages are read as served HTML plus response headers and DNS records, and pages the plain fetch is refused are re-fetched through a browser installed on this host, so the DOM examined for those pages is the post-script document. Even then the browser is not driven: nothing is clicked, typed or scrolled, so behaviour that only appears after interaction - tag manager releases, consent callbacks, single-page-application routes - is inferred from source rather than observed. Where no browser is available the audit runs fetch-only and states that in its scope statement.",
+    "Static analysis does not compute rendered colour contrast or the realised size of an interactive target, including when the markup came from a browser render. Those controls are reported as requiring a rendered check.",
+    "Document obligations, including the Art. 30 record, the DPIA, the transfer impact assessment and the NIS 2 risk management measures, are not observable from outside the organisation and are reported as manual workstream items.",
+    "The territoriality determination rests on hosting infrastructure. It is a strong default, not a substitute for the controller's own establishment and targeting analysis under each instrument's own scope provision.",
+  ];
+
+  // ---------------------------------------------------------------- resolve
+  startPhase("resolve");
+  let target: URL;
+  try {
+    target = new URL(/^https?:\/\//i.test(options.url) ? options.url : `https://${options.url}`);
+    if (!target.hostname) throw new Error("no hostname");
+  } catch {
+    finishPhase("resolve", "Target could not be parsed as a URL.");
+    emit({ type: "failed", message: `"${options.url}" is not a valid URL. Enter a host such as example.eu or a full https:// address.` });
+    throw new Error("invalid-url");
+  }
+  progress("resolve", 0.2, `Resolving ${target.hostname}`);
+  log("info", `Audit started against ${target.toString()}`);
+
+  const infra = await resolveInfrastructure(target.hostname);
+  progress("resolve", 0.8, `${infra.hostingRegion} jurisdiction, ${infra.confidence} confidence`);
+
+  // TLS posture: whether plain HTTP upgrades, which is the only transport
+  // question a passive audit can answer without breaking anything.
+  let tls = { https: target.protocol === "https:", redirectFromHttp: false, hstsPreloadListed: null as boolean | null };
+  if (target.protocol === "http:") {
+    const probe = await request(target.toString(), { timeoutMs: 8000, observer, signal, redirects: 1 });
+    tls.redirectFromHttp = probe.finalUrl.startsWith("https://") || Boolean(probe.headers["location"]?.startsWith("https://"));
+  }
+  const infrastructure: Infrastructure = {
+    hostname: target.hostname,
+    addresses: infra.addresses,
+    primaryIp: infra.primaryIp,
+    isPrivate: infra.isPrivate,
+    reverseDns: infra.reverseDns,
+    asn: infra.asn,
+    organization: infra.organization,
+    isp: infra.isp,
+    country: infra.country,
+    countryCode: infra.countryCode,
+    region: infra.region,
+    city: infra.city,
+    hostingRegion: infra.hostingRegion,
+    confidence: infra.confidence,
+    resolverSource: infra.resolverSource,
+    nameservers: infra.nameservers.map((h) => ({ host: h })),
+    mailPolicy: infra.mailPolicy,
+    tls,
+    notes: infra.notes,
+  };
+  ledger.add("infrastructure", target.hostname, infrastructure);
+  finishPhase("resolve", `${regionLabel(infra.hostingRegion)}, ${infra.confidence} confidence via ${infra.resolverSource}`);
+
+  // ------------------------------------------------------- territoriality
+  const hosting = infra.hostingRegion;
+  const tld = target.hostname.split(".").pop()?.toLowerCase() ?? "";
+  const observationsForScope = { hasEuLanguageHint: false, tracksEuUsers: false };
+  const territory = {
+    hosting,
+    euish: hosting === "EU" || hosting === "DE",
+  };
+
+  // ---------------------------------------------------------------- robots
+  startPhase("robots");
+  const canonicalOrigin = `${target.protocol}//${target.hostname}${target.port ? `:${target.port}` : ""}`;
+  progress("robots", 0.5, "Fetching robots.txt");
+
+  // ----------------------------------------------------------------- crawl
+  startPhase("crawl");
+  finishPhase("robots", "Policy recorded; the landing page is always inspected.");
+
+  const crawlOutcome = await crawl(target.toString(), {
+    maxPages: config.crawl.maxPages,
+    maxDepth: config.crawl.maxDepth,
+    concurrency: config.crawl.concurrency,
+    timeoutMs: config.crawl.timeoutMs,
+    auditId,
+    observer,
+    onProgress: (done, total, url) => progress("crawl", 0.1 + (done / Math.max(1, total)) * 0.8, url),
+    onLog: (level, message) => log(level, message),
+  });
+
+  const pages = crawlOutcome.pages;
+  const landing = pages[0];
+  if (!landing) {
+    finishPhase("crawl", "No page could be retrieved.");
+    // A refusal is an audit fact, not a crash. Record it, then say precisely
+    // what happened and what the operator can do - a message that only names
+    // the vendor leaves the reader with nothing to act on.
+    const challenge = crawlOutcome.challenge;
+    ledger.add("crawl-refused", target.toString(), {
+      status: challenge?.status ?? null,
+      vendor: challenge?.vendor ?? crawlOutcome.waf ?? "unknown",
+      kind: challenge?.kind ?? "unknown",
+      requestedPages: crawlOutcome.requested,
+      robots: crawlOutcome.robots,
+    });
+    const headline = challenge
+      ? `${target.toString()} refused the audit with HTTP ${challenge.status}. ${challenge.vendor} presented a ${challenge.kind.replace(/-/g, " ")}.`
+      : `No HTML response could be retrieved from ${target.toString()}.`;
+    const detail = challenge
+      ? `${challenge.advice} No finding was produced, so this must not be read as a clean result - the site was not assessed at all.`
+      : "The host may be unreachable from this network. No finding was produced.";
+    log("warn", headline);
+    emit({ type: "failed", message: `${headline} ${detail}` });
+    throw new Error("no-response");
+  }
+  for (const record of crawlOutcome.records) emit({ type: "page", page: record });
+  ledger.add("crawl", target.hostname, {
+    pages: crawlOutcome.records.map((p) => ({ url: p.url, status: p.status, bytes: p.bytes })),
+    waf: crawlOutcome.waf,
+    robots: crawlOutcome.robots,
+  });
+  finishPhase("crawl", `${pages.length} page(s) retrieved${crawlOutcome.waf ? ` behind ${crawlOutcome.waf}` : ""}`);
+
+  // ------------------------------------------------- headers + security.txt
+  startPhase("headers");
+  progress("headers", 0.3, "Parsing response headers");
+  const securityHeaders = analyseSecurityHeaders(landing);
+  const origin = isLoopbackHost(target.hostname) ? `${target.protocol}//${target.host}` : canonicalOrigin;
+  securityHeaders.securityTxt = await analyseSecurityTxt(origin, async (url) => {
+    const res = await request(url, { timeoutMs: 8000, userAgent: config.crawl.userAgent, observer, signal });
+    return { status: res.status, body: res.body, ok: res.ok };
+  });
+  securityHeaders.score = Math.min(100, securityHeaders.score + (securityHeaders.securityTxt.valid ? 8 : 0));
+  infrastructure.tls.https = securityHeaders.https || tls.https;
+  ledger.add("headers", landing.url, securityHeaders);
+  finishPhase("headers", `Security header score ${securityHeaders.score}/100${securityHeaders.securityTxt.valid ? "; security.txt valid" : "; no security.txt"}`);
+
+  // ------------------------------------------ legal and policy page fetches
+  progress("headers", 0.9, "Locating legal pages");
+  const legalPages: PageArtifact[] = [];
+  const seenLegal = new Set<string>([landing.url]);
+  const $landing = landing.$;
+  if ($landing) {
+    const candidates: string[] = [];
+    $landing("a[href]").each((_, el) => {
+      const href = $landing(el).attr("href") ?? "";
+      const text = $landing(el).text();
+      if (PRIVACY_LINK.test(href) || PRIVACY_LINK.test(text) || IMPRESSUM_LINK.test(href) || IMPRESSUM_LINK.test(text)) {
+        try {
+          const resolved = new URL(href, landing.url).toString();
+          if (!seenLegal.has(resolved)) candidates.push(resolved);
+        } catch { /* unresolvable href */ }
+      }
+    });
+    // The session the landing page earned. A target that gatekeeps behind a
+    // clearance cookie refuses a cold probe at the edge, and the audit then
+    // reports "no consent banner anywhere" for a site whose banner it was
+    // never allowed to see.
+    const sessionHeaders: Record<string, string> =
+      landing.cookies.length > 0 ? { cookie: landing.cookies.join("; ") } : {};
+    for (const candidate of candidates.slice(0, 3)) {
+      if (legalPages.length >= 2) break;
+      const res = await request(candidate, {
+        timeoutMs: config.crawl.timeoutMs,
+        userAgent: config.crawl.userAgent,
+        observer,
+        signal,
+        headers: sessionHeaders,
+      });
+      if (!res.ok || !/html/i.test(res.headers["content-type"] ?? "html")) continue;
+      const $ = res.body ? (await import("cheerio")).load(res.body) : null;
+      if (!$) continue;
+      seenLegal.add(candidate);
+      legalPages.push({
+        url: candidate, finalUrl: res.finalUrl, depth: 1, status: res.status ?? 0,
+        headers: res.headers, body: res.body, $, title: $("title").first().text().trim() || null,
+        lang: $("html").attr("lang") ?? null, bytes: res.bytes, ms: res.ms, waf: res.waf,
+        transport: "http", challengeCleared: false,
+        contentType: res.headers["content-type"] ?? null,
+        cookies: (res.headers["set-cookie"] ?? "").split(/,(?=\s*[a-zA-Z0-9_-]+=)/).filter(Boolean),
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- scripts
+  startPhase("scripts");
+  progress("scripts", 0.3, "Tracing DOM resources");
+  const ownHostnames = new Set<string>([target.hostname.toLowerCase(), ...crawlOutcome.records.map((p) => new URL(p.url).hostname.toLowerCase())]);
+  const pageResources = pages.map((page) => ({ url: page.url, resources: collectResources(page.$ ?? (undefined as never), page.url) }));
+  const euEstablished = territory.euish;
+  const trackers = buildTrackerInventory(pageResources, ownHostnames, euEstablished);
+  const allCookies = parseSetCookie([
+    ...landing.cookies,
+    ...legalPages.flatMap((p) => p.cookies),
+  ]);
+  ledger.add("trackers", target.hostname, { trackers: trackers.map((t) => ({ name: t.name, domain: t.domain, count: t.count, category: t.category })) });
+  finishPhase("scripts", `${trackers.length} third-party resource(s) traced`);
+
+  // --------------------------------------------------------------- consent
+  startPhase("consent");
+  progress("consent", 0.5, "Validating consent artefacts");
+  const consent = analyseConsent({ pages, cookiesFromHeaders: allCookies, resourcesByPage: pageResources, ownHostnames });
+  ledger.add("consent", landing.url, consent);
+  finishPhase("consent", consent.bannerDetected ? `${consent.bannerLibrary ?? "Custom"} consent interface, score ${consent.score}/100` : "No consent interface detected");
+
+  // --------------------------------------------------------- accessibility
+  startPhase("accessibility");
+  const accessibility = analyseAccessibility(pages);
+  ledger.add("accessibility", landing.url, accessibility.markers);
+  finishPhase("accessibility", `WCAG marker score ${accessibility.score}/100`);
+
+  const darkPatterns = analyseDarkPatterns(pages);
+  const aiAct = analyseAiAct(pages, trackers);
+  const impressum = analyseImpressum({ pages: [...pages, ...legalPages] });
+  const transparency = analyseTransparency({ pages, fetchedLegalPages: legalPages });
+
+  // ------------------------------------------------------------ regulatory
+  startPhase("regulatory");
+  progress("regulatory", 0.2, "Applying the territoriality matrix");
+
+  const euLanguageSignals = /(\b(und|der|die|das|datenschutz|impressum|agb)\b)|(\b(le|la|les|confidentialit|mentions légales|conditions générales)\b)|(\b(ve|ile|bir|ve|gizlilik|çerez|kvkk)\b)/i;
+  observationsForScope.hasEuLanguageHint = euLanguageSignals.test(landing.body.slice(0, 200_000)) || Boolean(landing.lang && /^(de|fr|nl|it|es|pl|pt|sv|da|fi|el|cs|ro|hu|sk|sl|hr|et|lv|lt|mt|cy)$/i.test(landing.lang));
+  observationsForScope.tracksEuUsers = trackers.some((t) => t.countryHint && EU_EEA.has(t.countryHint));
+
+  const allIds: FrameworkId[] = ["gdpr", "eprivacy", "eaa", "dsa", "aiact", "nis2", "ddg", "ccpa", "ada", "ftc", "ukgdpr", "pecr", "lgpd", "apac"];
+  const decisions = new Map<FrameworkId, { binding: boolean; reason: string }>();
+  // No early exit here. This loop is pure in-memory computation, so there is
+  // nothing to abandon - and a break would silently produce a territoriality
+  // matrix covering only part of the instruments, which reads as a complete
+  // answer and is the worst failure mode this product has.
+  for (const id of allIds) {
+    decisions.set(id, applicability(id, hosting, tld, observationsForScope));
+  }
+  const undecided = allIds.filter((id) => !decisions.has(id));
+  if (undecided.length > 0) {
+    // Fail loudly rather than report a matrix with holes in it. An instrument
+    // with no decision is indistinguishable from one that was excluded, and
+    // the two mean opposite things to the reader.
+    throw new Error(`Territoriality matrix is incomplete for: ${undecided.join(", ")}`);
+  }
+  progress("regulatory", 0.4, "Scoring controls");
+
+  const euHosted = territory.euish;
+  const evals: EvalMap = {
+    ...evalSecurity(securityHeaders, infrastructure),
+    ...evalConsent(consent, hosting),
+    ...evalTrackers(trackers, euHosted, hosting),
+    ...evalTransparency(transparency),
+    ...evalA11y(accessibility),
+    ...evalDarkPatterns(darkPatterns),
+    ...evalAiAct(aiAct),
+    ...evalImpressum(impressum),
+    ...evalDsaExtras(transparency),
+    ...manualControls({
+      "EAA-CONTRAST": "Contrast ratios depend on computed styles in a rendered document.",
+      "EAA-TARGET": "Target size depends on the rendered box, including padding that a static fetch does not expose.",
+      "EAA-MARK": "Whether the service falls within EAA scope, and any disproportionate-burden assessment, is a controller-side determination.",
+      "AI-A14": "Human oversight arrangements exist inside the organisation.",
+      "AI-A13": "Deployer instructions are contractual documents.",
+      "NIS-21A": "Risk management and governance policies are internal documents.",
+      "DDG-5-REPR": "Whether a Union representative is required depends on the provider's establishment.",
+      "PECR-22": "Direct marketing consent records are held in the controller's systems.",
+      "FTC-ENDORSE": "Material connections depend on commercial relationships that the page does not disclose.",
+      "DSA-A17": "The complaint flow must be exercised to be evaluated.",
+      "DSA-A30": "Trader information depends on the platform's commercial model.",
+      "DSA-A39": "The advertisement repository obligation attaches only on VLOP designation.",
+    }),
+  };
+  progress("regulatory", 0.8, "Assembling framework assessments");
+
+  // ------------------------------------------------------------ intelligence
+  startPhase("intelligence");
+  progress("intelligence", 0.3, "Composing the analysis");
+  // Map each failing control back to its real framework and title, and order
+  // by severity. Deriving the framework from the control id's prefix would
+  // misattribute NIS 2 and DDG findings to GDPR, which is exactly the kind of
+  // error that makes a dossier unusable in front of a regulator.
+  const SEVERITY_RANK: Record<string, number> = { critical: 5, high: 4, medium: 3, low: 2, info: 1 };
+  const failures = Object.entries(evals)
+    .filter(([, e]) => e.verdict === "fail")
+    .map(([id, e]) => {
+      const def = CONTROLS_BY_ID[id];
+      return {
+        id,
+        framework: def?.framework ?? "gdpr",
+        severity: def?.severity ?? "high",
+        title: def?.title ?? id,
+        detail: e.detail,
+      };
+    })
+    .sort((a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0));
+
+  const intelligenceStarted = performance.now();
+  const intelligence = heuristicNarrative({
+    canonicalUrl: landing.url,
+    hostingRegion: regionLabel(hosting),
+    countryCode: infrastructure.countryCode,
+    organization: infrastructure.organization,
+    bindingFrameworks: allIds.filter((id) => decisions.get(id)?.binding),
+    excluded: allIds
+      .filter((id) => !decisions.get(id)?.binding)
+      .map((id) => ({ short: FRAMEWORKS[id].short, reason: decisions.get(id)?.reason ?? "" })),
+    trackers: trackers.slice(0, 25).map((t) => ({ name: t.name, countryHint: t.countryHint })),
+    consent: { bannerDetected: consent.bannerDetected, priorConsent: consent.priorConsent },
+    headers: {
+      https: securityHeaders.https,
+      hsts: securityHeaders.hsts.present,
+      csp: securityHeaders.csp.present,
+      securityTxt: securityHeaders.securityTxt.valid,
+    },
+    accessibility: {
+      score: accessibility.score,
+      worstMarkers: ([] as string[]).concat(
+        accessibility.markers.zoomDisabled ? ["viewport zoom disabled (1.4.4)"] : [],
+        accessibility.markers.unlabelledControls ? [`${accessibility.markers.unlabelledControls} unlabelled form controls (1.3.1, 3.3.2)`] : [],
+        accessibility.markers.imagesWithoutAlt ? [`${accessibility.markers.imagesWithoutAlt} images without alt text (1.1.1)`] : [],
+        accessibility.markers.focusOutlineRemoved ? ["focus indicator removed (2.4.7)"] : [],
+        accessibility.markers.hasSkipLink ? [] : ["no skip link (2.4.1)"],
+      ),
+    },
+    darkPatterns: {
+      examples: [...darkPatterns.confirmshaming, ...darkPatterns.preselection, ...darkPatterns.misleadingHierarchy].slice(0, 6),
+    },
+    aiSurfaces: aiAct.aiSurfaces.map((s) => `${s.kind}: ${s.evidence}`),
+    failures,
+  });
+
+  const engine: EngineInfo = {
+    primary: "heuristic",
+    note: "Written by the local heuristic rule engine from the engine's own observations. No remote model is involved, so the analysis is reproducible from the evidence chain alone.",
+    latencyMs: Math.round(performance.now() - intelligenceStarted),
+    intelligence,
+  };
+  finishPhase("intelligence", `Local heuristic engine, ${engine.latencyMs}ms, ${intelligence.priorityActions.length} prioritised action(s)`);
+
+  // ------------------------------------------------------------------ seal
+  startPhase("seal");
+  const territoriality: Territoriality = {
+    hostingRegion: hosting,
+    principle:
+      "Sovereign territoriality: an instrument is treated as binding where the service is established in, or subject to the jurisdiction of, the enacting authority. Instruments outside that circle are reported as cross-references with an explicit note on their own extraterritorial trigger, because excluding a framework the auditor has not tested is itself a defect in the audit.",
+    binding: allIds.filter((id) => decisions.get(id)?.binding),
+    excluded: allIds
+      .filter((id) => !decisions.get(id)?.binding)
+      .map((id) => ({ id, name: FRAMEWORKS[id].name, reason: decisions.get(id)?.reason ?? "" })),
+    reasoning: allIds.filter((id) => decisions.get(id)?.binding).map((id) => `${FRAMEWORKS[id].short}: ${decisions.get(id)?.reason ?? ""}`),
+  };
+
+  progress("seal", 0.4, "Assembling framework assessments");
+  const frameworks = allIds.map((id) => assessFramework(id, evals, territoriality.binding.includes(id), decisions.get(id)?.reason ?? ""));
+  const scorecard = buildScorecard(frameworks);
+
+  const finishedAt = new Date();
+  const partial: Omit<AuditResult, "dossier"> = {
+    id: auditId,
+    version: config.version,
+    target: options.url,
+    canonicalUrl: landing.url,
+    operator: options.operator ?? null,
+    startedAt: startedAt.toISOString(),
+    finishedAt: finishedAt.toISOString(),
+    durationMs: Math.round(performance.now() - t0),
+    engine,
+    infrastructure,
+    territoriality,
+    crawl: { pages: crawlOutcome.records, robots: crawlOutcome.robots, blocked: crawlOutcome.blocked, waf: crawlOutcome.waf, requested: crawlOutcome.requested, fetched: crawlOutcome.fetched },
+    headers: securityHeaders,
+    trackers,
+    cookies: allCookies,
+    consent,
+    accessibility,
+    darkPatterns,
+    aiAct,
+    impressum,
+    transparency,
+    frameworks,
+    scorecard,
+    ledger: ledger.list,
+    seal: ledger.seal(),
+    phases,
+    timeline,
+    limitations,
+  };
+
+  const dossier = buildDossier(partial);
+  const result: AuditResult = { ...partial, dossier };
+
+  progress("seal", 0.9, "Recording evidence chain");
+  ledger.add("scorecard", landing.url, scorecard);
+  finishPhase("seal", `${result.ledger.length + 1} evidence entries, root ${result.seal.root.slice(0, 16)}...`);
+
+  result.ledger = ledger.list;
+  result.seal = ledger.seal();
+
+  log("info", `Audit complete in ${result.durationMs}ms. Overall ${scorecard.overall}/100, verdict ${scorecard.verdict.toUpperCase()}.`);
+
+  // Hand the next audit a clean browser. A profile carried across audits grows
+  // without bound and, measured here, each successive audit against the same
+  // target took longer than the last (67s, then 155s, then 270s). Within one
+  // audit the shared profile is doing useful work - a clearance minted for the
+  // landing page gets the subpages through - and across audits it is only
+  // rot, so it is dropped here rather than accumulating.
+  await resetBrowser();
+
+  emit({ type: "done", result });
+  return result;
+}

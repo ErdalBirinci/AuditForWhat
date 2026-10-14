@@ -1,0 +1,249 @@
+import type {
+  AuditResult, ControlDef, DossierSection, FrameworkAssessment, FrameworkId, Finding,
+  Scorecard, Severity, Verdict,
+} from "../types.js";
+import { FRAMEWORKS, controlsFor } from "./frameworks.js";
+import type { EvalMap } from "./evaluators.js";
+
+const SEVERITY_WEIGHT: Record<Severity, number> = { critical: 10, high: 6, medium: 3, low: 1.5, info: 0.5 };
+const VERDICT_VALUE: Record<Verdict, number> = { pass: 1, warn: 0.5, fail: 0, unknown: 0.5, na: -1 };
+
+function controlVerdict(control: ControlDef, evals: EvalMap): { verdict: Verdict; finding: Finding } {
+  const result = evals[control.id];
+  const verdict: Verdict = result?.verdict ?? "unknown";
+  return {
+    verdict,
+    finding: {
+      id: control.id,
+      framework: control.framework,
+      article: control.article,
+      title: control.title,
+      verdict,
+      severity: control.severity,
+      confidence: result?.confidence ?? "low",
+      evidence: result?.evidence ?? ["No automatic evaluation was produced for this control."],
+      detail: result?.detail ?? "This control was not evaluated by the automatic engine.",
+      remediation:
+        result?.remediation ??
+        "Evaluate manually and record the method, sample and result in the audit trail.",
+      ...(control.manualOnly ? { manualOnly: true } : {}),
+    },
+  };
+}
+
+/**
+ * Assemble a framework assessment.
+ *
+ * `manualOnly` and `unknown` controls are excluded from the denominator rather
+ * than scored as failures. Reporting a document obligation the auditor could
+ * not test as a breach would be a fabricated finding, and a score inflated by
+ * counting untestable controls as passes would be just as misleading.
+ */
+export function assessFramework(
+  id: FrameworkId,
+  evals: EvalMap,
+  binding: boolean,
+  applicability: string,
+): FrameworkAssessment {
+  const def = FRAMEWORKS[id];
+  const controls = controlsFor(id);
+  const findings: Finding[] = [];
+  let weight = 0;
+  let earned = 0;
+  let needsManualReview = 0;
+
+  for (const control of controls) {
+    const { verdict, finding } = controlVerdict(control, evals);
+    findings.push(finding);
+    if (finding.manualOnly || verdict === "unknown") {
+      needsManualReview++;
+      continue;
+    }
+    if (verdict === "na") continue;
+    const w = SEVERITY_WEIGHT[control.severity];
+    weight += w;
+    earned += w * VERDICT_VALUE[verdict];
+  }
+
+  const score = weight > 0 ? Math.round((earned / weight) * 100) : 100;
+  const failures = findings.filter((f) => f.verdict === "fail");
+  const warnings = findings.filter((f) => f.verdict === "warn");
+
+  let verdict: Verdict = "pass";
+  if (!binding) verdict = "na";
+  else if (failures.some((f) => f.severity === "critical" || f.severity === "high")) verdict = "fail";
+  else if (failures.length > 0) verdict = "fail";
+  else if (warnings.length > 0 || needsManualReview > 0) verdict = "warn";
+
+  return {
+    id,
+    name: def.name,
+    short: def.short,
+    citation: def.citation,
+    family: def.family,
+    regulator: def.regulator,
+    maxPenalty: def.maxPenalty,
+    binding,
+    applicability,
+    score,
+    verdict,
+    findings,
+    needsManualReview,
+  };
+}
+
+export function buildScorecard(assessments: FrameworkAssessment[]): Scorecard {
+  const binding = assessments.filter((a) => a.binding);
+  let weight = 0;
+  let earned = 0;
+  for (const a of binding) {
+    const controlWeights = a.findings
+      .filter((f) => f.verdict !== "unknown" && f.verdict !== "na" && !f.manualOnly)
+      .reduce((sum, f) => sum + SEVERITY_WEIGHT[f.severity], 0);
+    weight += controlWeights;
+    earned += controlWeights * (a.score / 100);
+  }
+
+  const families = ["EU", "DE", "US", "UK", "BR", "APAC"] as const;
+  const byFamily = families
+    .map((family) => {
+      const inFamily = binding.filter((a) => a.family === family);
+      return {
+        family,
+        score: inFamily.length ? Math.round(inFamily.reduce((s, a) => s + a.score, 0) / inFamily.length) : 0,
+        binding: inFamily.length,
+      };
+    })
+    .filter((f) => f.binding > 0);
+
+  const blocking = binding.flatMap((a) => a.findings).filter((f) => f.verdict === "fail" && (f.severity === "critical" || f.severity === "high"));
+  const manual = binding.reduce((sum, a) => sum + a.needsManualReview, 0);
+
+  const overall = weight > 0 ? Math.round((earned / weight) * 100) : 0;
+  const verdict: Verdict =
+    blocking.length > 0 ? "fail" : overall >= 80 && manual === 0 ? "pass" : overall >= 60 ? "warn" : "fail";
+
+  return { overall, verdict, byFamily, blockingFindings: blocking.length, manualReview: manual };
+}
+
+export function buildDossier(result: Omit<AuditResult, "dossier">): DossierSection[] {
+  const sections: DossierSection[] = [];
+  const binding = result.frameworks.filter((f) => f.binding);
+  const excluded = result.frameworks.filter((f) => !f.binding);
+
+  const browserPages = result.crawl.pages.filter((p) => p.transport === "browser");
+  const cleared = result.crawl.pages.filter((p) => p.challengeCleared);
+  sections.push({
+    heading: "Scope and method",
+    body: [
+      `Target: ${result.canonicalUrl}`,
+      `Audit identifier: ${result.id}`,
+      `Conducted: ${result.startedAt} to ${result.finishedAt} (${Math.round(result.durationMs / 1000)}s).`,
+      `Pages inspected: ${result.crawl.fetched} of ${result.crawl.requested} requested, to a maximum depth of two links from the landing page.`,
+      `Transport: ${browserPages.length ? `${browserPages.length} page(s) rendered in a browser, so their DOM is the post-script document and third-party injection was observed rather than inferred.` : "HTTP fetch only, so the DOM analysed is the served markup and behaviour that appears after scripts run was not observed."}${cleared.length ? ` ${cleared.length} page(s) cleared an edge challenge on first load.` : ""}`,
+      `Assessment engine: local heuristic rule engine, ${result.engine.latencyMs}ms.`,
+      ...result.limitations.map((l) => `Limitation: ${l}`),
+    ],
+  });
+
+  sections.push({
+    heading: "Sovereign territoriality determination",
+    body: [
+      result.territoriality.principle,
+      ...result.territoriality.reasoning,
+      result.territoriality.binding.length
+        ? `Treated as binding law: ${result.territoriality.binding.map((id) => FRAMEWORKS[id].short).join(", ")}.`
+        : "No framework was treated as binding on the evidence available.",
+      excluded.length
+        ? `Excluded from the binding set: ${excluded.map((f) => f.short).join(", ")}.`
+        : "No framework was excluded.",
+    ],
+  });
+
+  sections.push({
+    heading: "Infrastructure and hosting jurisdiction",
+    table: {
+      columns: ["Attribute", "Value"],
+      rows: [
+        ["Hostname", result.infrastructure.hostname],
+        ["Resolved address", result.infrastructure.primaryIp ?? "none"],
+        ["Autonomous system", result.infrastructure.asn ?? "unknown"],
+        ["Operator", result.infrastructure.organization ?? "unknown"],
+        ["Country", `${result.infrastructure.country ?? "unknown"} (${result.infrastructure.countryCode ?? "--"})`],
+        ["Hosting region", result.territoriality.hostingRegion],
+        ["Confidence", result.infrastructure.confidence],
+        ["Resolver", result.infrastructure.resolverSource],
+        ["TLS", result.infrastructure.tls.https ? "HTTPS in use" : "No TLS detected"],
+        ["HSTS preloaded", result.infrastructure.tls.hstsPreloadListed === null ? "not checked" : result.infrastructure.tls.hstsPreloadListed ? "yes" : "no"],
+      ],
+    },
+    body: result.infrastructure.notes.map((n) => `Note: ${n}`),
+  });
+
+  sections.push({
+    heading: "Tracking and international transfers",
+    body: [
+      `${result.trackers.length} distinct third-party resource(s) identified across ${result.crawl.fetched} page(s).`,
+      `${result.trackers.filter((t) => t.transfersOutsideEu).length} vendor(s) are established outside the Union and require a Chapter V transfer tool.`,
+      `${result.cookies.length} cookie(s) observed in response headers.`,
+    ],
+    table: {
+      columns: ["Vendor", "Host", "Category", "Establishment", "Transfer risk"],
+      rows: result.trackers.slice(0, 30).map((t) => [
+        t.name, t.domain, t.category, t.countryHint ?? "unknown", t.transfersOutsideEu ? "yes" : "no",
+      ]),
+    },
+  });
+
+  for (const framework of binding) {
+    const fails = framework.findings.filter((f) => f.verdict === "fail");
+    const warns = framework.findings.filter((f) => f.verdict === "warn");
+    const passes = framework.findings.filter((f) => f.verdict === "pass");
+    sections.push({
+      heading: `${framework.name} (${framework.citation})`,
+      body: [
+        `Applicability: ${framework.applicability}`,
+        `Regulator: ${framework.regulator}. Maximum exposure: ${framework.maxPenalty}.`,
+        `Score ${framework.score}/100 across ${passes.length} pass, ${warns.length} warning and ${fails.length} failing control(s). ${framework.needsManualReview} control(s) require manual verification.`,
+        ...fails.map((f) => `FAIL [${f.severity}] ${f.id} ${f.article} - ${f.title}. ${f.detail}`),
+        ...warns.map((f) => `WARN [${f.severity}] ${f.id} ${f.article} - ${f.title}. ${f.detail}`),
+      ],
+      table: {
+        columns: ["Control", "Article", "Finding", "Severity", "Status"],
+        rows: framework.findings.map((f) => [f.id, f.article, f.title, f.severity, f.verdict]),
+      },
+    });
+  }
+
+  if (excluded.length) {
+    sections.push({
+      heading: "Frameworks outside the binding set",
+      body: excluded.flatMap((f) => [`${f.name} (${f.citation}). ${f.applicability}`]),
+    });
+  }
+
+  const priority = binding
+    .flatMap((f) => f.findings)
+    .filter((f) => f.verdict === "fail" || f.verdict === "warn")
+    .sort((a, b) => SEVERITY_WEIGHT[b.severity] - SEVERITY_WEIGHT[a.severity])
+    .slice(0, 12);
+
+  sections.push({
+    heading: "Remediation plan, in order of exposure",
+    body: priority.length
+      ? priority.map((f, i) => `${i + 1}. [${f.severity}] ${f.id} - ${f.title}. ${f.remediation}`)
+      : ["No failing or warning control was detected within the binding frameworks."],
+  });
+
+  sections.push({
+    heading: "Evidence integrity",
+    body: [
+      `${result.ledger.length} evidence entries were recorded during the audit.`,
+      `Chain root: ${result.seal.root}`,
+      `Seal: ${result.seal.signatureAlgorithm} over the chain root under key ${result.seal.keyId}, produced at ${result.seal.sealedAt}.`,
+      result.seal.verificationInstructions,
+    ],
+  });
+
+  return sections;
+}
