@@ -1,5 +1,6 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
+import { Resend } from "resend";
 import { config } from "./config.js";
 import { findBrowser } from "./util/browser.js";
 import { runAudit } from "./engine/orchestrator.js";
@@ -7,6 +8,47 @@ import { EvidenceLedger } from "./engine/ledger.js";
 import { generate } from "./engine/remediation.js";
 import { clearAudits, getAudit, listAudits, persistenceEnabled, readScreenshot, saveAudit } from "./store.js";
 import type { AuditEvent } from "./types.js";
+
+/** The label the mail is addressed to, and the only thing the subject needs
+ *  beyond the score — the address the customer typed, not the one on a form. */
+function hostnameOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * The customer's copy of the result.
+ *
+ * Deliberately short, and deliberately includes what the audit did not do.
+ * The dossier states its limits at length; a mail that mentions only the
+ * score would set the reader up to over-read it, and the report would then
+ * be correcting its own cover letter. The limits are one sentence here and a
+ * full section in the attachment, which is where a customer will look when
+ * they start to wonder what the number means.
+ */
+function deliveryBody(hostname: string, score: number, verdict: string): string {
+  return [
+    "Your website audit is finished.",
+    "",
+    `  Website:  ${hostname}`,
+    `  Score:    ${score} / 100`,
+    `  Verdict:  ${verdict.toUpperCase()}`,
+    "",
+    "The dossier is attached as a PDF. Every finding in it carries the",
+    "observation it rests on, so a qualified reviewer can confirm or",
+    "reject each one rather than taking it on trust.",
+    "",
+    "It reads your public pages only. Anything behind a login, and",
+    "anything that appears only after someone interacts, is not",
+    "observed — the report says so in its own limits section rather",
+    "than leaving it to be inferred.",
+    "",
+    "— Codeforwhat Sovereign Auditor",
+  ].join("\n");
+}
 
 export function buildApp(): express.Express {
   const app = express();
@@ -28,6 +70,16 @@ export function buildApp(): express.Express {
   app.use((req, res, next) => {
     if (req.path === "/api/download") {
       next();
+      return;
+    }
+    /* The delivery endpoint carries the finished dossier, which is orders of
+       magnitude past the 256kb the rest of this API should accept. A single
+       global limit sized for {site, email} would answer 413 to the only
+       request here that contains real bytes — and the client would read a
+       413 as "the server refused the mail", which is the opposite of what
+       happened. Scoped to its own path so nothing else inherits the room. */
+    if (req.path === "/api/deliver") {
+      express.json({ limit: "64mb" })(req, res, next);
       return;
     }
     express.json({ limit: "256kb" })(req, res, next);
@@ -279,6 +331,94 @@ export function buildApp(): express.Express {
       generator: `Codeforwhat Sovereign Auditor ${config.version}`,
       audit,
     });
+  });
+
+  /**
+   * `POST /api/deliver` — email the finished dossier to the customer.
+   *
+   * Two hours is a promise kept by a person, and starting the audit was always
+   * going to stay that way. What this removes is the clerical half: rebuilding
+   * the file, opening a mail client, attaching it, reading the address back off
+   * an order form. That is where a wrong address or a missing attachment would
+   * come from, and neither is detectable after the message has gone.
+   *
+   * The document is rendered by the browser for the same reason `/api/download`
+   * takes bytes rather than a URL: jsPDF is already loaded there and the
+   * operator has just produced that exact file for themselves. Sending those
+   * bytes guarantees the attachment and their download are one dossier;
+   * regenerating it here would let the two differ.
+   *
+   * It never degrades silently. A mail that lands without its attachment still
+   * reads as delivered, and the customer has no way to discover they are
+   * holding a broken copy — so every failure path answers with a status the
+   * client can put in front of the operator instead of a 200 that means
+   * nothing went wrong.
+   */
+  app.post("/api/deliver", async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const auditId = typeof body.auditId === "string" ? body.auditId.trim() : "";
+    const email = typeof body.email === "string" ? body.email.trim() : "";
+    const pdf = typeof body.pdf === "string" ? body.pdf : "";
+
+    if (!auditId) {
+      res.status(400).json({ error: "The request must name the audit whose dossier is being sent." });
+      return;
+    }
+    if (email.length > 320 || !/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(email)) {
+      res.status(400).json({ error: "That is not an address a dossier can be sent to." });
+      return;
+    }
+    if (!pdf) {
+      res.status(400).json({ error: "The request arrived with no dossier attached." });
+      return;
+    }
+
+    const audit = getAudit(auditId);
+    if (!audit) {
+      res.status(404).json({ error: "That audit is not in this process's memory." });
+      return;
+    }
+
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    if (!apiKey) {
+      res.status(503).json({
+        error:
+          "RESEND_API_KEY is not set on this machine, so the dossier cannot be mailed from here. Export the PDF and attach it yourself — the address on the order is the one to use.",
+      });
+      return;
+    }
+
+    const hostname = hostnameOf(audit.canonicalUrl);
+    const attachmentName = `sovereign-auditor-${audit.id}.pdf`;
+
+    try {
+      const outcome = await new Resend(apiKey).emails.send({
+        /* Same fallback as the order mail: reaches the account's own address
+           before a domain is verified, which is where a first send goes. */
+        from: process.env.ORDER_FROM?.trim() || "onboarding@resend.dev",
+        to: email,
+        subject: `Your website audit — ${hostname} — ${audit.scorecard.overall}/100`,
+        text: deliveryBody(hostname, audit.scorecard.overall, audit.scorecard.verdict),
+        attachments: [{ filename: attachmentName, content: Buffer.from(pdf, "base64") }],
+      });
+
+      // Resend answers with `{ error }` rather than throwing. Left unchecked a
+      // rejected message and a delivered one are the same code path here, and
+      // the operator would be told the customer had been served.
+      if (outcome.error) {
+        console.error("[deliver] mail rejected", outcome.error);
+        res.status(502).json({ error: `The mail provider refused the message: ${outcome.error.message}` });
+        return;
+      }
+
+      console.log(`[deliver] ${hostname} dossier sent to ${email} as ${attachmentName}`);
+      res.json({ sent: true, to: email, attachment: attachmentName, auditId: audit.id });
+    } catch (error) {
+      console.error("[deliver] failed", error);
+      res.status(502).json({
+        error: "The dossier could not be sent and has not gone out. Export it and attach it by hand.",
+      });
+    }
   });
 
   /**

@@ -36,6 +36,13 @@ const en: Dict = {
   "action.copied": "Copied",
   "action.generating": "Generating",
 
+  "delivery.email": "Customer email",
+  "delivery.hint": "The dossier is attached to the mail as a PDF.",
+  "delivery.send": "Send dossier",
+  "delivery.sending": "Sending...",
+  "delivery.sent": "Sent to",
+  "delivery.failed": "The dossier was not sent:",
+
   "hud.title": "Diagnostic head-up display",
   "hud.requestLog": "Request timeline",
   "hud.engine": "Engine",
@@ -278,6 +285,13 @@ const tr: Dict = {
   "action.copy": "Kopyala",
   "action.copied": "Kopyalandı",
   "action.generating": "Oluşturuluyor",
+
+  "delivery.email": "Müşteri e-postası",
+  "delivery.hint": "Dosya, e-postaya PDF olarak eklenir.",
+  "delivery.send": "Dosyayı gönder",
+  "delivery.sending": "Gönderiliyor...",
+  "delivery.sent": "Şu adrese gönderildi:",
+  "delivery.failed": "Dosya gönderilemedi:",
 
   "hud.title": "Tanılama ekranı",
   "hud.requestLog": "İstek zaman çizelgesi",
@@ -523,6 +537,13 @@ const de: Dict = {
   "action.copied": "Kopiert",
   "action.generating": "Wird erzeugt",
 
+  "delivery.email": "Kunden-E-Mail",
+  "delivery.hint": "Der Bericht wird der Mail als PDF angehängt.",
+  "delivery.send": "Bericht senden",
+  "delivery.sending": "Wird gesendet...",
+  "delivery.sent": "Gesendet an",
+  "delivery.failed": "Der Bericht wurde nicht gesendet:",
+
   "hud.title": "Diagnose-Head-up-Display",
   "hud.requestLog": "Anfragezeitachse",
   "hud.engine": "Motor",
@@ -767,6 +788,13 @@ const fr: Dict = {
   "action.copy": "Copier",
   "action.copied": "Copié",
   "action.generating": "Génération",
+
+  "delivery.email": "E-mail du client",
+  "delivery.hint": "Le dossier est joint au message au format PDF.",
+  "delivery.send": "Envoyer le dossier",
+  "delivery.sending": "Envoi...",
+  "delivery.sent": "Envoyé à",
+  "delivery.failed": "Le dossier n'a pas été envoyé :",
 
   "hud.title": "Affichage tête haute de diagnostic",
   "hud.requestLog": "Chronologie des requêtes",

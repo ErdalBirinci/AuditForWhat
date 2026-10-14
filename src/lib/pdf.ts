@@ -137,18 +137,22 @@ function loadJsPDF(): Promise<typeof import("jspdf")> {
 }
 
 /**
- * Render the audit as a printable dossier.
+ * Render the audit as a printable dossier, and stop at the bytes.
  *
- * Returns the object URL as well as starting the download, so the caller can
- * offer the file again if the browser refuses the automatic one. That refusal
- * is silent by design in Chrome, and a button that appears to do nothing is
- * worse than a link the operator can press.
+ * Split out from the download for one reason: delivery needs the same document
+ * without the save dialog in the middle. Everything that decides what the
+ * dossier *is* — its sections, its ordering, its footer — lives here, so the
+ * file a customer is emailed and the file the operator downloads are built by
+ * the same code rather than by two copies that drift apart.
  *
  * The layout is deliberately plain: this document is meant to be filed, not
  * admired, and a regulator reading it needs the finding, its article and the
  * observation it rests on more than it needs the interface around them.
  */
-export async function exportDossier(result: AuditResult, localeLabel = "en"): Promise<SaveOutcome> {
+async function buildDossier(
+  result: AuditResult,
+  localeLabel = "en",
+): Promise<{ blob: Blob; filename: string }> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
   const w = new Writer(doc);
@@ -314,10 +318,48 @@ export async function exportDossier(result: AuditResult, localeLabel = "en"): Pr
 
   // Not `doc.save()`: see downloadBlob for why the library's own save path
   // silently loses the user gesture and never delivers the file.
-  const bytes = doc.output("blob") as Blob;
-  // Routed through saveBlob so the save dialog — and with it the only way the
-  // page learns whether the file actually reached disk — comes along.
-  return saveBlob(bytes, `sovereign-auditor-${result.id}-${localeLabel}.pdf`);
+  return {
+    blob: doc.output("blob") as Blob,
+    filename: `sovereign-auditor-${result.id}-${localeLabel}.pdf`,
+  };
+}
+
+/**
+ * Hand the dossier to the browser as a file, and report what became of it.
+ *
+ * Routed through saveBlob so the save dialog — and with it the only way the
+ * page learns whether the file actually reached disk — comes along. That
+ * reasoning is what makes the *outcome* the return value; see SaveOutcome.
+ */
+export async function exportDossier(result: AuditResult, localeLabel = "en"): Promise<SaveOutcome> {
+  const { blob, filename } = await buildDossier(result, localeLabel);
+  return saveBlob(blob, filename);
+}
+
+/**
+ * The same document as base64, for the delivery endpoint.
+ *
+ * base64 rather than a Blob because it has to survive a JSON body — a Blob
+ * would arrive as `[object Blob]` and be mailed as three hundred bytes of
+ * nonsense. The inflate is a third of the file, which on a report of this
+ * size is worth paying for rather than inventing a multipart path to avoid.
+ */
+export async function dossierAttachment(
+  result: AuditResult,
+  localeLabel = "en",
+): Promise<{ base64: string; filename: string }> {
+  const { blob, filename } = await buildDossier(result, localeLabel);
+  const buffer = await blob.arrayBuffer();
+
+  // chunked so the call stack never sees one enormous spread; a 10MB report
+  // arrives as `String.fromCharCode(...bytes)` and blows past the limit.
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const CHUNK = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + CHUNK));
+  }
+  return { base64: btoa(binary), filename };
 }
 
 /**

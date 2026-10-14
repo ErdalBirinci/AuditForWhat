@@ -1,28 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import express from "express";
-import { buildApp } from "./routes";
-
-/**
- * Boot the real route table against an ephemeral port and return a fetch bound
- * to it, so every test below is written against the app that ships rather than
- * a mock of it.
- */
-async function serve(): Promise<{ base: string; close: () => Promise<void> }> {
-  const app = buildApp();
-  const server = await new Promise<import("node:http").Server>((resolve) => {
-    const s = app.listen(0, "127.0.0.1", () => resolve(s));
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("server did not bind a port");
-  return {
-    base: `http://127.0.0.1:${address.port}`,
-    close: () =>
-      new Promise<void>((resolve, reject) => {
-        server.close((err) => (err ? reject(err) : resolve()));
-      }),
-  };
-}
+import { serve } from "./testkit";
 
 describe("POST /api/download", () => {
   it("delivers the body as an attachment without altering it", async () => {

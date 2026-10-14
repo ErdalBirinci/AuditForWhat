@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   BadgeCheck, Cookie, Eye, FileCode2, Globe2, Landmark, Lock, Radar, ScrollText,
   CheckCircle2,
 } from "lucide-react";
 import type { AuditResult } from "../types";
 import { FRAMEWORK_SHORT, verdictLabel, type Locale, type T } from "../i18n";
-import { exportDossier, exportJson, warmPdf, type SaveOutcome } from "../lib/pdf";
+import { dossierAttachment, exportDossier, exportJson, warmPdf, type SaveOutcome } from "../lib/pdf";
+import { endpoint, knownRuntime, probeRuntime } from "../api";
 import { compareAudits } from "../lib/compare";
 import { Comparison } from "./Comparison";
 import { Findings } from "./Findings";
@@ -130,6 +131,69 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
       offeredUrl.current = null;
     }
   }, []);
+
+  /* Delivery sits beside export with its own state because the two fail
+     differently. An export that vanishes is visible at once — the file is not
+     in the folder. A delivery that vanishes is not: the customer simply never
+     writes back. So this keeps an address, a busy flag and a result the
+     operator has to read rather than infer. */
+  const [deliveryEmail, setDeliveryEmail] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  /* The start screen hides its form where no server answers, and this panel is
+     the same promise to someone who reached a report through the bundled
+     sample. A Send button that ends in a 404 is the failure the whole runtime
+     branch exists to prevent, so it is not offered at all. */
+  const [canDeliver, setCanDeliver] = useState(() => knownRuntime() === "live");
+  useEffect(() => {
+    if (canDeliver) return;
+    let alive = true;
+    void probeRuntime().then((runtime) => {
+      if (alive) setCanDeliver(runtime === "live");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [canDeliver]);
+
+  /**
+   * Mail the dossier the operator has just been looking at.
+   *
+   * The bytes are built here rather than requested from the server, for the
+   * same reason the download is: jsPDF is already warm in this page, and the
+   * file that gets attached is then provably the file that was on screen.
+   * Asking the server to rebuild would allow the two to disagree, on a
+   * document someone paid to have sent to them.
+   */
+  const deliver = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    if (sending) return;
+    const email = deliveryEmail.trim();
+    if (!email) return;
+
+    setSending(true);
+    setSendError(null);
+    setSentTo(null);
+    try {
+      const attachment = await dossierAttachment(result, locale);
+      const response = await fetch(endpoint("/api/deliver"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ auditId: result.id, email, pdf: attachment.base64 }),
+      });
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok || !payload) {
+        throw new Error(payload?.error ?? `The service answered ${response.status}.`);
+      }
+      setSentTo(email);
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSending(false);
+    }
+  };
 
   // Warm the PDF library once the report is on screen rather than when the
   // button is pressed. See warmPdf(): loading it on click puts the download
@@ -290,6 +354,62 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
         <Notice tone="warn">
           <strong className="mr-1.5">{t("action.exportFailed")}</strong>
           {exportError}
+        </Notice>
+      )}
+
+      {/* The only control here that has to be right twice: once when the
+          dossier is built and again when it arrives. It carries its own
+          address field because the address on the order form and the person
+          actually waiting for the mail are not reliably the same thing, and
+          this is the last point at which a wrong one can be caught. */}
+      {canDeliver && (
+        <form onSubmit={(event) => void deliver(event)} className="panel flex flex-wrap items-end gap-3 p-4">
+          <div className="min-w-[240px] flex-1">
+            <label htmlFor="delivery-email" className="label mb-1.5 block">
+              {t("delivery.email")}
+            </label>
+            <input
+              id="delivery-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              spellCheck={false}
+              className="field"
+              placeholder="you@company.com"
+              value={deliveryEmail}
+              onChange={(event) => {
+                setDeliveryEmail(event.target.value);
+                if (sendError) setSendError(null);
+              }}
+              disabled={sending}
+              aria-describedby="delivery-hint"
+            />
+            <p id="delivery-hint" className="mt-1.5 text-[12.5px] text-ink-2">
+              {t("delivery.hint")}
+            </p>
+          </div>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={sending || !deliveryEmail.trim()}
+            aria-busy={sending || undefined}
+          >
+            {sending ? t("delivery.sending") : t("delivery.send")}
+          </button>
+        </form>
+      )}
+
+      {sentTo && (
+        <p className="flex items-center gap-1.5 text-[12.5px] text-pass" role="status" aria-live="polite">
+          <CheckCircle2 size={14} aria-hidden />
+          {t("delivery.sent")} <span className="font-medium break-all">{sentTo}</span>
+        </p>
+      )}
+
+      {sendError && (
+        <Notice tone="warn">
+          <strong className="mr-1.5">{t("delivery.failed")}</strong>
+          {sendError}
         </Notice>
       )}
 
