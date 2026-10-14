@@ -75,11 +75,13 @@ export function App() {
   /**
    * Is this build in front of a server?
    *
-   * Resolved once for the start screen only. The result drives what the form
-   * says, not whether it exists: leaving the form usable means an operator who
-   * reaches this build without a server still sees what the product is and how
-   * an audit is started, and gets told the reason the run cannot go ahead
-   * instead of finding a disabled box with no explanation.
+   * Resolved once for the start screen only, and it now decides what renders
+   * rather than what a rendered control says. This build is also the public
+   * copy: a form that appears and then refuses is an advertisement for
+   * something the visitor cannot have, and it costs them a submit to find out.
+   * So the form is shown only where the probe found a server, and the notice
+   * above it is what carries the explanation on a static host — it names the
+   * copy's state and hands the reader the sample instead of a dead box.
    */
   const [runtime, setRuntime] = useState<Runtime | null>(null);
 
@@ -352,56 +354,64 @@ export function App() {
               </div>
             )}
 
-            <form onSubmit={start} className="panel mt-8 p-5 text-left">
-              <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-                <div className="min-w-0">
-                  <label htmlFor="target" className="label mb-1.5 block">
-                    {t("field.target")}
+            {/* Only where a server will answer. The probe starts unresolved, so
+                this renders as `null` first: the form appearing a beat late
+                locally is invisible, whereas the other polarity — showing it to
+                everyone and pulling it away once the probe returns "static" —
+                would advertise a control on the public copy that was never going
+                to work. The notice above still explains what that copy is. */}
+            {runtime === "live" && (
+              <form onSubmit={start} className="panel mt-8 p-5 text-left">
+                <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <div className="min-w-0">
+                    <label htmlFor="target" className="label mb-1.5 block">
+                      {t("field.target")}
+                    </label>
+                    <input
+                      id="target"
+                      name="target"
+                      className="field"
+                      placeholder={t("field.placeholder")}
+                      value={target}
+                      onChange={(event) => setTarget(event.target.value)}
+                      autoComplete="url"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      disabled={stage === "scanning"}
+                      aria-describedby="target-hint"
+                    />
+                    <p id="target-hint" className="mt-1.5 text-[12.5px] text-ink-3">
+                      {t("field.target.hint")}
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn-primary sm:mb-[26px]"
+                    disabled={stage === "scanning" || !target.trim()}
+                  >
+                    {stage === "scanning" ? t("action.running") : t("action.audit")}
+                  </button>
+                </div>
+
+                <div className="mt-4 border-t border-line-soft pt-4">
+                  <label htmlFor="operator" className="label mb-1.5 block">
+                    {t("field.operator")}
                   </label>
                   <input
-                    id="target"
-                    name="target"
-                    className="field"
-                    placeholder={t("field.placeholder")}
-                    value={target}
-                    onChange={(event) => setTarget(event.target.value)}
-                    autoComplete="url"
-                    autoCapitalize="none"
-                    spellCheck={false}
+                    id="operator"
+                    name="operator"
+                    className="field !min-h-[38px] !py-1.5 text-[14px]"
+                    value={operator}
+                    onChange={(event) => setOperator(event.target.value)}
                     disabled={stage === "scanning"}
-                    aria-describedby="target-hint"
+                    aria-describedby="operator-hint"
                   />
-                  <p id="target-hint" className="mt-1.5 text-[12.5px] text-ink-3">
-                    {t("field.target.hint")}
+                  <p id="operator-hint" className="mt-1.5 text-[12.5px] text-ink-3">
+                    {t("field.operator.hint")}
                   </p>
                 </div>
-                <button
-                  type="submit"
-                  className="btn btn-primary sm:mb-[26px]"
-                  disabled={stage === "scanning" || !target.trim()}
-                >
-                  {stage === "scanning" ? t("action.running") : t("action.audit")}
-                </button>
-              </div>
-
-              <div className="mt-4 border-t border-line-soft pt-4">
-                <label htmlFor="operator" className="label mb-1.5 block">
-                  {t("field.operator")}
-                </label>
-                <input
-                  id="operator"
-                  name="operator"
-                  className="field !min-h-[38px] !py-1.5 text-[14px]"
-                  value={operator}
-                  onChange={(event) => setOperator(event.target.value)}
-                  disabled={stage === "scanning"}
-                  aria-describedby="operator-hint"
-                />
-                <p id="operator-hint" className="mt-1.5 text-[12.5px] text-ink-3">
-                  {t("field.operator.hint")}
-                </p>
-              </div>
-            </form>
+              </form>
+            )}
 
             {error && (
               <div className="mt-4">
@@ -447,7 +457,12 @@ export function App() {
             a strip, so the list comes back down here where it can take the
             full width. One rendering, two owners by width — the pane owns the
             wide case, the page the narrow one. */}
-        {stage === "idle" && !error && (
+        {/* Gated with the form rather than only on stage: this block is the
+            console's empty state, and on a static host it now points at a
+            control that is not rendered — "Enter a public target above"
+            would address nothing, over an empty local history. The notice
+            above is what speaks there instead. */}
+        {runtime === "live" && stage === "idle" && !error && (
           <div className="mt-6 grid gap-5 lg:grid-cols-1">
             <Empty title={t("empty.title")} body={t("empty.body")} />
             <aside className="panel p-5 lg:hidden">
