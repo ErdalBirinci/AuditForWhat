@@ -14,8 +14,12 @@ import { useEffect, useState } from "react";
 export type ThemeMode = "system" | "light" | "dark";
 
 const KEY = "cw_theme";
-const LIGHT = "#f5f5f7";
-const DARK = "#161617";
+/* Kept in step with --color-page in index.css by hand: the browser chrome
+   reads this meta tag rather than the document background, so a page that
+   has moved its wash to a new value while this still names the old one
+   flashes the previous colour for the length of the first frame. */
+const LIGHT = "#eef1f7";
+const DARK = "#0a0d14";
 
 export function useTheme(): [ThemeMode, (mode: ThemeMode) => void] {
   const [mode, setMode] = useState<ThemeMode>(() => {
