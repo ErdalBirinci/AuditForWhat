@@ -1428,7 +1428,14 @@ const fr: Dict = {
     "Singapour PDPA, Thaïlande PDPA, loi indonésienne PDP et Japon APPI, conditionnés par les mêmes preuves d'hébergement.",
 };
 
-const DICTS: Record<Locale, Dict> = { en, tr, de, fr };
+/**
+ * Exported so the parity test can compare the dictionaries directly.
+ *
+ * Without this the test would have to re-derive the key set by calling
+ * `translate` over some list it guessed at, which can only fail for keys it
+ * happened to think of — the exact shape of gap this project keeps shipping.
+ */
+export const DICTS: Record<Locale, Dict> = { en, tr, de, fr };
 
 export function translate(locale: Locale, key: string): string {
   return DICTS[locale]?.[key] ?? en[key] ?? key;
