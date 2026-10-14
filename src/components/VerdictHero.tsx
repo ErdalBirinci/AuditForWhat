@@ -24,15 +24,28 @@ export function VerdictHero({ result, locale, t }: {
   const bindingCount = frameworks.filter((f) => f.binding).length;
   const tone = scorecard.overall >= 80 ? "pass" : scorecard.overall >= 50 ? "warn" : "fail";
 
+  /* Each stat gets a tint that says what kind of number it is, not just that
+     it is a number. Green and red mean what they mean everywhere else in the
+     report; blue and violet are the two "this is information, not a verdict"
+     colours, kept distinct from each other so the three cards do not read as
+     one card split into thirds. The number itself stays ink, because a figure
+     someone has to quote should not depend on a hue to be legible. */
+  const TONE = {
+    info: { tint: "var(--color-tint-blue)", edge: "var(--color-vivid-blue)", text: "text-accent" },
+    todo: { tint: "var(--color-tint-violet)", edge: "var(--color-vivid-violet)", text: "text-ink-2" },
+    pass: { tint: "var(--color-tint-green)", edge: "var(--color-vivid-green)", text: "text-pass" },
+    fail: { tint: "var(--color-tint-red)", edge: "var(--color-vivid-red)", text: "text-fail" },
+  } as const;
+
   const stats = [
-    { icon: Landmark, label: t("score.binding"), value: bindingCount, tone: "pass" },
+    { icon: Landmark, label: t("score.binding"), value: bindingCount, tone: "info" },
     {
       icon: ShieldAlert,
       label: t("score.blocking"),
       value: scorecard.blockingFindings,
-      tone: scorecard.blockingFindings > 0 ? "fail" : "pass",
+      tone: scorecard.blockingFindings > 0 ? ("fail" as const) : ("pass" as const),
     },
-    { icon: ClipboardCheck, label: t("score.manual"), value: scorecard.manualReview, tone: "neutral" },
+    { icon: ClipboardCheck, label: t("score.manual"), value: scorecard.manualReview, tone: "todo" },
   ] as const;
 
   const place = [infrastructure.organization, infrastructure.country].filter(Boolean).join(" · ");
@@ -67,17 +80,18 @@ export function VerdictHero({ result, locale, t }: {
           <div className="break-all text-[13px] font-medium text-ink">{result.target}</div>
           <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">{territoriality.principle}</p>
 
-          <dl className="mt-6 grid gap-4 sm:grid-cols-3">
+          <dl className="mt-6 grid gap-3 sm:grid-cols-3">
             {stats.map((stat) => (
-              <div key={stat.label} className="border-t border-line pt-3">
-                <stat.icon
-                  size={15}
-                  strokeWidth={1.75}
-                  aria-hidden
-                  className={stat.tone === "fail" ? "text-fail" : "text-ink-3"}
-                />
-                <dd className="tabular mt-2 text-[26px] font-semibold leading-none text-ink">{stat.value}</dd>
-                <dt className="mt-1.5 text-[12px] text-ink-2">{stat.label}</dt>
+              <div
+                key={stat.label}
+                className="tint rail px-4 py-3.5"
+                style={{ "--tint": TONE[stat.tone].tint, "--rail": TONE[stat.tone].edge } as React.CSSProperties}
+              >
+                <stat.icon size={16} strokeWidth={1.75} aria-hidden className={TONE[stat.tone].text} />
+                <dd className="tabular mt-1.5 text-[30px] font-semibold leading-none tracking-[-0.03em] text-ink">
+                  {stat.value}
+                </dd>
+                <dt className="mt-1.5 text-[12.5px] text-ink-2">{stat.label}</dt>
               </div>
             ))}
           </dl>
@@ -107,10 +121,22 @@ export function VerdictHero({ result, locale, t }: {
                 className="grid grid-cols-[minmax(0,72px)_1fr_34px] items-center gap-x-3 py-0.5"
               >
                 <span className="truncate text-[12.5px] text-ink-2">{instrument.name}</span>
-                <span className="relative block h-1.5 overflow-hidden rounded-full bg-surface-2">
+                {/* The score sits beside the bar as a number, so the bar's
+                    hue is reinforcement and never the carrier of the value:
+                    someone who cannot separate the hues reads the same figure
+                    in the same row. */}
+                <span className="relative block h-2 overflow-hidden rounded-full bg-surface-2">
                   <span
-                    className="absolute inset-y-0 left-0 rounded-full bg-accent"
-                    style={{ width: `${instrument.score}%` }}
+                    className="absolute inset-y-0 left-0 rounded-full"
+                    style={{
+                      width: `${instrument.score}%`,
+                      background:
+                        instrument.score >= 80
+                          ? "var(--color-vivid-green)"
+                          : instrument.score >= 50
+                            ? "var(--color-vivid-amber)"
+                            : "var(--color-vivid-red)",
+                    }}
                   />
                 </span>
                 <span className="tabular text-right text-[12.5px] font-medium text-ink">

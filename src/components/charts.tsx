@@ -669,8 +669,22 @@ export function Delta({ from, to }: { from: number; to: number }) {
   const delta = to - from;
   const tone: Tone = delta > 0 ? "pass" : delta < 0 ? "fail" : "neutral";
   const sign = delta > 0 ? "+" : "";
+
+  /* The verdict hues as text, not the chart fills behind them. `SOLID` is
+     sized for a filled swatch: at 3.12:1 and 3.26:1 the green and the grey
+     clear SC 1.4.11 as graphics and fail SC 1.4.3 the moment they are set
+     as glyphs. This value is a number someone reads, so it takes the
+     ink-weighted token instead — the same four the rest of the report uses
+     for prose. */
+  const ink: Record<Tone, string> = {
+    pass: "var(--color-pass)",
+    warn: "var(--color-warn)",
+    fail: "var(--color-fail)",
+    neutral: "var(--color-unknown)",
+  };
+
   return (
-    <span className="tabular text-[13px] font-semibold" style={{ color: SOLID[tone] }}>
+    <span className="tabular text-[13px] font-semibold" style={{ color: ink[tone] }}>
       {sign}
       {delta}
     </span>

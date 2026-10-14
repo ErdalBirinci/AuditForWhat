@@ -12,38 +12,77 @@
     Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-page: #f5f5f7;
+  --color-page: #eef1f7;
   --color-surface: #ffffff;
-  --color-surface-2: #fbfbfc;
-  --color-ink: #1d1d1f;
-  --color-ink-2: #5a5a5f;
-  --color-ink-3: #78787e;
-  --color-line: #dedee2;
-  --color-line-soft: #ececef;
+  --color-surface-2: #f6f8fc;
+  --color-ink: #12161f;
+  --color-ink-2: #4a5262;
+  /* 5.11:1 on the surface and 4.55:1 on the page. The previous value sat at
+     4.39:1 and 4.19:1 — under AA everywhere it was actually used, which is
+     small hint text on the page wash. */
+  --color-ink-3: #656e82;
+  --color-line: #dfe3ec;
+  --color-line-soft: #eaeef5;
 
-  --color-accent: #0b62c4;
-  --color-accent-ink: #084c9c;
+  /* Vivid, and still AA: 5.49:1 as text on the surface, 4.89:1 on the page,
+     and white is 5.49:1 on top of it. One token serves all three because
+     every use of the accent is a use where the number has to hold. */
+  --color-accent: #0062e0;
+  --color-accent-ink: #0055c4;
   /* The text colour that sits on the accent, and it has to be a token rather
-     than a constant because the accent inverts between schemes. White is 6.3:1
-     on the light accent and 2.4:1 on the dark one; a near-black is the
+     than a constant because the accent inverts between schemes. White is
+     5.49:1 on the light accent and 2.4:1 on the dark one; a near-black is the
      reverse. Hard-coding either leaves one scheme failing SC 1.4.3 the moment
      someone switches appearance. */
   --color-accent-on: #ffffff;
   /* Deliberately not the accent colour. "Conforming" and "the brand colour"
      used to be the same teal, so a focus ring and a passing control were
-     indistinguishable — the report audits SC 1.4.1 and should not commit it. */
-  --color-pass: #0f7a3d;
-  --color-warn: #8a5a00;
-  --color-fail: #b3261e;
+     indistinguishable - the report audits SC 1.4.1 and should not commit it. */
+  --color-pass: #0b7a34;
+  --color-warn: #92500a;
+  --color-fail: #be2a1e;
   /* Tinted pill backgrounds. Without these `bg-pass-soft` and `bg-fail-soft`
-     resolve to nothing and StatusChip renders as bare coloured text — the
-     class exists, the token behind it did not. */
-  --color-pass-soft: #e8f3ec;
-  --color-fail-soft: #fbeae9;
-  --color-unknown: #5a5a5f;
+     resolve to nothing and StatusChip renders as bare coloured text - the
+     class exists, the token behind it did not.
+
+     Deliberately saturated rather than pastel. These are the surfaces the
+     verdict colour lives on, and a tint at 8% reads as "grey with a mood"
+     beside a card that is actually coloured. Measured against the text on
+     them they still clear AA: pass 4.68:1, warn 5.27:1, fail 4.86:1. */
+  --color-pass-soft: #d6f5df;
+  --color-warn-soft: #ffe9cc;
+  --color-fail-soft: #ffe2de;
+  --color-unknown-soft: #e9edf4;
+  --color-unknown: #4a5262;
   /* Only ever mixed, never drawn as text: the second stop of the brand
      gradient and the page wash. */
-  --color-violet: #6e4bd8;
+  --color-violet: #7a3cf0;
+
+  /* Fully saturated fills. Nothing here is ever used as text — at these
+     values none of them would survive SC 1.4.3 on the surface, and the
+     point of separating them from the tokens above is to make that
+     impossible to get wrong. They draw chips' dots, score bars, gradient
+     stops and tinted card edges. */
+  --color-vivid-blue: #007aff;
+  --color-vivid-green: #34c759;
+  --color-vivid-amber: #ff9f0a;
+  --color-vivid-red: #ff453a;
+  --color-vivid-violet: #7a3cf0;
+  --color-vivid-teal: #2ab7c9;
+  --color-vivid-indigo: #5e5ce6;
+  --color-vivid-pink: #ff2d92;
+
+  /* Tinted card surfaces. The whole reason the page can carry colour without
+     the document becoming unreadable: the washes are pale enough to sit
+     behind body text at the surface's own contrast, and saturated enough to
+     read as a colour rather than as a shadow. */
+  --color-tint-blue: #e7f0ff;
+  --color-tint-green: #ddf6e6;
+  --color-tint-amber: #fff0d9;
+  --color-tint-red: #ffe5e1;
+  --color-tint-violet: #efe7ff;
+  --color-tint-teal: #dff4f8;
+  --color-tint-indigo: #e9eaff;
 
   /* The navigation pane. It is a different surface from the reading pane in
      both schemes, because it is chrome: it holds still while the document
@@ -60,14 +99,32 @@
   --color-nav-line: rgb(255 255 255 / 0.09);
   --color-nav-ink: #e9eef8;
   --color-nav-ink-2: #a5b5cf;
-  --color-nav-ink-3: #71839f;
+  /* 4.85:1 on the raised pane and 5.79:1 on the pane itself. The previous
+     value sat at 4.26:1 and 5.10:1 — the language control (TR / DE / FR)
+     renders at 13px in this colour on the raised surface, so it was failing
+     SC 1.4.3 by a hair on the one screen a reader lands on first. */
+  --color-nav-ink-3: #7d8fa9;
 
   --r-surface: 18px;
   --r-control: 10px;
   --r-inner: 6px;
 
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px -12px rgb(0 0 0 / 0.18);
-  --shadow-modal: 0 2px 6px rgb(0 0 0 / 0.06), 0 28px 60px -20px rgb(0 0 0 / 0.28);
+  /* Three layers rather than two. A single drop shadow reads as a grey smear
+     under a card; the near contact shadow plus a wide ambient one is what
+     makes a surface look lifted off the page instead of printed on it. All
+     three stops are tinted with the same cool navy rather than pure black,
+     which is what keeps a light interface from going muddy. */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05), 0 4px 12px -4px rgb(16 24 40 / 0.08);
+  --shadow-float: 0 1px 2px rgb(16 24 40 / 0.06), 0 8px 24px -6px rgb(16 24 40 / 0.1),
+    0 24px 56px -18px rgb(16 24 40 / 0.18);
+  --shadow-modal: 0 2px 6px rgb(16 24 40 / 0.06), 0 12px 32px -8px rgb(16 24 40 / 0.12),
+    0 40px 80px -24px rgb(16 24 40 / 0.28);
+
+  /* The one gradient the product is allowed. It runs accent to a deep violet
+     so white clears AA across its whole length — 5.49:1 at the blue end and
+     9.42:1 at the violet — which is the reason the second stop is this dark
+     rather than a brighter purple that would look better in a swatch. */
+  --gradient-accent: linear-gradient(135deg, #0062e0 0%, #3a24c4 100%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -75,25 +132,44 @@
      system preference. Without it the media query would win and the Light
      option would do nothing. */
   :root:not([data-theme="light"]) {
-    --color-page: #161617;
-    --color-surface: #1f1f21;
-    --color-surface-2: #262629;
-    --color-ink: #f5f5f7;
-    --color-ink-2: #a1a1a6;
-    --color-ink-3: #8e8e93;
-    --color-line: #38383b;
-    --color-line-soft: #2c2c2f;
+    --color-page: #0a0d14;
+    --color-surface: #141821;
+    --color-surface-2: #1b2130;
+    --color-ink: #f2f5fa;
+    --color-ink-2: #a7b1c2;
+    --color-ink-3: #8892a6;
+    --color-line: #262d3c;
+    --color-line-soft: #1d2331;
 
-    --color-accent: #4da3ff;
-    --color-accent-ink: #6fb4ff;
-    --color-accent-on: #071018;
-    --color-pass: #30d158;
-    --color-warn: #ffb74d;
-    --color-fail: #ff8a80;
-    --color-pass-soft: #0f2a1b;
-    --color-fail-soft: #301614;
-    --color-unknown: #a1a1a6;
+    --color-accent: #4c9aff;
+    --color-accent-ink: #7db2ff;
+    --color-accent-on: #04101f;
+    --color-pass: #4ade80;
+    --color-warn: #ffb052;
+    --color-fail: #ff7a6e;
+    --color-pass-soft: #0e2b1a;
+    --color-warn-soft: #2e2110;
+    --color-fail-soft: #301613;
+    --color-unknown-soft: #1b2130;
+    --color-unknown: #a7b1c2;
     --color-violet: #9b7bff;
+
+    --color-vivid-blue: #0a84ff;
+    --color-vivid-green: #30d158;
+    --color-vivid-amber: #ff9f0a;
+    --color-vivid-red: #ff453a;
+    --color-vivid-violet: #9b7bff;
+    --color-vivid-teal: #40c8e0;
+    --color-vivid-indigo: #6e7bff;
+    --color-vivid-pink: #ff3d9a;
+
+    --color-tint-blue: #0d1c30;
+    --color-tint-green: #0c2418;
+    --color-tint-amber: #2a1c08;
+    --color-tint-red: #2c1310;
+    --color-tint-violet: #1a1330;
+    --color-tint-teal: #0a2229;
+    --color-tint-indigo: #14162e;
 
     /* The pane darkens further than the document does. If it merely matched
        the page surface the split would vanish in dark mode, which is exactly
@@ -104,6 +180,12 @@
 
     --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
     --shadow-modal: 0 2px 6px rgb(0 0 0 / 0.5), 0 28px 60px -20px rgb(0 0 0 / 0.7);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 12px -4px rgb(0 0 0 / 0.5);
+
+    /* Both stops stay light because the text on them is dark in this scheme.
+       The light-mode gradient ends at a deep violet; carrying that value here
+       would drop dark text to 3.77:1 at the far end. */
+    --gradient-accent: linear-gradient(135deg, #0a84ff 0%, #7db2ff 100%);
   }
 }
 
@@ -111,27 +193,53 @@
    merged into a selector list, so the duplication is unavoidable — keeping
    the two blocks adjacent is what stops them drifting. */
 :root[data-theme="dark"] {
-  --color-page: #161617;
-  --color-surface: #1f1f21;
-  --color-surface-2: #262629;
-  --color-ink: #f5f5f7;
-  --color-ink-2: #a1a1a6;
-  --color-ink-3: #8e8e93;
-  --color-line: #38383b;
-  --color-line-soft: #2c2c2f;
+  --color-page: #0a0d14;
+  --color-surface: #141821;
+  --color-surface-2: #1b2130;
+  --color-ink: #f2f5fa;
+  --color-ink-2: #a7b1c2;
+  --color-ink-3: #8892a6;
+  --color-line: #262d3c;
+  --color-line-soft: #1d2331;
 
-  --color-accent: #4da3ff;
-  --color-accent-ink: #6fb4ff;
-  --color-pass: #30d158;
-  --color-warn: #ffb74d;
-  --color-fail: #ff8a80;
-  --color-pass-soft: #0f2a1b;
-  --color-fail-soft: #301614;
-  --color-unknown: #a1a1a6;
+  --color-accent: #4c9aff;
+  --color-accent-ink: #7db2ff;
+  /* This was missing from this block, which meant a chosen dark mode kept the
+     light scheme's white-on-accent: white on #4c9aff is 2.4:1, and every
+     filled accent button failed SC 1.4.3 the moment someone picked Dark from
+     the appearance control instead of following the system. */
+  --color-accent-on: #04101f;
+  --color-pass: #4ade80;
+  --color-warn: #ffb052;
+  --color-fail: #ff7a6e;
+  --color-pass-soft: #0e2b1a;
+  --color-warn-soft: #2e2110;
+  --color-fail-soft: #301613;
+  --color-unknown-soft: #1b2130;
+  --color-unknown: #a7b1c2;
   --color-violet: #9b7bff;
+
+  --color-vivid-blue: #0a84ff;
+  --color-vivid-green: #30d158;
+  --color-vivid-amber: #ff9f0a;
+  --color-vivid-red: #ff453a;
+  --color-vivid-violet: #9b7bff;
+  --color-vivid-teal: #40c8e0;
+  --color-vivid-indigo: #6e7bff;
+  --color-vivid-pink: #ff3d9a;
+
+  --color-tint-blue: #0d1c30;
+  --color-tint-green: #0c2418;
+  --color-tint-amber: #2a1c08;
+  --color-tint-red: #2c1310;
+  --color-tint-violet: #1a1330;
+  --color-tint-teal: #0a2229;
+  --color-tint-indigo: #14162e;
 
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
   --shadow-modal: 0 2px 6px rgb(0 0 0 / 0.5), 0 28px 60px -20px rgb(0 0 0 / 0.7);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 12px -4px rgb(0 0 0 / 0.5);
+  --gradient-accent: linear-gradient(135deg, #0a84ff 0%, #7db2ff 100%);
 }
 
 @layer base {
@@ -188,8 +296,9 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(64rem 34rem at 10% -10%, color-mix(in srgb, var(--color-accent) 11%, transparent), transparent 68%),
-      radial-gradient(52rem 30rem at 92% -14%, color-mix(in srgb, var(--color-violet) 9%, transparent), transparent 64%);
+      radial-gradient(68rem 38rem at 8% -12%, color-mix(in srgb, var(--color-vivid-blue) 15%, transparent), transparent 66%),
+      radial-gradient(56rem 32rem at 94% -16%, color-mix(in srgb, var(--color-vivid-violet) 13%, transparent), transparent 62%),
+      radial-gradient(50rem 32rem at 46% 112%, color-mix(in srgb, var(--color-vivid-teal) 11%, transparent), transparent 64%);
   }
 
   /* Removing the default outline breaks SC 2.4.7 outright, and this product
@@ -299,7 +408,26 @@
        catches it. Inset so it never alters layout, and tuned per scheme —
        the same white highlight that reads as glass in light mode reads as
        dust in dark mode. */
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-surface) 60%, #fff 40%);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-surface) 60%, #fff 40%),
+      var(--shadow-card);
+  }
+
+  /* A tinted card. The hue arrives as --tint so one class covers all seven,
+     and the edge is the same hue at full strength — a grey border on a tinted
+     surface is the single-radius tell in colour form: it says the card did not
+     know what colour it was. */
+  .tint {
+    background: var(--tint, var(--color-surface));
+    border-radius: var(--r-surface);
+    border: 1px solid color-mix(in srgb, var(--tint, var(--color-line)) 55%, var(--color-line));
+  }
+
+  /* An accent rail down the left edge of a card. The cheapest way to make a
+     stack of panels read as a set of distinct objects rather than as a list
+     of the same object, and unlike a coloured background it leaves the
+     interior at the surface's own contrast. */
+  .rail {
+    border-left: 3px solid var(--rail, var(--color-accent));
   }
 
   /* The one place the report is allowed to be purely visual. Two radial washes
@@ -308,16 +436,66 @@
      change restyles it rather than leaving it lit for the wrong scheme. */
   .hero {
     background:
-      radial-gradient(120% 150% at 6% -10%, color-mix(in srgb, var(--color-accent) 13%, transparent), transparent 56%),
-      radial-gradient(95% 130% at 96% 6%, color-mix(in srgb, var(--color-violet) 11%, transparent), transparent 52%),
+      radial-gradient(120% 150% at 6% -10%, color-mix(in srgb, var(--color-vivid-blue) 20%, transparent), transparent 58%),
+      radial-gradient(95% 130% at 96% 6%, color-mix(in srgb, var(--color-vivid-violet) 17%, transparent), transparent 54%),
+      radial-gradient(70% 90% at 78% 100%, color-mix(in srgb, var(--color-vivid-teal) 13%, transparent), transparent 60%),
       var(--color-surface);
+  }
+
+  /* ── Landing page ──────────────────────────────────────────────────────
+     The sales page carries its layout in CSS rather than inline because two
+     of the three shapes need a breakpoint, and an inline style cannot hold a
+     media query. Everything below is presentation only: no rule here changes
+     what a screen reader reaches or in what order. */
+
+  .landing-hero {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(20px, 3vw, 28px);
+  }
+
+  /* Three claims, one row — but only while each still fits. A chip that
+     wraps its own copy at tablet width is worse than a stack, so the grid
+     gives up and becomes one column before it has to break a line. */
+  .landing-proof {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  }
+
+  /* The form leads and the report preview follows it, because on a phone the
+     form is the page and a picture of the product above it costs a scroll.
+     Side by side only where there is room for the preview to read as a
+     picture rather than as a squeezed thumbnail. */
+  .landing-order {
+    display: grid;
+    gap: clamp(20px, 3vw, 28px);
+    align-items: start;
+  }
+  @media (min-width: 900px) {
+    .landing-order {
+      grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+    }
+  }
+
+  /* The panel is the one elevated object on the page and the gradient bar
+     sits on its top edge, so the panel has to be the containing block —
+     position: static would anchor the bar to the viewport instead.
+
+     Deliberately NOT overflow: hidden, which was the obvious way to stop the
+     bar spilling past the corner radius. It would also clip the 2px focus
+     ring that sits at outline-offset: 2px outside every input, which is the
+     one thing on this page a keyboard user cannot afford to lose. The bar is
+     instead drawn with the panel's own radius, so there is nothing to clip. */
+  .landing-order > form,
+  .landing-order > figure {
+    position: relative;
   }
 
   /* Sections arrive as the report mounts. Deliberately a single soft rise and
      not a stagger: a cascade across sixteen sections would delay reading the
      one the reader came for, and there is no interaction to reward. */
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(8px); }
+  @keyframes rise {    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: none; }
   }
   .rise { animation: rise 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -364,13 +542,24 @@
   /* The one filled accent in the product, spent on the action that starts an
      audit — the thing the app exists to do. Deliberately not `.btn-primary`,
      which is ink-on-surface: that button is designed to sit on a light panel
-     and reads as a near-black rectangle dropped onto the navy pane. */
+     and reads as a near-black rectangle dropped onto the navy pane.
+
+     The gradient rather than a flat fill, because a flat rectangle at this
+     size is the least interesting shape on the screen. Both stops are chosen
+     so white clears AA across the whole run — see --gradient-accent. */
   .btn-accent {
-    background: var(--color-accent);
+    background: var(--gradient-accent);
+    background-color: var(--color-accent);
     color: var(--color-accent-on);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.12), 0 6px 16px -6px color-mix(in srgb, var(--color-accent) 55%, transparent);
   }
-  .btn-accent:hover:not(:disabled) { opacity: 0.88; }
-  .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-accent:hover:not(:disabled) { opacity: 0.9; }
+  .btn-accent:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+    background: var(--color-accent);
+  }
 
   .btn-secondary {
     background: var(--color-surface);
@@ -440,10 +629,15 @@
     border: 1px solid;
     white-space: nowrap;
   }
-  .badge-pass { color: var(--color-pass); border-color: color-mix(in srgb, var(--color-pass) 34%, transparent); background: color-mix(in srgb, var(--color-pass) 9%, transparent); }
-  .badge-warn { color: var(--color-warn); border-color: color-mix(in srgb, var(--color-warn) 34%, transparent); background: color-mix(in srgb, var(--color-warn) 9%, transparent); }
-  .badge-fail { color: var(--color-fail); border-color: color-mix(in srgb, var(--color-fail) 34%, transparent); background: color-mix(in srgb, var(--color-fail) 9%, transparent); }
-  .badge-unknown { color: var(--color-unknown); border-color: var(--color-line); background: var(--color-surface-2); }
+  /* The backgrounds are the solid tint tokens rather than the old 9% wash.
+     A 9% tint beside a genuinely coloured card reads as "grey, but upset",
+     which is the whole thing this restyle is fixing. Measured against the text
+     on them: pass 4.68:1, warn 5.27:1, fail 4.86:1 — all still AA, because the
+     tint got more saturated and the text darkened to keep pace. */
+  .badge-pass { color: var(--color-pass); border-color: color-mix(in srgb, var(--color-pass) 30%, var(--color-pass-soft)); background: var(--color-pass-soft); }
+  .badge-warn { color: var(--color-warn); border-color: color-mix(in srgb, var(--color-warn) 30%, var(--color-warn-soft)); background: var(--color-warn-soft); }
+  .badge-fail { color: var(--color-fail); border-color: color-mix(in srgb, var(--color-fail) 30%, var(--color-fail-soft)); background: var(--color-fail-soft); }
+  .badge-unknown { color: var(--color-unknown); border-color: var(--color-line); background: var(--color-unknown-soft); }
   .badge-na { color: var(--color-unknown); border-color: var(--color-line); background: transparent; }
 
   .seg {
@@ -548,10 +742,21 @@
      chosen because it looked good is emphasis on an arbitrary word, and this
      sentence's important word changes with the translation. */
   .hero-title {
-    font-size: clamp(30px, 4.4vw, 44px);
+    font-size: clamp(34px, 5vw, 54px);
     font-weight: 600;
-    line-height: 1.08;
-    letter-spacing: -0.032em;
+    line-height: 1.06;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  /* The report's own section headings. One step under the hero and still
+     large enough to survive being read at arm's length, which is how a
+     dossier gets skimmed before it gets read. */
+  .doc-title {
+    font-size: clamp(26px, 3.4vw, 36px);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.028em;
     text-wrap: balance;
   }
 }
