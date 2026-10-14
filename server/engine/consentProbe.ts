@@ -1,0 +1,212 @@
+/**
+ * What a visitor's browser does before and after consent was given.
+ *
+ * This exists because of one sentence in the consent engine: a banner is
+ * present, therefore it is impossible to prove from the response alone that a
+ * cookie was written before consent. That sentence is honest, and it is also
+ * the whole question. ePrivacy Article 5(3) and Planet49 turn on *when* the
+ * storage happens, so an audit that can only say "a banner exists and some
+ * cookies exist" cannot answer the finding it reports.
+ *
+ * Two passes in a throwaway browser context answer it. The first loads the page
+ * untouched and records what runs with no interaction at all. The second
+ * dismisses the banner the way a person would, reloads, and records what the
+ * fresh visit loads instead. The difference between the two lists is the
+ * measured behaviour of the consent gate: requests only in the first list are
+ * storage before consent, and requests only in the second are the ones the
+ * gate was correctly holding back.
+ *
+ * The context is isolated, not the shared crawl profile. The crawl profile is
+ * deliberately persistent so an edge clearance carries between pages; that is
+ * exactly wrong here, where a cookie from any earlier page would be read as
+ * the site's own pre-consent behaviour.
+ */
+import { browserEnabled, withIsolatedPage } from "../util/browser.js";
+import { config } from "../config.js";
+import { identifyVendor, isConsentManagerCookie, classifyCookie } from "./trackers.js";
+import { ACCEPT_LABEL } from "./consent.js";
+
+/** A vendor that exists to serve ads, measure behaviour, or embed a social widget.
+ *  Consent-management, CDN and essential assets are excluded: they are the
+ *  machinery of the notice itself, not the thing being noticed. */
+const NON_ESSENTIAL = new Set(["advertising", "analytics", "social-pixel", "functional"]);
+
+export interface ConsentProbeState {
+  cookies: string[];
+  requests: string[];
+}
+
+export interface ConsentProbeResult {
+  /** Whether the probe ran at all. False means no evidence, not clean evidence. */
+  ran: boolean;
+  /** Why it did not run, when it did not. Reported rather than swallowed. */
+  reason: string | null;
+  before: ConsentProbeState;
+  /** Absent when no accept control could be found to dismiss the banner with. */
+  after: ConsentProbeState | null;
+  dismissedWith: "accept" | null;
+  /** Non-essential third-party requests made with no interaction at all. */
+  firedBeforeConsent: string[];
+  /** Third-party requests that appeared only after consent was given. */
+  releasedAfterConsent: string[];
+  /** Non-essential cookies present before any interaction. */
+  cookiesBeforeConsent: string[];
+}
+
+/**
+ * Read the state of a rendered tab: its cookies, and every URL it asked for.
+ *
+ * Both lists are read from the page rather than from the cookie jar so they
+ * describe the same moment: a cookie set after the read, or a request issued
+ * after it, belongs to neither pass.
+ */
+async function readState(tab: {
+  cookies(): Promise<{ name: string; value: string }[]>;
+  evaluate<T>(fn: () => T): Promise<T>;
+}): Promise<ConsentProbeState> {
+  const cookies = await tab.cookies().catch(() => []);
+  const requests = await tab
+    .evaluate(() => performance.getEntriesByType("resource").map((entry) => entry.name).filter((name) => /^https?:/i.test(name)))
+    .catch(() => []);
+  return { cookies: cookies.map((c) => `${c.name}=${c.value}`), requests: [...new Set(requests)] };
+}
+
+/** Settle, rather than wait for network idle: an advertising tag that never
+ *  resolves keeps the page busy forever and idle would never arrive. */
+async function settle(tab: { evaluate<T>(fn: () => T): Promise<T> }): Promise<void> {
+  const started = Date.now();
+  while (Date.now() - started < 4000) {
+    const pending = await tab
+      .evaluate(
+        () => performance.getEntriesByType("resource").filter((entry) => !entry.responseEnd).length,
+      )
+      .catch(() => 0);
+    if (pending === 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  // A fixed grace period after the requests drain, so a pixel that fires on a
+  // timer rather than on load is still caught.
+  await new Promise((resolve) => setTimeout(resolve, 500));
+}
+
+/**
+ * Load the page twice and record what changed between an untouched visit and
+ * one where the banner had been dismissed.
+ *
+ * Returns `ran: false` rather than throwing when there is no browser on the
+ * host, when the page itself could not be loaded, or when nothing usable was
+ * found. A probe that could not run is an absence of evidence, and the caller
+ * must not read it as either a pass or a failure.
+ */
+export async function probeConsent(url: string): Promise<ConsentProbeResult> {
+  const empty = (): ConsentProbeResult => ({
+    ran: false,
+    reason: null,
+    before: { cookies: [], requests: [] },
+    after: null,
+    dismissedWith: null,
+    firedBeforeConsent: [],
+    releasedAfterConsent: [],
+    cookiesBeforeConsent: [],
+  });
+
+  if (!browserEnabled()) return { ...empty(), reason: "no browser is installed on this host" };
+
+  try {
+    // The isolated context: a first-time visitor, every time. Anything the
+    // crawl profile already learned about this host is deliberately excluded.
+    return await withIsolatedPage(async (tab) => {
+      tab.setDefaultTimeout(config.crawl.browserTimeoutMs);
+
+      await tab.goto(url, { waitUntil: "domcontentloaded", timeout: config.crawl.browserTimeoutMs }).catch(() => null);
+      // A page that produced no document at all cannot answer the question.
+      const html = await tab.content().catch(() => "");
+      if (html.length === 0) return { ...empty(), reason: "the page produced no document in the isolated context" };
+
+      await settle(tab);
+      const before = await readState(tab);
+
+      // Dismiss the banner the way a person does: by clicking the accept control.
+      // No label matching beyond that, because a CMP's own markup is the only
+      // reliable description of its own accept button.
+      //
+      // The pattern is passed in as a string and rebuilt inside the page because
+      // the page has none of this module's scope: a regex literal out here would
+      // be a second, silently-diverging definition of what "accept" means.
+      const clicked = await tab
+        .evaluate((pattern: string) => {
+          const accept = new RegExp(pattern, "i");
+          const candidates = [...document.querySelectorAll<HTMLElement>(
+            "button, a[role=button], input[type=button], [role=button], .cc-btn, .cmp__button",
+          )];
+          const target = candidates.find((el) => accept.test((el.textContent ?? "").replace(/\s+/g, " ").trim()));
+          if (!target) return false;
+          target.click();
+          return true;
+        }, ACCEPT_LABEL.source)
+        .catch(() => false);
+
+      let after: ConsentProbeState | null = null;
+      if (clicked) {
+        // A reload, not just a re-read. The question is what a fresh visit loads
+        // once consent is recorded, which is the state every returning visitor
+        // is in; re-reading the same document would measure a page that has
+        // already been mutated by the click.
+        await tab.goto(url, { waitUntil: "domcontentloaded", timeout: config.crawl.browserTimeoutMs }).catch(() => null);
+        await settle(tab);
+        after = await readState(tab);
+      }
+
+      return { ...empty(), ran: true, before, after, dismissedWith: clicked ? "accept" : null, ...diff(before, after) };
+    });
+  } catch (err) {
+    // A probe that half-ran is the same as one that did not. Saying so plainly
+    // beats a report that quietly assumes a clean result.
+    return { ...empty(), reason: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * Compare the two passes into the two findings the probe exists to produce.
+ *
+ * Both lists are restricted to non-essential third parties on both sides. A
+ * first-party request released after consent is not a consent finding, and
+ * neither is the consent manager's own post-consent script, which would
+ * otherwise appear in `releasedAfterConsent` on every banner that works.
+ */
+function diff(before: ConsentProbeState, after: ConsentProbeState | null): {
+  firedBeforeConsent: string[];
+  releasedAfterConsent: string[];
+  cookiesBeforeConsent: string[];
+} {
+  const isNonEssential = (u: string): boolean => {
+    const vendor = identifyVendor(u);
+    if (vendor && NON_ESSENTIAL.has(vendor.purpose)) return true;
+    // A vendor the table does not know is not thereby essential. Judge it by
+    // the name the URL itself carries, which is what a reader would do.
+    return /(analytic|telemetry|track|pixel|beacon|ads?|doubleclick|facebook|twitter|tiktok|hotjar|clarity|sentry-insights)/i.test(u);
+  };
+
+  // The essential list is a superset test: a request the gate holds back is
+  // still a real request, so `after` minus `before` is the honest direction.
+  const beforeSet = new Set(before.requests);
+  const afterSet = new Set(after?.requests ?? []);
+  const released = [...afterSet].filter((u) => !beforeSet.has(u) && isNonEssential(u));
+  const fired = before.requests.filter((u) => isNonEssential(u));
+
+  const cookies = before.cookies
+    .filter((c) => !isConsentManagerCookie(c.split("=")[0] ?? ""))
+    .filter((c) => {
+      const purpose = classifyCookie(c.split("=")[0] ?? "");
+      if (purpose === "essential") return false;
+      // With no banner there is nothing to be pre-consent about, so this is a
+      // cookie written while no notice was shown at all.
+      return true;
+    });
+
+  return {
+    firedBeforeConsent: fired.slice(0, 40),
+    releasedAfterConsent: released.slice(0, 40),
+    cookiesBeforeConsent: cookies.slice(0, 40),
+  };
+}

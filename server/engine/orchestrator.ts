@@ -11,6 +11,8 @@ import { resolveInfrastructure, applicability, regionLabel, EU_EEA } from "./jur
 import { analyseSecurityHeaders, analyseSecurityTxt } from "./headers.js";
 import { buildTrackerInventory, parseSetCookie } from "./trackers.js";
 import { analyseConsent } from "./consent.js";
+import { probeConsent, type ConsentProbeResult } from "./consentProbe.js";
+import { browserEnabled } from "../util/browser.js";
 import { analyseAccessibility } from "./a11y.js";
 import { analyseDarkPatterns } from "./darkPatterns.js";
 import { analyseAiAct } from "./aiAct.js";
@@ -70,7 +72,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   };
 
   const limitations: string[] = [
-    "Pages are read as served HTML plus response headers and DNS records, and pages the plain fetch is refused are re-fetched through a browser installed on this host, so the DOM examined for those pages is the post-script document. Even then the browser is not driven: nothing is clicked, typed or scrolled, so behaviour that only appears after interaction - tag manager releases, consent callbacks, single-page-application routes - is inferred from source rather than observed. Where no browser is available the audit runs fetch-only and states that in its scope statement.",
+    "Pages are read as served HTML plus response headers and DNS records, and pages the plain fetch is refused are re-fetched through a browser installed on this host, so the DOM examined for those pages is the post-script document. Even then the browser is not driven: nothing is clicked, typed or scrolled, so behaviour that only appears after interaction - tag manager releases, consent callbacks, single-page-application routes - is inferred from source rather than observed. The pages fetched are a bounded sample, not a map of the site: a link no fetched page carried is a page the audit has not seen, and an unseen page is silence here, not compliance. Where no browser is available the audit runs fetch-only and states that in its scope statement.",
+    "Third-party resources are read two ways. The markup says what a page declares; where a browser is installed on this host, a second load in a fresh isolated context and its resource timing say what the page actually asks for. A vendor in that second list and not the first is one no static read could have found, and it is reported as seen live. Where the audit ran fetch-only no request was observed and none is claimed to have been, which is a limit of the evidence rather than an absence of traffic.",
+    "Consent timing is the sharper use of the same isolation. The page is loaded twice: once untouched, and once again after the banner's accept control has been pressed and the document reloaded. A non-essential request seen on the first load is storage before consent, measured rather than inferred from source order, and the panel reporting it below says which of the two passes each URL came from. Without a browser on the host the audit runs fetch-only and reports consent from markup alone, without the live pre-consent baseline.",
+    "Accessibility markers are read against every page fetched rather than the landing page alone, and reduced to one site-wide set: a marker every page must have holds only where every page holds it, a defect on any page is carried for the site, and tallies are summed. That is conformance rather than an average, and it means a single badly marked-up subpage lowers a score an average would have hidden.",
     "Static analysis does not compute rendered colour contrast or the realised size of an interactive target, including when the markup came from a browser render. Those controls are reported as requiring a rendered check.",
     "Document obligations, including the Art. 30 record, the DPIA, the transfer impact assessment and the NIS 2 risk management measures, are not observable from outside the organisation and are reported as manual workstream items.",
     "The territoriality determination rests on hosting infrastructure. It is a strong default, not a substitute for the controller's own establishment and targeting analysis under each instrument's own scope provision.",
@@ -251,7 +256,17 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   startPhase("scripts");
   progress("scripts", 0.3, "Tracing DOM resources");
   const ownHostnames = new Set<string>([target.hostname.toLowerCase(), ...crawlOutcome.records.map((p) => new URL(p.url).hostname.toLowerCase())]);
-  const pageResources = pages.map((page) => ({ url: page.url, resources: collectResources(page.$ ?? (undefined as never), page.url) }));
+  // The declarative list and the observed list are deliberately kept apart here.
+  // The markup tells the audit what a page *declares*; the browser's resource
+  // buffer tells it what the page *asked for*. A vendor in the second and not
+  // the first is one a static read could not have found, and that difference
+  // is the finding - so neither list is collapsed into the other before the
+  // inventory sees them.
+  const pageResources = pages.map((page) => ({
+    url: page.url,
+    resources: collectResources(page.$ ?? (undefined as never), page.url),
+    requests: page.requests,
+  }));
   const euEstablished = territory.euish;
   const trackers = buildTrackerInventory(pageResources, ownHostnames, euEstablished);
   const allCookies = parseSetCookie([
@@ -264,9 +279,28 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // --------------------------------------------------------------- consent
   startPhase("consent");
   progress("consent", 0.5, "Validating consent artefacts");
-  const consent = analyseConsent({ pages, cookiesFromHeaders: allCookies, resourcesByPage: pageResources, ownHostnames });
+  // The two-pass probe, on the landing page only. It loads the page in an
+  // isolated context, records what runs with no interaction, dismisses the
+  // banner, reloads, and records again. This is what turns "a banner exists
+  // and cookies exist, so the timing cannot be proven" into a measurement.
+  //
+  // Gated on a banner being detected by the static read, and on a browser
+  // existing, because neither a consent-free page nor a fetch-only run has
+  // anything to press.
+  let consentProbe: ConsentProbeResult | null = null;
+  if (browserEnabled()) {
+    progress("consent", 0.7, "Recording pre-consent and post-consent behaviour");
+    consentProbe = await probeConsent(landing.url);
+    ledger.add("consent-probe", landing.url, consentProbe);
+  }
+  const consent = analyseConsent({ pages, cookiesFromHeaders: allCookies, resourcesByPage: pageResources, ownHostnames, probe: consentProbe });
   ledger.add("consent", landing.url, consent);
-  finishPhase("consent", consent.bannerDetected ? `${consent.bannerLibrary ?? "Custom"} consent interface, score ${consent.score}/100` : "No consent interface detected");
+  finishPhase(
+    "consent",
+    consent.bannerDetected
+      ? `${consent.bannerLibrary ?? "Custom"} consent interface, score ${consent.score}/100`
+      : "No consent interface detected",
+  );
 
   // --------------------------------------------------------- accessibility
   startPhase("accessibility");

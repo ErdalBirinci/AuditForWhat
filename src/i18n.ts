@@ -129,6 +129,9 @@ const en: Dict = {
   "score.byInstrument": "Score by instrument",
   "matrix.caption": "Non-conforming findings by instrument and severity",
   "matrix.instrument": "Instrument",
+  "matrix.page": "Page",
+  "matrix.score": "Score",
+  "matrix.failures": "Failed checks",
   "matrix.total": "Total",
   "matrix.legend": "Darker cells hold more findings. A dot means none.",
   "section.captures": "Rendered captures",
@@ -138,6 +141,13 @@ const en: Dict = {
   "section.frameworks": "Instruments assessed",
   "section.findings": "Findings",
   "section.trackers": "Third-party telemetry",
+  "section.notice": "Notice contents, Art. 13 and 14",
+  "notice.explainer": "Each item below is one disclosure GDPR Art. 13 (or 14, where data was not obtained from the data subject) requires in the privacy notice. The audit read the notice itself and matched each item; where a match was found, the sentence is shown so it can be checked.",
+  "notice.article": "Article",
+  "notice.requirement": "Required disclosure",
+  "notice.found": "Found",
+  "notice.caption": "Privacy notice completeness against the GDPR Art. 13 and 14 disclosure checklist",
+  "notice.notFetched": "No privacy notice page was reachable, so the Art. 13 checklist could not be checked. This is not a statement that the notice is incomplete; it is that none was read.",
   "section.consent": "Consent posture",
   "section.accessibility": "Accessibility markers",
   "section.evidence": "Evidence ledger",
@@ -178,7 +188,14 @@ const en: Dict = {
   "headers.present": "present",
   "common.yes": "Yes",
   "common.no": "No",
-  "accessibility.explainer": "Computed from the markers a static read can actually see: language, title, alt text, labels, zoom, focus and whether a statement exists. It is not a conformance claim.",
+  "common.none": "None",
+  "accessibility.explainer": "Computed from the markers a static read can actually see: language, title, alt text, labels, zoom, focus and whether a statement exists. Read against every page fetched and reduced to one set, so a defect on any single page counts against the service. It is not a conformance claim.",
+
+  "accessibility.pageBreakdown": "Per-page readings",
+
+  "accessibility.pageBreakdownNote":
+    "Each row is one page's own marker set. Weights are renormalised so no page is marked down for missing a site-wide disclosure it cannot itself carry, which is why these numbers read below the site score rather than against it.",
+
   "accessibility.zoomOk": "Zoom permitted",
   "accessibility.zoomBlocked": "Zoom blocked by viewport meta",
   "accessibility.focusOk": "Focus indicator intact",
@@ -194,6 +211,13 @@ const en: Dict = {
   "consent.policy": "Cookie information",
   "consent.preconsent": "Pre-consent storage",
   "consent.suspicious": "Observed patterns",
+
+  "consent.timingHeading": "Pre-consent timing, measured",
+  "consent.timingNote": "The page was loaded twice in an isolated browser context: once untouched, and once again after the banner was dismissed. Requests in the first list fired with no consent interaction at all.",
+  "consent.timingBefore": "Non-essential requests before any interaction",
+  "consent.timingAfter": "Requests released only after consent",
+  "consent.timingNone": "None",
+  "consent.timingUnmeasured": "The pre-consent timing probe did not run, so the timing of these cookies is unverified rather than found compliant.",
   "consent.none": "No consent interface detected.",
 
   "trackers.vendors": "vendors",
@@ -203,6 +227,9 @@ const en: Dict = {
   "trackers.category": "Category",
   "trackers.requests": "Requests",
   "trackers.empty": "No third-party resource was referenced by the crawled pages.",
+
+  "trackers.seenLive": "seen live",
+  "trackers.runtimeExplainer": "Marked seen live where the browser's request log held it, and left unmarked where only the markup declared it. A script that injects a pixel runs after a static read has finished, so an unmarked vendor is one the audit could not have watched.",
 
   "findings.all": "All",
   "findings.manual": "Manual",
@@ -486,6 +513,9 @@ const tr: Dict = {
   "score.byInstrument": "Enstrümana göre puan",
   "matrix.caption": "Enstrümeye ve ciddiyete göre uygunsuz bulgular",
   "matrix.instrument": "Enstrüman",
+  "matrix.page": "Sayfa",
+  "matrix.score": "Puan",
+  "matrix.failures": "Geçemeyen denetimler",
   "matrix.total": "Toplam",
   "matrix.legend": "Koyu hücreler daha çok bulgu içerir. Nokta, hiç bulgu demektir.",
   "section.captures": "Render edilmiş görüntüler",
@@ -495,6 +525,13 @@ const tr: Dict = {
   "section.frameworks": "Değerlendirilen mevzuat",
   "section.findings": "Bulgular",
   "section.trackers": "Üçüncü taraf telemetrisi",
+  "section.notice": "Bildirim içeriği, Madde 13 ve 14",
+  "notice.explainer": "Aşağıdaki her madde, GDPR'nin Madde 13'inin (veri, ilgili kişiden alınmamışsa Madde 14) gizlilik bildiriminde bulunmasını zorunlu kıldığı bir açıklamadır. Denetim bildirimin kendisini okuyup her maddeyle eşleştirdi; eşleşme bulunduğunda eşleşen cümle gösterilir.",
+  "notice.article": "Madde",
+  "notice.requirement": "Zorunlu açıklama",
+  "notice.found": "Bulundu",
+  "notice.caption": "Gizlilik bildiriminin GDPR Madde 13 ve 14 açıklama listesine göre tamlığı",
+  "notice.notFetched": "Erişilebilir bir gizlilik bildirimi sayfası yoktu; bu nedenle Madde 13 listesi kontrol edilemedi. Bu, bildirimin eksik olduğu anlamına gelmez; okunacak bildirim bulunmadığı anlamına gelir.",
   "section.consent": "Onay durumu",
   "section.accessibility": "Erişilebilirlik işaretçileri",
   "section.evidence": "Kanıt defteri",
@@ -535,7 +572,14 @@ const tr: Dict = {
   "headers.present": "var",
   "common.yes": "Evet",
   "common.no": "Hayır",
-  "accessibility.explainer": "Statik okumayla gerçekten görülebilen işaretlerden hesaplanır: dil, başlık, alternatif metin, etiket, yakınlaştırma, odak ve açıklama sayfasının varlığı. Bir uygunluk beyanı değildir.",
+  "common.none": "Hiç",
+  "accessibility.explainer": "Statik okumayla gerçekten görülebilen işaretlerden hesaplanır: dil, başlık, alternatif metin, etiket, yakınlaştırma, odak ve açıklama sayfasının varlığı. Çekilen her sayfada okunup tek bir kümede birleştirilir; bu nedenle tek bir sayfadaki kusur hizmete karşı sayılır. Bir uygunluk beyanı değildir.",
+
+  "accessibility.pageBreakdown": "Sayfa sayfa okumalar",
+
+  "accessibility.pageBreakdownNote":
+    "Her satır bir sayfanın kendi işaretçi kümesidir. Ağırlıklar yeniden ölçeklenir, böylece hiçbir sayfa kendi başına taşıyamayacağı site geneli bir açıklamanın eksikliğinden puan kaybetmez. Bu yüzden bu sayılar yukarıdaki site puanına karşı değil, altında okunur.",
+
   "accessibility.zoomOk": "Yakınlaştırma serbest",
   "accessibility.zoomBlocked": "Viewport meta ile engellenmiş",
   "accessibility.focusOk": "Odak göstergesi yerinde",
@@ -551,6 +595,13 @@ const tr: Dict = {
   "consent.policy": "Çerez bilgilendirmesi",
   "consent.preconsent": "Onay öncesi depolama",
   "consent.suspicious": "Gözlemlenen örüntüler",
+
+  "consent.timingHeading": "Ölçülen onay öncesi zamanlama",
+  "consent.timingNote": "Sayfa yalıtılmış bir tarayıcı bağlamında iki kez yüklendi: bir kez hiç dokunulmadan, bir kez de bildirim kapatıldıktan sonra. Birinci listedeki istekler, herhangi bir onay etkileşimi olmadan gönderildi.",
+  "consent.timingBefore": "Herhangi bir etkileşim öncesindeki zorunlu olmayan istekler",
+  "consent.timingAfter": "Yalnızca onaydan sonra çalışan istekler",
+  "consent.timingNone": "Hiç",
+  "consent.timingUnmeasured": "Onay öncesi zamanlama ölçümü yapılmadı; bu nedenle çerezlerin zamanlaması doğrulanmadı, uyumlu bulunmadı.",
   "consent.none": "Onay arayüzü bulunamadı.",
 
   "trackers.vendors": "tedarikçi",
@@ -560,6 +611,9 @@ const tr: Dict = {
   "trackers.category": "Kategori",
   "trackers.requests": "İstek",
   "trackers.empty": "Taranan sayfalar üçüncü taraf bir kaynak referans etmedi.",
+
+  "trackers.seenLive": "canlı görüldü",
+  "trackers.runtimeExplainer": "Tarayıcının istek kaydında görünenlerde canlı görüldü damgası var; yalnızca işaretlemede (markup) bildirilenlerde yok. Bir komut dosyası pikseli enjeksiyonu sonradan çalıştığı için statik okuma onu göremez. Damgasız bir tedarikçi, denetimin izleyemediği tedarikçidir.",
 
   "findings.all": "Tümü",
   "findings.manual": "Manuel",
@@ -838,6 +892,9 @@ const de: Dict = {
   "score.byInstrument": "Punktzahl nach Instrument",
   "matrix.caption": "Nichtkonforme Feststellungen nach Instrument und Schweregrad",
   "matrix.instrument": "Instrument",
+  "matrix.page": "Seite",
+  "matrix.score": "Ergebnis",
+  "matrix.failures": "Nicht erfüllte Prüfungen",
   "matrix.total": "Gesamt",
   "matrix.legend": "Dunklere Felder enthalten mehr Feststellungen. Ein Punkt bedeutet keine.",
   "section.captures": "Gerenderte Aufnahmen",
@@ -847,6 +904,13 @@ const de: Dict = {
   "section.frameworks": "Geprüfte Rechtsakte",
   "section.findings": "Befunde",
   "section.trackers": "Drittanbieter-Telemetrie",
+  "section.notice": "Inhalt der Datenschutzerklärung, Art. 13 und 14",
+  "notice.explainer": "Jeder Punkt unten ist eine Angabe, die Art. 13 DSGVO (oder Art. 14, sofern die Daten nicht von der betroffenen Person stammen) in der Datenschutzerklärung verlangt. Das Audit hat die Erklärung selbst gelesen und jeden Punkt abgeglichen; bei einem Treffer wird die gefundene Formulierung gezeigt, damit sie geprüft werden kann.",
+  "notice.article": "Artikel",
+  "notice.requirement": "Verlangte Angabe",
+  "notice.found": "Gefunden",
+  "notice.caption": "Vollständigkeit der Datenschutzerklärung gegenüber der Checkliste nach Art. 13 und 14 DSGVO",
+  "notice.notFetched": "Es war keine Datenschutzerklärung erreichbar, daher konnte die Checkliste nach Art. 13 nicht geprüft werden. Das ist keine Aussage darüber, dass die Erklärung unvollständig ist, sondern dass keine gelesen wurde.",
   "section.consent": "Einwilligungslage",
   "section.accessibility": "Barrierefreiheits-Marker",
   "section.evidence": "Beweisregister",
@@ -887,7 +951,14 @@ const de: Dict = {
   "headers.present": "vorhanden",
   "common.yes": "Ja",
   "common.no": "Nein",
-  "accessibility.explainer": "Berechnet aus den Merkmalen, die ein statisches Lesen tatsächlich sehen kann: Sprache, Titel, Alternativtexte, Beschriftungen, Zoom, Fokus und das Vorhandensein einer Erklärung. Keine Konformitätsaussage.",
+  "common.none": "Keine",
+  "accessibility.explainer": "Berechnet aus den Merkmalen, die ein statisches Lesen tatsächlich sehen kann: Sprache, Titel, Alternativtexte, Beschriftungen, Zoom, Fokus und das Vorhandensein einer Erklärung. Gelesen auf jeder abgerufenen Seite und auf eine Menge reduziert, damit ein Mangel auf einer einzelnen Seite gegen den Dienst zählt. Keine Konformitätsaussage.",
+
+  "accessibility.pageBreakdown": "Abruf je Seite",
+
+  "accessibility.pageBreakdownNote":
+    "Jede Zeile ist die Merkmalsmenge einer Seite. Die Gewichte werden renormiert, damit keiner Seite eine seitenübergreifende Erklärung abgezogen wird, die sie selbst nicht tragen kann. Diese Zahlen stehen deshalb unter der Seitenzahl des Dienstes, nicht gegen sie.",
+
   "accessibility.zoomOk": "Zoom zulässig",
   "accessibility.zoomBlocked": "Durch viewport-meta gesperrt",
   "accessibility.focusOk": "Fokusindikator vorhanden",
@@ -903,6 +974,13 @@ const de: Dict = {
   "consent.policy": "Cookie-Information",
   "consent.preconsent": "Speicherung vor Einwilligung",
   "consent.suspicious": "Beobachtete Muster",
+
+  "consent.timingHeading": "Zeitpunkt vor Einwilligung, gemessen",
+  "consent.timingNote": "Die Seite wurde in einem isolierten Browserkontext zweimal geladen: einmal unberührt und einmal, nachdem das Banner geschlossen wurde. Die Anfragen in der ersten Liste gingen ohne jede Einwilligungsinteraktion ab.",
+  "consent.timingBefore": "Nicht erforderliche Anfragen vor jeglicher Interaktion",
+  "consent.timingAfter": "Erst nach Einwilligung abgerufene Anfragen",
+  "consent.timingNone": "Keine",
+  "consent.timingUnmeasured": "Die Messung des Zeitpunkts vor Einwilligung ist nicht gelaufen; der Zeitpunkt dieser Cookies ist damit ungeprüft, nicht als konform befunden.",
   "consent.none": "Keine Einwilligungsoberfläche erkannt.",
 
   "trackers.vendors": "Anbieter",
@@ -912,6 +990,9 @@ const de: Dict = {
   "trackers.category": "Kategorie",
   "trackers.requests": "Anfragen",
   "trackers.empty": "Die durchsuchten Seiten referenzierten keine Drittanbieter-Ressource.",
+
+  "trackers.seenLive": "live beobachtet",
+  "trackers.runtimeExplainer": "Als live beobachtet markiert, wenn das Anforderungsprotokoll des Browsers sie enthielt; ohne Markierung, wenn sie nur im Markup deklariert war. Ein Skript, das ein Pixel nachlädt, läuft nachdem das statische Lesen fertig ist. Ein nicht markierter Anbieter ist einer, den das Audit nicht beobachten konnte.",
 
   "findings.all": "Alle",
   "findings.manual": "Manuell",
@@ -1192,6 +1273,9 @@ const fr: Dict = {
   "score.byInstrument": "Score par instrument",
   "matrix.caption": "Constats non conformes par instrument et par gravité",
   "matrix.instrument": "Instrument",
+  "matrix.page": "Page",
+  "matrix.score": "Score",
+  "matrix.failures": "Contrôles échoués",
   "matrix.total": "Total",
   "matrix.legend": "Les cellules plus foncées contiennent plus de constats. Un point signifie aucun.",
   "section.captures": "Captures rendues",
@@ -1201,6 +1285,13 @@ const fr: Dict = {
   "section.frameworks": "Textes évalués",
   "section.findings": "Constats",
   "section.trackers": "Télémétrie tierce",
+  "section.notice": "Contenu de la politique, art. 13 et 14",
+  "notice.explainer": "Chaque point ci-dessous est une information que l'art. 13 RGPD (ou l'art. 14, lorsque les données proviennent d'un tiers) impose à la politique de confidentialité. L'audit a lu la politique elle-même et comparé chaque point; en cas de correspondance, la formulation trouvée est affichée afin d'être vérifiable.",
+  "notice.article": "Article",
+  "notice.requirement": "Information requise",
+  "notice.found": "Présente",
+  "notice.caption": "Complétude de la politique de confidentialité au regard de la liste des informations exigées par les art. 13 et 14 RGPD",
+  "notice.notFetched": "Aucune politique de confidentialité n'était accessible, la vérification de l'art. 13 n'a donc pas pu être faite. Cela ne dit pas que la politique est incomplète, mais qu'aucune n'a pu être lue.",
   "section.consent": "Posture du consentement",
   "section.accessibility": "Marqueurs d'accessibilité",
   "section.evidence": "Registre des preuves",
@@ -1241,7 +1332,14 @@ const fr: Dict = {
   "headers.present": "présent",
   "common.yes": "Oui",
   "common.no": "Non",
-  "accessibility.explainer": "Calculé à partir des indicateurs réellement visibles par une lecture statique : langue, titre, textes alternatifs, étiquettes, zoom, focus et existence d'une déclaration. Ce n'est pas une déclaration de conformité.",
+  "common.none": "Aucun",
+  "accessibility.explainer": "Calculé à partir des indicateurs réellement visibles par une lecture statique : langue, titre, textes alternatifs, étiquettes, zoom, focus et existence d'une déclaration. Lu sur chaque page récupérée puis réduit à un seul ensemble, si bien qu'un défaut sur une page compte contre le service. Ce n'est pas une déclaration de conformité.",
+
+  "accessibility.pageBreakdown": "Lecture par page",
+
+  "accessibility.pageBreakdownNote":
+    "Chaque ligne est l'ensemble d'indicateurs d'une page. Les poids sont renormalisés pour qu'aucune page ne perde de points à cause d'une déclaration propre au site qu'elle ne peut pas porter elle-même : ces nombres se lisent donc sous le score du site, et non contre lui.",
+
   "accessibility.zoomOk": "Zoom autorisé",
   "accessibility.zoomBlocked": "Zoom bloqué par viewport meta",
   "accessibility.focusOk": "Indicateur de focus intact",
@@ -1257,6 +1355,13 @@ const fr: Dict = {
   "consent.policy": "Information sur les cookies",
   "consent.preconsent": "Stockage avant consentement",
   "consent.suspicious": "Motifs observés",
+
+  "consent.timingHeading": "Moment avant consentement, mesuré",
+  "consent.timingNote": "La page a été chargée deux fois dans un contexte de navigateur isolé : une fois sans interaction, et une fois après fermeture du bandeau. Les requêtes de la première liste sont parties sans aucune interaction de consentement.",
+  "consent.timingBefore": "Requêtes non essentielles avant toute interaction",
+  "consent.timingAfter": "Requêtes libérées seulement après consentement",
+  "consent.timingNone": "Aucune",
+  "consent.timingUnmeasured": "La mesure du moment avant consentement n'a pas eu lieu : le moment de ces cookies n'est donc pas vérifié, et n'est pas jugé conforme.",
   "consent.none": "Aucune interface de consentement détectée.",
 
   "trackers.vendors": "fournisseurs",
@@ -1266,6 +1371,9 @@ const fr: Dict = {
   "trackers.category": "Catégorie",
   "trackers.requests": "Requêtes",
   "trackers.empty": "Les pages explorées ne référencent aucune ressource tierce.",
+
+  "trackers.seenLive": "vu en direct",
+  "trackers.runtimeExplainer": "Marqué vu en direct lorsque le journal des requêtes du navigateur le contenait, et sans marque lorsque seul le balisage le déclarait. Un script qui injecte un pixel s'exécute après que la lecture statique est terminée: un fournisseur sans marque est un fournisseur que l'audit n'a pas pu observer.",
 
   "findings.all": "Tous",
   "findings.manual": "Manuel",

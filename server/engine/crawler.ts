@@ -23,6 +23,14 @@ export interface PageArtifact {
   /** `browser` means the DOM is post-script, so injection is observed not inferred. */
   transport: "http" | "browser";
   challengeCleared: boolean;
+  /**
+   * Every URL this page asked for, as the browser transport recorded it.
+   *
+   * Undefined on the fetch transport, so the distinction between "nothing was
+   * requested" and "no one was watching" survives into the analysis: an absent
+   * list must never be read as an empty one.
+   */
+  requests?: string[];
   /** Only ever set by the browser transport: the fetch path cannot paint. */
   screenshot?: Uint8Array | null;
 }
@@ -298,6 +306,10 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
       let transport: PageArtifact["transport"] = "http";
       let challengeCleared = false;
       let screenshot: Uint8Array | null = null;
+      // Undefined until the browser transport fills it in, and undefined for
+      // every page the plain fetch served: no one observed, which is not the
+      // same as nothing having been asked for.
+      let requests: string[] | undefined;
       let cookies = (res.headers["set-cookie"] ?? "").split(/,(?=\s*[a-zA-Z0-9_-]+=)/).filter(Boolean);
       let browserTried = false;
 
@@ -342,6 +354,10 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
           finalUrl = rendered.finalUrl;
           transport = "browser";
           challengeCleared = rendered.challengeCleared;
+          // Only meaningful with the browser transport: what the page asked a
+          // real browser to fetch, which is the part of the request picture a
+          // declarative list cannot see. Left undefined on the fetch path.
+          requests = rendered.requests;
           screenshot = rendered.screenshot;
           cookies = rendered.cookies.map((c) => `${c.name}=${c.value}`);
           // The refusal no longer stands; do not carry it into the report as
@@ -404,6 +420,7 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
         cookies,
         transport,
         challengeCleared,
+        requests,
         screenshot,
       } satisfies PageArtifact;
     });

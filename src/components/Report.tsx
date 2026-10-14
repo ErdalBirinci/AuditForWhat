@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  BadgeCheck, Cookie, Eye, FileCode2, Globe2, Landmark, Lock, Radar, ScrollText,
+  BadgeCheck, Cookie, Eye, FileCode2, Globe2, Landmark, Layers, Lock, Radar, ScrollText,
   CheckCircle2,
 } from "lucide-react";
 import type { AuditResult } from "../types";
@@ -105,7 +105,11 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
   /** Every stored score for this target, oldest first. */
   series?: { label: string; value: number }[];
 }) {
-  const { headers, infrastructure, consent, accessibility, trackers, territoriality } = result;
+  const { headers, infrastructure, consent, accessibility, trackers, territoriality, transparency } = result;
+  // Per-page marker readings. Records written before the markers were reduced
+  // across the crawl have none, and the table is hidden for them rather than
+  // rendering an empty grid.
+  const a11yPages = accessibility.pages ?? [];
   // The export used to be `void exportDossier(...)`: any failure became a
   // rejected promise nobody was watching, so a broken export looked exactly
   // like a working one. State is kept so the button can say which it was.
@@ -584,8 +588,13 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
 
       <Section
         title={t("section.trackers")}
-        description={`${trackers.length} ${t("trackers.vendors")} · ${trackers.filter((x) => x.transfersOutsideEu).length} ${t("trackers.transfers")}`}
+        description={`${trackers.length} ${t("trackers.vendors")} · ${trackers.filter((x) => x.transfersOutsideEu).length} ${t("trackers.transfers")} · ${trackers.filter((x) => x.runtime).length} ${t("trackers.seenLive")}`}
       >
+        {trackers.length > 0 && (
+          <p className="mb-3 max-w-[68ch] text-[13px] leading-relaxed text-ink-2">
+            {t("trackers.runtimeExplainer")}
+          </p>
+        )}
         {trackers.length === 0 ? (
           <p className="py-6 text-center text-[13px] text-ink-2">{t("trackers.empty")}</p>
         ) : (
@@ -605,6 +614,11 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
                     <td className="px-4 py-2.5">
                       <span className="block font-medium">{tracker.name}</span>
                       <span className="block font-mono text-[11.5px] text-ink-3">{tracker.domain}</span>
+                      {/* Only shown when there is something to say. The absence
+                          of the marker is not a badge. */}
+                      {tracker.runtime && (
+                        <span className="mt-1 block text-[11.5px] text-ink-3">{t("trackers.seenLive")}</span>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-ink-2">{tracker.category}</td>
                     <td className="px-4 py-2.5">
@@ -619,6 +633,57 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
               </tbody>
             </table>
           </div>
+        )}
+      </Section>
+
+      <Section title={t("section.notice")}>
+        {transparency.noticeCheckedUrl === null ? (
+          <p className="py-6 text-center text-[13px] text-ink-2">{t("notice.notFetched")}</p>
+        ) : (
+          <>
+            <p className="mb-3 max-w-[68ch] text-[13px] leading-relaxed text-ink-2">
+              {t("notice.explainer")}
+              <span className="block font-mono text-[11.5px] text-ink-3">{transparency.noticeCheckedUrl}</span>
+            </p>
+            {/* One row per required item, with the sentence that was matched
+                in place of a tick. The sentence is what makes the finding
+                arguable: a reader who thinks "recipients" is disclosed
+                somewhere can go and read the line the audit read. */}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-[13px]">
+                <caption className="sr-only">{t("notice.caption")}</caption>
+                <thead>
+                  <tr className="border-b border-line-soft text-left">
+                    <th scope="col" className="label py-2 pr-3 font-medium">{t("notice.article")}</th>
+                    <th scope="col" className="label px-3 py-2 font-medium">{t("notice.requirement")}</th>
+                    <th scope="col" className="label py-2 pl-3 font-medium">{t("notice.found")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line-soft">
+                  {transparency.noticeDisclosures.map((d) => (
+                    <tr key={d.article} className="align-top">
+                      <th scope="row" className="py-2.5 pr-3 text-left font-mono text-[11.5px] font-normal text-ink-2">
+                        {d.article}
+                      </th>
+                      <td className="px-3 py-2.5 text-ink-2">
+                        {d.requirement}
+                        {/* The sentence, when there was one. Absent for a missing
+                            item - there is no evidence to show. */}
+                        {d.evidence && (
+                          <span className="mt-1 block text-[11.5px] leading-relaxed text-ink-3">{d.evidence}</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pl-3">
+                        <span className={d.present ? "text-pass" : "text-fail"}>
+                          {d.present ? t("common.yes") : t("common.no")}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Section>
 
@@ -642,6 +707,55 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
               },
             ]}
           />
+          {consent.timing?.ran && (
+            <div className="mt-5">
+              <p className="label mb-1.5 flex items-center gap-1.5">
+                <Cookie size={12} aria-hidden />
+                {t("consent.timingHeading")}
+              </p>
+              <p className="mb-2.5 text-[12px] leading-relaxed text-ink-2">
+                {t("consent.timingNote")}
+              </p>
+              <KeyValue
+                items={[
+                  {
+                    key: t("consent.timingBefore"),
+                    value: consent.timing.firedBeforeConsent.length === 0
+                      ? t("consent.timingNone")
+                      : `${consent.timing.firedBeforeConsent.length} request(s)`,
+                  },
+                  {
+                    key: t("consent.timingAfter"),
+                    value: consent.timing.releasedAfterConsent.length === 0
+                      ? t("consent.timingNone")
+                      : `${consent.timing.releasedAfterConsent.length} request(s)`,
+                  },
+                ]}
+              />
+              {/* The URLs, not a count. A count cannot be checked by the reader
+                  and the finding is only credible if it can be. */}
+              {consent.timing.firedBeforeConsent.length > 0 && (
+                <ul className="mt-2.5 space-y-1">
+                  {consent.timing.firedBeforeConsent.slice(0, 8).map((u) => (
+                    <li key={u} className="truncate font-mono text-[11.5px] text-fail" title={u}>
+                      {u}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {consent.timing && !consent.timing.ran && (
+            <p className="mt-5 text-[12px] leading-relaxed text-ink-2">
+              {t("consent.timingUnmeasured")}
+              {/* The reason, when there is one. A reader told the probe did not
+                  run without being told why cannot tell "no browser on this
+                  host" from "the page produced no document". */}
+              {consent.timing.reason && (
+                <span className="block font-mono text-[11.5px] text-ink-3">{consent.timing.reason}</span>
+              )}
+            </p>
+          )}
           {consent.suspiciousPatterns.length > 0 && (
             <div className="mt-4">
               <p className="label mb-2 flex items-center gap-1.5">
@@ -689,6 +803,69 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
               { key: "Statement", value: <StatusChip ok={accessibility.accessibilityStatement.present} yes={t("common.yes")} no={t("common.no")} /> },
             ]}
           />
+
+          {/* Per-page readings. The site score above is the conformance answer;
+              this is the page-by-page evidence underneath it, which is what turns
+              "this service has accessibility defects" into "this URL does, fix it
+              here". Records written before the markers were read across the crawl
+              carry no rows, and the block stays hidden rather than showing an
+              empty table that reads as "nothing was found". */}
+          {a11yPages.length > 1 && (
+            <div className="mt-5">
+              <p className="label mb-1.5 flex items-center gap-1.5">
+                <Layers size={12} aria-hidden />
+                {t("accessibility.pageBreakdown")}
+              </p>
+              <p className="mb-2.5 text-[12px] leading-relaxed text-ink-2">
+                {t("accessibility.pageBreakdownNote")}
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-[12.5px]">
+                  <caption className="sr-only">{t("accessibility.pageBreakdown")}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="label pb-1.5 pr-3 text-left font-medium">
+                        {t("matrix.page")}
+                      </th>
+                      <th scope="col" className="label px-1 pb-1.5 text-right font-medium">
+                        {t("matrix.score")}
+                      </th>
+                      <th scope="col" className="label pb-1.5 pl-3 text-left font-medium">
+                        {t("matrix.failures")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {a11yPages.map((page) => (
+                      <tr key={page.url} className="border-t border-line-soft align-top">
+                        <th scope="row" className="max-w-[220px] py-2 pr-3 text-left font-normal text-ink-2">
+                          {/* Full path on hover and to assistive tech: a truncated
+                              URL is a hint, and a hint is not a reference. */}
+                          <span className="block truncate" title={page.url}>
+                            {page.url}
+                          </span>
+                        </th>
+                        <td className="px-1 py-2 text-right">
+                          <span className={page.score >= 80 ? "text-pass" : page.score >= 50 ? "text-warn" : "text-fail"}>
+                            {page.score}
+                          </span>
+                        </td>
+                        <td className="py-2 pl-3 text-ink-2">
+                          {page.failures.length === 0 ? (
+                            t("common.none")
+                          ) : (
+                            page.failures.map((failure) => (
+                              <span key={failure} className="block">{failure}</span>
+                            ))
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
           {result.darkPatterns.score < 100 && (
             <div className="mt-4">
               <p className="label mb-1.5 flex items-center gap-1.5">

@@ -1,5 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import * as cheerio from "cheerio";
 
 import { parseRobots, isDisallowed } from "./crawler.js";
 import { applicability, regionOf, EU_EEA } from "./jurisdiction.js";
@@ -7,6 +8,11 @@ import { classifyCookie, identifyVendor, parseSetCookie, buildTrackerInventory }
 import { analyseSecurityTxt } from "./headers.js";
 import { EvidenceLedger, canonical, sha256, GENESIS } from "./ledger.js";
 import { heuristicNarrative, type IntelligenceInput } from "./intelligence.js";
+import { analyseAccessibility } from "./a11y.js";
+import { buildTrackerInventory, classifyCookie, isConsentManagerCookie } from "./trackers.js";
+import { analyseConsent } from "./consent.js";
+import { analyseTransparency } from "./transparency.js";
+import type { PageArtifact } from "./crawler.js";
 import { assessFramework, buildScorecard } from "./scoring.js";
 import type { EvalMap } from "./evaluators.js";
 
@@ -277,6 +283,334 @@ describe("evidence ledger", () => {
   test("canonical JSON is key-order independent", () => {
     assert.equal(canonical({ b: 1, a: 2 }), canonical({ a: 2, b: 1 }));
     assert.notEqual(canonical({ a: 2, b: 1 }), canonical({ a: 2, b: 2 }));
+  });
+});
+
+describe("accessibility markers across the crawl", () => {
+  /**
+   * A page as the crawler hands it to the engine: a parsed DOM and the body it
+   * was parsed from. Every other field is what the analysis never reads, so the
+   * helper fills them once and the tests only say what they changed.
+   */
+  function page(url: string, body: string): PageArtifact {
+    const $ = cheerio.load(body);
+    return {
+      url,
+      finalUrl: url,
+      depth: url === "https://example.eu/" ? 0 : 1,
+      status: 200,
+      headers: {},
+      body,
+      $,
+      title: $("title").first().text().trim() || null,
+      lang: $("html").attr("lang") ?? null,
+      bytes: Buffer.byteLength(body, "utf8"),
+      ms: 12,
+      waf: null,
+      contentType: "text/html",
+      cookies: [],
+      transport: "http",
+      challengeCleared: false,
+    };
+  }
+
+  const clean = '<html lang="en"><head><title>Home</title></head><body><main><h1>Home</h1></main></body></html>';
+
+  test("reads the marker set from every page, not the landing page alone", () => {
+    const result = analyseAccessibility([
+      page("https://example.eu/", clean),
+      page(
+        "https://example.eu/privacy",
+        '<html lang="en"><head><title>Privacy</title></head><body><main><img><img></main></body></html>',
+      ),
+    ]);
+
+    // Two images on a subpage, one at the top. The landing page has none.
+    assert.equal(result.markers.imagesTotal, 2);
+    assert.equal(result.markers.imagesWithoutAlt, 2);
+    assert.equal(result.pages?.length, 2);
+    // Worst first: the subpage carries the defect, so it is row one.
+    assert.equal(result.pages?.[0]?.url, "https://example.eu/privacy");
+    assert.ok(
+      result.pages?.[0]?.failures.some((failure) => /alt text/.test(failure)),
+      "the subpage row must name the check it failed",
+    );
+  });
+
+  test("reduces to conformance rather than an average", () => {
+    const result = analyseAccessibility([
+      page("https://example.eu/", clean),
+      // A subpage with no language attribute: the kind of defect an average
+      // across the crawl would bury under a well-built landing page.
+      page(
+        "https://example.eu/terms",
+        '<html><head><title>Terms</title></head><body><h1>Terms</h1></body></html>',
+      ),
+    ]);
+
+    assert.equal(result.markers.hasLang, false, "a page without lang falsifies the site");
+    assert.equal(result.markers.hasMainLandmark, false, "a page without a main landmark falsifies the site");
+    assert.equal(result.markers.hasTitle, true, "both pages had a title, so the site does");
+    assert.ok(result.pages?.some((p) => p.url === "https://example.eu/terms" && p.score < 100));
+  });
+
+  test("a page row is not marked down for a site-wide disclosure it cannot carry", () => {
+    const result = analyseAccessibility([
+      page("https://example.eu/", clean),
+      page("https://example.eu/about", clean),
+    ]);
+
+    // No accessibility statement exists anywhere, so the site score pays that
+    // weight and the page rows do not. Both measure the same pages, so the gap
+    // is the statement and nothing else — which is the check.
+    assert.equal(result.accessibilityStatement.present, false);
+    assert.ok(result.score < 100, "the site score must answer for the missing statement");
+    for (const row of result.pages ?? []) {
+      assert.equal(row.score > result.score, true, `${row.url} must not be charged for the site's statement`);
+    }
+  });
+
+  test("no pages means an empty marker set and a zero score, not a crash", () => {
+    const result = analyseAccessibility([]);
+
+    assert.equal(result.score, 0);
+    assert.equal(result.markers.imagesWithoutAlt, 0);
+    assert.deepEqual(result.pages ?? [], []);
+  });
+});
+
+describe("tracker inventory", () => {
+  test("marks a vendor the browser saw request at runtime, not only one declared in markup", () => {
+    const own = new Set(["example.eu"]);
+    const inventory = buildTrackerInventory(
+      [
+        {
+          url: "https://example.eu/",
+          // The markup declares Google Analytics and nothing else.
+          resources: ["https://www.googletagmanager.com/gtag/js?id=G-1"],
+          // The browser's request log also holds the pixel that script injected.
+          requests: ["https://www.google-analytics.com/collect?v=1"],
+        },
+      ],
+      own,
+      false,
+    );
+
+    const gtm = inventory.find((t) => t.domain === "www.googletagmanager.com");
+    const ga = inventory.find((t) => t.domain === "www.google-analytics.com");
+
+    // The injected pixel was never in the markup, so it is only in the
+    // inventory because the request log was read.
+    assert.ok(gtm, "the declared vendor is inventoried");
+    assert.ok(ga, "the runtime-only vendor is inventoried from the request log");
+    assert.equal(gtm?.runtime, false, "a vendor only in the markup was not observed");
+    assert.equal(ga?.runtime, true, "a vendor only in the request log was observed");
+  });
+
+  test("counts distinct pages, not references, and leaves runtime false when nothing was observed", () => {
+    const own = new Set<string>();
+    const inventory = buildTrackerInventory(
+      [
+        { url: "https://example.eu/", resources: ["https://fonts.example.com/a.css"] },
+        // Same vendor on a second page: one reference each, two pages.
+        { url: "https://example.eu/about", resources: ["https://fonts.example.com/b.css"] },
+        // Fetch-only page: requests absent, not empty.
+        { url: "https://example.eu/privacy", resources: [] },
+      ],
+      own,
+      false,
+    );
+
+    assert.equal(inventory[0]?.count, 2, "both references are counted");
+    assert.equal(inventory[0]?.pages, 2, "but across two distinct pages");
+    assert.equal(inventory[0]?.runtime, false, "nothing was observed, so nothing is marked as seen live");
+  });
+});
+
+describe("consent timing evidence", () => {
+  const own = new Set(["example.eu"]);
+
+  /** Minimal pages: the consent engine reads the landing page's markup. */
+  function page(body: string): PageArtifact {
+    const $ = cheerio.load(body);
+    return {
+      url: "https://example.eu/",
+      finalUrl: "https://example.eu/",
+      depth: 0,
+      status: 200,
+      headers: {},
+      body,
+      $,
+      title: "Home",
+      lang: "en",
+      bytes: Buffer.byteLength(body, "utf8"),
+      ms: 10,
+      waf: null,
+      contentType: "text/html",
+      cookies: [],
+      transport: "browser",
+      challengeCleared: false,
+      requests: [],
+    };
+  }
+
+  const banner = `
+    <html lang="en"><head><title>Home</title></head><body>
+      <div class="cc-banner">
+        <button class="cc-btn">Accept all</button>
+        <button class="cc-btn">Reject all</button>
+      </div>
+      <a href="/privacy">Privacy</a>
+    </body></html>`;
+
+  test("a measured pre-consent request is reported, not hedged", () => {
+    const result = analyseConsent({
+      pages: [page(banner)],
+      cookiesFromHeaders: [],
+      resourcesByPage: [],
+      ownHostnames: own,
+      probe: {
+        ran: true,
+        reason: null,
+        before: { cookies: [], requests: [] },
+        after: { cookies: [], requests: [] },
+        dismissedWith: "accept",
+        firedBeforeConsent: ["https://www.google-analytics.com/collect?v=1"],
+        releasedAfterConsent: [],
+        cookiesBeforeConsent: [],
+      },
+    });
+
+    // This is the finding the probe exists to produce, and it has to reach the
+    // reader as a measurement rather than as a possibility.
+    assert.ok(
+      result.suspiciousPatterns.some((p) => /non-essential third-party request/i.test(p) && /measured/i.test(p)),
+      "the pattern must say the pre-consent request was measured",
+    );
+    assert.ok(result.score < 100, "a measured pre-consent transfer moves the score");
+  });
+
+  test("the timing block is carried through so the report can show the URLs", () => {
+    const result = analyseConsent({
+      pages: [page(banner)],
+      cookiesFromHeaders: [],
+      resourcesByPage: [],
+      ownHostnames: own,
+      probe: {
+        ran: true,
+        reason: null,
+        before: { cookies: [], requests: [] },
+        after: null,
+        dismissedWith: null,
+        firedBeforeConsent: ["https://example-analytics.test/pixel.gif"],
+        releasedAfterConsent: ["https://example-social.test/widget.js"],
+        cookiesBeforeConsent: [],
+      },
+    });
+
+    assert.equal(result.timing?.ran, true);
+    assert.deepEqual(result.timing?.firedBeforeConsent, ["https://example-analytics.test/pixel.gif"]);
+    assert.deepEqual(result.timing?.releasedAfterConsent, ["https://example-social.test/widget.js"]);
+    // The gate working is recorded as a pattern too: it is the other half of the
+    // answer, and leaving it out would read as "nothing functioned".
+    assert.ok(result.suspiciousPatterns.some((p) => /working as intended/i.test(p)));
+  });
+
+  test("no probe leaves the timing unverified, and says so instead of passing it", () => {
+    const result = analyseConsent({
+      pages: [page(banner)],
+      cookiesFromHeaders: [],
+      resourcesByPage: [],
+      ownHostnames: own,
+      probe: null,
+    });
+
+    assert.equal(result.timing, undefined, "nothing is asserted about a probe that did not run");
+    assert.ok(!result.suspiciousPatterns.some((p) => /non-essential third-party request/i.test(p)));
+  });
+});
+
+describe("Art. 13 / 14 notice contents", () => {
+  const own = new Set(["example.eu"]);
+
+  function noticePage(body: string): { pages: PageArtifact[]; legal: PageArtifact[] } {
+    const $ = cheerio.load(body);
+    const page: PageArtifact = {
+      url: "https://example.eu/privacy",
+      finalUrl: "https://example.eu/privacy",
+      depth: 0,
+      status: 200,
+      headers: {},
+      body,
+      $,
+      title: "Privacy",
+      lang: "en",
+      bytes: Buffer.byteLength(body, "utf8"),
+      ms: 10,
+      waf: null,
+      contentType: "text/html",
+      cookies: [],
+      transport: "http",
+      challengeCleared: false,
+      requests: [],
+    };
+    return { pages: [page], legal: [page] };
+  }
+
+  test("finds the disclosures the notice actually contains, and records the sentence", () => {
+    const { pages, legal } = noticePage(`
+      <html lang="en"><head><title>Privacy</title></head><body>
+        <p>We are the controller of your personal data and our data protection officer is reachable at dpo@example.eu.</p>
+        <p>The legal basis for the processing is Art. 6(1)(a) and Art. 6(1)(f) GDPR. The legitimate interests we pursue are network security and fraud prevention.</p>
+        <p>Recipients of your data are categories of hosting providers located in the EU.</p>
+        <p>We retain your data for 90 days after your last login.</p>
+        <p>You may withdraw your consent at any time, and lodge a complaint with a supervisory authority.</p>
+      </body></html>`);
+
+    const result = analyseTransparency({ pages, fetchedLegalPages: legal });
+    const byArticle = new Map(result.noticeDisclosures.map((d) => [d.article, d]));
+
+    assert.equal(byArticle.get("13(1)(a)")?.present, true, "controller identity");
+    assert.equal(byArticle.get("13(1)(b)")?.present, true, "data protection officer");
+    assert.equal(byArticle.get("13(1)(c)")?.present, true, "legal bases");
+    assert.equal(byArticle.get("13(1)(d)")?.present, true, "legitimate interests");
+    assert.equal(byArticle.get("13(1)(e)")?.present, true, "recipients");
+    assert.equal(byArticle.get("13(2)(a)")?.present, true, "retention");
+    assert.equal(byArticle.get("13(2)(c)")?.present, true, "withdrawal");
+    assert.equal(byArticle.get("13(2)(d)")?.present, true, "complaint");
+    // Not disclosed anywhere in the text above.
+    assert.equal(byArticle.get("13(1)(f)")?.present, false, "third-country transfers");
+    assert.equal(byArticle.get("13(2)(f)")?.present, false, "automated decision-making");
+
+    // The evidence is the sentence, not a boolean, so a reader can check it.
+    const retention = byArticle.get("13(2)(a)");
+    assert.ok(retention?.evidence?.includes("90 days"), "the matched sentence is carried out");
+  });
+
+  test("no reachable notice leaves the record empty and says so", () => {
+    const landing = cheerio.load('<html lang="en"><head><title>Home</title></head><body><a href="/privacy">Privacy</a></body></html>');
+    const page: PageArtifact = {
+      url: "https://example.eu/",
+      finalUrl: "https://example.eu/",
+      depth: 0,
+      status: 200,
+      headers: {},
+      body: "x",
+      $: landing,
+      title: "Home",
+      lang: "en",
+      bytes: 1,
+      ms: 10,
+      waf: null,
+      contentType: "text/html",
+      cookies: [],
+      transport: "http",
+      challengeCleared: false,
+    };
+    const result = analyseTransparency({ pages: [page], fetchedLegalPages: [] });
+
+    assert.equal(result.noticeCheckedUrl, null, "no notice was read");
+    assert.equal(result.noticeDisclosures.length, 0, "nothing is claimed as checked");
   });
 });
 

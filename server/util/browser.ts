@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import puppeteer, { type Browser } from "puppeteer-core";
+import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { config } from "../config.js";
 import type { Observer } from "./http.js";
 
@@ -19,6 +19,13 @@ export interface BrowserPageResult {
   challengeCleared: boolean;
   attempts: number;
   error: string | null;
+  /**
+   * Every URL the page itself asked for, as the browser recorded it.
+   *
+   * Empty on the fetch transport and on a failed render, so an absent list
+   * means "not observed", never "nothing was requested".
+   */
+  requests: string[];
   /** The page as the browser actually painted it. Null when capture failed. */
   screenshot: Uint8Array | null;
 }
@@ -196,11 +203,44 @@ export async function resetBrowser(): Promise<void> {
  * inferred.
  */
 /**
+ * The URLs the page asked for, read out of the browser's own record.
+ *
+ * The Resource Timing API is where a request made at runtime is visible at all:
+ * a tag manager releasing a pixel on scroll, a fetch posting a form field to an
+ * analytics endpoint, a beacon firing on pagehide. None of those exist as a tag
+ * in the markup a static read parses, which is why a declarative list on its
+ * own under-reports what a visitor's browser actually sends out.
+ *
+ * Read from the page rather than from a CDP session on purpose: a session log
+ * also holds the navigations this auditor made itself, and this is meant to be
+ * what the *page* requested. A page that issued nothing has an empty list, and
+ * that is the answer.
+ */
+async function observedRequests(tab: NonNullable<Awaited<ReturnType<NonNullable<typeof browser>["newPage"]>>>): Promise<string[]> {
+  try {
+    const names = await tab.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => /^https?:/i.test(name)),
+    );
+    // The API buffers a bounded number of entries per document type. A cap here
+    // keeps a pathological page from turning the audit into a URL dump.
+    return [...new Set(names)].slice(0, MAX_OBSERVED_REQUESTS);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Serialise renders. Two tabs can share a profile, but a profile that has to
  * be discarded mid-flight would otherwise be pulled out from under a tab that
  * is still using it. Rendering is not the bottleneck here - the challenge is.
  */
 let renderQueue: Promise<unknown> = Promise.resolve();
+
+/** Cap on the URLs captured from one page, see observedRequests. */
+const MAX_OBSERVED_REQUESTS = 400;
 
 export async function renderPage(
   url: string,
@@ -303,6 +343,11 @@ async function renderLocked(
 
     const passed = !CHALLENGE.test(html.slice(0, 40_000));
 
+    // What the page asked for, before the screenshot. Read after the settle so
+    // the late injections are in the buffer, and before content() is parsed by
+    // anyone, so the two describe the same moment in the page's life.
+    const requests = await observedRequests(tab);
+
     // Evidence, not decoration. Viewport-sized rather than full page: the
     // question a capture answers is "what did a visitor actually meet", and a
     // full-height image of a long page is a file nobody opens. Taken after the
@@ -323,6 +368,7 @@ async function renderLocked(
       challengeCleared,
       attempts,
       error: passed ? null : "the browser was re-challenged and did not clear it within the polling budget",
+      requests,
       screenshot,
     };
 
@@ -365,6 +411,32 @@ async function renderLocked(
     return null;
   } finally {
     await tab?.close().catch(() => undefined);
+  }
+}
+
+/**
+ * Run a callback against a page in a brand-new isolated browser context.
+ *
+ * An isolated context is not the shared crawl profile, and that is the whole
+ * point of the function. The crawl profile is deliberately persistent so an
+ * edge clearance carries between pages; any measurement that needs to know what
+ * a page does to a *first-time* visitor must not see cookies a previous page
+ * left behind.
+ *
+ * The context is closed on every exit, including a throw, so nothing leaks into
+ * the next measurement. An isolated page has no clearance cookie, so a target
+ * behind a challenge will hand back its challenge rather than the page, and the
+ * caller must treat that as "not measured" rather than as the site's behaviour.
+ */
+export async function withIsolatedPage<T>(fn: (tab: Page) => Promise<T>): Promise<T> {
+  const instance = await browser();
+  const context = await instance.createBrowserContext();
+  const page = await context.newPage();
+  try {
+    return await fn(page);
+  } finally {
+    await page.close().catch(() => undefined);
+    await context.close().catch(() => undefined);
   }
 }
 

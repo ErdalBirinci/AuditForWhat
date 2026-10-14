@@ -242,9 +242,25 @@ export interface Tracker {
   purpose: TrackerPurpose;
   category: "essential" | "functional" | "analytics" | "marketing" | "unknown";
   count: number;
+  /**
+   * How many fetched pages referenced it.
+   *
+   * Distinct pages, not references: a vendor loaded twice on one page is two
+   * references on one page, and the difference between "one page" and "two
+   * pages" is what a reader uses to decide whether this is a site-wide choice.
+   */
   pages: number;
   countryHint: string | null;
   transfersOutsideEu: boolean;
+  /**
+   * True when a browser observed this vendor's request at runtime, not just a
+   * tag in the markup.
+   *
+   * A tag injected by a script after load is invisible to a static read, so a
+   * vendor with `runtime: false` is one the audit can only see declared. That
+   * is weaker evidence than it looks, and the report says so.
+   */
+  runtime: boolean;
   sri: boolean;
 }
 
@@ -277,7 +293,41 @@ export interface ConsentObservation {
   consentRecordedProof: boolean;
   gpcSupported: boolean;
   suspiciousPatterns: string[];
+  /**
+   * What the two-pass probe measured, when it ran.
+   *
+   * Absent on records written before the probe existed, so the renderer treats
+   * the absence as "not measured" and never as "nothing found".
+   */
+  timing?: {
+    ran: boolean;
+    reason: string | null;
+    /** Non-essential requests made with no interaction at all. */
+    firedBeforeConsent: string[];
+    /** Requests released only after consent was given. */
+    releasedAfterConsent: string[];
+    /** Whether the probe found a control to dismiss the banner with. */
+    dismissedWith: "accept" | null;
+  };
   score: number;
+}
+
+/**
+ * One page's marker reading.
+ *
+ * A site-wide marker set answers "does this service have alt text"; the per-page
+ * rows answer "which page did not". Reported separately because the two are
+ * different questions, and a site score of 70 that is really five pages at 95
+ * and one page at 20 needs the second half of that sentence to be actionable.
+ *
+ * `failures` names the checks this page failed, in the engine's terms — the
+ * frontend has no marker vocabulary, and translating these at render time would
+ * put a second compiler for the same results in the browser.
+ */
+export interface A11yPageScore {
+  url: string;
+  score: number;
+  failures: string[];
 }
 
 export interface A11yObservation {
@@ -312,6 +362,12 @@ export interface A11yObservation {
   wcagClaims: string[];
   accessibilityStatement: { present: boolean; url: string | null; mentionsWcag: boolean };
   score: number;
+  /**
+   * One row per page read, worst first. Absent on records written before the
+   * markers were read per page — the committed sample among them — so the
+   * renderer treats it as optional rather than assuming a shape is there.
+   */
+  pages?: A11yPageScore[];
 }
 
 export interface DarkPatternObservation {
@@ -350,6 +406,23 @@ export interface ImpressumObservation {
   score: number;
 }
 
+/**
+ * One disclosure GDPR Articles 13 and 14 require, and whether the audit found
+ * it in the published notice.
+ *
+ * The requirement is named by article rather than paraphrased, and the
+ * evidence is the matched sentence, so a reader who disputes a "missing" can go
+ * and read it rather than arguing with a boolean. An audit that reports
+ * "retention: no" and stops is asserting something it has not shown.
+ */
+export interface DisclosureCheck {
+  article: string;
+  requirement: string;
+  present: boolean;
+  /** The sentence found, or null. Shows the finding is a reading, not a guess. */
+  evidence: string | null;
+}
+
 export interface TransparencyObservation {
   privacyPolicyUrl: string | null;
   mentionsErasure: boolean;
@@ -369,6 +442,11 @@ export interface TransparencyObservation {
   aiDisclosureUrl: string | null;
   contactForms: number;
   piiCollectingFields: string[];
+  /** The Article 13/14 items the notice was checked against. */
+  noticeDisclosures: DisclosureCheck[];
+  /** The notice actually read, when one was fetched. Null means none was. */
+  noticeCheckedUrl: string | null;
+  noticePagesRead: number;
 }
 
 export interface EngineInfo {

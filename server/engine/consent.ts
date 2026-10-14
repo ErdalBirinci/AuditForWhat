@@ -3,6 +3,7 @@ import type { Element } from "domhandler";
 import type { ConsentObservation, ObservedCookie } from "../types.js";
 import type { PageArtifact } from "./crawler.js";
 import { classifyCookie, identifyVendor, isConsentManagerCookie } from "./trackers.js";
+import type { ConsentProbeResult } from "./consentProbe.js";
 
 const CMP_SIGNATURES: { id: RegExp; name: string }[] = [
   { id: /optanon|onetrust/i, name: "OneTrust" },
@@ -25,7 +26,15 @@ const CMP_SIGNATURES: { id: RegExp; name: string }[] = [
   { id: /civic/i, name: "Civic Cookie Control" },
 ];
 
-const ACCEPT = /\b(accept|akzeptieren|accepter|kabul|alle akzeptieren|accept all|accepter tout|tümünü kabul|alle\s*akzeptieren|got it|agree|zustimmen|onayla|continuer|continue|allow all|yes)\b/i;
+/**
+ * Labels that dismiss a banner in the accepting direction.
+ *
+ * Exported because two places need to name the same control: the consent
+ * engine, reading the markup, and the consent probe, driving the live page. A
+ * second copy of this list is a second opinion about what "accept" means, and
+ * the two would drift.
+ */
+export const ACCEPT_LABEL = /\b(accept|akzeptieren|accepter|kabul|alle akzeptieren|accept all|accepter tout|tümünü kabul|alle\s*akzeptieren|got it|agree|zustimmen|onayla|continuer|continue|allow all|yes)\b/i;
 const REJECT = /\b(reject|decline|refuse|ablehnen|refuser|reddet|red det|reject all|decline all|refuser tout|tümünü reddet|alles ablehnen|deny|only necessary|nur notwendige|sadece gerekli|essential only|necessary only)\b/i;
 const WITHDRAW = /\b(withdraw|revok|widerruf|révoquer|geri çek|withdraw consent|consent widerrufen)\b/i;
 const GPC = /\bglobal privacy control\b|\bgpc\b|\bdo not sell or share\b/i;
@@ -52,6 +61,14 @@ export interface ConsentInput {
   cookiesFromHeaders: ObservedCookie[];
   resourcesByPage: { url: string; resources: string[] }[];
   ownHostnames: Set<string>;
+  /**
+   * The two-pass measurement, when it ran.
+   *
+   * `null` is neither a pass nor a failure: it means the probe did not run,
+   * and every reading it would have replaced below falls back to the static
+   * reading and its hedge.
+   */
+  probe?: ConsentProbeResult | null;
 }
 
 export function analyseConsent(input: ConsentInput): ConsentObservation {
@@ -89,7 +106,7 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
 
   const buttons = $root ? $root("button, a[role=button], input[type=button], input[type=submit], [role=button]") : null;
   const labelOf = (el: Element): string => ($root ? $root(el).text().replace(/\s+/g, " ") : "");
-  const acceptEl = buttons ? buttons.filter((_: number, el: Element) => ACCEPT.test(labelOf(el))).first() : null;
+  const acceptEl = buttons ? buttons.filter((_: number, el: Element) => ACCEPT_LABEL.test(labelOf(el))).first() : null;
   const rejectEl = buttons ? buttons.filter((_: number, el: Element) => REJECT.test(labelOf(el))).first() : null;
 
   const acceptAllLabel = acceptEl?.length ? acceptEl.text().replace(/\s+/g, " ").trim().slice(0, 60) || null : null;
@@ -126,15 +143,32 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
     /type\s*=\s*["']text\/plain["'][^>]*data-|data-cmp-src|__tcfid/i.test(html);
 
   const preConsentCookies: ObservedCookie[] = [];
+
+  /**
+   * Whether the probe measured storage happening before consent.
+   *
+   * This is the distinction the whole pre-consent analysis turns on. Without
+   * the probe the only honest answer is "unknown": a banner is present, so the
+   * response alone cannot order the cookie against the click. With it, the
+   * cookie list from an untouched load is the ordering, measured.
+   */
+  const probeRan = input.probe?.ran === true;
+  const provedPreConsentTrackers = probeRan ? input.probe?.firedBeforeConsent ?? [] : [];
+
   for (const cookie of input.cookiesFromHeaders) {
     if (isConsentManagerCookie(cookie.name)) continue;
     if (ESSENTIAL_PATTERNS.test(cookie.name)) continue;
     const purpose = classifyCookie(cookie.name);
     if (purpose === "essential") continue;
     if (bannerDetected || consentManaged) {
-      // A banner exists, so we cannot prove from the response alone that the
-      // cookie was written before consent. Record it as unverified rather than
-      // asserting a breach.
+      // A banner exists, so a cookie seen in the crawl's headers cannot be
+      // placed before or after the click from the response alone. Record it as
+      // unverified rather than asserting a breach.
+      //
+      // The probe is what retires this hedge for the landing page: it saw the
+      // untouched load, so the timing there is measured, not inferred. Keep the
+      // probe's own list out of this loop - the crawl headers are a broader
+      // sample and the probe is deeper; they answer different questions.
       continue;
     }
     preConsentCookies.push({ ...cookie, purposeHint: purpose });
@@ -179,14 +213,46 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
     );
   }
 
+  /**
+   * The measured pre-consent finding.
+   *
+   * This is the one result in the whole engine that does not rest on a
+   * heuristic about markup. A request that fires in a browser the audit never
+   * touched, before any control was pressed, is storage before consent under
+   * ePrivacy Article 5(3), and Planet49 holds that pre-ticked-by-default
+   * behaviour to be not valid consent. It is reported in the visitor's terms
+   * rather than the engine's because the reader has to be able to reproduce it.
+   */
+  if (probeRan && provedPreConsentTrackers.length > 0) {
+    suspiciousPatterns.push(
+      `The page made ${provedPreConsentTrackers.length} non-essential third-party request(s) in a browser with no consent interaction at all: ${provedPreConsentTrackers.slice(0, 5).join(", ")}${provedPreConsentTrackers.length > 5 ? " and others" : ""}. Measured over two passes in an isolated browser context - once on an untouched load, once after the banner was dismissed - so the request precedes any click rather than being inferred from source order. Storage before consent is not valid consent under ePrivacy Art. 5(3) and Planet49 C-673/17.`,
+    );
+  }
+  // And the positive half, which matters as much: a gate that held its payload
+  // back until consent is the behaviour the regulation is asking for.
+  if (probeRan && input.probe?.releasedAfterConsent?.length) {
+    suspiciousPatterns.push(
+      `${input.probe.releasedAfterConsent.length} third-party request(s) were released only after consent was given, which is the consent gate working as intended. Recorded so the score above is not read as though nothing functioned.`,
+    );
+  }
+  if (!probeRan && input.probe && !input.probe.reason) {
+    suspiciousPatterns.push(
+      "The pre-consent timing probe could not measure this page, so the timing of the cookies it set is unverified rather than found compliant.",
+    );
+  }
+
   let score = 100;
-  if (!bannerDetected && (preConsentCookies.length || preConsentScripts.length)) score -= 55;
+  if (!bannerDetected && (preConsentCookies.length || preConsentScripts.length || provedPreConsentTrackers.length)) score -= 55;
   else if (!bannerDetected) score -= 10;
   if (bannerDetected && !rejectAllLabel) score -= 25;
   if (bannerDetected && rejectAllLabel && !rejectParity) score -= 15;
   if (!granularCategories) score -= 12;
   if (!withdrawalMechanism) score -= 12;
   if (!cookiePolicyLink) score -= 10;
+  // A measured pre-consent transfer is a breach of a prohibition, not a defect
+  // in the interface, and the score has to move for it independently of how
+  // the banner itself is labelled and styled.
+  if (probeRan && provedPreConsentTrackers.length > 0) score -= 20;
 
   const gpcSupported = GPC.test(fullText) || html.includes("GlobalPrivacyControl") || html.includes("sec-gpc");
   if (!gpcSupported && input.cookiesFromHeaders.some((c) => ADVERTISING_PURPOSES.has(c.purposeHint))) score -= 5;
@@ -211,6 +277,15 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
     consentRecordedProof,
     gpcSupported,
     suspiciousPatterns,
+    timing: input.probe
+      ? {
+          ran: input.probe.ran,
+          reason: input.probe.reason,
+          firedBeforeConsent: input.probe.firedBeforeConsent,
+          releasedAfterConsent: input.probe.releasedAfterConsent,
+          dismissedWith: input.probe.dismissedWith,
+        }
+      : undefined,
     score: Math.max(0, Math.min(100, score)),
   };
 }

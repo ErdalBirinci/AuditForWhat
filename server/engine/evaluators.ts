@@ -293,14 +293,22 @@ export function evalTrackers(trackers: Tracker[], euHosted: boolean, region: str
 export function evalTransparency(t: TransparencyObservation): EvalMap {
   const out: EvalMap = {};
   const policy = t.privacyPolicyUrl ? `Privacy notice published at ${t.privacyPolicyUrl}.` : "No privacy notice link was found on the landing page.";
+  const found = t.noticeDisclosures.filter((d) => d.present).map((d) => `Art. ${d.article}`);
+  const missing = t.noticeDisclosures.filter((d) => !d.present).map((d) => `Art. ${d.article}`);
 
   out["GDPR-A13"] = ev(
     t.privacyPolicyUrl && t.mentionsRetention && t.mentionsLegalBases ? "pass" : t.privacyPolicyUrl ? "warn" : "fail",
-    `Art. 13 requires fifteen specific items of information at the time of collection, including the purposes, the legal basis, the recipients, the retention period and the existence of the data subject rights. ${policy} Detected on the notice: legal bases ${t.mentionsLegalBases ? "yes" : "no"}, retention ${t.mentionsRetention ? "yes" : "no"}, erasure ${t.mentionsErasure ? "yes" : "no"}, transfers ${t.mentionsTransfers ? "yes" : "no"}, complaint right ${t.mentionsComplaint ? "yes" : "no"}.`,
+    `Art. 13 requires fifteen specific items of information at the time of collection, including the purposes, the legal basis, the recipients, the retention period and the existence of the data subject rights. ${policy} The notice was checked item by item where it was fetched. Found: ${found.join(", ") || "nothing on the checklist"}. Not found: ${missing.join(", ") || "nothing"}. Detected on the notice: legal bases ${t.mentionsLegalBases ? "yes" : "no"}, retention ${t.mentionsRetention ? "yes" : "no"}, erasure ${t.mentionsErasure ? "yes" : "no"}, transfers ${t.mentionsTransfers ? "yes" : "no"}, complaint right ${t.mentionsComplaint ? "yes" : "no"}.`,
     t.privacyPolicyUrl
       ? "Complete the notice against the Art. 13 checklist. The items most often missing in practice are the retention period per purpose, the legitimate interests pursued where Art. 6(1)(f) is relied on, and the existence of automated decision-making."
       : "Publish a layered privacy notice and link it in the footer of every page and at every point of collection. A notice that exists only after an account is created cannot satisfy Art. 13.",
-    [policy, t.piiCollectingFields.length ? `Fields collecting personal data: ${t.piiCollectingFields.join(", ")}` : "No personal-data fields detected"],
+    [
+      policy,
+      t.noticeCheckedUrl
+        ? `Notice read at ${t.noticeCheckedUrl}, ${t.noticeDisclosures.length} items checked`
+        : "No notice page was reachable to check item by item",
+      t.piiCollectingFields.length ? `Fields collecting personal data: ${t.piiCollectingFields.join(", ")}` : "No personal-data fields detected",
+    ],
   );
 
   out["UK-A13"] = ev(

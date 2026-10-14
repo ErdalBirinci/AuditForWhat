@@ -177,15 +177,23 @@ export function parseSetCookie(headerLines: string[]): ObservedCookie[] {
  * Chapter V transfer surface when the service itself sits in the Union.
  */
 export function buildTrackerInventory(
-  pageResources: { url: string; resources: string[] }[],
+  pageResources: { url: string; resources: string[]; requests?: string[] }[],
   ownHostnames: Set<string>,
   euEstablished: boolean,
 ): Tracker[] {
   const byResource = new Map<string, Tracker>();
+  const pagesSeen = new Map<string, Set<string>>();
   const NON_EU = new Set(["US", "CN", "RU", "IN", "JP", "KR", "SG", "AU", "CA", "BR", "IL", "AE", "TR"]);
 
   for (const page of pageResources) {
-    for (const resource of page.resources) {
+    // What this page's browser actually requested, as distinct from what its
+    // markup declared. A URL absent from both lists is a URL nothing observed.
+    const observed = new Set(page.requests ?? []);
+    // The union, so a URL the page asked for but never declared is still
+    // counted. Whether each one was observed is then decided per URL, which is
+    // the only place that distinction is true.
+    const candidates = [...new Set([...page.resources, ...(page.requests ?? [])])];
+    for (const resource of candidates) {
       let host: string;
       try {
         host = new URL(resource).hostname.toLowerCase();
@@ -201,11 +209,17 @@ export function buildTrackerInventory(
       const existing = byResource.get(key);
       if (existing) {
         existing.count += 1;
+        // A second reference on a page already counted still upgrades the
+        // evidence: it means the runtime log saw this vendor too.
+        if (observed.has(resource)) existing.runtime = true;
+        pagesSeen.set(key, (pagesSeen.get(key) ?? new Set()).add(page.url));
         continue;
       }
+      const pages = new Set([page.url]);
       const purpose: TrackerPurpose = vendor?.purpose ?? "unknown";
       const category: Tracker["category"] =
         vendor?.category ?? (firstParty ? "essential" : "unknown");
+      pagesSeen.set(key, pages);
       byResource.set(key, {
         name: vendor?.name ?? host,
         domain: host,
@@ -216,6 +230,7 @@ export function buildTrackerInventory(
         pages: 1,
         countryHint: vendor?.country ?? null,
         transfersOutsideEu: euEstablished && Boolean(vendor?.country && NON_EU.has(vendor.country)),
+        runtime: observed.has(resource),
         // Whether a script tag carried an integrity attribute is not currently
         // threaded through the resource collector, so this stays false rather
         // than asserting a value the audit did not measure.
@@ -224,7 +239,15 @@ export function buildTrackerInventory(
     }
   }
 
-  return [...byResource.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const trackers = [...byResource.entries()].map(([key, tracker]) => ({
+    tracker,
+    pages: pagesSeen.get(key),
+  }));
+  for (const entry of trackers) entry.tracker.pages = entry.pages?.size ?? entry.tracker.pages;
+
+  return trackers
+    .map((entry) => entry.tracker)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 export function isConsentManagerCookie(name: string): boolean {

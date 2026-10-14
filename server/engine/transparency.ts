@@ -1,4 +1,4 @@
-import type { TransparencyObservation } from "../types.js";
+import type { TransparencyObservation, DisclosureCheck } from "../types.js";
 import type { PageArtifact } from "./crawler.js";
 
 const PRIVACY_LINK = /(privacy[- _]?policy|datenschutz|politique\s*de\s*confidentialit[ée]|politica\s*de\s*privacidad|gizlilik|politica\s*di\s*privacy|privacidade|privacy|verarbeitung|confidentialit[ée])/i;
@@ -19,6 +19,152 @@ const TOPICS: { key: keyof Omit<TransparencyObservation, "privacyPolicyUrl" | "d
 export interface TransparencyInput {
   pages: PageArtifact[];
   fetchedLegalPages: PageArtifact[];
+}
+
+/**
+ * One disclosure GDPR Articles 13 and 14 require, and whether it was found.
+ *
+ * The requirement is quoted by article rather than paraphrased, and the
+ * evidence is the sentence that was matched, so a reader who disputes a
+ * "missing" can go and look instead of arguing with a boolean. An audit that
+ * says "retention: no" and stops is asserting something it has not shown.
+ */
+export interface DisclosureCheck {
+  article: string;
+  requirement: string;
+  present: boolean;
+  /** The sentence found, or null. Shows the finding is a reading, not a guess. */
+  evidence: string | null;
+}
+
+/**
+ * The Items the notice must contain, in Article 13 order.
+ *
+ * Nine of these overlap the `mentions*` booleans above, which is why they are
+ * kept as well: the booleans are a cheap signal for the scorecard, these are
+ * the per-article record that can be handed to anyone reading the notice.
+ * They differ in coverage - recipients, legitimate interests, withdrawal and
+ * automated decision-making have no boolean at all, and are four of the items
+ * audits report missing most often.
+ */
+const DISCLOSURES: { article: string; requirement: string; patterns: RegExp[] }[] = [
+  {
+    article: "13(1)(a)",
+    requirement: "The identity and contact details of the controller",
+    patterns: [
+      /\b(controller|responsible\s*party|data\s*controller)\b[^.\n]{0,120}\b(is|:)/i,
+      /\b(we\s*are\s*the\s*controller|wir\s*sind\s*(der\s*)?Verantwortlicher|nous\s*sommes\s*(le\s*)?responsable|veri\s*sorumlusu\s*olarak)/i,
+      /\b(Verantwortlicher\s*f[üu]r\s*die\s*Datenverarbeitung|responsable\s*du\s*traitement|operat[öo]r\s*olarak)/i,
+    ],
+  },
+  {
+    article: "13(1)(b)",
+    requirement: "The contact details of the data protection officer",
+    patterns: [
+      /\b(data\s*protection\s*officer|Datenschutzbeauftragter|d[ée]l[ée]gu[ée]\s*[àa]\s*la\s*protection|encarregado|veri\s*koruma\s*g[öo]revlisi|DPO)\b/i,
+    ],
+  },
+  {
+    article: "13(1)(c)",
+    requirement: "The purposes of the processing and the legal basis for it",
+    patterns: [
+      /\b(legal\s*basis|purposes?\s+(of|for)\s+(the\s*)?(processing|use)|rechtliche\s*Grundlage|Zwecke?\s*der\s*Verarbeitung|base\s*(l[ée]gale|juridique)|finalit[ée]s?|ama[çc]|amaç\s*ve\s*hukuki|hukuki\s*dayanak)\b/i,
+      /Art\.\s*6\s*(\(1\)\s*)?Abs\.\s*1|art\.?\s*6\s*(des|du|de)?\s*RG?[P]?/i,
+    ],
+  },
+  {
+    article: "13(1)(d)",
+    requirement: "Where Art. 6(1)(f) is relied on, the legitimate interests pursued",
+    patterns: [
+      /\b(legitimate\s*interests?|berechtigten\s*Interessen|int[ée]r[êe]ts?\s*l[ée]gitimes|interesses\s*leg[íi]timos|meşru\s*menfaat|Art\.\s*6\s*\(1\)\s*f)\b/i,
+    ],
+  },
+  {
+    article: "13(1)(e)",
+    requirement: "The recipients or categories of recipients of the data",
+    patterns: [
+      /\b(recipients?|categories\s*of\s*recipients?|Empf[äa]nger|Kategorien\s*von\s*Empf[äa]ngern|destinataires?|al[ıi]c[ıi]lar|alıcı\s*kategorileri)\b/i,
+    ],
+  },
+  {
+    article: "13(1)(f)",
+    requirement: "Transfers to a third country, and the safeguards relied on",
+    patterns: [
+      /\b(third[-\s]?country|third\s*countries|Drittland|Drittstaaten|pays\s*tiers|[üu]ç[üu]nc[üu]\s*[üu]lke|transfer|übermittlung|aktar[ıi]m|adequacy|Standard\s*Contractual\s*Clauses|SCCs?|angemessenheitsbeschluss|clauses\s*contractuelles\s*types)\b/i,
+    ],
+  },
+  {
+    article: "13(2)(a)",
+    requirement: "The retention period for the data, or the criteria used to determine it",
+    patterns: [
+      // Both the noun and the verb. "How long we keep your data" is the usual
+      // phrasing a controller writes, and "retention" alone misses it.
+      /\b(retention|retain|we\s*keep|we\s*store|kept\s*for|stored\s*for|how\s*long\s*we)\b/i,
+      /\b(Speicherdauer|Speicherfrist|Aufbewahrungsfrist|Aufbewahrungsdauer|L[öo]schung\s*(der\s*Daten|Ihrer\s*Daten)|wir\s*(speichern|l[öo]schen)\s*(Ihre\s*Daten\s*)?(f[üu]r|nach))\b/i,
+      /\b(dur[ée]e\s*de\s*conservation|dur[ée]e\s*de\s*conservation\s*des\s*donn[ée]es|nous\s*(conservons|gardons)\s*(vos\s*donn[ée]es)?)\b/i,
+      /\b(per[íi]odo\s*de\s*(reten[çc][ãa]o|conserva[çc][ãa]o)|quant(o|a)\s*tempo|armazenamos)\b/i,
+      /\b(saklama\s*s[üu]resi|ne\s*kadar\s*s[üu]re|verilerinizi?\s*sakl[ıi]yoruz|tut(uyor|ar)uz)\b/i,
+    ],
+  },
+  {
+    article: "13(2)(b)",
+    requirement: "The rights of access, rectification, restriction and erasure",
+    patterns: [
+      /\b(right\s*to\s*(access|rectif|restrict|erasure|object)|rectify\s*or\s*(delete|erase)|Auskunftsrecht|Berichtigung|L[öo]schung|droit\s*(d'acc[èe]s|de\s*rectification|de\s*limitation|d'effacement)|direito\s*(de\s*)?(acesso|retifica[çc][ãa]o)|erişim|düzeltme|kısıtlama|silinme\s*hakk[ıi])\b/i,
+    ],
+  },
+  {
+    article: "13(2)(c)",
+    requirement: "The right to withdraw consent at any time",
+    patterns: [
+      /\b(withdraw\s*(your\s*)?consent|withdrawal\s*of\s*consent|Einwilligung\s*widerrufen|Widerruf|retirer\s*(votre\s*)?consentement|retirada\s*do\s*consentimento|onay[ıi]\s*geri\s*[çc]ekme|r[ıi]za\s*geri)\b/i,
+    ],
+  },
+  {
+    article: "13(2)(d)",
+    requirement: "The right to lodge a complaint with a supervisory authority",
+    patterns: [
+      /\b(lodge\s*a\s*complaint|Beschwerderecht|Beschwerde|r[ée]clamation|reclama[çc][ãa]o|şikayet|supervisory\s*authority|Datenschutzaufsicht|autorit[ée]\s*de\s*contr[ôo]le|autoridade\s*de\s*controlo|denetim\s*otoritesi|BfDI|CNIL|Garante|AEPD|ICO)\b/i,
+    ],
+  },
+  {
+    article: "13(2)(e)",
+    requirement: "Whether the provision of data is a statutory or contractual requirement, and the consequences of failure to provide it",
+    patterns: [
+      /\b(required\s*(by\s*law|to\s*conclude)|contractual\s*(requirement|necessity)|gesetzliche\s*oder\s*vertragliche\s*Verpflichtung|obligation\s*(l[ée]gale|contractuelle)|contratual\s*ou\s*legal|s[öo]zleşme\s*veya\s*yasal\s*zorunluluk)\b/i,
+    ],
+  },
+  {
+    article: "13(2)(f)",
+    requirement: "The existence of automated decision-making, including profiling",
+    patterns: [
+      /\b(automated\s*(decision|individual\s*decision)[- ]making|profiling|automatisierte\s*Entscheidung|Profilbildung|d[ée]cision\s*(individuelle\s*)?automatis[ée]e|profilage|decis[ãa]o\s*automatizada|otomatik\s*karar\s*verme|profil\s*oluşturma)\b/i,
+    ],
+  },
+  {
+    article: "14(2)(g)",
+    requirement: "That the controller does not obtain data from the data subject, and the source it came from",
+    patterns: [
+      /\b(source\s*(of\s*(your\s*)?data|from\s*which|we\s*(obtain|collect)\s*your\s*(data|information)\s*from)|third\s*parties?\s*(provide|supply|share)\s*(your|us)|Herkunft\s*der\s*Daten|Quelle\s*der\s*Daten|source\s*des\s*donn[ée]es|fonte\s*dos\s*dados|verileri\s*(elde\s*etti[ğg]imiz\s*)?kaynak)/i,
+    ],
+  },
+];
+
+/**
+ * The first sentence of the notice containing the pattern, so the reader can
+ * check the finding against their own document.
+ */
+function evidenceFor(text: string, patterns: RegExp[]): string | null {
+  const sentences = text
+    .split(/(?<=[.;:!?])\s+|\n{2,}/)
+    .map((s) => s.replace(/\s+/g, " ").trim())
+    .filter((s) => s.length > 20);
+  for (const pattern of patterns) {
+    for (const sentence of sentences) {
+      if (pattern.test(sentence)) return sentence.slice(0, 240);
+    }
+  }
+  return null;
 }
 
 export function analyseTransparency(input: TransparencyInput): TransparencyObservation {
@@ -59,6 +205,25 @@ export function analyseTransparency(input: TransparencyInput): TransparencyObser
     aiDisclosureUrl: null,
     contactForms: 0,
     piiCollectingFields: [],
+    // The Art. 13/14 record. Checked against the notice itself, not against the
+    // whole crawl: a footer repeated on every page is not a disclosure in the
+    // notice, and crediting it as one would let a template line satisfy an
+    // Article.
+    //
+    // Empty when no notice was reachable, and empty on purpose. Thirteen rows
+    // all reading "not found" would tell a reader their notice omits thirteen
+    // things, when the truth is that the audit never opened it.
+    noticeDisclosures: policyPage
+      ? DISCLOSURES.map((item) => {
+          const evidence = evidenceFor(policyText, item.patterns);
+          return { article: item.article, requirement: item.requirement, present: Boolean(evidence), evidence };
+        })
+      : [],
+    // How many pages were read to check it. Recorded because an audit of a
+    // notice it never fetched would otherwise be indistinguishable from one
+    // that read an empty notice.
+    noticeCheckedUrl: policyPage?.url ?? null,
+    noticePagesRead: policyPage ? 1 : 0,
   };
 
   for (const topic of TOPICS) {
@@ -107,4 +272,5 @@ export function analyseTransparency(input: TransparencyInput): TransparencyObser
   return observation;
 }
 
-export { PRIVACY_LINK };
+export type { DisclosureCheck };
+export { PRIVACY_LINK, DISCLOSURES };
