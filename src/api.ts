@@ -1,4 +1,9 @@
-import type { AuditEvent, AuditResult, DossierSection } from "./types";
+import type {
+  AuditEvent,
+  AuditResult,
+  DossierSection,
+  Schedule,
+} from "./types";
 import type { Locale } from "./i18n";
 import sampleAudit from "./sample/audit.json";
 import summaryJson from "./sample/summary.json";
@@ -61,7 +66,10 @@ export interface EvidenceVerificationResponse {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status?: number) {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
     super(message);
     this.name = "ApiError";
   }
@@ -104,8 +112,15 @@ export function probeRuntime(): Promise<Runtime> {
   probing ??= (async (): Promise<Runtime> => {
     let resolved: Runtime = "static";
     try {
-      const response = await fetch(endpoint("/api/health"), { cache: "no-store" });
-      if (response.ok && (response.headers.get("content-type") ?? "").includes("application/json")) {
+      const response = await fetch(endpoint("/api/health"), {
+        cache: "no-store",
+      });
+      if (
+        response.ok &&
+        (response.headers.get("content-type") ?? "").includes(
+          "application/json",
+        )
+      ) {
         const body = (await response.json()) as { ok?: boolean };
         if (body?.ok === true) resolved = "live";
       }
@@ -127,8 +142,12 @@ export function knownRuntime(): Runtime | null {
  * Branch once per call instead of at each site, so a new endpoint cannot be
  * added against a static host without somebody remembering this rule.
  */
-async function serve<T>(sample: T | (() => T), live: () => Promise<T>): Promise<T> {
-  if ((await probeRuntime()) === "static") return typeof sample === "function" ? (sample as () => T)() : sample;
+async function serve<T>(
+  sample: T | (() => T),
+  live: () => Promise<T>,
+): Promise<T> {
+  if ((await probeRuntime()) === "static")
+    return typeof sample === "function" ? (sample as () => T)() : sample;
   return live();
 }
 
@@ -150,6 +169,20 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(message, response.status);
   }
   return (await response.json()) as T;
+}
+
+/**
+ * Calls that exist only where a process does.
+ *
+ * `serve` answers a static build from a frozen record; these have no such
+ * record to answer from. A schedule is an instruction to do future work, and
+ * a static host cannot carry it out — so the refusal says exactly that,
+ * the same way `runAudit` does, rather than arriving as a network error
+ * that sends the operator to check a cable.
+ */
+async function serverOnly<T>(path: string, init?: RequestInit): Promise<T> {
+  if ((await probeRuntime()) === "static") throw new ApiError("static");
+  return json<T>(path, init);
 }
 
 /**
@@ -179,8 +212,14 @@ function sampleOrMiss<T>(auditId: unknown, resolve: () => T): () => T {
  * the route still answers 404 for an id it does not hold — matching a server
  * whose generators are looked up by name.
  */
-function sampleDocument(docId: string, auditId: unknown): { doc: RemediationDoc; sourceAudit: string | null; personalised: boolean } {
-  const docs = remediation as Record<string, { doc: RemediationDoc; sourceAudit: string | null; personalised: boolean }>;
+function sampleDocument(
+  docId: string,
+  auditId: unknown,
+): { doc: RemediationDoc; sourceAudit: string | null; personalised: boolean } {
+  const docs = remediation as Record<
+    string,
+    { doc: RemediationDoc; sourceAudit: string | null; personalised: boolean }
+  >;
   const found = docs[docId];
   if (!found || auditId !== summary.id) throw new ApiError("not found", 404);
   return found;
@@ -189,24 +228,40 @@ function sampleDocument(docId: string, auditId: unknown): { doc: RemediationDoc;
 export const api = {
   health: () => serve(sampleHealthBody, () => json<HealthInfo>("/api/health")),
 
-  listAudits: () => serve(() => [summary] as AuditSummary[], () => json<AuditSummary[]>("/api/audits")),
+  listAudits: () =>
+    serve(
+      () => [summary] as AuditSummary[],
+      () => json<AuditSummary[]>("/api/audits"),
+    ),
 
   getAudit: (id: string) =>
-    serve(sampleOrMiss(id, () => sampleAudit as unknown as AuditResult), () =>
-      json<AuditResult>(`/api/audits/${encodeURIComponent(id)}`),
+    serve(
+      sampleOrMiss(id, () => sampleAudit as unknown as AuditResult),
+      () => json<AuditResult>(`/api/audits/${encodeURIComponent(id)}`),
     ),
 
   verifyEvidence: (id: string) =>
-    serve(sampleOrMiss(id, () => verify as EvidenceVerificationResponse), () =>
-      json<EvidenceVerificationResponse>(`/api/audits/${encodeURIComponent(id)}/evidence/verify`),
+    serve(
+      sampleOrMiss(id, () => verify as EvidenceVerificationResponse),
+      () =>
+        json<EvidenceVerificationResponse>(
+          `/api/audits/${encodeURIComponent(id)}/evidence/verify`,
+        ),
     ),
 
   remediation: (id: string, body: Record<string, unknown>) =>
-    serve(() => sampleDocument(id, body.auditId), () =>
-      json<{ doc: RemediationDoc; sourceAudit: string | null; personalised: boolean }>(
-        `/api/remediation/${encodeURIComponent(id)}`,
-        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
-      ),
+    serve(
+      () => sampleDocument(id, body.auditId),
+      () =>
+        json<{
+          doc: RemediationDoc;
+          sourceAudit: string | null;
+          personalised: boolean;
+        }>(`/api/remediation/${encodeURIComponent(id)}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
     ),
 
   /**
@@ -239,7 +294,10 @@ export const api = {
     try {
       response = await fetch(endpoint("/api/audits"), {
         method: "POST",
-        headers: { "content-type": "application/json", "accept-language": handlers.locale },
+        headers: {
+          "content-type": "application/json",
+          "accept-language": handlers.locale,
+        },
         body: JSON.stringify({ url, operator }),
         signal: handlers.signal,
       });
@@ -286,6 +344,37 @@ export const api = {
       }
     }
   },
+
+  /* ---------------------------------------------------------- schedules */
+
+  listSchedules: () => serverOnly<Schedule[]>("/api/schedules"),
+
+  createSchedule: (body: {
+    url: string;
+    intervalHours: number;
+    operator?: string | null;
+  }) =>
+    serverOnly<Schedule>("/api/schedules", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  updateSchedule: (
+    id: string,
+    body: { enabled?: boolean; intervalHours?: number },
+  ) =>
+    serverOnly<Schedule>(`/api/schedules/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  deleteSchedule: (id: string) =>
+    serverOnly<{ deleted: boolean }>(
+      `/api/schedules/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    ),
 };
 
 export type { DossierSection };

@@ -13,7 +13,8 @@ type Dict = Record<string, string>;
 
 const en: Dict = {
   "app.name": "Sovereign Auditor",
-  "app.tagline": "Regulatory compliance and web telemetry for teams that have to prove it.",
+  "app.tagline":
+    "Regulatory compliance and web telemetry for teams that have to prove it.",
   "app.description":
     "Crawls a public target, resolves where it is actually hosted, and assesses it against the instruments that bind it - GDPR, ePrivacy, EAA, DSA, EU AI Act, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD, the APAC baseline, the Cyber Resilience Act, PIPEDA, POPIA, PIPL, COPPA and more.",
 
@@ -59,7 +60,8 @@ const en: Dict = {
   "pdf.letterhead": "Sovereign Auditor - regulatory compliance dossier",
   "pdf.findings": "findings",
   "pdf.blocking": "Blocking findings",
-  "pdf.noBlocking": "No failing control was detected within the binding frameworks on the evidence collected.",
+  "pdf.noBlocking":
+    "No failing control was detected within the binding frameworks on the evidence collected.",
   "pdf.applicability": "Applicability",
   "pdf.regulator": "Regulator",
   "pdf.maxExposure": "Maximum exposure",
@@ -77,7 +79,8 @@ const en: Dict = {
   "pdf.engine": "Assessment engine",
   "pdf.engineValue": "Local heuristic rule engine",
   "pdf.bindingInstruments": "Binding instruments",
-  "pdf.trackersIntro": "{n} distinct third-party resource(s) were referenced by the crawled pages. {m} vendor(s) are established outside the Union and require a Chapter V transfer tool.",
+  "pdf.trackersIntro":
+    "{n} distinct third-party resource(s) were referenced by the crawled pages. {m} vendor(s) are established outside the Union and require a Chapter V transfer tool.",
   "pdf.footer": "Codeforwhat Sovereign Auditor - {id} - page {page} of {pages}",
 
   "phase.resolve": "DNS resolution and jurisdiction",
@@ -102,7 +105,8 @@ const en: Dict = {
   "score.blocking": "blocking findings",
   "score.outOf": "out of 100",
   "overview.title": "At a glance",
-  "overview.description": "The measurements behind the score, before the prose about them.",
+  "overview.description":
+    "The measurements behind the score, before the prose about them.",
   "overview.byVerdict": "Findings by verdict",
   "overview.bySeverity": "Unresolved by severity",
   "overview.coverage": "Pages read",
@@ -125,7 +129,8 @@ const en: Dict = {
   "section.territoriality": "Sovereign territoriality",
   "section.crawl": "Crawl",
   "section.timing": "Where the time went",
-  "crawl.note": "Pages the crawler reached, laid out by depth. Parentage is inferred from URL structure — the crawler records depth, not link edges.",
+  "crawl.note":
+    "Pages the crawler reached, laid out by depth. Parentage is inferred from URL structure — the crawler records depth, not link edges.",
   "crawl.requested": "Pages requested",
   "crawl.fetched": "Pages read",
   "crawl.robots": "robots.txt",
@@ -134,7 +139,8 @@ const en: Dict = {
   "crawl.robotsAbsent": "Not served",
   "crawl.waf": "Edge protection",
   "crawl.blocked": "Crawl blocked",
-  "timing.note": "How long the audit took, and what it was doing for most of that time.",
+  "timing.note":
+    "How long the audit took, and what it was doing for most of that time.",
   "timing.phases": "Audit phases",
   "timing.waterfall": "Request waterfall",
   "compare.title": "Against the previous audit",
@@ -164,22 +170,27 @@ const en: Dict = {
   "matrix.total": "Total",
   "matrix.legend": "Darker cells hold more findings. A dot means none.",
   "section.captures": "Rendered captures",
-  "captures.note": "What the browser actually painted, taken during the crawl. Only pages read through a real browser produce one.",
+  "captures.note":
+    "What the browser actually painted, taken during the crawl. Only pages read through a real browser produce one.",
   "captures.alt": "Rendered page capture",
   "section.infrastructure": "Hosting infrastructure",
   "section.frameworks": "Instruments assessed",
   "section.findings": "Findings",
   "section.trackers": "Third-party telemetry",
   "section.notice": "Notice contents, Art. 13 and 14",
-  "notice.explainer": "Each item below is one disclosure GDPR Art. 13 (or 14, where data was not obtained from the data subject) requires in the privacy notice. The audit read the notice itself and matched each item; where a match was found, the sentence is shown so it can be checked.",
+  "notice.explainer":
+    "Each item below is one disclosure GDPR Art. 13 (or 14, where data was not obtained from the data subject) requires in the privacy notice. The audit read the notice itself and matched each item; where a match was found, the sentence is shown so it can be checked.",
   "notice.article": "Article",
   "notice.requirement": "Required disclosure",
   "notice.found": "Found",
-  "notice.caption": "Privacy notice completeness against the GDPR Art. 13 and 14 disclosure checklist",
-  "notice.notFetched": "No privacy notice page was reachable, so the Art. 13 checklist could not be checked. This is not a statement that the notice is incomplete; it is that none was read.",
+  "notice.caption":
+    "Privacy notice completeness against the GDPR Art. 13 and 14 disclosure checklist",
+  "notice.notFetched":
+    "No privacy notice page was reachable, so the Art. 13 checklist could not be checked. This is not a statement that the notice is incomplete; it is that none was read.",
 
   "section.serviceSurface": "Machine-facing surface",
-  "surface.explainer": "The paths a specification says a service publishes, read with unauthenticated GET requests against the audited origin. This is what a visitor's browser never asks for, so the crawl above it cannot see it: a site can have a flawless notice and an open redirect on its authorization endpoint at the same time. An authorization server that requires a valid client ID still answers with its own error handling, and that is evidence.",
+  "surface.explainer":
+    "The paths a specification says a service publishes, read with unauthenticated GET requests against the audited origin. This is what a visitor's browser never asks for, so the crawl above it cannot see it: a site can have a flawless notice and an open redirect on its authorization endpoint at the same time. An authorization server that requires a valid client ID still answers with its own error handling, and that is evidence.",
   "surface.reachable": "Well-known paths published",
   "surface.securityTxt": "security.txt (RFC 9116)",
   "surface.securityTxtExpired": "Published, but expired",
@@ -194,7 +205,8 @@ const en: Dict = {
   "surface.riskyGrants": "Grant types that are a finding in their own right",
   "surface.leakDetail": "Paths whose response carried implementation detail",
   "surface.unavailable": "The machine-facing surface was not measured:",
-  "surface.notMeasured": "This record predates the machine-facing surface check, so no reading is claimed. That is an absence of evidence, not evidence of absence.",
+  "surface.notMeasured":
+    "This record predates the machine-facing surface check, so no reading is claimed. That is an absence of evidence, not evidence of absence.",
   "section.consent": "Consent posture",
   "section.accessibility": "Accessibility markers",
   "section.evidence": "Evidence ledger",
@@ -236,7 +248,8 @@ const en: Dict = {
   "common.yes": "Yes",
   "common.no": "No",
   "common.none": "None",
-  "accessibility.explainer": "Computed from the markers a static read can actually see: language, title, alt text, labels, zoom, focus and whether a statement exists. Read against every page fetched and reduced to one set, so a defect on any single page counts against the service. It is not a conformance claim.",
+  "accessibility.explainer":
+    "Computed from the markers a static read can actually see: language, title, alt text, labels, zoom, focus and whether a statement exists. Read against every page fetched and reduced to one set, so a defect on any single page counts against the service. It is not a conformance claim.",
 
   "accessibility.pageBreakdown": "Per-page readings",
 
@@ -260,11 +273,13 @@ const en: Dict = {
   "consent.suspicious": "Observed patterns",
 
   "consent.timingHeading": "Pre-consent timing, measured",
-  "consent.timingNote": "The page was loaded twice in an isolated browser context: once untouched, and once again after the banner was dismissed. Requests in the first list fired with no consent interaction at all.",
+  "consent.timingNote":
+    "The page was loaded twice in an isolated browser context: once untouched, and once again after the banner was dismissed. Requests in the first list fired with no consent interaction at all.",
   "consent.timingBefore": "Non-essential requests before any interaction",
   "consent.timingAfter": "Requests released only after consent",
   "consent.timingNone": "None",
-  "consent.timingUnmeasured": "The pre-consent timing probe did not run, so the timing of these cookies is unverified rather than found compliant.",
+  "consent.timingUnmeasured":
+    "The pre-consent timing probe did not run, so the timing of these cookies is unverified rather than found compliant.",
   "consent.none": "No consent interface detected.",
 
   "trackers.vendors": "vendors",
@@ -273,10 +288,12 @@ const en: Dict = {
   "trackers.purpose": "Purpose",
   "trackers.category": "Category",
   "trackers.requests": "Requests",
-  "trackers.empty": "No third-party resource was referenced by the crawled pages.",
+  "trackers.empty":
+    "No third-party resource was referenced by the crawled pages.",
 
   "trackers.seenLive": "seen live",
-  "trackers.runtimeExplainer": "Marked seen live where the browser's request log held it, and left unmarked where only the markup declared it. A script that injects a pixel runs after a static read has finished, so an unmarked vendor is one the audit could not have watched.",
+  "trackers.runtimeExplainer":
+    "Marked seen live where the browser's request log held it, and left unmarked where only the markup declared it. A script that injects a pixel runs after a static read has finished, so an unmarked vendor is one the audit could not have watched.",
 
   "findings.all": "All",
   "findings.manual": "Manual",
@@ -294,7 +311,8 @@ const en: Dict = {
   "evidence.seal": "Seal",
   "evidence.key": "Key identifier",
   "evidence.sealedAt": "Sealed at",
-  "evidence.verified": "Chain verified. Every hash recomputes from its predecessor.",
+  "evidence.verified":
+    "Chain verified. Every hash recomputes from its predecessor.",
   "evidence.broken": "Chain broken",
   "evidence.verifyRunning": "Verifying",
   "evidence.assessment": "Assessment",
@@ -324,14 +342,17 @@ const en: Dict = {
   "engine.residual": "Residual risk",
 
   "error.invalid": "Enter a host or an https:// address.",
-  "error.network": "The audit service did not answer. Check that it is running on port 5181.",
-  "error.static": "This copy has no audit service behind it, so an audit cannot be started here.",
-  "static.notice": "This deployment is a preview with no audit service attached, so a new target cannot be crawled.",
+  "error.network":
+    "The audit service did not answer. Check that it is running on port 5181.",
+  "error.static":
+    "This copy has no audit service behind it, so an audit cannot be started here.",
+  "static.notice":
+    "This deployment is a preview with no audit service attached, so a new target cannot be crawled.",
   "static.open": "Open the sample audit",
   "empty.title": "No audit yet",
   "empty.body":
     "Enter a public target above. The audit issues a bounded number of requests, respects robots.txt beyond the landing page, and sends no payload: no form is submitted and nothing is typed. Pages a plain fetch is refused are re-read in a local browser, the way a visitor's own browser would read them.",
-  "disclaimer":
+  disclaimer:
     "An automated audit is evidence, not a legal opinion. Every finding carries the observation it rests on so a qualified reviewer can confirm or reject it.",
 
   /* ── Landing ── The sales page at the base path. It was English-only while
@@ -344,18 +365,20 @@ const en: Dict = {
 
   "landing.hero.title": "Find out what a regulator would find on your website.",
   "landing.hero.lede":
-    "Give us a URL. Two hours later a PDF arrives: where your site is actually served from, which privacy and accessibility laws that hosting makes apply to it, every third party it contacts, and a hash-chained ledger proving the findings were not edited afterwards.",
+    "Give us a URL. The next day a PDF arrives: where your site is actually served from, which privacy and accessibility laws that hosting makes apply to it, every third party it contacts, and a hash-chained ledger proving the findings were not edited afterwards.",
+  "landing.hero.cta": "Start your audit",
 
-  "landing.proof.0.value": "2 hours",
+  "landing.proof.0.value": "24 hours",
   "landing.proof.0.label": "From payment to PDF in your inbox.",
   "landing.proof.1.label": "One price, all taxes included.",
   "landing.proof.2.label": "Frameworks, each gated on your own hosting.",
 
   "landing.pay.site": "Website address",
   "landing.pay.email": "Email for the report",
-  "landing.pay.error.site": "Enter a web address, for example example.com or https://example.com.",
+  "landing.pay.error.site":
+    "Enter a web address, for example example.com or https://example.com.",
   "landing.pay.error.email": "Enter the address the report should go to.",
-  "landing.pay.note": "All taxes included. Two-hour delivery.",
+  "landing.pay.note": "All taxes included. Delivery within 24 hours.",
   "landing.pay.button": "Pay {price} and start",
   "landing.pay.busy": "Opening secure checkout…",
   "landing.pay.status":
@@ -367,8 +390,9 @@ const en: Dict = {
 
   "landing.confirm.title": "Payment received.",
   "landing.confirm.body":
-    "Your order is in. The audit runs against your public pages and the PDF reaches the address you gave within two hours. Nothing further is required from you.",
-  "landing.confirm.missing": "If it has not arrived, check the spam folder first and then write to",
+    "Your order is in. The audit runs against your public pages and the PDF reaches the address you gave within 24 hours. Nothing further is required from you.",
+  "landing.confirm.missing":
+    "If it has not arrived, check the spam folder first and then write to",
   "landing.confirm.quote": ", quoting the address you ordered with.",
   "landing.confirm.again": "Order another audit",
 
@@ -380,18 +404,21 @@ const en: Dict = {
     "Ten frameworks, applied only where the target’s own hosting makes them binding. A service hosted in Germany is measured against the EU instruments and excludes CCPA — with the exclusion’s trigger written down, because a framework nobody tested cannot be reported as inapplicable.",
   "landing.limits.body":
     "Stated here and in every dossier, because a tool that overstates its coverage is worse than one that states its limits.",
-  "landing.limits.evidence": "An automated audit is evidence, not a legal opinion.",
+  "landing.limits.evidence":
+    "An automated audit is evidence, not a legal opinion.",
   "landing.limits.claim":
     "Every automated claim in the report carries the observation it rests on, so a qualified reviewer can confirm or reject it.",
   "landing.limits.read": "Read a finished one — a full audit of example.com",
 
-  "landing.footer.price": "{price} all taxes included. Two-hour delivery to the address you give. Questions before you order:",
+  "landing.footer.price":
+    "{price} all taxes included. Delivery within 24 hours to the address you give. Questions before you order:",
   "landing.footer.note":
     "Codeforwhat. The audit reads public pages only and never submits a form, signs in, or types into a field.",
 
   "landing.preview.badge": "Non-conforming",
   "landing.preview.aria": "Overall score {score} out of 100",
-  "landing.preview.score": "Overall score across the instruments your hosting makes binding.",
+  "landing.preview.score":
+    "Overall score across the instruments your hosting makes binding.",
   "landing.preview.caption": "A real finished dossier.",
   "landing.preview.open": "Open the full report",
 
@@ -406,7 +433,7 @@ const en: Dict = {
     "Hosting IP, ASN and operator are resolved, and every instrument is gated on that country before a single finding is graded.",
   "landing.step.3.title": "The PDF arrives.",
   "landing.step.3.body":
-    "Within two hours, at the address you gave. Five remediation documents are generated from your own findings.",
+    "Within 24 hours, at the address you gave. Five remediation documents are generated from your own findings.",
 
   "landing.limit.0":
     "Anything behind a login. Anything that appears only after someone interacts — that is inferred from source, not observed.",
@@ -418,20 +445,26 @@ const en: Dict = {
     "Territoriality rests on hosting infrastructure. It is a strong default, not a substitute for your own establishment analysis.",
 
   "landing.fw.0.name": "GDPR and UK GDPR",
-  "landing.fw.0.note": "Consent, lawful basis, processor disclosure, retention and data-subject rights.",
+  "landing.fw.0.note":
+    "Consent, lawful basis, processor disclosure, retention and data-subject rights.",
   "landing.fw.1.name": "ePrivacy and PECR",
   "landing.fw.1.note":
     "Whether tracking technology is set before it has been consented to — the Planet49 question.",
   "landing.fw.2.name": "European Accessibility Act",
-  "landing.fw.2.note": "EN 301 549 and WCAG 2.1 AA: semantics, names, focus order, live regions.",
+  "landing.fw.2.note":
+    "EN 301 549 and WCAG 2.1 AA: semantics, names, focus order, live regions.",
   "landing.fw.3.name": "Digital Services Act",
-  "landing.fw.3.note": "Dark patterns, recommender transparency, notice and action mechanisms.",
+  "landing.fw.3.note":
+    "Dark patterns, recommender transparency, notice and action mechanisms.",
   "landing.fw.4.name": "EU AI Act",
-  "landing.fw.4.note": "AI systems, chatbots and profiling — disclosure duties and prohibited practices.",
+  "landing.fw.4.note":
+    "AI systems, chatbots and profiling — disclosure duties and prohibited practices.",
   "landing.fw.5.name": "NIS 2",
-  "landing.fw.5.note": "Security measures and incident reporting for entities in scope.",
+  "landing.fw.5.note":
+    "Security measures and incident reporting for entities in scope.",
   "landing.fw.6.name": "German DDG § 5",
-  "landing.fw.6.note": "Impressum obligations for services available in Germany.",
+  "landing.fw.6.note":
+    "Impressum obligations for services available in Germany.",
   "landing.fw.7.name": "CCPA / CPRA",
   "landing.fw.7.note":
     "California notice, opt-out and sensitive-data rules. The thresholds a page cannot reveal are stated as a limitation, never assumed away.",
@@ -443,16 +476,37 @@ const en: Dict = {
   "landing.fw.10.name": "National and consumer instruments",
   "landing.fw.10.note":
     "The Cyber Resilience Act and the Unfair Commercial Practices Directive (EU), PIPEDA (Canada), the Swiss FADP, the Australian Privacy Act and APPs, POPIA (South Africa), PIPL (China), the US state privacy acts, COPPA and the Video Privacy Protection Act - each gated on its own territorial trigger.",
+
+  "nav.trends": "Trends",
+  "trends.title": "Score trends",
+  "trends.empty":
+    "No audits yet. Run the first one and every target's score history appears here.",
+  "trends.open": "Open report",
+  "trends.runs": "audits",
+  "trends.schedule": "Schedule",
+  "trends.interval": "Interval",
+  "trends.next": "Next run",
+  "trends.last": "Last run",
+  "trends.remove": "Remove schedule",
+  "trends.pause": "Pause",
+  "trends.resume": "Resume",
+  "trends.paused": "Paused",
+  "trends.failed": "Last run failed",
+  "trends.interval.6h": "Every 6 hours",
+  "trends.interval.24h": "Daily",
+  "trends.interval.168h": "Weekly",
 };
 
 const tr: Dict = {
   "app.name": "Sovereign Auditor",
-  "app.tagline": "Kanıtla yükümlü ekipler için mevzuat uyumluluğu ve web telemetrisi.",
+  "app.tagline":
+    "Kanıtla yükümlü ekipler için mevzuat uyumluluğu ve web telemetrisi.",
   "app.description":
     "Genel erişime açık bir hedefi tarar, gerçekten nerede barındırıldığını çözümleyir ve onu bağlayan mevzuata göre değerlendirir: GDPR, ePrivacy, EAA, DSA, Yapay Zeka Yasası, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD, APAC temel çerçevesi, Siber Direnç Yasası, PIPEDA, POPIA, PIPL, COPPA ve daha fazlası.",
 
   "field.target": "Hedef",
-  "field.target.hint": "example.eu gibi bir alan adı ya da tam bir https:// adresi.",
+  "field.target.hint":
+    "example.eu gibi bir alan adı ya da tam bir https:// adresi.",
   "field.operator": "Denetçi",
   "field.operator.hint": "Kanıt mührüne işlenir. İsteğe bağlı.",
   "field.placeholder": "https://ornek.com.tr",
@@ -493,7 +547,8 @@ const tr: Dict = {
   "pdf.letterhead": "Sovereign Auditor - düzenleyici uyum dosyası",
   "pdf.findings": "bulgu",
   "pdf.blocking": "Engelleyici bulgular",
-  "pdf.noBlocking": "Toplanan kanıt kapsamında bağlayıcı mevzuatta başarısız kontrol tespit edilmedi.",
+  "pdf.noBlocking":
+    "Toplanan kanıt kapsamında bağlayıcı mevzuatta başarısız kontrol tespit edilmedi.",
   "pdf.applicability": "Uygulanabilirlik",
   "pdf.regulator": "Düzenleyici",
   "pdf.maxExposure": "Azami yaptırım",
@@ -511,7 +566,8 @@ const tr: Dict = {
   "pdf.engine": "Değerlendirme motoru",
   "pdf.engineValue": "Yerel sezgisel kural motoru",
   "pdf.bindingInstruments": "Bağlayıcı mevzuat",
-  "pdf.trackersIntro": "Taranan sayfalar {n} farklı üçüncü taraf kaynağı referans verdi. {m} sağlayıcı Birliği dışında yerleşiktir ve Bölüm V aktarım aracı gerektirir.",
+  "pdf.trackersIntro":
+    "Taranan sayfalar {n} farklı üçüncü taraf kaynağı referans verdi. {m} sağlayıcı Birliği dışında yerleşiktir ve Bölüm V aktarım aracı gerektirir.",
   "pdf.footer": "Codeforwhat Sovereign Auditor - {id} - sayfa {page} / {pages}",
 
   "phase.resolve": "DNS çözümleme ve yargı alanı",
@@ -536,7 +592,8 @@ const tr: Dict = {
   "score.blocking": "engelleyici bulgu",
   "score.outOf": "100 üzerinden",
   "overview.title": "Bir bakışta",
-  "overview.description": "Puanın ardındaki ölçümler, hakkında yazılan metinden önce.",
+  "overview.description":
+    "Puanın ardındaki ölçümler, hakkında yazılan metinden önce.",
   "overview.byVerdict": "Sonuca göre dağılım",
   "overview.bySeverity": "Kapsanmayan maddeler ciddiyete göre",
   "overview.coverage": "Okunan sayfalar",
@@ -559,7 +616,8 @@ const tr: Dict = {
   "section.territoriality": "Egemen toprak ilkesi",
   "section.crawl": "Tarama",
   "section.timing": "Zaman nereye gitti",
-  "crawl.note": "Tarayıcının ulaştığı sayfalar, derinliğe göre yerleşir. Üst sayfa tahmini URL yapısından çıkarılır — tarayıcı derinliği kaydeder, bağlantı kenarlarını değil.",
+  "crawl.note":
+    "Tarayıcının ulaştığı sayfalar, derinliğe göre yerleşir. Üst sayfa tahmini URL yapısından çıkarılır — tarayıcı derinliği kaydeder, bağlantı kenarlarını değil.",
   "crawl.requested": "İstenen sayfa",
   "crawl.fetched": "Okunan sayfa",
   "crawl.robots": "robots.txt",
@@ -596,24 +654,30 @@ const tr: Dict = {
   "matrix.score": "Puan",
   "matrix.failures": "Geçemeyen denetimler",
   "matrix.total": "Toplam",
-  "matrix.legend": "Koyu hücreler daha çok bulgu içerir. Nokta, hiç bulgu demektir.",
+  "matrix.legend":
+    "Koyu hücreler daha çok bulgu içerir. Nokta, hiç bulgu demektir.",
   "section.captures": "Render edilmiş görüntüler",
-  "captures.note": "Tarayıcının gerçekten çizdiği görüntü, tarama sırasında alındı. Yalnızca gerçek tarayıcıyla okunan sayfalar bir görüntü üretir.",
+  "captures.note":
+    "Tarayıcının gerçekten çizdiği görüntü, tarama sırasında alındı. Yalnızca gerçek tarayıcıyla okunan sayfalar bir görüntü üretir.",
   "captures.alt": "Sayfanın render edilmiş görüntüsü",
   "section.infrastructure": "Barındırma altyapısı",
   "section.frameworks": "Değerlendirilen mevzuat",
   "section.findings": "Bulgular",
   "section.trackers": "Üçüncü taraf telemetrisi",
   "section.notice": "Bildirim içeriği, Madde 13 ve 14",
-  "notice.explainer": "Aşağıdaki her madde, GDPR'nin Madde 13'inin (veri, ilgili kişiden alınmamışsa Madde 14) gizlilik bildiriminde bulunmasını zorunlu kıldığı bir açıklamadır. Denetim bildirimin kendisini okuyup her maddeyle eşleştirdi; eşleşme bulunduğunda eşleşen cümle gösterilir.",
+  "notice.explainer":
+    "Aşağıdaki her madde, GDPR'nin Madde 13'inin (veri, ilgili kişiden alınmamışsa Madde 14) gizlilik bildiriminde bulunmasını zorunlu kıldığı bir açıklamadır. Denetim bildirimin kendisini okuyup her maddeyle eşleştirdi; eşleşme bulunduğunda eşleşen cümle gösterilir.",
   "notice.article": "Madde",
   "notice.requirement": "Zorunlu açıklama",
   "notice.found": "Bulundu",
-  "notice.caption": "Gizlilik bildiriminin GDPR Madde 13 ve 14 açıklama listesine göre tamlığı",
-  "notice.notFetched": "Erişilebilir bir gizlilik bildirimi sayfası yoktu; bu nedenle Madde 13 listesi kontrol edilemedi. Bu, bildirimin eksik olduğu anlamına gelmez; okunacak bildirim bulunmadığı anlamına gelir.",
+  "notice.caption":
+    "Gizlilik bildiriminin GDPR Madde 13 ve 14 açıklama listesine göre tamlığı",
+  "notice.notFetched":
+    "Erişilebilir bir gizlilik bildirimi sayfası yoktu; bu nedenle Madde 13 listesi kontrol edilemedi. Bu, bildirimin eksik olduğu anlamına gelmez; okunacak bildirim bulunmadığı anlamına gelir.",
 
   "section.serviceSurface": "Makineye dönük yüzey",
-  "surface.explainer": "Bir spesifikasyonun hizmetin yayınlaması gerektirdiği yollar, denetlenen kök adresine doğru kimliksiz GET istekleriyle okunur. Ziyaretçinin tarayıcısının hiç istemediği şey budur, bu nedenle üzerindeki tarama bunu göremez: bir site kusursuz bir bildirime ve aynı zamanda yetkilendirme uç noktasındaki açık bir yönlendirmeye sahip olabilir. Geçerli bir istemci kimliği gerektiren bir yetkilendirme sunucusu yine de kendi hata işlemesiyle yanıt verir ve bu bir kanıttır.",
+  "surface.explainer":
+    "Bir spesifikasyonun hizmetin yayınlaması gerektirdiği yollar, denetlenen kök adresine doğru kimliksiz GET istekleriyle okunur. Ziyaretçinin tarayıcısının hiç istemediği şey budur, bu nedenle üzerindeki tarama bunu göremez: bir site kusursuz bir bildirime ve aynı zamanda yetkilendirme uç noktasındaki açık bir yönlendirmeye sahip olabilir. Geçerli bir istemci kimliği gerektiren bir yetkilendirme sunucusu yine de kendi hata işlemesiyle yanıt verir ve bu bir kanıttır.",
   "surface.reachable": "Yayınlanan well-known yolları",
   "surface.securityTxt": "security.txt (RFC 9116)",
   "surface.securityTxtExpired": "Yayınlandı, ancak süresi doldu",
@@ -628,7 +692,8 @@ const tr: Dict = {
   "surface.riskyGrants": "Bunlar tek başına bir bulgu olan izin türleri",
   "surface.leakDetail": "Yanıtında uygulama ayrıntısı taşıyan yollar",
   "surface.unavailable": "Makineye dönük yüzey ölçülmedi:",
-  "surface.notMeasured": "Bu kayıt makineye dönük yüzey denetiminden önce oluşturuldu, bu nedenle hiçbir okuma ileri sürülmez. Bu kanıt yokluğudur, yokluk kanıtı değildir.",
+  "surface.notMeasured":
+    "Bu kayıt makineye dönük yüzey denetiminden önce oluşturuldu, bu nedenle hiçbir okuma ileri sürülmez. Bu kanıt yokluğudur, yokluk kanıtı değildir.",
   "section.consent": "Onay durumu",
   "section.accessibility": "Erişilebilirlik işaretçileri",
   "section.evidence": "Kanıt defteri",
@@ -670,7 +735,8 @@ const tr: Dict = {
   "common.yes": "Evet",
   "common.no": "Hayır",
   "common.none": "Hiç",
-  "accessibility.explainer": "Statik okumayla gerçekten görülebilen işaretlerden hesaplanır: dil, başlık, alternatif metin, etiket, yakınlaştırma, odak ve açıklama sayfasının varlığı. Çekilen her sayfada okunup tek bir kümede birleştirilir; bu nedenle tek bir sayfadaki kusur hizmete karşı sayılır. Bir uygunluk beyanı değildir.",
+  "accessibility.explainer":
+    "Statik okumayla gerçekten görülebilen işaretlerden hesaplanır: dil, başlık, alternatif metin, etiket, yakınlaştırma, odak ve açıklama sayfasının varlığı. Çekilen her sayfada okunup tek bir kümede birleştirilir; bu nedenle tek bir sayfadaki kusur hizmete karşı sayılır. Bir uygunluk beyanı değildir.",
 
   "accessibility.pageBreakdown": "Sayfa sayfa okumalar",
 
@@ -694,11 +760,14 @@ const tr: Dict = {
   "consent.suspicious": "Gözlemlenen örüntüler",
 
   "consent.timingHeading": "Ölçülen onay öncesi zamanlama",
-  "consent.timingNote": "Sayfa yalıtılmış bir tarayıcı bağlamında iki kez yüklendi: bir kez hiç dokunulmadan, bir kez de bildirim kapatıldıktan sonra. Birinci listedeki istekler, herhangi bir onay etkileşimi olmadan gönderildi.",
-  "consent.timingBefore": "Herhangi bir etkileşim öncesindeki zorunlu olmayan istekler",
+  "consent.timingNote":
+    "Sayfa yalıtılmış bir tarayıcı bağlamında iki kez yüklendi: bir kez hiç dokunulmadan, bir kez de bildirim kapatıldıktan sonra. Birinci listedeki istekler, herhangi bir onay etkileşimi olmadan gönderildi.",
+  "consent.timingBefore":
+    "Herhangi bir etkileşim öncesindeki zorunlu olmayan istekler",
   "consent.timingAfter": "Yalnızca onaydan sonra çalışan istekler",
   "consent.timingNone": "Hiç",
-  "consent.timingUnmeasured": "Onay öncesi zamanlama ölçümü yapılmadı; bu nedenle çerezlerin zamanlaması doğrulanmadı, uyumlu bulunmadı.",
+  "consent.timingUnmeasured":
+    "Onay öncesi zamanlama ölçümü yapılmadı; bu nedenle çerezlerin zamanlaması doğrulanmadı, uyumlu bulunmadı.",
   "consent.none": "Onay arayüzü bulunamadı.",
 
   "trackers.vendors": "tedarikçi",
@@ -710,7 +779,8 @@ const tr: Dict = {
   "trackers.empty": "Taranan sayfalar üçüncü taraf bir kaynak referans etmedi.",
 
   "trackers.seenLive": "canlı görüldü",
-  "trackers.runtimeExplainer": "Tarayıcının istek kaydında görünenlerde canlı görüldü damgası var; yalnızca işaretlemede (markup) bildirilenlerde yok. Bir komut dosyası pikseli enjeksiyonu sonradan çalıştığı için statik okuma onu göremez. Damgasız bir tedarikçi, denetimin izleyemediği tedarikçidir.",
+  "trackers.runtimeExplainer":
+    "Tarayıcının istek kaydında görünenlerde canlı görüldü damgası var; yalnızca işaretlemede (markup) bildirilenlerde yok. Bir komut dosyası pikseli enjeksiyonu sonradan çalıştığı için statik okuma onu göremez. Damgasız bir tedarikçi, denetimin izleyemediği tedarikçidir.",
 
   "findings.all": "Tümü",
   "findings.manual": "Manuel",
@@ -728,7 +798,8 @@ const tr: Dict = {
   "evidence.seal": "Mühür",
   "evidence.key": "Anahtar tanımlayıcısı",
   "evidence.sealedAt": "Mühürlenme",
-  "evidence.verified": "Zincir doğrulandı. Her karma selefinden yeniden hesaplandı.",
+  "evidence.verified":
+    "Zincir doğrulandı. Her karma selefinden yeniden hesaplandı.",
   "evidence.broken": "Zincir bozuk",
   "evidence.verifyRunning": "Doğrulanıyor",
   "evidence.assessment": "Değerlendirme",
@@ -740,12 +811,14 @@ const tr: Dict = {
   "remediation.accessibilityStatement": "Erişilebilirlik beyanı",
   "remediation.aiDisclosure": "Yapay Zeka Yasası açıklama rozeti",
   "aiact.badgeTitle": "AB Yapay Zeka Yasası",
-  "aiact.badgeArticle": "Madde 50 · yapay zeka sistemleri için şeffaflık yükümlülükleri",
+  "aiact.badgeArticle":
+    "Madde 50 · yapay zeka sistemleri için şeffaflık yükümlülükleri",
   "aiact.disclosurePresent": "Açıklama var",
   "aiact.disclosureAbsent": "Açıklama yok",
   "aiact.surfaces": "yapay zeka yüzeyi tespit edildi",
   "remediation.personalised": "Denetime göre kişiselleştirildi",
-  "remediation.generic": "Genel şablon - kişiselleştirmek için denetim çalıştırın",
+  "remediation.generic":
+    "Genel şablon - kişiselleştirmek için denetim çalıştırın",
   "remediation.notices": "Yayımlamadan önce",
   "remediation.languageNote":
     "Oluşturulan belgeler İngilizce olarak hazırlanır. Bunlar ifadesi bilinçli sabit tutulmuş hukuki şablonlardır ve çevirisi bir şablon üretecinin değil, hukuk danışmanının işidir.",
@@ -758,15 +831,17 @@ const tr: Dict = {
   "engine.residual": "Kalan risk",
 
   "error.invalid": "Bir alan adı veya https:// adresi girin.",
-  "error.network": "Denetim servisi yanıt vermedi. 5181 numaralı portta çalıştığından emin olun.",
-  "error.static": "Bu kopyanın arkasında denetim servisi yok, bu yüzden burada denetim başlatılamaz.",
+  "error.network":
+    "Denetim servisi yanıt vermedi. 5181 numaralı portta çalıştığından emin olun.",
+  "error.static":
+    "Bu kopyanın arkasında denetim servisi yok, bu yüzden burada denetim başlatılamaz.",
   "static.notice":
     "Bu dağıtım, denetim servisi bağlı olmayan bir önizlemedir; bu yüzden yeni bir hedef taranamaz.",
   "static.open": "Örnek denetimi aç",
   "empty.title": "Henüz denetim yok",
   "empty.body":
     "Yukarıya genel erişime açık bir hedef girin. Denetim sınırlı sayıda istek gönderir, açılış sayfasının ötesinde robots.txt kurallarına uyar ve hedefe yük göndermez: hiçbir form gönderilmez, hiçbir şey yazılmaz. Düz indirmenin reddettiği sayfalar yerel bir tarayıcıda, tıpkı bir ziyaretçinin tarayıcısının okuyacağı gibi yeniden okunur.",
-  "disclaimer":
+  disclaimer:
     "Otomatik bir denetim kanıttır, hukuki görüş değildir. Her bulgu, üzerine dayandığı gözlemle birlikte sunulur; yetkili bir inceleyici doğrulayabilir veya reddedebilir.",
   "app.language": "Dil",
   "landing.live.demo": "Canlı demo",
@@ -774,18 +849,21 @@ const tr: Dict = {
 
   "landing.hero.title": "Düzenleyicinin sitenizde ne bulacağını öğrenin.",
   "landing.hero.lede":
-    "Bize bir URL verin. İki saat sonra bir PDF gelir: siteniz fiilen nereden sunuluyor, bu barındırma hangi gizlilik ve erişilebilirlik yasalarını dayatıyor, üçüncü taraflarla hangi temaslar kuruluyor ve bulguların sonradan değiştirilmediğini kanıtlayan, hash ile zincirlenmiş bir defter.",
+    "Bize bir URL verin. Ertesi gün bir PDF gelir: siteniz fiilen nereden sunuluyor, bu barındırma hangi gizlilik ve erişilebilirlik yasalarını dayatıyor, üçüncü taraflarla hangi temaslar kuruluyor ve bulguların sonradan değiştirilmediğini kanıtlayan, hash ile zincirlenmiş bir defter.",
+  "landing.hero.cta": "Denetimini başlat",
 
-  "landing.proof.0.value": "2 saat",
+  "landing.proof.0.value": "24 saat",
   "landing.proof.0.label": "Ödemeden gelen kutunuza PDF'e kadar.",
   "landing.proof.1.label": "Tek fiyat, tüm vergiler dahil.",
-  "landing.proof.2.label": "Çerçeveler, her biri sizin barındırmanıza göre sınırlanır.",
+  "landing.proof.2.label":
+    "Çerçeveler, her biri sizin barındırmanıza göre sınırlanır.",
 
   "landing.pay.site": "Web sitesi adresi",
   "landing.pay.email": "Raporun gideceği e-posta",
-  "landing.pay.error.site": "Bir web adresi girin, örneğin example.com veya https://example.com.",
+  "landing.pay.error.site":
+    "Bir web adresi girin, örneğin example.com veya https://example.com.",
   "landing.pay.error.email": "Raporun gideceği adresi girin.",
-  "landing.pay.note": "Tüm vergiler dahil. İki saatte teslim.",
+  "landing.pay.note": "Tüm vergiler dahil. 24 saatte teslim.",
   "landing.pay.button": "{price} öde ve başla",
   "landing.pay.busy": "Güvenli ödeme açılıyor…",
   "landing.pay.status":
@@ -797,8 +875,9 @@ const tr: Dict = {
 
   "landing.confirm.title": "Ödeme alındı.",
   "landing.confirm.body":
-    "Siparişiniz elimize ulaştı. Denetim genel sayfalarınızda çalışır ve PDF, verdiğiniz adrese iki saat içinde ulaşır. Sizden başka bir işlem beklenmiyor.",
-  "landing.confirm.missing": "Ulaşmadıysa önce gereksiz klasörü kontrol edin, ardından şu adrese yazın",
+    "Siparişiniz elimize ulaştı. Denetim genel sayfalarınızda çalışır ve PDF, verdiğiniz adrese 24 saat içinde ulaşır. Sizden başka bir işlem beklenmiyor.",
+  "landing.confirm.missing":
+    "Ulaşmadıysa önce gereksiz klasörü kontrol edin, ardından şu adrese yazın",
   "landing.confirm.quote": " — sipariş verdiğiniz adresi belirterek.",
   "landing.confirm.again": "Başka bir denetim sipariş edin",
 
@@ -810,13 +889,15 @@ const tr: Dict = {
     "On çerçeve; yalnızca hedefin kendi barındırması onları bağlayıcı kılıyorsa uygulanır. Almanya'da barındırılan bir hizmet AB araçlarına göre ölçülür ve CCPA dışlanır — dışlamanın gerekçesi yazıyla belirtilir; kimse test etmediği bir çerçeve uygulanamaz rapor edilemez.",
   "landing.limits.body":
     "Hem burada hem her dosyada belirtilir: kapsamını abartan bir araç, sınırlarını açıkça söyleyen bir araçtan daha kötüdür.",
-  "landing.limits.evidence": "Otomatik bir denetim kanıttır, hukuki görüş değildir.",
+  "landing.limits.evidence":
+    "Otomatik bir denetim kanıttır, hukuki görüş değildir.",
   "landing.limits.claim":
     "Rapor içindeki her otomatik iddia, dayandığı gözlemi taşır; böylece yetkin bir inceleyen onu doğrulayabilir ya da reddedebilir.",
-  "landing.limits.read": "Tamamlanmış bir örnek okuyun — example.com denetiminin tamamı",
+  "landing.limits.read":
+    "Tamamlanmış bir örnek okuyun — example.com denetiminin tamamı",
 
   "landing.footer.price":
-    "Tüm vergiler dahil {price}. Belirttiğiniz adrese iki saatte teslim. Siparişten önce sorularınız olursa:",
+    "Tüm vergiler dahil {price}. Belirttiğiniz adrese 24 saatte teslim. Siparişten önce sorularınız olursa:",
   "landing.footer.note":
     "Codeforwhat. Denetim yalnızca genel sayfaları okur; hiçbir form göndermez, sisteme girmez ve hiçbir alana yazı yazmaz.",
 
@@ -837,30 +918,38 @@ const tr: Dict = {
     "Barındırma IP'si, ASN ve operatör çözümlenir; tek bir bulgu puanlanmadan önce her araç o ülkeye göre sınırlanır.",
   "landing.step.3.title": "PDF ulaşır.",
   "landing.step.3.body":
-    "Verdiğiniz adrese iki saat içinde. Kendi bulgularınızdan beş düzeltme belgesi üretilir.",
+    "Verdiğiniz adrese 24 saat içinde. Kendi bulgularınızdan beş düzeltme belgesi üretilir.",
 
   "landing.limit.0":
     "Girişin arkasındaki her şey. Bir kişi etkileşime geçtikten sonra beliren her şey — kaynak koddan çıkarılır, gözlemlenmez.",
-  "landing.limit.1": "Renk kontrastı ve hedef boyutu gerçek bir çizim kontrolü ister. İşaretleme tek başına rengi hesaplayamaz.",
+  "landing.limit.1":
+    "Renk kontrastı ve hedef boyutu gerçek bir çizim kontrolü ister. İşaretleme tek başına rengi hesaplayamaz.",
   "landing.limit.2":
     "Belge yükümlülükleri — 30. Madde kaydı, ETK, veri aktarım etkisi değerlendirmesi, NIS 2 risk önlemleri — dışarıdan görünmezdir. Bunlar başarısızlık olarak değil, manuel iş olarak raporlanır.",
   "landing.limit.3":
     "Yetki alanı, barındırma altyapısına dayanır. Bu güçlü bir varsayımdır; kendi tesis analizinizin yerine geçmez.",
 
   "landing.fw.0.name": "GDPR ve UK GDPR",
-  "landing.fw.0.note": "Rıza, hukuki dayanak, işleyenin ifşası, saklama süresi ve veri sahibi hakları.",
+  "landing.fw.0.note":
+    "Rıza, hukuki dayanak, işleyenin ifşası, saklama süresi ve veri sahibi hakları.",
   "landing.fw.1.name": "ePrivacy ve PECR",
-  "landing.fw.1.note": "İzleme teknolojisinin rıza alınmadan önce kurulup kurulmadığı — Planet49 sorusu.",
+  "landing.fw.1.note":
+    "İzleme teknolojisinin rıza alınmadan önce kurulup kurulmadığı — Planet49 sorusu.",
   "landing.fw.2.name": "Avrupa Erişilebilirlik Yasası",
-  "landing.fw.2.note": "EN 301 549 ve WCAG 2.1 AA: anlamsallık, adlar, odak sırası, canlı bölgeler.",
+  "landing.fw.2.note":
+    "EN 301 549 ve WCAG 2.1 AA: anlamsallık, adlar, odak sırası, canlı bölgeler.",
   "landing.fw.3.name": "Dijital Hizmetler Yasası",
-  "landing.fw.3.note": "Karanlık kalıplar, öneri şeffaflığı, bildirim ve eylem mekanizmaları.",
+  "landing.fw.3.note":
+    "Karanlık kalıplar, öneri şeffaflığı, bildirim ve eylem mekanizmaları.",
   "landing.fw.4.name": "AB Yapay Zeka Yasası",
-  "landing.fw.4.note": "YZ sistemleri, sohbet robotları ve profil oluşturma — açıklama yükümlülükleri ve yasaklı uygulamalar.",
+  "landing.fw.4.note":
+    "YZ sistemleri, sohbet robotları ve profil oluşturma — açıklama yükümlülükleri ve yasaklı uygulamalar.",
   "landing.fw.5.name": "NIS 2",
-  "landing.fw.5.note": "Kapsamdaki kuruluşlar için güvenlik önlemleri ve olay bildirimi.",
+  "landing.fw.5.note":
+    "Kapsamdaki kuruluşlar için güvenlik önlemleri ve olay bildirimi.",
   "landing.fw.6.name": "Alman DDG § 5",
-  "landing.fw.6.note": "Almanya'da sunulan hizmetler için Impressum yükümlülükleri.",
+  "landing.fw.6.note":
+    "Almanya'da sunulan hizmetler için Impressum yükümlülükleri.",
   "landing.fw.7.name": "CCPA / CPRA",
   "landing.fw.7.note":
     "California bildirimi, vazgeçme ve hassas veri kuralları. Bir sayfanın ortaya çıkaramayacağı eşikler bir sınırlama olarak belirtilir, asla varsayılmaz.",
@@ -872,16 +961,37 @@ const tr: Dict = {
   "landing.fw.10.name": "Ulusal ve tüketici mevzuatı",
   "landing.fw.10.note":
     "Siber Direnç Yasası ve Haksız Ticari Uygulamalar Direktifi (AB), PIPEDA (Kanada), İsviçre FADP'si, Avustralya Gizlilik Yasası, POPIA (Güney Afrika), PIPL (Çin), ABD eyalet gizlilik yasaları, COPPA ve Video Gizlilik Yasası - her biri kendi toprak tetiğine bağlanır.",
+
+  "nav.trends": "Eğilimler",
+  "trends.title": "Skor eğilimleri",
+  "trends.empty":
+    "Henüz denetim yok. İlk denetimi çalıştırdığında her hedefin skor geçmişi burada görünür.",
+  "trends.open": "Raporu aç",
+  "trends.runs": "denetim",
+  "trends.schedule": "Zamanla",
+  "trends.interval": "Aralık",
+  "trends.next": "Sonraki çalışma",
+  "trends.last": "Son çalışma",
+  "trends.remove": "Zamanlamayı kaldır",
+  "trends.pause": "Duraklat",
+  "trends.resume": "Devam et",
+  "trends.paused": "Duraklatıldı",
+  "trends.failed": "Son çalışma başarısız",
+  "trends.interval.6h": "6 saatte bir",
+  "trends.interval.24h": "Günlük",
+  "trends.interval.168h": "Haftalık",
 };
 
 const de: Dict = {
   "app.name": "Sovereign Auditor",
-  "app.tagline": "Regulatorische Konformität und Web-Telemetrie für Teams, die es belegen müssen.",
+  "app.tagline":
+    "Regulatorische Konformität und Web-Telemetrie für Teams, die es belegen müssen.",
   "app.description":
     "Durchsucht ein öffentliches Ziel, ermittelt den tatsächlichen Hosting-Standort und prüft es gegen die maßgeblichen Rechtsakte: DSGVO, ePrivacy, EAA, DSA, KI-Verordnung, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD, die APAC-Basislinie, Cyber Resilience Act, PIPEDA, POPIA, PIPL, COPPA und mehr.",
 
   "field.target": "Ziel",
-  "field.target.hint": "Ein Host wie example.de oder eine vollständige https://-Adresse.",
+  "field.target.hint":
+    "Ein Host wie example.de oder eine vollständige https://-Adresse.",
   "field.operator": "Prüfer",
   "field.operator.hint": "Wird im Beweismittel-Siegel festgehalten. Optional.",
   "field.placeholder": "https://example.de",
@@ -919,10 +1029,12 @@ const de: Dict = {
   "masthead.duration": "Dauer",
   "masthead.issuedBy": "Durchgeführt von",
 
-  "pdf.letterhead": "Sovereign Auditor - regulatorische Konformitätsdokumentation",
+  "pdf.letterhead":
+    "Sovereign Auditor - regulatorische Konformitätsdokumentation",
   "pdf.findings": "Feststellungen",
   "pdf.blocking": "Blockierende Feststellungen",
-  "pdf.noBlocking": "In den verbindlichen Rahmen wurde auf der gesammelten Evidenz keine durchgefallene Kontrollstelle festgestellt.",
+  "pdf.noBlocking":
+    "In den verbindlichen Rahmen wurde auf der gesammelten Evidenz keine durchgefallene Kontrollstelle festgestellt.",
   "pdf.applicability": "Anwendbarkeit",
   "pdf.regulator": "Aufsichtsbehörde",
   "pdf.maxExposure": "Maximales Sanktionsrisiko",
@@ -940,8 +1052,10 @@ const de: Dict = {
   "pdf.engine": "Bewertungsmotor",
   "pdf.engineValue": "Lokaler heuristischer Regelmotor",
   "pdf.bindingInstruments": "Verbindliche Rechtsakte",
-  "pdf.trackersIntro": "Die gecrawlten Seiten haben {n} verschiedene Drittanbieter-Ressourcen referenziert. {m} Anbieter sind außerhalb der Union etabliert und benötigen ein Kapitel-V-Transferinstrument.",
-  "pdf.footer": "Codeforwhat Sovereign Auditor - {id} - Seite {page} von {pages}",
+  "pdf.trackersIntro":
+    "Die gecrawlten Seiten haben {n} verschiedene Drittanbieter-Ressourcen referenziert. {m} Anbieter sind außerhalb der Union etabliert und benötigen ein Kapitel-V-Transferinstrument.",
+  "pdf.footer":
+    "Codeforwhat Sovereign Auditor - {id} - Seite {page} von {pages}",
 
   "phase.resolve": "DNS-Auflösung und Rechtsgebiet",
   "phase.robots": "Crawler-Richtlinie",
@@ -965,7 +1079,8 @@ const de: Dict = {
   "score.blocking": "blockierende Befunde",
   "score.outOf": "von 100",
   "overview.title": "Auf einen Blick",
-  "overview.description": "Die Messwerte hinter dem Ergebnis, bevor es erklärt wird.",
+  "overview.description":
+    "Die Messwerte hinter dem Ergebnis, bevor es erklärt wird.",
   "overview.byVerdict": "Befunde nach Ergebnis",
   "overview.bySeverity": "Offene Befunde nach Schwere",
   "overview.coverage": "Gelesene Seiten",
@@ -988,12 +1103,14 @@ const de: Dict = {
   "section.territoriality": "Souveräne Territorialität",
   "section.crawl": "Durchsuchung",
   "section.timing": "Wohin die Zeit ging",
-  "crawl.note": "Vom Crawler erreichte Seiten, nach Tiefe angeordnet. Die Elternbeziehung wird aus der URL-Struktur abgeleitet — der Crawler zeichnet Tiefe auf, keine Linkkanten.",
+  "crawl.note":
+    "Vom Crawler erreichte Seiten, nach Tiefe angeordnet. Die Elternbeziehung wird aus der URL-Struktur abgeleitet — der Crawler zeichnet Tiefe auf, keine Linkkanten.",
   "crawl.requested": "Angeforderte Seiten",
   "crawl.fetched": "Gelesene Seiten",
   "crawl.robots": "robots.txt",
   "crawl.robotsRespected": "Vorhanden und beachtet",
-  "crawl.robotsIgnored": "Vorhanden, aber die Durchsuchung setzte sich darüber hinweg",
+  "crawl.robotsIgnored":
+    "Vorhanden, aber die Durchsuchung setzte sich darüber hinweg",
   "crawl.robotsAbsent": "Nicht ausgeliefert",
   "crawl.waf": "Kantenschutz",
   "crawl.blocked": "Durchsuchung blockiert",
@@ -1008,7 +1125,8 @@ const de: Dict = {
   "compare.introduced": "Neu offen",
   "compare.changed": "Geändert",
   "compare.persisting": "Weiterhin offen",
-  "compare.noChange": "Zwischen den beiden Audits hat sich keine Kontrolle geändert.",
+  "compare.noChange":
+    "Zwischen den beiden Audits hat sich keine Kontrolle geändert.",
   "compare.controlsChanged": "Kontrolle(n) geändert",
   "theme.label": "Erscheinungsbild",
   "theme.system": "System",
@@ -1017,32 +1135,40 @@ const de: Dict = {
   "rail.contents": "Auf dieser Seite",
   "action.exportSaved": "Die Datei wurde erzeugt.",
   "action.savedTo": "Gespeichert unter",
-  "action.downloadFallback": "Wenn der Download nicht startete, hier herunterladen.",
+  "action.downloadFallback":
+    "Wenn der Download nicht startete, hier herunterladen.",
   "score.byInstrument": "Punktzahl nach Instrument",
-  "matrix.caption": "Nichtkonforme Feststellungen nach Instrument und Schweregrad",
+  "matrix.caption":
+    "Nichtkonforme Feststellungen nach Instrument und Schweregrad",
   "matrix.instrument": "Instrument",
   "matrix.page": "Seite",
   "matrix.score": "Ergebnis",
   "matrix.failures": "Nicht erfüllte Prüfungen",
   "matrix.total": "Gesamt",
-  "matrix.legend": "Dunklere Felder enthalten mehr Feststellungen. Ein Punkt bedeutet keine.",
+  "matrix.legend":
+    "Dunklere Felder enthalten mehr Feststellungen. Ein Punkt bedeutet keine.",
   "section.captures": "Gerenderte Aufnahmen",
-  "captures.note": "Was der Browser tatsächlich gerendert hat, während der Durchsuchung aufgenommen. Nur über einen echten Browser gelesene Seiten erzeugen eine.",
+  "captures.note":
+    "Was der Browser tatsächlich gerendert hat, während der Durchsuchung aufgenommen. Nur über einen echten Browser gelesene Seiten erzeugen eine.",
   "captures.alt": "Gerenderte Seitenaufnahme",
   "section.infrastructure": "Hosting-Infrastruktur",
   "section.frameworks": "Geprüfte Rechtsakte",
   "section.findings": "Befunde",
   "section.trackers": "Drittanbieter-Telemetrie",
   "section.notice": "Inhalt der Datenschutzerklärung, Art. 13 und 14",
-  "notice.explainer": "Jeder Punkt unten ist eine Angabe, die Art. 13 DSGVO (oder Art. 14, sofern die Daten nicht von der betroffenen Person stammen) in der Datenschutzerklärung verlangt. Das Audit hat die Erklärung selbst gelesen und jeden Punkt abgeglichen; bei einem Treffer wird die gefundene Formulierung gezeigt, damit sie geprüft werden kann.",
+  "notice.explainer":
+    "Jeder Punkt unten ist eine Angabe, die Art. 13 DSGVO (oder Art. 14, sofern die Daten nicht von der betroffenen Person stammen) in der Datenschutzerklärung verlangt. Das Audit hat die Erklärung selbst gelesen und jeden Punkt abgeglichen; bei einem Treffer wird die gefundene Formulierung gezeigt, damit sie geprüft werden kann.",
   "notice.article": "Artikel",
   "notice.requirement": "Verlangte Angabe",
   "notice.found": "Gefunden",
-  "notice.caption": "Vollständigkeit der Datenschutzerklärung gegenüber der Checkliste nach Art. 13 und 14 DSGVO",
-  "notice.notFetched": "Es war keine Datenschutzerklärung erreichbar, daher konnte die Checkliste nach Art. 13 nicht geprüft werden. Das ist keine Aussage darüber, dass die Erklärung unvollständig ist, sondern dass keine gelesen wurde.",
+  "notice.caption":
+    "Vollständigkeit der Datenschutzerklärung gegenüber der Checkliste nach Art. 13 und 14 DSGVO",
+  "notice.notFetched":
+    "Es war keine Datenschutzerklärung erreichbar, daher konnte die Checkliste nach Art. 13 nicht geprüft werden. Das ist keine Aussage darüber, dass die Erklärung unvollständig ist, sondern dass keine gelesen wurde.",
 
   "section.serviceSurface": "Maschinenseitige Oberfläche",
-  "surface.explainer": "Die Pfade, die eine Spezifikation für einen Dienst vorschreibt, gelesen mit unauthentifizierten GET-Anfragen an den geprüften Ursprung. Das ist genau das, was der Browser eines Besuchers nie abfragt, weshalb der Crawl darüber es nicht sehen kann: eine Website kann eine makellose Erklärung und gleichzeitig eine offene Weiterleitung auf ihrem Autorisierungsendpunkt haben. Ein Autorisierungsserver, der eine gültige Client-ID verlangt, antwortet trotzdem mit seiner eigenen Fehlerbehandlung, und das ist ein Beleg.",
+  "surface.explainer":
+    "Die Pfade, die eine Spezifikation für einen Dienst vorschreibt, gelesen mit unauthentifizierten GET-Anfragen an den geprüften Ursprung. Das ist genau das, was der Browser eines Besuchers nie abfragt, weshalb der Crawl darüber es nicht sehen kann: eine Website kann eine makellose Erklärung und gleichzeitig eine offene Weiterleitung auf ihrem Autorisierungsendpunkt haben. Ein Autorisierungsserver, der eine gültige Client-ID verlangt, antwortet trotzdem mit seiner eigenen Fehlerbehandlung, und das ist ein Beleg.",
   "surface.reachable": "Veröffentlichte Well-known-Pfade",
   "surface.securityTxt": "security.txt (RFC 9116)",
   "surface.securityTxtExpired": "Veröffentlicht, aber abgelaufen",
@@ -1050,14 +1176,19 @@ const de: Dict = {
   "surface.pkce": "PKCE S256 angeboten",
   "surface.pkceMissing": "Nicht angeboten",
   "surface.redirectUri": "redirect_uri-Prüfung",
-  "surface.redirectRejected": "Eine nicht registrierte redirect_uri wurde abgewiesen",
-  "surface.redirectAccepted": "Eine nicht registrierte redirect_uri wurde akzeptiert",
-  "surface.errorLeak": "Fehlerantworten, die Implementierungsdetails preisgeben",
+  "surface.redirectRejected":
+    "Eine nicht registrierte redirect_uri wurde abgewiesen",
+  "surface.redirectAccepted":
+    "Eine nicht registrierte redirect_uri wurde akzeptiert",
+  "surface.errorLeak":
+    "Fehlerantworten, die Implementierungsdetails preisgeben",
   "surface.discovery": "Discovery-Dokument",
   "surface.riskyGrants": "Grant-Typen, die für sich genommen ein Befund sind",
   "surface.leakDetail": "Pfade, deren Antwort Implementierungsdetails enthielt",
-  "surface.unavailable": "Die maschinenseitige Oberfläche wurde nicht gemessen:",
-  "surface.notMeasured": "Dieser Datensatz stammt aus der Zeit vor der Prüfung der maschinenseitigen Oberfläche; es wird keine Messung behauptet. Das ist ein Fehlen von Belegen, nicht ein Beleg für das Fehlen.",
+  "surface.unavailable":
+    "Die maschinenseitige Oberfläche wurde nicht gemessen:",
+  "surface.notMeasured":
+    "Dieser Datensatz stammt aus der Zeit vor der Prüfung der maschinenseitigen Oberfläche; es wird keine Messung behauptet. Das ist ein Fehlen von Belegen, nicht ein Beleg für das Fehlen.",
   "section.consent": "Einwilligungslage",
   "section.accessibility": "Barrierefreiheits-Marker",
   "section.evidence": "Beweisregister",
@@ -1099,7 +1230,8 @@ const de: Dict = {
   "common.yes": "Ja",
   "common.no": "Nein",
   "common.none": "Keine",
-  "accessibility.explainer": "Berechnet aus den Merkmalen, die ein statisches Lesen tatsächlich sehen kann: Sprache, Titel, Alternativtexte, Beschriftungen, Zoom, Fokus und das Vorhandensein einer Erklärung. Gelesen auf jeder abgerufenen Seite und auf eine Menge reduziert, damit ein Mangel auf einer einzelnen Seite gegen den Dienst zählt. Keine Konformitätsaussage.",
+  "accessibility.explainer":
+    "Berechnet aus den Merkmalen, die ein statisches Lesen tatsächlich sehen kann: Sprache, Titel, Alternativtexte, Beschriftungen, Zoom, Fokus und das Vorhandensein einer Erklärung. Gelesen auf jeder abgerufenen Seite und auf eine Menge reduziert, damit ein Mangel auf einer einzelnen Seite gegen den Dienst zählt. Keine Konformitätsaussage.",
 
   "accessibility.pageBreakdown": "Abruf je Seite",
 
@@ -1123,11 +1255,14 @@ const de: Dict = {
   "consent.suspicious": "Beobachtete Muster",
 
   "consent.timingHeading": "Zeitpunkt vor Einwilligung, gemessen",
-  "consent.timingNote": "Die Seite wurde in einem isolierten Browserkontext zweimal geladen: einmal unberührt und einmal, nachdem das Banner geschlossen wurde. Die Anfragen in der ersten Liste gingen ohne jede Einwilligungsinteraktion ab.",
-  "consent.timingBefore": "Nicht erforderliche Anfragen vor jeglicher Interaktion",
+  "consent.timingNote":
+    "Die Seite wurde in einem isolierten Browserkontext zweimal geladen: einmal unberührt und einmal, nachdem das Banner geschlossen wurde. Die Anfragen in der ersten Liste gingen ohne jede Einwilligungsinteraktion ab.",
+  "consent.timingBefore":
+    "Nicht erforderliche Anfragen vor jeglicher Interaktion",
   "consent.timingAfter": "Erst nach Einwilligung abgerufene Anfragen",
   "consent.timingNone": "Keine",
-  "consent.timingUnmeasured": "Die Messung des Zeitpunkts vor Einwilligung ist nicht gelaufen; der Zeitpunkt dieser Cookies ist damit ungeprüft, nicht als konform befunden.",
+  "consent.timingUnmeasured":
+    "Die Messung des Zeitpunkts vor Einwilligung ist nicht gelaufen; der Zeitpunkt dieser Cookies ist damit ungeprüft, nicht als konform befunden.",
   "consent.none": "Keine Einwilligungsoberfläche erkannt.",
 
   "trackers.vendors": "Anbieter",
@@ -1136,10 +1271,12 @@ const de: Dict = {
   "trackers.purpose": "Zweck",
   "trackers.category": "Kategorie",
   "trackers.requests": "Anfragen",
-  "trackers.empty": "Die durchsuchten Seiten referenzierten keine Drittanbieter-Ressource.",
+  "trackers.empty":
+    "Die durchsuchten Seiten referenzierten keine Drittanbieter-Ressource.",
 
   "trackers.seenLive": "live beobachtet",
-  "trackers.runtimeExplainer": "Als live beobachtet markiert, wenn das Anforderungsprotokoll des Browsers sie enthielt; ohne Markierung, wenn sie nur im Markup deklariert war. Ein Skript, das ein Pixel nachlädt, läuft nachdem das statische Lesen fertig ist. Ein nicht markierter Anbieter ist einer, den das Audit nicht beobachten konnte.",
+  "trackers.runtimeExplainer":
+    "Als live beobachtet markiert, wenn das Anforderungsprotokoll des Browsers sie enthielt; ohne Markierung, wenn sie nur im Markup deklariert war. Ein Skript, das ein Pixel nachlädt, läuft nachdem das statische Lesen fertig ist. Ein nicht markierter Anbieter ist einer, den das Audit nicht beobachten konnte.",
 
   "findings.all": "Alle",
   "findings.manual": "Manuell",
@@ -1157,7 +1294,8 @@ const de: Dict = {
   "evidence.seal": "Siegel",
   "evidence.key": "Schlüsselkennung",
   "evidence.sealedAt": "Versiegelt am",
-  "evidence.verified": "Kette verifiziert. Jeder Hash berechnet sich aus seinem Vorgänger.",
+  "evidence.verified":
+    "Kette verifiziert. Jeder Hash berechnet sich aus seinem Vorgänger.",
   "evidence.broken": "Kette gebrochen",
   "evidence.verifyRunning": "Wird verifiziert",
   "evidence.assessment": "Bewertung",
@@ -1174,7 +1312,8 @@ const de: Dict = {
   "aiact.disclosureAbsent": "Offenlegung fehlt",
   "aiact.surfaces": "KI-Oberfläche(n) erkannt",
   "remediation.personalised": "Aus der Prüfung personalisiert",
-  "remediation.generic": "Generische Vorlage - Prüfung starten zum Personalisieren",
+  "remediation.generic":
+    "Generische Vorlage - Prüfung starten zum Personalisieren",
   "remediation.notices": "Vor der Veröffentlichung",
   "remediation.languageNote":
     "Die erzeugten Dokumente sind Englischsprachig. Sie sind Rechtsvorlagen mit bewusst fixiertem Wortlaut; ihre Übersetzung ist eine Rechtshandlung und gehört zur Kanzlei, nicht zum Generator.",
@@ -1196,26 +1335,32 @@ const de: Dict = {
   "empty.title": "Noch keine Prüfung",
   "empty.body":
     "Geben Sie oben ein öffentliches Ziel ein. Die Prüfung sendet eine begrenzte Anzahl von Anfragen, beachtet robots.txt jenseits der Startseite und sendet nichts an das Ziel: kein Formular wird abgeschickt, nichts wird eingegeben. Seiten, die ein direkter Abruf abweist, werden in einem lokalen Browser erneut gelesen, so wie es der Browser eines Besuchers täte.",
-  "disclaimer":
+  disclaimer:
     "Eine automatisierte Prüfung ist ein Beweis, keine Rechtsberatung. Jeder Befund nennt die Beobachtung, auf der er beruht, damit ihn ein qualifizierter Prüfer bestätigen oder verwerfen kann.",
   "app.language": "Sprache",
   "landing.live.demo": "Live-Demo",
   "landing.order.heading": "Audit beauftragen",
 
-  "landing.hero.title": "Finden Sie heraus, was eine Aufsichtsbehörde auf Ihrer Website finden würde.",
+  "landing.hero.title":
+    "Finden Sie heraus, was eine Aufsichtsbehörde auf Ihrer Website finden würde.",
   "landing.hero.lede":
-    "Geben Sie uns eine URL. Zwei Stunden später kommt ein PDF: wo Ihre Website tatsächlich ausgeliefert wird, welche Datenschutz- und Barrierefreiheitsgesetze dieses Hosting für Sie macht, jeden Dritten, den die Seite kontaktiert, und eine hash-verkettete Niederschrift, die belegt, dass die Befunde nachträglich nicht bearbeitet wurden.",
+    "Geben Sie uns eine URL. Einen Tag später kommt ein PDF: wo Ihre Website tatsächlich ausgeliefert wird, welche Datenschutz- und Barrierefreiheitsgesetze dieses Hosting für Sie macht, jeden Dritten, den die Seite kontaktiert, und eine hash-verkettete Niederschrift, die belegt, dass die Befunde nachträglich nicht bearbeitet wurden.",
+  "landing.hero.cta": "Audit starten",
 
-  "landing.proof.0.value": "2 Stunden",
+  "landing.proof.0.value": "24 Stunden",
   "landing.proof.0.label": "Von der Zahlung bis zur PDF in Ihrem Posteingang.",
   "landing.proof.1.label": "Ein Preis, alle Steuern enthalten.",
-  "landing.proof.2.label": "Richtlinien, jede davon an Ihr eigenes Hosting gebunden.",
+  "landing.proof.2.label":
+    "Richtlinien, jede davon an Ihr eigenes Hosting gebunden.",
 
   "landing.pay.site": "Website-Adresse",
   "landing.pay.email": "E-Mail für den Bericht",
-  "landing.pay.error.site": "Geben Sie eine Webadresse ein, zum Beispiel example.com oder https://example.com.",
-  "landing.pay.error.email": "Geben Sie die Adresse ein, an die der Bericht gehen soll.",
-  "landing.pay.note": "Alle Steuern enthalten. Lieferung in zwei Stunden.",
+  "landing.pay.error.site":
+    "Geben Sie eine Webadresse ein, zum Beispiel example.com oder https://example.com.",
+  "landing.pay.error.email":
+    "Geben Sie die Adresse ein, an die der Bericht gehen soll.",
+  "landing.pay.note":
+    "Alle Steuern enthalten. Lieferung innerhalb von 24 Stunden.",
   "landing.pay.button": "Für {price} beauftragen",
   "landing.pay.busy": "Sichere Zahlung wird geöffnet…",
   "landing.pay.status":
@@ -1227,9 +1372,11 @@ const de: Dict = {
 
   "landing.confirm.title": "Zahlung erhalten.",
   "landing.confirm.body":
-    "Ihre Bestellung ist eingegangen. Das Audit läuft gegen Ihre öffentlichen Seiten, und das PDF erreicht die von Ihnen angegebene Adresse innerhalb von zwei Stunden. Weitere Schritte sind nicht nötig.",
-  "landing.confirm.missing": "Ist nichts angekommen, prüfen Sie zuerst den Spam-Ordner und schreiben Sie dann an",
-  "landing.confirm.quote": " — mit Angabe der Adresse, mit der Sie bestellt haben.",
+    "Ihre Bestellung ist eingegangen. Das Audit läuft gegen Ihre öffentlichen Seiten, und das PDF erreicht die von Ihnen angegebene Adresse innerhalb von 24 Stunden. Weitere Schritte sind nicht nötig.",
+  "landing.confirm.missing":
+    "Ist nichts angekommen, prüfen Sie zuerst den Spam-Ordner und schreiben Sie dann an",
+  "landing.confirm.quote":
+    " — mit Angabe der Adresse, mit der Sie bestellt haben.",
   "landing.confirm.again": "Ein weiteres Audit bestellen",
 
   "landing.steps.heading": "So funktioniert es",
@@ -1240,19 +1387,22 @@ const de: Dict = {
     "Zehn Richtlinien, angewendet nur dort, wo das eigene Hosting des Ziels sie verbindlich macht. Ein in Deutschland gehosteter Dienst wird an den EU-Instrumenten gemessen und schließt CCPA aus — mit festgehaltener Begründung, weil eine Richtlinie, die niemand geprüft hat, nicht als unanwendbar gemeldet werden kann.",
   "landing.limits.body":
     "Hier und in jeder Akte genannt, denn ein Werkzeug, das seinen Prüfumfang übertreibt, ist schlechter als eines, das seine Grenzen benennt.",
-  "landing.limits.evidence": "Ein automatisiertes Audit ist Beweis, keine Rechtsberatung.",
+  "landing.limits.evidence":
+    "Ein automatisiertes Audit ist Beweis, keine Rechtsberatung.",
   "landing.limits.claim":
     "Jede automatisierte Aussage im Bericht trägt die Beobachtung, auf der sie beruht, damit eine qualifizierte Person sie bestätigen oder verwerfen kann.",
-  "landing.limits.read": "Lesen Sie eine fertige — das vollständige Audit von example.com",
+  "landing.limits.read":
+    "Lesen Sie eine fertige — das vollständige Audit von example.com",
 
   "landing.footer.price":
-    "{price} alle Steuern enthalten. Lieferung in zwei Stunden an Ihre Adresse. Fragen vor der Bestellung:",
+    "{price} alle Steuern enthalten. Lieferung innerhalb von 24 Stunden an Ihre Adresse. Fragen vor der Bestellung:",
   "landing.footer.note":
     "Codeforwhat. Das Audit liest nur öffentliche Seiten und schickt nie ein Formular ab, meldet sich nirgends an und tippt nichts in ein Feld.",
 
   "landing.preview.badge": "Nicht konform",
   "landing.preview.aria": "Gesamtergebnis {score} von 100",
-  "landing.preview.score": "Gesamtergebnis über die Instrumente, die Ihr Hosting verbindlich macht.",
+  "landing.preview.score":
+    "Gesamtergebnis über die Instrumente, die Ihr Hosting verbindlich macht.",
   "landing.preview.caption": "Eine echte fertige Akte.",
   "landing.preview.open": "Vollständigen Bericht öffnen",
 
@@ -1267,7 +1417,7 @@ const de: Dict = {
     "Hosting-IP, ASN und Betreiber werden aufgelöst, und jedes Instrument wird an dieses Land gebunden, bevor ein einziger Befund bewertet wird.",
   "landing.step.3.title": "Das PDF kommt an.",
   "landing.step.3.body":
-    "Innerhalb von zwei Stunden an die von Ihnen angegebene Adresse. Aus Ihren eigenen Befunden werden fünf Maßnahmepapiere erzeugt.",
+    "Innerhalb von 24 Stunden an die von Ihnen angegebene Adresse. Aus Ihren eigenen Befunden werden fünf Maßnahmepapiere erzeugt.",
 
   "landing.limit.0":
     "Alles hinter einer Anmeldung. Alles, was erst nach einer Interaktion erscheint — das wird aus dem Quelltext abgeleitet, nicht beobachtet.",
@@ -1279,40 +1429,69 @@ const de: Dict = {
     "Der Rechtsraum beruht auf der Hosting-Infrastruktur. Das ist eine starke Annahme, kein Ersatz für Ihre eigene Niederlassungsanalyse.",
 
   "landing.fw.0.name": "GDPR und UK GDPR",
-  "landing.fw.0.note": "Einwilligung, Rechtsgrundlage, Auftragsverarbeitung, Aufbewahrung und Rechte der betroffenen Person.",
+  "landing.fw.0.note":
+    "Einwilligung, Rechtsgrundlage, Auftragsverarbeitung, Aufbewahrung und Rechte der betroffenen Person.",
   "landing.fw.1.name": "ePrivacy und PECR",
-  "landing.fw.1.note": "Ob Tracking-Technologie gesetzt wird, bevor eingewilligt wurde — die Planet49-Frage.",
+  "landing.fw.1.note":
+    "Ob Tracking-Technologie gesetzt wird, bevor eingewilligt wurde — die Planet49-Frage.",
   "landing.fw.2.name": "EU-Barrierefreiheitsgesetz (BFSG)",
-  "landing.fw.2.note": "EN 301 549 und WCAG 2.1 AA: Semantik, Namen, Fokusreihenfolge, Live-Regionen.",
+  "landing.fw.2.note":
+    "EN 301 549 und WCAG 2.1 AA: Semantik, Namen, Fokusreihenfolge, Live-Regionen.",
   "landing.fw.3.name": "Digital Services Act (DSA)",
-  "landing.fw.3.note": "Dark Patterns, Transparenz von Empfehlungssystemen, Hinweis- und Aktionsmechanismen.",
+  "landing.fw.3.note":
+    "Dark Patterns, Transparenz von Empfehlungssystemen, Hinweis- und Aktionsmechanismen.",
   "landing.fw.4.name": "EU AI Act",
-  "landing.fw.4.note": "KI-Systeme, Chatbots und Profiling — Offenlegungspflichten und verbotene Praktiken.",
+  "landing.fw.4.note":
+    "KI-Systeme, Chatbots und Profiling — Offenlegungspflichten und verbotene Praktiken.",
   "landing.fw.5.name": "NIS 2",
-  "landing.fw.5.note": "Sicherheitsmaßnahmen und Vorfallmeldung für Unternehmen im Anwendungsbereich.",
+  "landing.fw.5.note":
+    "Sicherheitsmaßnahmen und Vorfallmeldung für Unternehmen im Anwendungsbereich.",
   "landing.fw.6.name": "Deutsches DDG § 5",
-  "landing.fw.6.note": "Impressumspflichten für in Deutschland angebotene Dienste.",
+  "landing.fw.6.note":
+    "Impressumspflichten für in Deutschland angebotene Dienste.",
   "landing.fw.7.name": "CCPA / CPRA",
   "landing.fw.7.note":
     "Californische Hinweis-, Opt-out- und Sensitivdaten-Regeln. Schwellen, die eine Seite nicht enthüllen kann, werden als Einschränkung benannt, nie stillschweigend vorausgesetzt.",
   "landing.fw.8.name": "LGPD",
-  "landing.fw.8.note": "Brasilianische Rechtsgrundlagen und Rechte der betroffenen Personen.",
+  "landing.fw.8.note":
+    "Brasilianische Rechtsgrundlagen und Rechte der betroffenen Personen.",
   "landing.fw.9.name": "APAC-Grundlinie",
   "landing.fw.9.note":
     "Singapur PDPA, Thailand PDPA, indonesisches PDP-Gesetz und Japan APPI, gebunden an dieselben Hosting-Nachweise.",
   "landing.fw.10.name": "Nationale und Verbrauchervorschriften",
   "landing.fw.10.note":
     "Cyber Resilience Act und Unfair Commercial Practices Directive (EU), PIPEDA (Kanada), schweizerisches FADP, australisches Privacy Act mit APPs, POPIA (Südafrika), PIPL (China), US-Bundesstaaten-Datenschutzgesetze, COPPA und Video Privacy Protection Act - jeweils an ihrem eigenen Territorialitätsanlass gebunden.",
+
+  "nav.trends": "Verläufe",
+  "trends.title": "Punkteverläufe",
+  "trends.empty":
+    "Noch keine Prüfungen. Sobald du die erste startest, erscheint hier der Verlauf jedes Ziels.",
+  "trends.open": "Bericht öffnen",
+  "trends.runs": "Prüfungen",
+  "trends.schedule": "Zeitplanen",
+  "trends.interval": "Intervall",
+  "trends.next": "Nächster Lauf",
+  "trends.last": "Letzter Lauf",
+  "trends.remove": "Zeitplan entfernen",
+  "trends.pause": "Pausieren",
+  "trends.resume": "Fortsetzen",
+  "trends.paused": "Pausiert",
+  "trends.failed": "Letzter Lauf fehlgeschlagen",
+  "trends.interval.6h": "Alle 6 Stunden",
+  "trends.interval.24h": "Täglich",
+  "trends.interval.168h": "Wöchentlich",
 };
 
 const fr: Dict = {
   "app.name": "Sovereign Auditor",
-  "app.tagline": "Conformité réglementaire et télémétrie web pour les équipes qui doivent le prouver.",
+  "app.tagline":
+    "Conformité réglementaire et télémétrie web pour les équipes qui doivent le prouver.",
   "app.description":
     "Explore une cible publique, détermine où elle est réellement hébergée et l'évalue au regard des textes qui la lient : RGPD, ePrivacy, EAA, DSA, règlement sur l'IA, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD, le socle APAC, le règlement sur la résilience cyber, PIPEDA, POPIA, PIPL, COPPA et plus encore.",
 
   "field.target": "Cible",
-  "field.target.hint": "Un hôte comme example.fr, ou une adresse https:// complète.",
+  "field.target.hint":
+    "Un hôte comme example.fr, ou une adresse https:// complète.",
   "field.operator": "Auditeur",
   "field.operator.hint": "Inscrit sur le sceau de preuve. Facultatif.",
   "field.placeholder": "https://example.fr",
@@ -1353,7 +1532,8 @@ const fr: Dict = {
   "pdf.letterhead": "Sovereign Auditor - dossier de conformité réglementaire",
   "pdf.findings": "constats",
   "pdf.blocking": "Constats bloquants",
-  "pdf.noBlocking": "Aucun contrôle en échec n'a été détecté dans les instruments contraignants sur les éléments recueillis.",
+  "pdf.noBlocking":
+    "Aucun contrôle en échec n'a été détecté dans les instruments contraignants sur les éléments recueillis.",
   "pdf.applicability": "Applicabilité",
   "pdf.regulator": "Régulateur",
   "pdf.maxExposure": "Exposition maximale",
@@ -1371,8 +1551,10 @@ const fr: Dict = {
   "pdf.engine": "Moteur d'évaluation",
   "pdf.engineValue": "Moteur de règles heuristique local",
   "pdf.bindingInstruments": "Instruments contraignants",
-  "pdf.trackersIntro": "{n} ressources tierces distinctes ont été référencées par les pages explorées. {m} fournisseurs sont établis hors de l'Union et nécessitent un outil de transfert du chapitre V.",
-  "pdf.footer": "Codeforwhat Sovereign Auditor - {id} - page {page} sur {pages}",
+  "pdf.trackersIntro":
+    "{n} ressources tierces distinctes ont été référencées par les pages explorées. {m} fournisseurs sont établis hors de l'Union et nécessitent un outil de transfert du chapitre V.",
+  "pdf.footer":
+    "Codeforwhat Sovereign Auditor - {id} - page {page} sur {pages}",
 
   "phase.resolve": "Résolution DNS et territorialité",
   "phase.robots": "Politique du robot d'indexation",
@@ -1396,7 +1578,8 @@ const fr: Dict = {
   "score.blocking": "constats bloquants",
   "score.outOf": "sur 100",
   "overview.title": "En un coup d'œil",
-  "overview.description": "Les mesures qui fondent le score, avant l'explication.",
+  "overview.description":
+    "Les mesures qui fondent le score, avant l'explication.",
   "overview.byVerdict": "Constats par résultat",
   "overview.bySeverity": "Constats non résolus par gravité",
   "overview.coverage": "Pages lues",
@@ -1419,16 +1602,19 @@ const fr: Dict = {
   "section.territoriality": "Territorialité souveraine",
   "section.crawl": "Exploration",
   "section.timing": "Où est passé le temps",
-  "crawl.note": "Pages atteintes par l'explorateur, disposées par profondeur. La parenté est déduite de la structure des URL — l'explorateur enregistre la profondeur, pas les liens.",
+  "crawl.note":
+    "Pages atteintes par l'explorateur, disposées par profondeur. La parenté est déduite de la structure des URL — l'explorateur enregistre la profondeur, pas les liens.",
   "crawl.requested": "Pages demandées",
   "crawl.fetched": "Pages lues",
   "crawl.robots": "robots.txt",
   "crawl.robotsRespected": "Présent et respecté",
-  "crawl.robotsIgnored": "Présent, mais l'exploration a poursuivi au-delà de ses règles",
+  "crawl.robotsIgnored":
+    "Présent, mais l'exploration a poursuivi au-delà de ses règles",
   "crawl.robotsAbsent": "Non servi",
   "crawl.waf": "Protection en bordure",
   "crawl.blocked": "Exploration bloquée",
-  "timing.note": "Durée de l'audit et ce qu'il faisait pendant l'essentiel de ce temps.",
+  "timing.note":
+    "Durée de l'audit et ce qu'il faisait pendant l'essentiel de ce temps.",
   "timing.phases": "Phases de l'audit",
   "timing.waterfall": "Cascade des requêtes",
   "compare.title": "Comparé à l'audit précédent",
@@ -1448,7 +1634,8 @@ const fr: Dict = {
   "rail.contents": "Sur cette page",
   "action.exportSaved": "Le fichier a été généré.",
   "action.savedTo": "Enregistré sous",
-  "action.downloadFallback": "Si le téléchargement n'a pas démarré, prenez-le ici.",
+  "action.downloadFallback":
+    "Si le téléchargement n'a pas démarré, prenez-le ici.",
   "score.byInstrument": "Score par instrument",
   "matrix.caption": "Constats non conformes par instrument et par gravité",
   "matrix.instrument": "Instrument",
@@ -1456,24 +1643,30 @@ const fr: Dict = {
   "matrix.score": "Score",
   "matrix.failures": "Contrôles échoués",
   "matrix.total": "Total",
-  "matrix.legend": "Les cellules plus foncées contiennent plus de constats. Un point signifie aucun.",
+  "matrix.legend":
+    "Les cellules plus foncées contiennent plus de constats. Un point signifie aucun.",
   "section.captures": "Captures rendues",
-  "captures.note": "Ce que le navigateur a réellement affiché, capturé pendant l'exploration. Seules les pages lues via un vrai navigateur en produisent une.",
+  "captures.note":
+    "Ce que le navigateur a réellement affiché, capturé pendant l'exploration. Seules les pages lues via un vrai navigateur en produisent une.",
   "captures.alt": "Capture de page rendue",
   "section.infrastructure": "Infrastructure d'hébergement",
   "section.frameworks": "Textes évalués",
   "section.findings": "Constats",
   "section.trackers": "Télémétrie tierce",
   "section.notice": "Contenu de la politique, art. 13 et 14",
-  "notice.explainer": "Chaque point ci-dessous est une information que l'art. 13 RGPD (ou l'art. 14, lorsque les données proviennent d'un tiers) impose à la politique de confidentialité. L'audit a lu la politique elle-même et comparé chaque point; en cas de correspondance, la formulation trouvée est affichée afin d'être vérifiable.",
+  "notice.explainer":
+    "Chaque point ci-dessous est une information que l'art. 13 RGPD (ou l'art. 14, lorsque les données proviennent d'un tiers) impose à la politique de confidentialité. L'audit a lu la politique elle-même et comparé chaque point; en cas de correspondance, la formulation trouvée est affichée afin d'être vérifiable.",
   "notice.article": "Article",
   "notice.requirement": "Information requise",
   "notice.found": "Présente",
-  "notice.caption": "Complétude de la politique de confidentialité au regard de la liste des informations exigées par les art. 13 et 14 RGPD",
-  "notice.notFetched": "Aucune politique de confidentialité n'était accessible, la vérification de l'art. 13 n'a donc pas pu être faite. Cela ne dit pas que la politique est incomplète, mais qu'aucune n'a pu être lue.",
+  "notice.caption":
+    "Complétude de la politique de confidentialité au regard de la liste des informations exigées par les art. 13 et 14 RGPD",
+  "notice.notFetched":
+    "Aucune politique de confidentialité n'était accessible, la vérification de l'art. 13 n'a donc pas pu être faite. Cela ne dit pas que la politique est incomplète, mais qu'aucune n'a pu être lue.",
 
   "section.serviceSurface": "Surface exposée aux machines",
-  "surface.explainer": "Les chemins qu'une spécification prescrit pour un service, lus par des GET non authentifiés vers l'origine auditée. C'est précisément ce que le navigateur d'un visiteur ne demande jamais, et que le crawl ci-dessus ne peut donc pas voir : un site peut avoir une politique irréprochable et en même temps une redirection ouverte sur son point d'autorisation. Un serveur d'autorisation qui exige un identifiant client valide répond malgré tout par sa propre gestion d'erreur, et c'est un élément de preuve.",
+  "surface.explainer":
+    "Les chemins qu'une spécification prescrit pour un service, lus par des GET non authentifiés vers l'origine auditée. C'est précisément ce que le navigateur d'un visiteur ne demande jamais, et que le crawl ci-dessus ne peut donc pas voir : un site peut avoir une politique irréprochable et en même temps une redirection ouverte sur son point d'autorisation. Un serveur d'autorisation qui exige un identifiant client valide répond malgré tout par sa propre gestion d'erreur, et c'est un élément de preuve.",
   "surface.reachable": "Chemins well-known publiés",
   "surface.securityTxt": "security.txt (RFC 9116)",
   "surface.securityTxtExpired": "Publié, mais expiré",
@@ -1483,12 +1676,17 @@ const fr: Dict = {
   "surface.redirectUri": "Validation de redirect_uri",
   "surface.redirectRejected": "Un redirect_uri non enregistré a été refusé",
   "surface.redirectAccepted": "Un redirect_uri non enregistré a été accepté",
-  "surface.errorLeak": "Réponses d'erreur révélant des détails d'implémentation",
+  "surface.errorLeak":
+    "Réponses d'erreur révélant des détails d'implémentation",
   "surface.discovery": "Document de découverte",
-  "surface.riskyGrants": "Types d'autorisation qui constituent un constat en eux-mêmes",
-  "surface.leakDetail": "Chemins dont la réponse comportait des détails d'implémentation",
-  "surface.unavailable": "La surface exposée aux machines n'a pas été mesurée :",
-  "surface.notMeasured": "Cet enregistrement précède la vérification de la surface exposée aux machines ; aucune mesure n'est donc avancée. C'est une absence de preuve, non une preuve d'absence.",
+  "surface.riskyGrants":
+    "Types d'autorisation qui constituent un constat en eux-mêmes",
+  "surface.leakDetail":
+    "Chemins dont la réponse comportait des détails d'implémentation",
+  "surface.unavailable":
+    "La surface exposée aux machines n'a pas été mesurée :",
+  "surface.notMeasured":
+    "Cet enregistrement précède la vérification de la surface exposée aux machines ; aucune mesure n'est donc avancée. C'est une absence de preuve, non une preuve d'absence.",
   "section.consent": "Posture du consentement",
   "section.accessibility": "Marqueurs d'accessibilité",
   "section.evidence": "Registre des preuves",
@@ -1530,7 +1728,8 @@ const fr: Dict = {
   "common.yes": "Oui",
   "common.no": "Non",
   "common.none": "Aucun",
-  "accessibility.explainer": "Calculé à partir des indicateurs réellement visibles par une lecture statique : langue, titre, textes alternatifs, étiquettes, zoom, focus et existence d'une déclaration. Lu sur chaque page récupérée puis réduit à un seul ensemble, si bien qu'un défaut sur une page compte contre le service. Ce n'est pas une déclaration de conformité.",
+  "accessibility.explainer":
+    "Calculé à partir des indicateurs réellement visibles par une lecture statique : langue, titre, textes alternatifs, étiquettes, zoom, focus et existence d'une déclaration. Lu sur chaque page récupérée puis réduit à un seul ensemble, si bien qu'un défaut sur une page compte contre le service. Ce n'est pas une déclaration de conformité.",
 
   "accessibility.pageBreakdown": "Lecture par page",
 
@@ -1554,11 +1753,13 @@ const fr: Dict = {
   "consent.suspicious": "Motifs observés",
 
   "consent.timingHeading": "Moment avant consentement, mesuré",
-  "consent.timingNote": "La page a été chargée deux fois dans un contexte de navigateur isolé : une fois sans interaction, et une fois après fermeture du bandeau. Les requêtes de la première liste sont parties sans aucune interaction de consentement.",
+  "consent.timingNote":
+    "La page a été chargée deux fois dans un contexte de navigateur isolé : une fois sans interaction, et une fois après fermeture du bandeau. Les requêtes de la première liste sont parties sans aucune interaction de consentement.",
   "consent.timingBefore": "Requêtes non essentielles avant toute interaction",
   "consent.timingAfter": "Requêtes libérées seulement après consentement",
   "consent.timingNone": "Aucune",
-  "consent.timingUnmeasured": "La mesure du moment avant consentement n'a pas eu lieu : le moment de ces cookies n'est donc pas vérifié, et n'est pas jugé conforme.",
+  "consent.timingUnmeasured":
+    "La mesure du moment avant consentement n'a pas eu lieu : le moment de ces cookies n'est donc pas vérifié, et n'est pas jugé conforme.",
   "consent.none": "Aucune interface de consentement détectée.",
 
   "trackers.vendors": "fournisseurs",
@@ -1567,10 +1768,12 @@ const fr: Dict = {
   "trackers.purpose": "Finalité",
   "trackers.category": "Catégorie",
   "trackers.requests": "Requêtes",
-  "trackers.empty": "Les pages explorées ne référencent aucune ressource tierce.",
+  "trackers.empty":
+    "Les pages explorées ne référencent aucune ressource tierce.",
 
   "trackers.seenLive": "vu en direct",
-  "trackers.runtimeExplainer": "Marqué vu en direct lorsque le journal des requêtes du navigateur le contenait, et sans marque lorsque seul le balisage le déclarait. Un script qui injecte un pixel s'exécute après que la lecture statique est terminée: un fournisseur sans marque est un fournisseur que l'audit n'a pas pu observer.",
+  "trackers.runtimeExplainer":
+    "Marqué vu en direct lorsque le journal des requêtes du navigateur le contenait, et sans marque lorsque seul le balisage le déclarait. Un script qui injecte un pixel s'exécute après que la lecture statique est terminée: un fournisseur sans marque est un fournisseur que l'audit n'a pas pu observer.",
 
   "findings.all": "Tous",
   "findings.manual": "Manuel",
@@ -1588,7 +1791,8 @@ const fr: Dict = {
   "evidence.seal": "Sceau",
   "evidence.key": "Identifiant de clé",
   "evidence.sealedAt": "Scellé le",
-  "evidence.verified": "Chaîne vérifiée. Chaque empreinte se recalcule depuis sa prédécesseure.",
+  "evidence.verified":
+    "Chaîne vérifiée. Chaque empreinte se recalcule depuis sa prédécesseure.",
   "evidence.broken": "Chaîne rompue",
   "evidence.verifyRunning": "Vérification",
   "evidence.assessment": "Évaluation",
@@ -1600,12 +1804,14 @@ const fr: Dict = {
   "remediation.accessibilityStatement": "Déclaration d'accessibilité",
   "remediation.aiDisclosure": "Plaque de divulgation IA",
   "aiact.badgeTitle": "Règlement européen sur l'IA",
-  "aiact.badgeArticle": "Article 50 · obligations de transparence des systèmes d'IA",
+  "aiact.badgeArticle":
+    "Article 50 · obligations de transparence des systèmes d'IA",
   "aiact.disclosurePresent": "Divulgation présente",
   "aiact.disclosureAbsent": "Divulgation absente",
   "aiact.surfaces": "surface(s) d'IA détectée(s)",
   "remediation.personalised": "Personnalisé à partir de l'audit",
-  "remediation.generic": "Modèle générique - lancer un audit pour personnaliser",
+  "remediation.generic":
+    "Modèle générique - lancer un audit pour personnaliser",
   "remediation.notices": "Avant publication",
   "remediation.languageNote":
     "Les documents générés sont rédigés en anglais. Ce sont des modèles juridiques dont la rédaction est volontairement figée ; les traduire est un acte juridique qui relève de l'avocat, pas du générateur.",
@@ -1627,26 +1833,31 @@ const fr: Dict = {
   "empty.title": "Aucun audit pour l'instant",
   "empty.body":
     "Saisissez une cible publique ci-dessus. L'audit émet un nombre limité de requêtes, respecte robots.txt au-delà de la page d'accueil et n'envoie rien à la cible : aucun formulaire n'est soumis, rien n'est saisi. Les pages refusées par une simple requête sont relues dans un navigateur local, comme le ferait le navigateur d'un visiteur.",
-  "disclaimer":
+  disclaimer:
     "Un audit automatisé est une preuve, non un avis juridique. Chaque constat porte l'observation sur laquelle il repose, afin qu'un réviseur qualifié puisse le confirmer ou le rejeter.",
   "app.language": "Langue",
   "landing.live.demo": "Démo en direct",
   "landing.order.heading": "Commander un audit",
 
-  "landing.hero.title": "Découvrez ce qu'un régulateur trouverait sur votre site.",
+  "landing.hero.title":
+    "Découvrez ce qu'un régulateur trouverait sur votre site.",
   "landing.hero.lede":
-    "Donnez-nous une URL. Deux heures plus tard, un PDF arrive : où votre site est réellement servi, quelles lois sur la vie privée et l'accessibilité cet hébergement rend applicables, chaque tiers qu'il contacte, et un registre chaîné par empreinte prouvant que les constats n'ont pas été modifiés après coup.",
+    "Donnez-nous une URL. Le lendemain, un PDF arrive : où votre site est réellement servi, quelles lois sur la vie privée et l'accessibilité cet hébergement rend applicables, chaque tiers qu'il contacte, et un registre chaîné par empreinte prouvant que les constats n'ont pas été modifiés après coup.",
+  "landing.hero.cta": "Commencer l'audit",
 
-  "landing.proof.0.value": "2 heures",
+  "landing.proof.0.value": "24 heures",
   "landing.proof.0.label": "Du paiement au PDF dans votre boîte de réception.",
   "landing.proof.1.label": "Un prix unique, toutes taxes comprises.",
-  "landing.proof.2.label": "Des cadres, chacun conditionné par votre propre hébergement.",
+  "landing.proof.2.label":
+    "Des cadres, chacun conditionné par votre propre hébergement.",
 
   "landing.pay.site": "Adresse du site",
   "landing.pay.email": "E-mail pour le rapport",
-  "landing.pay.error.site": "Saisissez une adresse web, par exemple example.com ou https://example.com.",
-  "landing.pay.error.email": "Saisissez l'adresse à laquelle le rapport doit être envoyé.",
-  "landing.pay.note": "Toutes taxes comprises. Livraison en deux heures.",
+  "landing.pay.error.site":
+    "Saisissez une adresse web, par exemple example.com ou https://example.com.",
+  "landing.pay.error.email":
+    "Saisissez l'adresse à laquelle le rapport doit être envoyé.",
+  "landing.pay.note": "Toutes taxes comprises. Livraison sous 24 heures.",
   "landing.pay.button": "Payer {price} et commencer",
   "landing.pay.busy": "Ouverture du paiement sécurisé…",
   "landing.pay.status":
@@ -1658,8 +1869,9 @@ const fr: Dict = {
 
   "landing.confirm.title": "Paiement reçu.",
   "landing.confirm.body":
-    "Votre commande est enregistrée. L'audit s'exécute sur vos pages publiques et le PDF parvient à l'adresse que vous avez donnée dans les deux heures. Rien d'autre n'est demandé.",
-  "landing.confirm.missing": "S'il n'est pas arrivé, vérifiez d'abord les indésirables, puis écrivez à",
+    "Votre commande est enregistrée. L'audit s'exécute sur vos pages publiques et le PDF parvient à l'adresse que vous avez donnée dans les 24 heures. Rien d'autre n'est demandé.",
+  "landing.confirm.missing":
+    "S'il n'est pas arrivé, vérifiez d'abord les indésirables, puis écrivez à",
   "landing.confirm.quote": " en indiquant l'adresse utilisée pour commander.",
   "landing.confirm.again": "Commander un autre audit",
 
@@ -1671,19 +1883,22 @@ const fr: Dict = {
     "Dix cadres, appliqués uniquement là où l'hébergement de la cible elle-même les rend contraignants. Un service hébergé en Allemagne est mesuré selon les instruments de l'UE et exclut la CCPA — avec la raison de l'exclusion écrite noir sur blanc, car un cadre que personne n'a testé ne peut être déclaré inapplicable.",
   "landing.limits.body":
     "Énoncé ici et dans chaque dossier, parce qu'un outil qui surestime sa couverture est pire qu'un outil qui énonce ses limites.",
-  "landing.limits.evidence": "Un audit automatisé est une preuve, pas un avis juridique.",
+  "landing.limits.evidence":
+    "Un audit automatisé est une preuve, pas un avis juridique.",
   "landing.limits.claim":
     "Chaque affirmation automatisée du rapport porte l'observation sur laquelle elle repose, afin qu'un vérificateur qualifié puisse la confirmer ou la rejeter.",
-  "landing.limits.read": "Lisez un dossier terminé : l'audit complet sur example.com",
+  "landing.limits.read":
+    "Lisez un dossier terminé : l'audit complet sur example.com",
 
   "landing.footer.price":
-    "{price} toutes taxes comprises. Livraison en deux heures à l'adresse que vous donnez. Une question avant de commander :",
+    "{price} toutes taxes comprises. Livraison sous 24 heures à l'adresse que vous donnez. Une question avant de commander :",
   "landing.footer.note":
     "Codeforwhat. L'audit ne lit que les pages publiques et ne soumet jamais de formulaire, ne se connecte nulle part et ne saisit rien dans un champ.",
 
   "landing.preview.badge": "Non conforme",
   "landing.preview.aria": "Score global {score} sur 100",
-  "landing.preview.score": "Score global sur les instruments rendus contraignants par votre hébergement.",
+  "landing.preview.score":
+    "Score global sur les instruments rendus contraignants par votre hébergement.",
   "landing.preview.caption": "Un dossier réellement terminé.",
   "landing.preview.open": "Ouvrir le rapport complet",
 
@@ -1698,7 +1913,7 @@ const fr: Dict = {
     "L'IP d'hébergement, l'ASN et l'opérateur sont résolus, et chaque instrument est conditionné à ce pays avant qu'un seul constat ne soit noté.",
   "landing.step.3.title": "Le PDF arrive.",
   "landing.step.3.body":
-    "Dans les deux heures, à l'adresse que vous avez donnée. Cinq documents de remédiation sont générés à partir de vos propres constats.",
+    "Dans les 24 heures, à l'adresse que vous avez donnée. Cinq documents de remédiation sont générés à partir de vos propres constats.",
 
   "landing.limit.0":
     "Tout ce qui se trouve derrière une authentification. Tout ce qui n'apparaît qu'après une interaction — c'est déduit du code source, pas observé.",
@@ -1710,30 +1925,57 @@ const fr: Dict = {
     "La territorialité repose sur l'infrastructure d'hébergement. C'est une présomption solide, pas un substitut à votre propre analyse d'établissement.",
 
   "landing.fw.0.name": "RGPD et UK GDPR",
-  "landing.fw.0.note": "Consentement, base légale, divulgation des sous-traitants, conservation et droits des personnes concernées.",
+  "landing.fw.0.note":
+    "Consentement, base légale, divulgation des sous-traitants, conservation et droits des personnes concernées.",
   "landing.fw.1.name": "ePrivacy et PECR",
-  "landing.fw.1.note": "Si les technologies de traçage sont déposées avant consentement — la question Planet49.",
+  "landing.fw.1.note":
+    "Si les technologies de traçage sont déposées avant consentement — la question Planet49.",
   "landing.fw.2.name": "Loi européenne sur l'accessibilité (EAA)",
-  "landing.fw.2.note": "EN 301 549 et WCAG 2.1 AA : sémantique, noms, ordre de focus, zones dynamiques.",
+  "landing.fw.2.note":
+    "EN 301 549 et WCAG 2.1 AA : sémantique, noms, ordre de focus, zones dynamiques.",
   "landing.fw.3.name": "Règlement sur les services numériques (DSA)",
-  "landing.fw.3.note": "Dark patterns, transparence des systèmes de recommandation, mécanismes de signalement.",
+  "landing.fw.3.note":
+    "Dark patterns, transparence des systèmes de recommandation, mécanismes de signalement.",
   "landing.fw.4.name": "Règlement européen sur l'IA",
-  "landing.fw.4.note": "Systèmes d'IA, chatbots et profilage — obligations de divulgation et pratiques interdites.",
+  "landing.fw.4.note":
+    "Systèmes d'IA, chatbots et profilage — obligations de divulgation et pratiques interdites.",
   "landing.fw.5.name": "NIS 2",
-  "landing.fw.5.note": "Mesures de sécurité et déclaration d'incidents pour les entités concernées.",
+  "landing.fw.5.note":
+    "Mesures de sécurité et déclaration d'incidents pour les entités concernées.",
   "landing.fw.6.name": "§ 5 DDG allemand",
-  "landing.fw.6.note": "Obligations d'impressum pour les services disponibles en Allemagne.",
+  "landing.fw.6.note":
+    "Obligations d'impressum pour les services disponibles en Allemagne.",
   "landing.fw.7.name": "CCPA / CPRA",
   "landing.fw.7.note":
     "Avis, droit d'opt-out et données sensibles de Californie. Les seuils qu'une page ne peut pas révéler sont énoncés comme une limite, jamais supposés.",
   "landing.fw.8.name": "LGPD",
-  "landing.fw.8.note": "Bases légales brésiliennes et droits des personnes concernées.",
+  "landing.fw.8.note":
+    "Bases légales brésiliennes et droits des personnes concernées.",
   "landing.fw.9.name": "Socle APAC",
   "landing.fw.9.note":
     "Singapour PDPA, Thaïlande PDPA, loi indonésienne PDP et Japon APPI, conditionnés par les mêmes preuves d'hébergement.",
   "landing.fw.10.name": "Textes nationaux et de consommation",
   "landing.fw.10.note":
     "Règlement sur la résilience cyber et directive sur les pratiques commerciales déloyales (UE), PIPEDA (Canada), LPD suisse, Privacy Act australien et APP, POPIA (Afrique du Sud), PIPL (Chine), lois étatiques américaines, COPPA et Video Privacy Protection Act - chacun conditionné par son propre déclencheur territorial.",
+
+  "nav.trends": "Tendances",
+  "trends.title": "Évolutions des scores",
+  "trends.empty":
+    "Aucun audit pour l'instant. Dès le premier, l'évolution de chaque cible apparaîtra ici.",
+  "trends.open": "Ouvrir le rapport",
+  "trends.runs": "audits réalisés",
+  "trends.schedule": "Planifier",
+  "trends.interval": "Intervalle",
+  "trends.next": "Prochaine exécution",
+  "trends.last": "Dernière exécution",
+  "trends.remove": "Supprimer la planification",
+  "trends.pause": "Mettre en pause",
+  "trends.resume": "Reprendre",
+  "trends.paused": "En pause",
+  "trends.failed": "Échec de la dernière exécution",
+  "trends.interval.6h": "Toutes les 6 heures",
+  "trends.interval.24h": "Quotidien",
+  "trends.interval.168h": "Hebdomadaire",
 };
 
 /**

@@ -583,6 +583,28 @@ export interface DossierSection {
   table?: { columns: string[]; rows: string[][] };
 }
 
+/**
+ * A standing instruction to re-run an audit on an interval.
+ *
+ * Kept as its own record rather than as a field on the audit: an audit is
+ * a sealed, immutable account of one crawl, and an instruction about the
+ * future cannot live inside one without breaking that.
+ */
+export interface Schedule {
+  id: string;
+  target: string;
+  operator: string | null;
+  /** Whole hours, 1–720. */
+  intervalHours: number;
+  enabled: boolean;
+  /** ISO timestamp — the next moment this schedule becomes due. */
+  nextRunAt: string;
+  lastRunAt: string | null;
+  lastResultId: string | null;
+  lastOutcome: "ok" | "failed" | null;
+  lastError: string | null;
+}
+
 /** Server-sent event envelope pushed to the HUD while an audit runs. */
 export type AuditEvent =
   | { type: "phase"; phase: PhaseRecord }

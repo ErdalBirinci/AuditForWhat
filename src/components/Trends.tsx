@@ -1,0 +1,445 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  CalendarClock,
+  Pause,
+  Play,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { api, ApiError, type AuditSummary } from "../api";
+import type { Schedule } from "../types";
+import { verdictLabel, type Locale, type T } from "../i18n";
+import { Delta, Sparkline } from "./charts";
+import { Empty, Section, VerdictBadge } from "./ui";
+
+/**
+ * The portfolio view: one row per target, newest movement first.
+ *
+ * The report answers "what is wrong with this site"; this screen answers the
+ * question an operator asks after the third audit, which is "across everything
+ * I watch, what is moving and what is quietly standing still". That is why
+ * each row carries its own sparkline rather than one chart per page: the
+ * comparison *is* the content, and paging between charts would throw it away.
+ *
+ * Rows are ordered by last activity, not by score. A failing site that was
+ * audited this morning is a more present obligation than a passing one from
+ * last week, and sorting by score would bury whichever target the operator
+ * has actually been working on.
+ */
+
+const INTERVALS: { hours: number; key: string }[] = [
+  { hours: 6, key: "trends.interval.6h" },
+  { hours: 24, key: "trends.interval.24h" },
+  { hours: 168, key: "trends.interval.168h" },
+];
+
+interface TargetRow {
+  /** The canonical URL — the key the schedule store uses too, so an armed
+   *  run and the audits it produces always land on the same row. */
+  key: string;
+  host: string;
+  audits: AuditSummary[]; // ascending by finishedAt
+  latest: AuditSummary | null;
+  schedule: Schedule | null;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Group the flat history by canonical target, then attach each target's
+ * schedule.
+ *
+ * The union runs both ways on purpose: a schedule whose audits have aged out
+ * of the store still has to appear here. It is a standing obligation — hiding
+ * it because the evidence it produced has been evicted would be the exact
+ * quiet failure this screen exists to prevent.
+ */
+function groupRows(
+  history: AuditSummary[],
+  schedules: Schedule[],
+): TargetRow[] {
+  const byTarget = new Map<string, AuditSummary[]>();
+  for (const item of history) {
+    const list = byTarget.get(item.canonicalUrl);
+    if (list) list.push(item);
+    else byTarget.set(item.canonicalUrl, [item]);
+  }
+
+  const keys = new Set<string>([
+    ...byTarget.keys(),
+    ...schedules.map((s) => s.target),
+  ]);
+
+  return [...keys]
+    .map((key) => {
+      const audits = [...(byTarget.get(key) ?? [])].sort((a, b) =>
+        a.finishedAt < b.finishedAt ? -1 : 1,
+      );
+      return {
+        key,
+        host: hostOf(key),
+        audits,
+        latest: audits[audits.length - 1] ?? null,
+        schedule: schedules.find((s) => s.target === key) ?? null,
+      };
+    })
+    .sort((a, b) => {
+      const at = a.latest?.finishedAt ?? a.schedule?.lastRunAt ?? "";
+      const bt = b.latest?.finishedAt ?? b.schedule?.lastRunAt ?? "";
+      return at < bt ? 1 : at > bt ? -1 : 0;
+    });
+}
+
+export function Trends({
+  history,
+  locale,
+  t,
+  onOpenAudit,
+  live,
+}: {
+  history: AuditSummary[];
+  locale: Locale;
+  t: T;
+  onOpenAudit: (id: string) => void;
+  live: boolean;
+}) {
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!live) {
+      setSchedules([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .listSchedules()
+      .then((list) => {
+        if (!cancelled) setSchedules(list);
+      })
+      .catch(() => {
+        // Nothing to show is the honest answer for any failure here: an
+        // operator must not believe a run is armed because a fetch failed.
+        if (!cancelled) setSchedules([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [live]);
+
+  const rows = useMemo(
+    () => groupRows(history, schedules),
+    [history, schedules],
+  );
+
+  /** The one message shape every mutation below reports through: the
+   *  server's own words when it has them, the deployment's explanation
+   *  when the absence of a server is what failed. */
+  const describe = (error: unknown): string => {
+    if (error instanceof ApiError && error.message === "static")
+      return t("error.static");
+    if (error instanceof ApiError && error.message === "network")
+      return t("error.network");
+    return error instanceof Error ? error.message : String(error);
+  };
+
+  const fail = (key: string, error: unknown) => {
+    setRowErrors((current) => ({ ...current, [key]: describe(error) }));
+  };
+
+  const arm = async (row: TargetRow) => {
+    setBusy(row.key);
+    setRowErrors((current) => ({ ...current, [row.key]: "" }));
+    try {
+      const created = await api.createSchedule({
+        url: row.key,
+        intervalHours: drafts[row.key] ?? 24,
+      });
+      setSchedules((current) => [
+        ...current.filter((s) => s.id !== created.id),
+        created,
+      ]);
+    } catch (error) {
+      fail(row.key, error);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const patch = async (
+    row: TargetRow,
+    body: { enabled?: boolean; intervalHours?: number },
+  ) => {
+    if (!row.schedule) return;
+    setBusy(row.key);
+    setRowErrors((current) => ({ ...current, [row.key]: "" }));
+    try {
+      const updated = await api.updateSchedule(row.schedule.id, body);
+      setSchedules((current) =>
+        current.map((s) => (s.id === updated.id ? updated : s)),
+      );
+    } catch (error) {
+      fail(row.key, error);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = async (row: TargetRow) => {
+    if (!row.schedule) return;
+    setBusy(row.key);
+    setRowErrors((current) => ({ ...current, [row.key]: "" }));
+    try {
+      await api.deleteSchedule(row.schedule.id);
+      setSchedules((current) =>
+        current.filter((s) => s.id !== row.schedule?.id),
+      );
+    } catch (error) {
+      fail(row.key, error);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const stamp = (iso: string): string =>
+    new Date(iso).toLocaleString(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
+  if (rows.length === 0) {
+    return <Empty title={t("trends.title")} body={t("trends.empty")} />;
+  }
+
+  return (
+    <Section title={t("trends.title")}>
+      <ul className="divide-y divide-line-soft">
+        {rows.map((row) => {
+          const previous =
+            row.audits.length > 1 ? row.audits[row.audits.length - 2] : null;
+          const draft = drafts[row.key] ?? row.schedule?.intervalHours ?? 24;
+          const error = rowErrors[row.key];
+
+          return (
+            <li
+              key={row.key}
+              className={`grid gap-x-6 gap-y-4 py-4 first:pt-0 ${
+                live
+                  ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,340px)]"
+                  : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
+              }`}
+            >
+              {/* Identity: which site, how it stands, when it was last seen. */}
+              <div className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => row.latest && onOpenAudit(row.latest.id)}
+                  disabled={!row.latest}
+                  title={row.latest ? t("trends.open") : undefined}
+                  aria-label={
+                    row.latest ? `${row.host} — ${t("trends.open")}` : row.host
+                  }
+                  className="block max-w-full truncate text-left text-[15.5px] font-semibold tracking-[-0.01em] hover:underline disabled:cursor-default disabled:hover:no-underline"
+                >
+                  {row.host}
+                </button>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
+                  {row.latest ? (
+                    <VerdictBadge
+                      verdict={row.latest.verdict}
+                      label={verdictLabel(locale, row.latest.verdict)}
+                    />
+                  ) : null}
+                  <span className="tabular">
+                    {row.audits.length} {t("trends.runs")}
+                  </span>
+                  {row.latest && (
+                    <>
+                      <span aria-hidden>·</span>
+                      <span>{stamp(row.latest.finishedAt)}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Movement: the number, its direction, and its shape. */}
+              <div className="min-w-0">
+                {row.latest ? (
+                  <>
+                    <p className="flex items-baseline gap-2">
+                      <span className="tabular text-[28px] font-semibold leading-none tracking-[-0.03em]">
+                        {row.latest.score}
+                      </span>
+                      {previous && (
+                        <Delta from={previous.score} to={row.latest.score} />
+                      )}
+                    </p>
+                    {row.audits.length > 1 && (
+                      <div className="mt-3">
+                        <Sparkline
+                          points={row.audits.map((audit) => ({
+                            label: new Date(
+                              audit.finishedAt,
+                            ).toLocaleDateString(locale, {
+                              day: "2-digit",
+                              month: "short",
+                            }),
+                            value: audit.score,
+                          }))}
+                          label={`${t("trends.title")}: ${row.host}`}
+                        />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  /* The schedule outlived its evidence: the obligation is
+                     still real, so the row stays with the score it cannot
+                     show rather than vanishing. */
+                  <p className="tabular text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink-3">
+                    —
+                  </p>
+                )}
+              </div>
+
+              {/* Standing instruction: arm it, retune it, or take it back. */}
+              {live && (
+                <div className="min-w-0">
+                  <label
+                    htmlFor={`interval-${row.key}`}
+                    className="label mb-1.5 block"
+                  >
+                    {t("trends.interval")}
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      id={`interval-${row.key}`}
+                      className="field !min-h-[36px] !py-1 text-[13px]"
+                      value={draft}
+                      disabled={busy === row.key}
+                      onChange={(event) => {
+                        const hours = Number(event.target.value);
+                        setDrafts((current) => ({
+                          ...current,
+                          [row.key]: hours,
+                        }));
+                        // A retuned schedule takes effect immediately; making
+                        // the operator press a second button to confirm a
+                        // value they just chose is a formality that only
+                        // creates a way to forget it.
+                        if (row.schedule)
+                          void patch(row, { intervalHours: hours });
+                      }}
+                    >
+                      {INTERVALS.map((option) => (
+                        <option key={option.hours} value={option.hours}>
+                          {t(option.key)}
+                        </option>
+                      ))}
+                    </select>
+
+                    {row.schedule ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-secondary !min-h-[36px] !px-3 text-[13px]"
+                          disabled={busy === row.key}
+                          onClick={() =>
+                            void patch(row, { enabled: !row.schedule?.enabled })
+                          }
+                        >
+                          {row.schedule.enabled ? (
+                            <Pause size={13} aria-hidden />
+                          ) : (
+                            <Play size={13} aria-hidden />
+                          )}
+                          {row.schedule.enabled
+                            ? t("trends.pause")
+                            : t("trends.resume")}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-quiet !min-h-[36px] !px-3"
+                          disabled={busy === row.key}
+                          onClick={() => void remove(row)}
+                          title={t("trends.remove")}
+                          aria-label={`${t("trends.remove")}: ${row.host}`}
+                        >
+                          <Trash2 size={14} aria-hidden />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-primary !min-h-[36px] !px-3 text-[13px]"
+                        disabled={busy === row.key}
+                        onClick={() => void arm(row)}
+                      >
+                        <Plus size={14} aria-hidden />
+                        {t("trends.schedule")}
+                      </button>
+                    )}
+                  </div>
+
+                  {row.schedule && (
+                    <div className="mt-2 space-y-0.5 text-[12.5px] text-ink-3">
+                      <p className="flex items-center gap-1.5">
+                        <CalendarClock size={12} aria-hidden />
+                        {row.schedule.enabled
+                          ? `${t("trends.next")}: ${stamp(row.schedule.nextRunAt)}`
+                          : t("trends.paused")}
+                      </p>
+                      <p className="tabular">
+                        {t("trends.last")}:{" "}
+                        {row.schedule.lastRunAt
+                          ? `${stamp(row.schedule.lastRunAt)}${
+                              row.schedule.lastResultId
+                                ? ` · ${row.schedule.lastResultId.slice(6, 14)}`
+                                : ""
+                            }`
+                          : "—"}
+                      </p>
+                      {row.schedule.lastOutcome === "failed" && (
+                        <p
+                          className="flex items-start gap-1.5"
+                          style={{ color: "var(--color-fail)" }}
+                        >
+                          <span className="mt-0.5 shrink-0">
+                            <AlertCircle size={12} aria-hidden />
+                          </span>
+                          <span>
+                            {t("trends.failed")}
+                            {row.schedule.lastError
+                              ? `: ${row.schedule.lastError}`
+                              : ""}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {error && (
+                    <p
+                      className="mt-2 text-[12.5px]"
+                      style={{ color: "var(--color-fail)" }}
+                    >
+                      {error}
+                    </p>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}

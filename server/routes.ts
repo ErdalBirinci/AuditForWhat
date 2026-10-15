@@ -8,6 +8,7 @@ import { runAudit } from "./engine/orchestrator.js";
 import { EvidenceLedger } from "./engine/ledger.js";
 import { generate } from "./engine/remediation.js";
 import { clearAudits, getAudit, listAudits, persistenceEnabled, readScreenshot, saveAudit } from "./store.js";
+import { createSchedule, deleteSchedule, getSchedule, listSchedules, normalizeInterval, updateSchedule } from "./schedules.js";
 import type { AuditEvent } from "./types.js";
 
 /** The label the mail is addressed to, and the only thing the subject needs
@@ -469,6 +470,67 @@ export function buildApp(): express.Express {
       return;
     }
     res.json({ doc, sourceAudit: audit?.id ?? null, personalised: Boolean(audit) });
+  });
+
+  /**
+   * Scheduled re-audits.
+   *
+   * A schedule points at a target the same way an audit does, so it takes
+   * the same three checks: present, short, and plausibly a host or an
+   * http(s) URL. Failing here keeps the operator on the form instead of
+   * discovering the typo in next morning's log.
+   */
+  app.get("/api/schedules", (_req, res) => {
+    res.json(listSchedules());
+  });
+
+  app.post("/api/schedules", (req: Request, res: Response) => {
+    const target = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+    const operator = typeof req.body?.operator === "string" ? req.body.operator.trim().slice(0, 120) : null;
+
+    if (!target) {
+      res.status(400).json({ error: "A target URL is required." });
+      return;
+    }
+    if (target.length > MAX_URL_LENGTH) {
+      res.status(400).json({ error: "The target URL is too long." });
+      return;
+    }
+    if (!/^[a-z0-9][a-z0-9.-]*(:\d+)?([/?#].*)?$/i.test(target) && !/^https?:\/\//i.test(target)) {
+      res.status(400).json({ error: `"${target}" is not a valid host or URL.` });
+      return;
+    }
+
+    const { schedule, error } = createSchedule({ url: target, intervalHours: req.body?.intervalHours ?? 24, operator });
+    if (!schedule) {
+      res.status(400).json({ error });
+      return;
+    }
+    res.status(201).json(schedule);
+  });
+
+  app.patch("/api/schedules/:id", (req, res) => {
+    if (!getSchedule(req.params.id)) {
+      res.status(404).json({ error: "No schedule with that id." });
+      return;
+    }
+    if (req.body?.intervalHours !== undefined && normalizeInterval(req.body.intervalHours) === null) {
+      res.status(400).json({ error: "The interval must be a whole number of hours between 1 and 720." });
+      return;
+    }
+    const schedule = updateSchedule(req.params.id, {
+      enabled: typeof req.body?.enabled === "boolean" ? req.body.enabled : undefined,
+      intervalHours: req.body?.intervalHours,
+    });
+    res.json(schedule);
+  });
+
+  app.delete("/api/schedules/:id", (req, res) => {
+    if (!deleteSchedule(req.params.id)) {
+      res.status(404).json({ error: "No schedule with that id." });
+      return;
+    }
+    res.json({ deleted: true });
   });
 
   app.use((err: unknown, _req: Request, res: Response, _next: (e?: unknown) => void) => {

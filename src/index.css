@@ -8,9 +8,19 @@
    an input inside a panel is the same kind of object as the panel itself.
    -------------------------------------------------------------------------- */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI",
-    Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* The sales page's own pair, self-hosted through @fontsource so the page
+     that sells a local-first auditor does not phone a font CDN to do it.
+     The auditor app keeps --font-sans: these two are referenced only by the
+     `.landing` scoping rule, so the browser never fetches their files on
+     the app entry. */
+  --font-display: "Sora", var(--font-sans);
+  --font-body: "Manrope", var(--font-sans);
 
   --color-page: #eef1f7;
   --color-surface: #ffffff;
@@ -114,10 +124,13 @@
      makes a surface look lifted off the page instead of printed on it. All
      three stops are tinted with the same cool navy rather than pure black,
      which is what keeps a light interface from going muddy. */
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05), 0 4px 12px -4px rgb(16 24 40 / 0.08);
-  --shadow-float: 0 1px 2px rgb(16 24 40 / 0.06), 0 8px 24px -6px rgb(16 24 40 / 0.1),
+  --shadow-card:
+    0 1px 2px rgb(16 24 40 / 0.05), 0 4px 12px -4px rgb(16 24 40 / 0.08);
+  --shadow-float:
+    0 1px 2px rgb(16 24 40 / 0.06), 0 8px 24px -6px rgb(16 24 40 / 0.1),
     0 24px 56px -18px rgb(16 24 40 / 0.18);
-  --shadow-modal: 0 2px 6px rgb(16 24 40 / 0.06), 0 12px 32px -8px rgb(16 24 40 / 0.12),
+  --shadow-modal:
+    0 2px 6px rgb(16 24 40 / 0.06), 0 12px 32px -8px rgb(16 24 40 / 0.12),
     0 40px 80px -24px rgb(16 24 40 / 0.28);
 
   /* The one gradient the product is allowed. It runs accent to a deep violet
@@ -178,9 +191,12 @@
     --color-nav-bg: #060a12;
     --color-nav-raised: #111a2c;
 
-    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
-    --shadow-modal: 0 2px 6px rgb(0 0 0 / 0.5), 0 28px 60px -20px rgb(0 0 0 / 0.7);
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 12px -4px rgb(0 0 0 / 0.5);
+    --shadow-float:
+      0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+    --shadow-modal:
+      0 2px 6px rgb(0 0 0 / 0.5), 0 28px 60px -20px rgb(0 0 0 / 0.7);
+    --shadow-card:
+      0 1px 2px rgb(0 0 0 / 0.35), 0 4px 12px -4px rgb(0 0 0 / 0.5);
 
     /* Both stops stay light because the text on them is dark in this scheme.
        The light-mode gradient ends at a deep violet; carrying that value here
@@ -236,8 +252,10 @@
   --color-tint-teal: #0a2229;
   --color-tint-indigo: #14162e;
 
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
-  --shadow-modal: 0 2px 6px rgb(0 0 0 / 0.5), 0 28px 60px -20px rgb(0 0 0 / 0.7);
+  --shadow-float:
+    0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-modal:
+    0 2px 6px rgb(0 0 0 / 0.5), 0 28px 60px -20px rgb(0 0 0 / 0.7);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 12px -4px rgb(0 0 0 / 0.5);
   --gradient-accent: linear-gradient(135deg, #0a84ff 0%, #7db2ff 100%);
 }
@@ -296,9 +314,21 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(68rem 38rem at 8% -12%, color-mix(in srgb, var(--color-vivid-blue) 15%, transparent), transparent 66%),
-      radial-gradient(56rem 32rem at 94% -16%, color-mix(in srgb, var(--color-vivid-violet) 13%, transparent), transparent 62%),
-      radial-gradient(50rem 32rem at 46% 112%, color-mix(in srgb, var(--color-vivid-teal) 11%, transparent), transparent 64%);
+      radial-gradient(
+        68rem 38rem at 8% -12%,
+        color-mix(in srgb, var(--color-vivid-blue) 15%, transparent),
+        transparent 66%
+      ),
+      radial-gradient(
+        56rem 32rem at 94% -16%,
+        color-mix(in srgb, var(--color-vivid-violet) 13%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        50rem 32rem at 46% 112%,
+        color-mix(in srgb, var(--color-vivid-teal) 11%, transparent),
+        transparent 64%
+      );
   }
 
   /* Removing the default outline breaks SC 2.4.7 outright, and this product
@@ -314,7 +344,10 @@
     background: color-mix(in srgb, var(--color-accent) 22%, transparent);
   }
 
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     letter-spacing: -0.014em;
     text-wrap: balance;
   }
@@ -322,11 +355,19 @@
   /* No fixed heights on text containers: SC 1.4.12 fails the moment someone
      raises their default font size, and a fixed height clips rather than
      reflows. */
-  p, li, dd, dt, td, th, label, legend {
+  p,
+  li,
+  dd,
+  dt,
+  td,
+  th,
+  label,
+  legend {
     min-width: 0;
   }
 
-  code, pre {
+  code,
+  pre {
     font-family: var(--font-mono);
     font-size: 12.5px;
   }
@@ -408,7 +449,8 @@
        catches it. Inset so it never alters layout, and tuned per scheme —
        the same white highlight that reads as glass in light mode reads as
        dust in dark mode. */
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-surface) 60%, #fff 40%),
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-surface) 60%, #fff 40%),
       var(--shadow-card);
   }
 
@@ -419,7 +461,8 @@
   .tint {
     background: var(--tint, var(--color-surface));
     border-radius: var(--r-surface);
-    border: 1px solid color-mix(in srgb, var(--tint, var(--color-line)) 55%, var(--color-line));
+    border: 1px solid
+      color-mix(in srgb, var(--tint, var(--color-line)) 55%, var(--color-line));
   }
 
   /* An accent rail down the left edge of a card. The cheapest way to make a
@@ -436,9 +479,21 @@
      change restyles it rather than leaving it lit for the wrong scheme. */
   .hero {
     background:
-      radial-gradient(120% 150% at 6% -10%, color-mix(in srgb, var(--color-vivid-blue) 20%, transparent), transparent 58%),
-      radial-gradient(95% 130% at 96% 6%, color-mix(in srgb, var(--color-vivid-violet) 17%, transparent), transparent 54%),
-      radial-gradient(70% 90% at 78% 100%, color-mix(in srgb, var(--color-vivid-teal) 13%, transparent), transparent 60%),
+      radial-gradient(
+        120% 150% at 6% -10%,
+        color-mix(in srgb, var(--color-vivid-blue) 20%, transparent),
+        transparent 58%
+      ),
+      radial-gradient(
+        95% 130% at 96% 6%,
+        color-mix(in srgb, var(--color-vivid-violet) 17%, transparent),
+        transparent 54%
+      ),
+      radial-gradient(
+        70% 90% at 78% 100%,
+        color-mix(in srgb, var(--color-vivid-teal) 13%, transparent),
+        transparent 60%
+      ),
       var(--color-surface);
   }
 
@@ -495,10 +550,19 @@
   /* Sections arrive as the report mounts. Deliberately a single soft rise and
      not a stagger: a cascade across sixteen sections would delay reading the
      one the reader came for, and there is no interaction to reward. */
-  @keyframes rise {    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: none; }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
-  .rise { animation: rise 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .rise {
+    animation: rise 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
 
   .rule {
     border-top: 1px solid var(--color-line-soft);
@@ -522,7 +586,10 @@
     font-weight: 500;
     border: 1px solid transparent;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease,
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      opacity 140ms ease,
       transform 140ms ease;
   }
 
@@ -536,8 +603,13 @@
     background: var(--color-ink);
     color: var(--color-surface);
   }
-  .btn-primary:hover:not(:disabled) { opacity: 0.82; }
-  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary:hover:not(:disabled) {
+    opacity: 0.82;
+  }
+  .btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
 
   /* The one filled accent in the product, spent on the action that starts an
      audit — the thing the app exists to do. Deliberately not `.btn-primary`,
@@ -551,9 +623,13 @@
     background: var(--gradient-accent);
     background-color: var(--color-accent);
     color: var(--color-accent-on);
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.12), 0 6px 16px -6px color-mix(in srgb, var(--color-accent) 55%, transparent);
+    box-shadow:
+      0 1px 2px rgb(16 24 40 / 0.12),
+      0 6px 16px -6px color-mix(in srgb, var(--color-accent) 55%, transparent);
   }
-  .btn-accent:hover:not(:disabled) { opacity: 0.9; }
+  .btn-accent:hover:not(:disabled) {
+    opacity: 0.9;
+  }
   .btn-accent:disabled {
     opacity: 0.45;
     cursor: not-allowed;
@@ -566,15 +642,22 @@
     color: var(--color-ink);
     border-color: var(--color-line);
   }
-  .btn-secondary:hover:not(:disabled) { background: var(--color-surface-2); }
-  .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--color-surface-2);
+  }
+  .btn-secondary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 
   .btn-quiet {
     background: transparent;
     color: var(--color-ink);
     border-color: transparent;
   }
-  .btn-quiet:hover:not(:disabled) { background: var(--color-surface-2); }
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--color-surface-2);
+  }
 
   .field {
     width: 100%;
@@ -586,7 +669,9 @@
     color: var(--color-ink);
     font-size: 15px;
   }
-  .field::placeholder { color: var(--color-ink-3); }
+  .field::placeholder {
+    color: var(--color-ink-3);
+  }
 
   /* Sales-page inputs.
      `--color-line` measures 1.34:1 against the white surface, which is fine
@@ -597,6 +682,281 @@
      border rather than a rule. */
   .landing-field {
     border: 1px solid var(--color-ink-3);
+  }
+
+  /* The instruments register: the same description list as before, minus the
+     pastel fills. The short code is generated content — decorative, so it
+     never doubles what a screen reader already reads for the term beside it —
+     and the hue rides on the code rather than on a background, which keeps
+     the verdict colours unused and the rows legible. */
+  .landing-reg-row {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    /* Explicit areas, not auto-flow: the code spans both rows of the left
+       column while term and note stack beside it. Auto-placement would put
+       the note back under the code. */
+    grid-template-areas:
+      "code term"
+      "code note";
+    gap: 2px 18px;
+    padding: 15px 10px;
+    border-bottom: 1px solid var(--color-line);
+    transition: background 140ms ease;
+  }
+  .landing-reg-row:first-child {
+    border-top: 1px solid var(--color-line);
+  }
+  .landing-reg-row:hover {
+    background: rgb(16 24 40 / 0.025);
+  }
+  .landing-reg-row::before {
+    content: var(--code);
+    grid-area: code;
+    color: var(--hue);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.55;
+    letter-spacing: 0.08em;
+    padding-top: 3px;
+  }
+  .landing-reg-row dt {
+    grid-area: term;
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .landing-reg-row dd {
+    grid-area: note;
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+  /* On a phone the code stops being a column and becomes the eyebrow above
+     its own row — same content, one fewer thing to squeeze. */
+  @media (max-width: 639px) {
+    .landing-reg-row {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "code"
+        "term"
+        "note";
+      gap: 4px;
+    }
+    .landing-reg-row::before {
+      padding-top: 0;
+    }
+  }
+
+  /* The page's type pair, scoped so the auditor app never inherits it.
+     `.landing` sits on the sales page's root div and nothing else. */
+  .landing {
+    font-family: var(--font-body);
+  }
+  .landing h1,
+  .landing h2,
+  .landing h3 {
+    font-family: var(--font-display);
+  }
+
+  /* The dark band the page opens on: a near-black stage the headline,
+     the claims and the product shot stand on, before the document turns
+     light for reading. Explicit values rather than scheme tokens — the
+     landing is light by decree, and this band is dark by design, not by
+     appearance. */
+  .landing-top {
+    --band-bg: #0b1020;
+    position: relative;
+    background: var(--band-bg);
+    overflow: hidden;
+  }
+
+  /* The band and the product shot are dark by decree, not by appearance:
+     they re-declare the auditor's own dark-scheme values locally, because
+     flipping the root's data-theme is the only place that selector works
+     and the landing's root is light on purpose. Everything inside both
+     scopes simply reads the variables — same hexes, same semantics. */
+  .landing-top,
+  .landing-preview {
+    /* The band paints its own text colour so everything that merely
+       inherits — the headline, the tile values — reads white instead of
+       the light page's dark ink handed down from the root. */
+    color: var(--color-ink);
+    --color-page: #0a0d14;
+    --color-surface: #141821;
+    --color-surface-2: #1b2130;
+    --color-ink: #f2f5fa;
+    --color-ink-2: #a7b1c2;
+    --color-ink-3: #8892a6;
+    --color-line: #262d3c;
+    --color-line-soft: #1d2331;
+    --color-accent: #4c9aff;
+    --color-accent-ink: #7db2ff;
+    --color-accent-on: #04101f;
+    --color-pass: #4ade80;
+    --color-warn: #ffb052;
+    --color-fail: #ff7a6e;
+    --color-pass-soft: #0e2b1a;
+    --color-warn-soft: #2e2110;
+    --color-fail-soft: #301613;
+    --color-unknown-soft: #1b2130;
+    --color-unknown: #a7b1c2;
+    --color-violet: #9b7bff;
+    --color-tint-blue: #0d1c30;
+    --color-tint-green: #0c2418;
+    --color-tint-amber: #2a1c08;
+    --color-tint-red: #2c1310;
+    --color-tint-violet: #1a1330;
+    --color-tint-teal: #0a2229;
+    --color-tint-indigo: #14162e;
+    --shadow-float:
+      0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+    --gradient-accent: linear-gradient(135deg, #0a84ff 0%, #7db2ff 100%);
+  }
+  /* Everything in the band stacks above the streak layer by document
+     order; position: relative on the children is what buys that. */
+  .landing-top > * {
+    position: relative;
+  }
+
+  /* The light streaks: diagonal bands of the brand hues at low alpha over
+     two radial glows, static so prefers-reduced-motion owes nothing here.
+     Painted, never read — hence aria-hidden on the element. */
+  .landing-streaks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .landing-streaks::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        115deg,
+        transparent 34%,
+        rgb(0 122 255 / 0.14) 37%,
+        transparent 41%
+      ),
+      linear-gradient(
+        115deg,
+        transparent 52%,
+        rgb(42 183 201 / 0.11) 55%,
+        transparent 59%
+      ),
+      linear-gradient(
+        115deg,
+        transparent 66%,
+        rgb(94 92 230 / 0.1) 69%,
+        transparent 73%
+      ),
+      linear-gradient(
+        115deg,
+        transparent 22%,
+        rgb(122 60 240 / 0.07) 24%,
+        transparent 27%
+      ),
+      radial-gradient(
+        64rem 30rem at 82% 4%,
+        rgb(0 122 255 / 0.2),
+        transparent 68%
+      ),
+      radial-gradient(
+        48rem 26rem at 8% 96%,
+        rgb(122 60 240 / 0.15),
+        transparent 70%
+      );
+  }
+
+  /* The wordmark: Sora, and the one blue flourish the sales page gets to
+     keep — the same asterisk the reference marks its own name with. */
+  .landing-wordmark {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+    text-decoration: none;
+    border-radius: var(--r-inner);
+  }
+  .landing-wordmark span {
+    color: var(--color-vivid-blue);
+  }
+
+  /* A pill whose border is the brand gradient: two backgrounds on one
+     element, the band colour clipped inside the border-box and the
+     gradient filling it. The dark scheme's gradient stops are the light
+     ones' — this pill lives on the band, whose scope is dark by decree. */
+  .landing-demo {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 18px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--color-ink);
+    background:
+      linear-gradient(
+          var(--band-bg, var(--color-surface)),
+          var(--band-bg, var(--color-surface))
+        )
+        padding-box,
+      linear-gradient(135deg, #35c1e8 0%, #4c9aff 55%, #9b7bff 100%) border-box;
+    transition:
+      opacity 140ms ease,
+      transform 140ms ease;
+  }
+  .landing-demo:hover {
+    opacity: 0.88;
+  }
+  .landing-demo:active {
+    transform: scale(0.98);
+  }
+
+  /* The hero's one call to action. On the band it resolves to the dark
+     scheme's gradient with its near-black text — 6.6:1 at the bright end —
+     which is the same shape the reference uses, kept AA instead of white
+     on mid-blue at 3.4:1. */
+  .landing-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 0 28px;
+    border-radius: 999px;
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--color-accent-on);
+    background-color: var(--color-accent);
+    background-image: var(--gradient-accent);
+    box-shadow: 0 10px 30px -8px
+      color-mix(in srgb, var(--color-accent) 55%, transparent);
+    transition:
+      transform 140ms ease,
+      box-shadow 140ms ease;
+  }
+  .landing-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 36px -8px
+      color-mix(in srgb, var(--color-accent) 65%, transparent);
+  }
+  .landing-cta:active {
+    transform: scale(0.98);
+  }
+
+  /* The product shot: the same panel the report renders, framed the way a
+     screenshot sits on a dark stage — deeper shadow, and a light hairline
+     where the band's glow catches the edge. */
+  .landing-preview {
+    border-radius: var(--r-surface);
+    overflow: hidden;
+    box-shadow:
+      var(--shadow-float),
+      0 0 0 1px rgb(255 255 255 / 0.1);
   }
 
   /* Hidden from sight, still in the accessibility tree and still announced.
@@ -634,11 +994,43 @@
      which is the whole thing this restyle is fixing. Measured against the text
      on them: pass 4.68:1, warn 5.27:1, fail 4.86:1 — all still AA, because the
      tint got more saturated and the text darkened to keep pace. */
-  .badge-pass { color: var(--color-pass); border-color: color-mix(in srgb, var(--color-pass) 30%, var(--color-pass-soft)); background: var(--color-pass-soft); }
-  .badge-warn { color: var(--color-warn); border-color: color-mix(in srgb, var(--color-warn) 30%, var(--color-warn-soft)); background: var(--color-warn-soft); }
-  .badge-fail { color: var(--color-fail); border-color: color-mix(in srgb, var(--color-fail) 30%, var(--color-fail-soft)); background: var(--color-fail-soft); }
-  .badge-unknown { color: var(--color-unknown); border-color: var(--color-line); background: var(--color-unknown-soft); }
-  .badge-na { color: var(--color-unknown); border-color: var(--color-line); background: transparent; }
+  .badge-pass {
+    color: var(--color-pass);
+    border-color: color-mix(
+      in srgb,
+      var(--color-pass) 30%,
+      var(--color-pass-soft)
+    );
+    background: var(--color-pass-soft);
+  }
+  .badge-warn {
+    color: var(--color-warn);
+    border-color: color-mix(
+      in srgb,
+      var(--color-warn) 30%,
+      var(--color-warn-soft)
+    );
+    background: var(--color-warn-soft);
+  }
+  .badge-fail {
+    color: var(--color-fail);
+    border-color: color-mix(
+      in srgb,
+      var(--color-fail) 30%,
+      var(--color-fail-soft)
+    );
+    background: var(--color-fail-soft);
+  }
+  .badge-unknown {
+    color: var(--color-unknown);
+    border-color: var(--color-line);
+    background: var(--color-unknown-soft);
+  }
+  .badge-na {
+    color: var(--color-unknown);
+    border-color: var(--color-line);
+    background: transparent;
+  }
 
   .seg {
     display: inline-flex;
@@ -670,7 +1062,13 @@
   }
 
   .scroll-fade {
-    mask-image: linear-gradient(to bottom, transparent, black 12px, black calc(100% - 12px), transparent);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black 12px,
+      black calc(100% - 12px),
+      transparent
+    );
   }
 
   /* A navigation list that may still overflow on a short screen — a phone in
@@ -707,7 +1105,9 @@
     cursor: pointer;
     border: 0;
     background: transparent;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
   }
   .nav-link:hover {
     background: rgb(255 255 255 / 0.05);
@@ -728,8 +1128,12 @@
     background: rgb(255 255 255 / 0.06);
     border-color: var(--color-nav-line);
   }
-  .seg-on-nav button { color: var(--color-nav-ink-3); }
-  .seg-on-nav button:hover { color: var(--color-nav-ink-2); }
+  .seg-on-nav button {
+    color: var(--color-nav-ink-3);
+  }
+  .seg-on-nav button:hover {
+    color: var(--color-nav-ink-2);
+  }
   .seg-on-nav button[aria-checked="true"] {
     background: var(--color-nav-raised);
     color: var(--color-nav-ink);
@@ -766,21 +1170,40 @@
    under prefers-reduced-motion, which is what the media feature obliges, and
    the phase text carries the same information in either case. */
 @keyframes sweep {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(100%); }
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
 }
 
 @keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
 }
 
-.scan-sweep { animation: sweep 1600ms cubic-bezier(0.4, 0, 0.2, 1) infinite; }
-.pulse-dot { animation: pulse-dot 1200ms ease-in-out infinite; }
+.scan-sweep {
+  animation: sweep 1600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.pulse-dot {
+  animation: pulse-dot 1200ms ease-in-out infinite;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .scan-sweep, .pulse-dot, .rise { animation: none; }
-  *, *::before, *::after {
+  .scan-sweep,
+  .pulse-dot,
+  .rise {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
     transition-duration: 1ms !important;
   }
 }

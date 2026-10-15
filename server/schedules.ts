@@ -1,0 +1,284 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { Schedule } from "./types.js";
+import { runAudit } from "./engine/orchestrator.js";
+import { saveAudit } from "./store.js";
+
+/**
+ * Scheduled re-audits.
+ *
+ * One audit answers "what is wrong today". The question an operator keeps
+ * asking afterwards is "did this get better", and that one needs a second
+ * audit on a later day — a commitment that quietly fails the moment the
+ * tool is closed. So the schedule lives with the process that already
+ * knows how to crawl:
+ *
+ *   - intervals are whole hours between 1 and 720 (a month). A schedule
+ *     with minute-level granularity is an obligation nobody keeps;
+ *   - runs are serial, one per tick, so a backlog of due targets cannot
+ *     stampede a customer's server the moment this one comes back up;
+ *   - a failed run advances `nextRunAt` exactly like a successful one.
+ *     Retrying in a tight loop because a host is down would turn the
+ *     auditor into the outage.
+ *
+ * Persistence mirrors the audit store deliberately: `SA_PERSIST=0` keeps
+ * even the schedule in memory, because a list of the targets an operator
+ * is watching is the same sensitive fact as the audit records themselves.
+ *
+ *   <dataDir>/schedules.json   sits beside the audits directory
+ */
+
+export const MIN_INTERVAL_HOURS = 1;
+export const MAX_INTERVAL_HOURS = 720;
+/** A schedule list is an obligation list. Unbounded growth is how an
+ *  obligation list becomes wallpaper nobody reads. */
+export const MAX_SCHEDULES = 50;
+
+const persisted = process.env.SA_PERSIST !== "0";
+const auditsDir = process.env.SA_PERSIST_DIR ?? join(process.cwd(), "data", "audits");
+const file = join(dirname(auditsDir), "schedules.json");
+
+/** Only this shape is ever used to build a file path. */
+const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
+
+const schedules = new Map<string, Schedule>();
+
+/* ------------------------------------------------------- pure predicates */
+
+/**
+ * Whole hours only, bounded. Returns the value or `null`, so a caller can
+ * turn a rejected interval into one readable message instead of four.
+ */
+export function normalizeInterval(hours: unknown): number | null {
+  if (typeof hours !== "number" || !Number.isInteger(hours)) return null;
+  if (hours < MIN_INTERVAL_HOURS || hours > MAX_INTERVAL_HOURS) return null;
+  return hours;
+}
+
+export function dueAt(nowMs: number, intervalHours: number): string {
+  return new Date(nowMs + intervalHours * 3_600_000).toISOString();
+}
+
+/** A paused schedule is never due, however long it has sat. */
+export function isDue(schedule: Schedule, nowMs: number): boolean {
+  return schedule.enabled && Date.parse(schedule.nextRunAt) <= nowMs;
+}
+
+/* ------------------------------------------------------------- the store */
+
+function persist(): void {
+  if (!persisted) return;
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    const temp = `${file}.tmp`;
+    writeFileSync(temp, JSON.stringify({ version: 1, schedules: [...schedules.values()] }, null, 2));
+    renameSync(temp, file); // a half-written obligation list loads as none
+  } catch {
+    // Disk trouble must not take the API down with it; the schedule still
+    // runs from memory for the life of this process.
+  }
+}
+
+function loadPersisted(): void {
+  if (!persisted) return;
+  let parsed: { schedules?: unknown };
+  try {
+    parsed = JSON.parse(readFileSync(file, "utf8")) as { schedules?: unknown };
+  } catch {
+    return; // nothing saved yet
+  }
+  if (!Array.isArray(parsed.schedules)) return;
+  for (const entry of parsed.schedules) {
+    const row = entry as Partial<Schedule>;
+    if (
+      !row ||
+      typeof row.id !== "string" ||
+      !SAFE_ID.test(row.id) ||
+      typeof row.target !== "string" ||
+      normalizeInterval(row.intervalHours) === null ||
+      typeof row.nextRunAt !== "string" ||
+      Number.isNaN(Date.parse(row.nextRunAt))
+    ) {
+      continue; // a corrupt row must not stop the rest from loading
+    }
+    schedules.set(row.id, {
+      id: row.id,
+      target: row.target,
+      operator: typeof row.operator === "string" ? row.operator : null,
+      intervalHours: row.intervalHours as number,
+      enabled: row.enabled !== false,
+      nextRunAt: row.nextRunAt,
+      lastRunAt: typeof row.lastRunAt === "string" ? row.lastRunAt : null,
+      lastResultId: typeof row.lastResultId === "string" ? row.lastResultId : null,
+      lastOutcome: row.lastOutcome === "ok" || row.lastOutcome === "failed" ? row.lastOutcome : null,
+      lastError: typeof row.lastError === "string" ? row.lastError : null,
+    });
+  }
+}
+
+loadPersisted();
+
+export function listSchedules(): Schedule[] {
+  return [...schedules.values()].sort((a, b) => (a.nextRunAt < b.nextRunAt ? -1 : a.nextRunAt > b.nextRunAt ? 1 : 0));
+}
+
+export function getSchedule(id: string): Schedule | undefined {
+  return schedules.get(id);
+}
+
+/**
+ * Create the schedule for a target, or retune the one that already exists.
+ *
+ * One schedule per target on purpose: two standing instructions to audit
+ * the same host is two crawls of a customer's server and an ambiguity in
+ * the UI about which one the operator actually wanted. A retune re-arms
+ * the first run immediately, because the point of pressing the button was
+ * to start measuring now.
+ */
+export function createSchedule(input: {
+  url: string;
+  intervalHours: unknown;
+  operator: string | null;
+}): { schedule?: Schedule; error?: string } {
+  const interval = normalizeInterval(input.intervalHours);
+  if (interval === null) {
+    return {
+      error: `The interval must be a whole number of hours between ${MIN_INTERVAL_HOURS} and ${MAX_INTERVAL_HOURS}.`,
+    };
+  }
+
+  const existing = [...schedules.values()].find((s) => s.target === input.url);
+  if (existing) {
+    existing.intervalHours = interval;
+    existing.operator = input.operator;
+    existing.enabled = true;
+    existing.nextRunAt = new Date().toISOString();
+    persist();
+    return { schedule: existing };
+  }
+
+  if (schedules.size >= MAX_SCHEDULES) {
+    return { error: `At most ${MAX_SCHEDULES} schedules can be armed at once.` };
+  }
+
+  const schedule: Schedule = {
+    id: `sched_${randomUUID()}`,
+    target: input.url,
+    operator: input.operator,
+    intervalHours: interval,
+    enabled: true,
+    nextRunAt: new Date().toISOString(),
+    lastRunAt: null,
+    lastResultId: null,
+    lastOutcome: null,
+    lastError: null,
+  };
+  schedules.set(schedule.id, schedule);
+  persist();
+  return { schedule };
+}
+
+/**
+ * Flip the enabled flag and/or the interval.
+ *
+ * Any interaction re-arms `nextRunAt`, and that is deliberate: pausing for
+ * a month and pressing resume should mean "measure again, starting now",
+ * not "measure again from whenever the old timer happened to land".
+ */
+export function updateSchedule(
+  id: string,
+  patch: { enabled?: boolean; intervalHours?: unknown },
+): Schedule | null {
+  const schedule = schedules.get(id);
+  if (!schedule) return null;
+
+  if (typeof patch.enabled === "boolean") schedule.enabled = patch.enabled;
+  if (patch.intervalHours !== undefined) {
+    const interval = normalizeInterval(patch.intervalHours);
+    if (interval === null) return null;
+    schedule.intervalHours = interval;
+  }
+  schedule.nextRunAt = new Date().toISOString();
+  persist();
+  return schedule;
+}
+
+export function deleteSchedule(id: string): boolean {
+  const removed = schedules.delete(id);
+  if (removed) persist();
+  return removed;
+}
+
+/** The earliest armed-and-due schedule, or none. */
+export function nextDue(nowMs: number): Schedule | null {
+  let best: Schedule | null = null;
+  for (const schedule of schedules.values()) {
+    if (!isDue(schedule, nowMs)) continue;
+    if (!best || schedule.nextRunAt < best.nextRunAt) best = schedule;
+  }
+  return best;
+}
+
+/** Record a run's outcome and arm the next one. Called for failures too —
+ *  see the header: a failed run still advances. */
+export function recordRun(id: string, outcome: { resultId?: string | null; error?: string | null }): void {
+  const schedule = schedules.get(id);
+  if (!schedule) return; // deleted while it was running
+  const now = Date.now();
+  schedule.lastRunAt = new Date(now).toISOString();
+  schedule.lastResultId = outcome.resultId ?? null;
+  schedule.lastOutcome = outcome.error ? "failed" : "ok";
+  schedule.lastError = outcome.error ?? null;
+  schedule.nextRunAt = dueAt(now, schedule.intervalHours);
+  persist();
+}
+
+/* -------------------------------------------------------------- the loop */
+
+let running = false;
+
+/**
+ * One scheduled crawl at a time, one tick apart. Returns the stop function
+ * so a test (or a shutting-down server) can take the loop back.
+ *
+ * The tick fires once at start-up as well: a target that came due while
+ * the server was down should run when it comes back, not a minute later.
+ */
+export function startScheduler(tickMs = 60_000): () => void {
+  const tick = () => {
+    if (running) return;
+    const due = nextDue(Date.now());
+    if (!due) return;
+    running = true;
+    void runSchedule(due.id).finally(() => {
+      running = false;
+    });
+  };
+
+  const timer = setInterval(tick, tickMs);
+  timer.unref?.();
+  tick();
+  return () => clearInterval(timer);
+}
+
+async function runSchedule(id: string): Promise<void> {
+  const schedule = schedules.get(id);
+  if (!schedule) return;
+  try {
+    const result = await runAudit({
+      url: schedule.target,
+      operator: schedule.operator,
+      emit: () => {
+        /* no live HUD for an unattended run; the record is the audience */
+      },
+    });
+    saveAudit(result);
+    recordRun(id, { resultId: result.id });
+    console.log(`[scheduler] ${schedule.target} -> ${result.scorecard.overall}/100 (${result.id})`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    recordRun(id, { error: message });
+    console.log(`[scheduler] ${schedule.target} failed: ${message}`);
+  }
+}

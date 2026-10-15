@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, History } from "lucide-react";
-import type { AuditEvent, AuditResult, PhaseRecord, TimelineEntry } from "./types";
-import { api, ApiError, probeRuntime, summary, type AuditSummary, type Runtime } from "./api";
+import type {
+  AuditEvent,
+  AuditResult,
+  PhaseRecord,
+  TimelineEntry,
+} from "./types";
+import {
+  api,
+  ApiError,
+  probeRuntime,
+  summary,
+  type AuditSummary,
+  type Runtime,
+} from "./api";
 import { translate, verdictLabel, type T } from "./i18n";
 import { Hud } from "./components/Hud";
 import { Report } from "./components/Report";
+import { Trends } from "./components/Trends";
 import { Sidebar } from "./components/Chrome";
 import { Empty, Notice } from "./components/ui";
 import { useLocale } from "./lib/useLocale";
@@ -20,7 +33,18 @@ export function App() {
 
   const [stage, setStage] = useState<Stage>(() => {
     if (typeof window === "undefined") return "idle";
-    return new URLSearchParams(window.location.search).get("audit") ? "restoring" : "idle";
+    return new URLSearchParams(window.location.search).get("audit")
+      ? "restoring"
+      : "idle";
+  });
+  /** The one alternate destination. `?view=trends` opens it on a cold load
+   *  the same way `?audit=` opens a report — a URL in this app names a view,
+   *  and the dashboard is worth sharing even when no single document is. */
+  const [view, setView] = useState<"trends" | null>(() => {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("view") === "trends"
+      ? "trends"
+      : null;
   });
   const [target, setTarget] = useState("");
   const [operator, setOperator] = useState("");
@@ -39,12 +63,21 @@ export function App() {
   // is load-bearing: an inferred boolean is treated as an alias for the
   // condition, so inside `{showStart && …}` TypeScript would narrow `stage`
   // to "idle" and reject the form's own `disabled={stage === "scanning"}`.
-  const showStart: boolean = stage === "idle";
-  /** The report is on screen, so its sections exist to be indexed. */
-  const showReport: boolean = stage === "done";
+  /** Trends replaces the start screen rather than stacking with it: two
+   *  competing entry points on one pane is how a reader stops knowing which
+   *  one they are in. */
+  const showStart: boolean = stage === "idle" && view !== "trends";
+  /** The report is on screen, so its sections exist to be indexed. Leaving
+   *  for trends hides it rather than discarding the result, so coming back
+   *  is instant — but the rail goes with it, or it links to sections that
+   *  are not drawn. */
+  const showReport: boolean = stage === "done" && view !== "trends";
 
   const refreshHistory = useCallback(() => {
-    api.listAudits().then(setHistory).catch(() => setHistory([]));
+    api
+      .listAudits()
+      .then(setHistory)
+      .catch(() => setHistory([]));
   }, []);
 
   /**
@@ -96,12 +129,17 @@ export function App() {
         .map((h) => ({ id: h.id, at: h.finishedAt, score: h.score })),
       { id: result.id, at: result.finishedAt, score: result.scorecard.overall },
     ]
-      .filter((entry) => (seen.has(entry.id) ? false : (seen.add(entry.id), true)))
+      .filter((entry) =>
+        seen.has(entry.id) ? false : (seen.add(entry.id), true),
+      )
       .sort((a, b) => (a.at < b.at ? -1 : 1));
 
     setSeries(
       timeline.map((entry) => ({
-        label: new Date(entry.at).toLocaleDateString(locale, { day: "2-digit", month: "short" }),
+        label: new Date(entry.at).toLocaleDateString(locale, {
+          day: "2-digit",
+          month: "short",
+        }),
         value: entry.score,
       })),
     );
@@ -160,18 +198,37 @@ export function App() {
           } else if (event.type === "timeline") {
             setTimeline((current) => [...current.slice(-400), event.entry]);
           } else if (event.type === "log") {
-            setLogs((current) => [...current.slice(-60), { level: event.level, message: event.message }]);
+            setLogs((current) => [
+              ...current.slice(-60),
+              { level: event.level, message: event.message },
+            ]);
           } else if (event.type === "page") {
             setTimeline((current) => [
               ...current.slice(-400),
-              { at: new Date().toISOString(), seq: -Math.random(), method: "GET", url: `page · ${event.page.title ?? event.page.url}`, status: event.page.status, ms: event.page.ms, bytes: event.page.bytes, outcome: "ok" },
+              {
+                at: new Date().toISOString(),
+                seq: -Math.random(),
+                method: "GET",
+                url: `page · ${event.page.title ?? event.page.url}`,
+                status: event.page.status,
+                ms: event.page.ms,
+                bytes: event.page.bytes,
+                outcome: "ok",
+              },
             ]);
           } else if (event.type === "done") {
             setResult(event.result);
             setStage("done");
             markAudit(event.result.id);
             refreshHistory();
-            window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+            window.setTimeout(
+              () =>
+                resultRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                }),
+              80,
+            );
           } else if (event.type === "failed") {
             setError(event.message);
             setStage("idle");
@@ -225,7 +282,13 @@ export function App() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     params.set("audit", id);
-    window.history.replaceState(null, "", `?${params.toString()}${window.location.hash}`);
+    params.delete("view");
+    window.history.replaceState(
+      null,
+      "",
+      `?${params.toString()}${window.location.hash}`,
+    );
+    setView(null);
   }, []);
 
   /**
@@ -244,7 +307,8 @@ export function App() {
   const goHome = useCallback(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      for (const key of ["audit", "verdict", "severity"]) params.delete(key);
+      for (const key of ["audit", "verdict", "severity", "view"])
+        params.delete(key);
       const query = params.toString();
       window.history.replaceState(
         null,
@@ -254,22 +318,54 @@ export function App() {
     }
     setResult(null);
     setStage("idle");
+    setView(null);
   }, []);
 
-  const loadFromHistory = async (id: string, options: { scroll?: boolean; quiet?: boolean } = {}) => {
+  /**
+   * The trends destination: every target's score movement, and the standing
+   * instructions armed against them.
+   *
+   * `replaceState` for the same reason `goHome` uses it — a change of view,
+   * not a step to backtrack through — and the document leaves the query
+   * string entirely: a link saying "the trends" must not still point at the
+   * report the operator just walked away from.
+   */
+  const openTrends = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}?view=trends${window.location.hash}`,
+      );
+    }
+    setView("trends");
+  }, []);
+
+  const loadFromHistory = async (
+    id: string,
+    options: { scroll?: boolean; quiet?: boolean } = {},
+  ) => {
     try {
       const audit = await api.getAudit(id);
       setResult(audit);
       setStage("done");
       markAudit(audit.id);
       if (options.scroll !== false) {
-        window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+        window.setTimeout(
+          () =>
+            resultRef.current?.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            }),
+          60,
+        );
       }
     } catch (err) {
       // A restored link can point at an audit this store no longer holds. That
       // is not an error the reader caused, so an auto-restore stays silent and
       // leaves the start form ready.
-      if (!options.quiet) setError(err instanceof Error ? err.message : String(err));
+      if (!options.quiet)
+        setError(err instanceof Error ? err.message : String(err));
       setStage("idle");
     }
   };
@@ -291,10 +387,16 @@ export function App() {
         locale={locale}
         onLocaleChange={setLocale}
         open={showReport}
-        subject={result ? { label: result.target, verdict: result.scorecard.verdict } : null}
+        subject={
+          result
+            ? { label: result.target, verdict: result.scorecard.verdict }
+            : null
+        }
         history={history}
         onOpenAudit={loadFromHistory}
         onNewAudit={goHome}
+        onOpenTrends={openTrends}
+        trendsOpen={view === "trends"}
       />
 
       {/* Left-aligned again rather than centred in the remaining width. The
@@ -302,6 +404,18 @@ export function App() {
           left edge that lines up with it reads as one document instead of two
           floating columns that happen to be adjacent. */}
       <main className="gutter-x pb-safe mx-auto max-w-[1180px] pt-10 lg:pt-14">
+        {view === "trends" && (
+          <div className="pt-2">
+            <Trends
+              history={history}
+              locale={locale}
+              t={t}
+              onOpenAudit={loadFromHistory}
+              live={runtime === "live"}
+            />
+          </div>
+        )}
+
         {showStart && (
           /* Centred, and the only thing on the screen that is. The report it
              leads into is a left-aligned reading surface; making the entry
@@ -355,7 +469,10 @@ export function App() {
                       disabled={stage === "scanning"}
                       aria-describedby="target-hint"
                     />
-                    <p id="target-hint" className="mt-1.5 text-[12.5px] text-ink-3">
+                    <p
+                      id="target-hint"
+                      className="mt-1.5 text-[12.5px] text-ink-3"
+                    >
                       {t("field.target.hint")}
                     </p>
                   </div>
@@ -364,7 +481,9 @@ export function App() {
                     className="btn btn-primary sm:mb-[26px]"
                     disabled={stage === "scanning" || !target.trim()}
                   >
-                    {stage === "scanning" ? t("action.running") : t("action.audit")}
+                    {stage === "scanning"
+                      ? t("action.running")
+                      : t("action.audit")}
                   </button>
                 </div>
 
@@ -381,7 +500,10 @@ export function App() {
                     disabled={stage === "scanning"}
                     aria-describedby="operator-hint"
                   />
-                  <p id="operator-hint" className="mt-1.5 text-[12.5px] text-ink-3">
+                  <p
+                    id="operator-hint"
+                    className="mt-1.5 text-[12.5px] text-ink-3"
+                  >
                     {t("field.operator.hint")}
                   </p>
                 </div>
@@ -401,7 +523,7 @@ export function App() {
           </section>
         )}
 
-        {stage === "scanning" && (
+        {stage === "scanning" && view !== "trends" && (
           <div className="mt-6">
             <Hud
               phases={phases}
@@ -416,7 +538,7 @@ export function App() {
         )}
 
         <div ref={resultRef} className={stage === "done" ? "mt-8" : "mt-8"}>
-          {stage === "done" && result && (
+          {showReport && result && (
             <Report
               result={result}
               locale={locale}
@@ -437,7 +559,7 @@ export function App() {
             control that is not rendered — "Enter a public target above"
             would address nothing, over an empty local history. The notice
             above is what speaks there instead. */}
-        {runtime === "live" && stage === "idle" && !error && (
+        {runtime === "live" && showStart && !error && (
           <div className="mt-6 grid gap-5 lg:grid-cols-1">
             <Empty title={t("empty.title")} body={t("empty.body")} />
             <aside className="panel p-5 lg:hidden">
@@ -456,11 +578,16 @@ export function App() {
                         onClick={() => loadFromHistory(item.id)}
                         className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-surface-2"
                       >
-                        <span className="tabular w-8 shrink-0 text-[15px] font-semibold">{item.score}</span>
+                        <span className="tabular w-8 shrink-0 text-[15px] font-semibold">
+                          {item.score}
+                        </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-medium">{item.target}</span>
+                          <span className="block truncate text-[13px] font-medium">
+                            {item.target}
+                          </span>
                           <span className="block text-[12px] text-ink-2">
-                            {item.hostingRegion} · {verdictLabel(locale, item.verdict)}
+                            {item.hostingRegion} ·{" "}
+                            {verdictLabel(locale, item.verdict)}
                           </span>
                         </span>
                       </button>

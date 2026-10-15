@@ -5,6 +5,16 @@ import { useLocale } from "./lib/useLocale";
 import { LocalePicker } from "./components/Chrome";
 import { normalizeSite, validEmail } from "./shared/url";
 
+/* The sales page's typeface pair, self-hosted through @fontsource: the page
+   that sells a local-first auditor must not fetch its own fonts from someone
+   else's CDN. These rules are the only place the families are named, so the
+   app entry never downloads the files. */
+import "@fontsource/manrope/latin-400.css";
+import "@fontsource/manrope/latin-600.css";
+import "@fontsource/manrope/latin-700.css";
+import "@fontsource/sora/latin-600.css";
+import "@fontsource/sora/latin-700.css";
+
 /**
  * The sales page. It is the site's front door, so it renders at the base path
  * and hands the auditor itself over to `/demo/`.
@@ -66,9 +76,18 @@ const MEASURE: CSSProperties = { maxWidth: "65ch" };
 
 const SECTION: CSSProperties = { marginTop: "clamp(64px, 10vw, 112px)" };
 
-const HEADING: CSSProperties = { fontSize: H2, fontWeight: 600, margin: 0, letterSpacing: "-0.02em" };
+const HEADING: CSSProperties = {
+  fontSize: H2,
+  fontWeight: 600,
+  margin: 0,
+  letterSpacing: "-0.02em",
+};
 
-const PARA: CSSProperties = { color: "var(--color-ink-2)", lineHeight: 1.5, fontSize: BODY };
+const PARA: CSSProperties = {
+  color: "var(--color-ink-2)",
+  lineHeight: 1.5,
+  fontSize: BODY,
+};
 
 const RULE_TOP: CSSProperties = { borderTop: "1px solid var(--color-line)" };
 
@@ -129,8 +148,32 @@ const HUES: ReadonlyArray<{ rail: string; tint: string }> = [
 /** `noUncheckedIndexedAccess` is on, and a hue is never worth an assertion —
  *  an out-of-range index falls back to the first one rather than painting
  *  `undefined` into a border. */
-const FALLBACK_HUE = HUES[0] ?? { rail: "var(--color-vivid-blue)", tint: "var(--color-tint-blue)" };
-const hueAt = (index: number): { rail: string; tint: string } => HUES[index % HUES.length] ?? FALLBACK_HUE;
+const FALLBACK_HUE = HUES[0] ?? {
+  rail: "var(--color-vivid-blue)",
+  tint: "var(--color-tint-blue)",
+};
+const hueAt = (index: number): { rail: string; tint: string } =>
+  HUES[index % HUES.length] ?? FALLBACK_HUE;
+
+/**
+ * The register's short codes — the abbreviations a compliance reader types
+ * into a search box anyway. Fixed and never translated; "MIXED" marks the
+ * catch-all bucket of national and consumer instruments that each carry
+ * their own territorial trigger.
+ */
+const FRAMEWORK_CODES: readonly string[] = [
+  "GDPR",
+  "ePRIV",
+  "EN 301 549",
+  "DSA",
+  "AI ACT",
+  "NIS 2",
+  "DDG §5",
+  "CCPA",
+  "LGPD",
+  "APAC",
+  "MIXED",
+];
 
 /** `normalizeSite` and `validEmail` moved to ./shared/url — see the note there. */
 
@@ -169,8 +212,12 @@ function ReportPreview({ t }: { t: T }) {
 
   return (
     <figure
-      className="panel"
-      style={{ margin: 0, padding: "clamp(18px, 3vw, 24px)", position: "relative", overflow: "hidden" }}
+      className="panel landing-preview"
+      style={{
+        margin: 0,
+        padding: "clamp(18px, 3vw, 24px)",
+        position: "relative",
+      }}
     >
       <div
         aria-hidden="true"
@@ -195,13 +242,31 @@ function ReportPreview({ t }: { t: T }) {
             flexWrap: "wrap",
           }}
         >
-          <span style={{ fontSize: HINT, fontWeight: 600, color: "var(--color-ink-2)" }}>example.com</span>
-          <span className="badge badge-fail" style={{ fontSize: HINT, padding: "3px 9px", borderRadius: 999 }}>
+          <span
+            style={{
+              fontSize: HINT,
+              fontWeight: 600,
+              color: "var(--color-ink-2)",
+            }}
+          >
+            example.com
+          </span>
+          <span
+            className="badge badge-fail"
+            style={{ fontSize: HINT, padding: "3px 9px", borderRadius: 999 }}
+          >
             {t("landing.preview.badge")}
           </span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: INSET }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 18,
+            marginTop: INSET,
+          }}
+        >
           {/* The accessible name is the same sentence as the caption below:
               `role="img"` hides the `<text>` glyph from a screen reader, so
               if the label were the bare number the reader would hear "48"
@@ -211,9 +276,19 @@ function ReportPreview({ t }: { t: T }) {
             width="104"
             height="104"
             role="img"
-            aria-label={t("landing.preview.aria").replace("{score}", String(overall))}
+            aria-label={t("landing.preview.aria").replace(
+              "{score}",
+              String(overall),
+            )}
           >
-            <circle cx="60" cy="60" r={radius} fill="none" stroke="var(--color-surface-2)" strokeWidth="11" />
+            <circle
+              cx="60"
+              cy="60"
+              r={radius}
+              fill="none"
+              stroke="var(--color-surface-2)"
+              strokeWidth="11"
+            />
             <circle
               cx="60"
               cy="60"
@@ -231,25 +306,45 @@ function ReportPreview({ t }: { t: T }) {
               textAnchor="middle"
               dominantBaseline="central"
               fill="var(--color-ink)"
-              style={{ fontSize: 34, fontWeight: 600, letterSpacing: "-0.03em" }}
+              style={{
+                fontSize: 34,
+                fontWeight: 600,
+                letterSpacing: "-0.03em",
+              }}
             >
               {overall}
             </text>
           </svg>
 
           <div style={{ minWidth: 0, flex: 1 }}>
-            <p style={{ ...PARA, margin: 0, fontSize: HINT }}>{t("landing.preview.score")}</p>
+            <p style={{ ...PARA, margin: 0, fontSize: HINT }}>
+              {t("landing.preview.score")}
+            </p>
           </div>
         </div>
 
-        <ul style={{ listStyle: "none", padding: 0, margin: `${INSET} 0 0`, display: "grid", gap: 9 }}>
+        <ul
+          style={{
+            listStyle: "none",
+            padding: 0,
+            margin: `${INSET} 0 0`,
+            display: "grid",
+            gap: 9,
+          }}
+        >
           {rows.map((row) => (
             <li
               key={row.name}
               className="grid"
-              style={{ gridTemplateColumns: "54px 1fr 30px", alignItems: "center", gap: 10 }}
+              style={{
+                gridTemplateColumns: "54px 1fr 30px",
+                alignItems: "center",
+                gap: 10,
+              }}
             >
-              <span style={{ fontSize: HINT, color: "var(--color-ink-2)" }}>{row.name}</span>
+              <span style={{ fontSize: HINT, color: "var(--color-ink-2)" }}>
+                {row.name}
+              </span>
               <span
                 style={{
                   display: "block",
@@ -269,7 +364,10 @@ function ReportPreview({ t }: { t: T }) {
                   }}
                 />
               </span>
-              <span className="tabular" style={{ fontSize: HINT, fontWeight: 600, textAlign: "right" }}>
+              <span
+                className="tabular"
+                style={{ fontSize: HINT, fontWeight: 600, textAlign: "right" }}
+              >
                 {row.score}
               </span>
             </li>
@@ -287,7 +385,13 @@ function ReportPreview({ t }: { t: T }) {
           }}
         >
           {t("landing.preview.caption")}{" "}
-          <a href={DEMO_URL} style={{ color: "var(--color-accent-ink)", borderRadius: "var(--r-inner)" }}>
+          <a
+            href={DEMO_URL}
+            style={{
+              color: "var(--color-accent-ink)",
+              borderRadius: "var(--r-inner)",
+            }}
+          >
             {t("landing.preview.open")}
           </a>
           .
@@ -309,18 +413,33 @@ function Confirmation({ t }: { t: T }) {
     <div
       className="tint"
       role="status"
-      style={{ "--tint": "var(--color-tint-green)", padding: `clamp(20px, 4vw, 28px)` } as CSSProperties}
+      style={
+        {
+          "--tint": "var(--color-tint-green)",
+          padding: `clamp(20px, 4vw, 28px)`,
+        } as CSSProperties
+      }
     >
       <h2 style={HEADING}>{t("landing.confirm.title")}</h2>
       <p style={{ ...PARA, marginTop: MICRO }}>{t("landing.confirm.body")}</p>
       <p style={{ ...PARA, marginTop: INSET, fontSize: HINT }}>
         {t("landing.confirm.missing")}{" "}
-        <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: "var(--color-accent-ink)" }}>
+        <a
+          href={`mailto:${CONTACT_EMAIL}`}
+          style={{ color: "var(--color-accent-ink)" }}
+        >
           {CONTACT_EMAIL}
         </a>
         {t("landing.confirm.quote")}
       </p>
-      <p style={{ ...RULE_TOP, marginTop: INSET, paddingTop: INSET, fontSize: BODY }}>
+      <p
+        style={{
+          ...RULE_TOP,
+          marginTop: INSET,
+          paddingTop: INSET,
+          fontSize: BODY,
+        }}
+      >
         <a href={BASE} style={{ color: "var(--color-accent-ink)" }}>
           {t("landing.confirm.again")}
         </a>
@@ -346,7 +465,9 @@ function OrderForm({ t }: { t: T }) {
     const nextSite = normalizeSite(site);
     const nextEmail = email.trim();
     const siteProblem = nextSite ? null : t("landing.pay.error.site");
-    const emailProblem = validEmail(nextEmail) ? null : t("landing.pay.error.email");
+    const emailProblem = validEmail(nextEmail)
+      ? null
+      : t("landing.pay.error.email");
 
     setSiteError(siteProblem);
     setEmailError(emailProblem);
@@ -361,13 +482,22 @@ function OrderForm({ t }: { t: T }) {
         body: JSON.stringify({ site: nextSite, email: nextEmail }),
       });
 
-      const payload = (await response.json().catch(() => null)) as { url?: string; error?: string } | null;
+      const payload = (await response.json().catch(() => null)) as {
+        url?: string;
+        error?: string;
+      } | null;
       if (!response.ok || !payload?.url) {
         /* The status is interpolated rather than translated from a table of
            codes: there are four of them and every one of them means the same
            thing to the person reading it — the payment service did not
            answer — while its number is what the operator needs to report. */
-        throw new Error(payload?.error ?? t("landing.pay.answered").replace("{status}", String(response.status)));
+        throw new Error(
+          payload?.error ??
+            t("landing.pay.answered").replace(
+              "{status}",
+              String(response.status),
+            ),
+        );
       }
 
       window.location.assign(payload.url);
@@ -392,7 +522,11 @@ function OrderForm({ t }: { t: T }) {
       : `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Website audit")}`;
 
   return (
-    <form onSubmit={(event) => void onSubmit(event)} noValidate style={{ ...PANEL, position: "relative" }}>
+    <form
+      onSubmit={(event) => void onSubmit(event)}
+      noValidate
+      style={{ ...PANEL, position: "relative" }}
+    >
       {/* The one gradient on the page, spent on the one object that converts.
           It runs the full length of the panel so the card reads as a single
           designed thing rather than a form with a coloured header pasted on. */}
@@ -488,7 +622,13 @@ function OrderForm({ t }: { t: T }) {
           >
             {PRICE}
           </div>
-          <div style={{ fontSize: HINT, color: "var(--color-ink-2)", marginTop: 2 }}>
+          <div
+            style={{
+              fontSize: HINT,
+              color: "var(--color-ink-2)",
+              marginTop: 2,
+            }}
+          >
             {t("landing.pay.note")}
           </div>
         </div>
@@ -514,11 +654,17 @@ function OrderForm({ t }: { t: T }) {
               "0 1px 2px rgb(16 24 40 / 0.12), 0 6px 16px -6px color-mix(in srgb, var(--color-accent) 55%, transparent)",
           }}
         >
-          {sending ? t("landing.pay.busy") : t("landing.pay.button").replace("{price}", PRICE)}
+          {sending
+            ? t("landing.pay.busy")
+            : t("landing.pay.button").replace("{price}", PRICE)}
         </button>
       </div>
 
-      <p role="status" aria-live="polite" style={{ marginTop: INSET, fontSize: HINT, lineHeight: 1.5 }}>
+      <p
+        role="status"
+        aria-live="polite"
+        style={{ marginTop: INSET, fontSize: HINT, lineHeight: 1.5 }}
+      >
         {failure ? (
           <>
             {failure} {t("landing.pay.still.order")}{" "}
@@ -538,7 +684,9 @@ function OrderForm({ t }: { t: T }) {
 export function Landing() {
   /* Stripe sends the customer back here after paying. Read once on mount:
      this is a redirect target, not a control. */
-  const [ordered] = useState(() => new URLSearchParams(window.location.search).has("ordered"));
+  const [ordered] = useState(() =>
+    new URLSearchParams(window.location.search).has("ordered"),
+  );
   const { locale, t, setLocale } = useT();
 
   /* Always light. This is a sales page and its palette is designed on white;
@@ -560,70 +708,83 @@ export function Landing() {
      whatever language happened to be current at import — and then never
      follow the switcher. */
   const proof: ReadonlyArray<{ value: string; label: string; hue: number }> = [
-    { value: t("landing.proof.0.value"), label: t("landing.proof.0.label"), hue: 1 },
+    {
+      value: t("landing.proof.0.value"),
+      label: t("landing.proof.0.label"),
+      hue: 1,
+    },
     { value: PRICE, label: t("landing.proof.1.label"), hue: 0 },
-    { value: String(FRAMEWORK_COUNT), label: t("landing.proof.2.label"), hue: 3 },
+    {
+      value: String(FRAMEWORK_COUNT),
+      label: t("landing.proof.2.label"),
+      hue: 3,
+    },
   ];
 
   return (
-    <div style={{ minHeight: "100dvh", backgroundColor: "var(--color-page)", color: "var(--color-ink)" }}>
-      <header
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: INSET,
-          padding: `${INSET} clamp(20px, 5vw, 48px)`,
-          maxWidth: "1040px",
-          margin: "0 auto",
-          flexWrap: "wrap",
-        }}
-      >
-        <a
-          href={BASE}
+    <div
+      className="landing"
+      style={{
+        minHeight: "100dvh",
+        backgroundColor: "var(--color-page)",
+        color: "var(--color-ink)",
+      }}
+    >
+      {/* The dark band the page opens on: header and hero share one stage so
+          the headline, the claims and the demo all stand on the same
+          light-streaked dark, and the document turns light exactly where the
+          reading starts. */}
+      <div className="landing-top">
+        <div className="landing-streaks" aria-hidden="true" />
+
+        <header
           style={{
-            color: "var(--color-ink)",
-            textDecoration: "none",
-            fontSize: HINT,
-            fontWeight: 600,
-            borderRadius: "var(--r-inner)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: INSET,
+            padding: `0 clamp(20px, 5vw, 48px)`,
+            minHeight: 64,
+            maxWidth: "1040px",
+            margin: "0 auto",
+            flexWrap: "wrap",
           }}
         >
-          Codeforwhat
-        </a>
+          <a href={BASE} className="landing-wordmark">
+            Codeforwhat<span aria-hidden="true">*</span>
+          </a>
 
-        {/* Language before the demo link, because a reader who cannot read the
+          {/* Language before the demo link, because a reader who cannot read the
             page needs the switcher before they need anything else on it. The
             picker is the auditor's own, mounted on the page surface rather
             than the navigation pane. */}
-        <div style={{ display: "flex", alignItems: "center", gap: INSET, flexWrap: "wrap" }}>
-          <LocalePicker locale={locale} onChange={setLocale} t={t} tone="page" />
-          <a
-            href={DEMO_URL}
+          <div
             style={{
-              color: "var(--color-accent-ink)",
-              textDecoration: "none",
-              fontSize: HINT,
-              fontWeight: 600,
-              padding: "7px 14px",
-              borderRadius: 999,
-              background: "var(--color-tint-blue)",
-              border: "1px solid color-mix(in srgb, var(--color-vivid-blue) 34%, var(--color-tint-blue))",
+              display: "flex",
+              alignItems: "center",
+              gap: INSET,
+              flexWrap: "wrap",
             }}
           >
-            {t("landing.live.demo")}
-          </a>
-        </div>
-      </header>
+            <LocalePicker
+              locale={locale}
+              onChange={setLocale}
+              t={t}
+              tone="page"
+            />
+            <a href={DEMO_URL} className="landing-demo">
+              {t("landing.live.demo")}
+            </a>
+          </div>
+        </header>
 
-      <main
-        style={{
-          padding: `0 clamp(20px, 5vw, 48px) clamp(64px, 10vw, 112px)`,
-          maxWidth: "1040px",
-          margin: "0 auto",
-        }}
-      >
-        <section style={{ paddingTop: "clamp(40px, 8vw, 88px)" }}>
+        <section
+          style={{
+            padding: `clamp(40px, 7vw, 80px) clamp(20px, 5vw, 48px) clamp(56px, 9vw, 96px)`,
+            maxWidth: "1040px",
+            margin: "0 auto",
+          }}
+        >
           <div className="landing-hero">
             <div style={{ maxWidth: "min(880px, 100%)" }}>
               <h1
@@ -637,33 +798,77 @@ export function Landing() {
               >
                 {t("landing.hero.title")}
               </h1>
-              <p style={{ ...PARA, ...MEASURE, marginTop: INSET, fontSize: "17px", lineHeight: 1.5 }}>
+              <p
+                style={{
+                  ...PARA,
+                  ...MEASURE,
+                  marginTop: INSET,
+                  fontSize: "17px",
+                  lineHeight: 1.5,
+                }}
+              >
                 {t("landing.hero.lede")}
+              </p>
+              {/* One call to action on the whole page, and it is an anchor:
+                  it does not charge anyone, it walks the reader to the form.
+                  A hero that asks for money before the reader has decided to
+                  read anything is a paywall on the pitch itself. */}
+              <p style={{ margin: `${INSET}px 0 0` }}>
+                <a href="#order" className="landing-cta">
+                  {t("landing.hero.cta")}
+                  <span
+                    aria-hidden="true"
+                    style={{ fontSize: 17, lineHeight: 1 }}
+                  >
+                    →
+                  </span>
+                </a>
               </p>
             </div>
 
             {/* The three claims that answer the objection before it is raised,
                 each on its own tint so the row reads as three separate
                 answers rather than as one sentence split into thirds. */}
-            <ul className="landing-proof" style={{ listStyle: "none", padding: 0, margin: "clamp(24px, 3.5vw, 36px) 0 0" }}>
+            <ul
+              className="landing-proof"
+              style={{
+                listStyle: "none",
+                padding: 0,
+                margin: "clamp(24px, 3.5vw, 36px) 0 0",
+              }}
+            >
               {proof.map((item) => (
                 <li
                   key={item.label}
                   className="tint"
-                  style={{
-                    "--tint": hueAt(item.hue).tint,
-                    padding: "14px 16px",
-                    borderLeft: `3px solid ${hueAt(item.hue).rail}`,
-                    borderRadius: "12px",
-                  } as CSSProperties}
+                  style={
+                    {
+                      "--tint": hueAt(item.hue).tint,
+                      padding: "14px 16px",
+                      borderLeft: `3px solid ${hueAt(item.hue).rail}`,
+                      borderRadius: "12px",
+                    } as CSSProperties
+                  }
                 >
                   <div
                     className="tabular"
-                    style={{ fontSize: "24px", fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1.1 }}
+                    style={{
+                      fontSize: "24px",
+                      fontWeight: 600,
+                      letterSpacing: "-0.03em",
+                      lineHeight: 1.1,
+                    }}
                   >
                     {item.value}
                   </div>
-                  <div style={{ fontSize: HINT, color: "var(--color-ink-2)", lineHeight: 1.45, marginTop: 3 }}>
+                  <div
+                    style={{
+                      fontSize: HINT,
+                      color: "var(--color-ink-2)",
+                      lineHeight: 1.45,
+                      marginTop: 3,
+                    }}
+                  >
                     {item.label}
                   </div>
                 </li>
@@ -671,8 +876,17 @@ export function Landing() {
             </ul>
           </div>
         </section>
+      </div>
 
+      <main
+        style={{
+          padding: `clamp(28px, 4vw, 44px) clamp(20px, 5vw, 48px) clamp(64px, 10vw, 112px)`,
+          maxWidth: "1040px",
+          margin: "0 auto",
+        }}
+      >
         <section
+          id="order"
           aria-labelledby="order-heading"
           className="landing-order"
           style={{ marginTop: "clamp(32px, 5vw, 48px)" }}
@@ -688,7 +902,14 @@ export function Landing() {
           <h2 id="steps-heading" style={HEADING}>
             {t("landing.steps.heading")}
           </h2>
-          <ol style={{ listStyle: "none", padding: 0, margin: `${MICRO} 0 0`, ...MEASURE }}>
+          <ol
+            style={{
+              listStyle: "none",
+              padding: 0,
+              margin: `${MICRO} 0 0`,
+              ...MEASURE,
+            }}
+          >
             {Array.from({ length: STEP_COUNT }, (_, index) => {
               /* A pale field inside a vivid ring: the vivid hue alone could
                  not carry a numeral at this size, and the numeral is the
@@ -727,7 +948,9 @@ export function Landing() {
                     <h3 style={{ fontSize: BODY, fontWeight: 600, margin: 0 }}>
                       {t(`landing.step.${index}.title`)}
                     </h3>
-                    <p style={{ ...PARA, margin: "0.3em 0 0" }}>{t(`landing.step.${index}.body`)}</p>
+                    <p style={{ ...PARA, margin: "0.3em 0 0" }}>
+                      {t(`landing.step.${index}.body`)}
+                    </p>
                   </div>
                 </li>
               );
@@ -739,28 +962,37 @@ export function Landing() {
           <h2 id="instruments-heading" style={HEADING}>
             {t("landing.examines.heading")}
           </h2>
-          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>{t("landing.examines.body")}</p>
+          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
+            {t("landing.examines.body")}
+          </p>
 
-          {/* Kept as a description list because that is what it is: a set of
-              names with definitions. The tint and the rail carry which hue
-              belongs to which row; nothing about the pairing means anything,
-              which is exactly why only verdict-free hues are used for it. */}
-          <dl style={{ ...MEASURE, margin: "clamp(20px, 3vw, 28px) 0 0", display: "grid", gap: 8 }}>
+          {/* Still a description list, restyled as a register: the pastel
+              fills are gone, the short code carries the hue, and hairlines do
+              the separating. The code is generated content — decorative only —
+              so the term beside it is the single thing read aloud. */}
+          <dl
+            style={{
+              ...MEASURE,
+              margin: "clamp(20px, 3vw, 28px) 0 0",
+              display: "grid",
+              gap: 0,
+            }}
+          >
             {Array.from({ length: FRAMEWORK_COUNT }, (_, index) => {
               const frameworkHue = hueAt(index);
               return (
                 <div
                   key={index}
-                  className="tint"
-                  style={{
-                    "--tint": frameworkHue.tint,
-                    padding: `${INSET}px ${INSET}px ${INSET}px 16px`,
-                    borderLeft: `3px solid ${frameworkHue.rail}`,
-                    borderRadius: 12,
-                  } as CSSProperties}
+                  className="landing-reg-row"
+                  style={
+                    {
+                      "--code": `"${FRAMEWORK_CODES[index] ?? ""}"`,
+                      "--hue": frameworkHue.rail,
+                    } as CSSProperties
+                  }
                 >
-                  <dt style={{ fontSize: BODY, fontWeight: 600 }}>{t(`landing.fw.${index}.name`)}</dt>
-                  <dd style={{ ...PARA, margin: "0.3em 0 0" }}>{t(`landing.fw.${index}.note`)}</dd>
+                  <dt>{t(`landing.fw.${index}.name`)}</dt>
+                  <dd>{t(`landing.fw.${index}.note`)}</dd>
                 </div>
               );
             })}
@@ -787,26 +1019,54 @@ export function Landing() {
           <h2 id="limits-heading" style={HEADING}>
             {t("landing.limits.heading")}
           </h2>
-          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>{t("landing.limits.body")}</p>
+          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
+            {t("landing.limits.body")}
+          </p>
 
-          <ul style={{ ...MEASURE, margin: `${MICRO} 0 0`, padding: 0, listStyle: "none" }}>
+          <ul
+            style={{
+              ...MEASURE,
+              margin: `${MICRO} 0 0`,
+              padding: 0,
+              listStyle: "none",
+            }}
+          >
             {Array.from({ length: LIMIT_COUNT }, (_, index) => (
               <li
                 key={index}
-                style={{ ...RULE_TOP, ...PARA, padding: `${INSET} 0`, color: "var(--color-ink-2)" }}
+                style={{
+                  ...RULE_TOP,
+                  ...PARA,
+                  padding: `${INSET} 0`,
+                  color: "var(--color-ink-2)",
+                }}
               >
                 {t(`landing.limit.${index}`)}
               </li>
             ))}
           </ul>
 
-          <p style={{ ...MEASURE, marginTop: INSET, fontSize: BODY, fontWeight: 600, lineHeight: 1.5 }}>
+          <p
+            style={{
+              ...MEASURE,
+              marginTop: INSET,
+              fontSize: BODY,
+              fontWeight: 600,
+              lineHeight: 1.5,
+            }}
+          >
             {t("landing.limits.evidence")}
           </p>
 
           <p style={{ ...PARA, ...MEASURE, marginTop: MICRO }}>
             {t("landing.limits.claim")}{" "}
-            <a href={DEMO_URL} style={{ color: "var(--color-accent-ink)", borderRadius: "var(--r-inner)" }}>
+            <a
+              href={DEMO_URL}
+              style={{
+                color: "var(--color-accent-ink)",
+                borderRadius: "var(--r-inner)",
+              }}
+            >
               {t("landing.limits.read")}
             </a>
             .
@@ -827,7 +1087,13 @@ export function Landing() {
       >
         <p style={{ margin: 0 }}>
           {t("landing.footer.price").replace("{price}", PRICE)}{" "}
-          <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: "var(--color-accent-ink)", borderRadius: "var(--r-inner)" }}>
+          <a
+            href={`mailto:${CONTACT_EMAIL}`}
+            style={{
+              color: "var(--color-accent-ink)",
+              borderRadius: "var(--r-inner)",
+            }}
+          >
             {CONTACT_EMAIL}
           </a>
         </p>

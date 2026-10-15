@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Monitor, Moon, Plus, Shield, Sun } from "lucide-react";
+import { Monitor, Moon, Plus, Shield, Sun, TrendingUp } from "lucide-react";
 import type { Verdict } from "../types";
 import type { AuditSummary } from "../api";
 import { LOCALES, verdictLabel, type Locale, type T } from "../i18n";
@@ -29,7 +29,11 @@ function ThemeToggle({ t }: { t: T }) {
   };
 
   return (
-    <div className="seg seg-on-nav" role="radiogroup" aria-label={t("theme.label")}>
+    <div
+      className="seg seg-on-nav"
+      role="radiogroup"
+      aria-label={t("theme.label")}
+    >
       {options.map((option) => (
         <button
           key={option.id}
@@ -105,7 +109,10 @@ export function LocalePicker({
             }
             if (event.key === "ArrowLeft") {
               event.preventDefault();
-              onChange(LOCALES[(i - 1 + LOCALES.length) % LOCALES.length]?.id ?? option.id);
+              onChange(
+                LOCALES[(i - 1 + LOCALES.length) % LOCALES.length]?.id ??
+                  option.id,
+              );
             }
           }}
         >
@@ -130,6 +137,10 @@ interface SidebarProps {
   subject?: { label: string; verdict: Verdict } | null;
   history: AuditSummary[];
   onOpenAudit: (id: string) => void;
+  /** Called when the operator presses the trends destination. */
+  onOpenTrends: () => void;
+  /** Whether the trends destination is the pane on screen. */
+  trendsOpen: boolean;
   onNewAudit: () => void;
 }
 
@@ -155,6 +166,8 @@ export function Sidebar({
   history,
   onOpenAudit,
   onNewAudit,
+  onOpenTrends,
+  trendsOpen,
 }: SidebarProps) {
   return (
     <aside className="nav-safe bg-nav-bg text-nav-ink z-40 flex w-full flex-col border-b border-nav-line lg:fixed lg:inset-y-0 lg:left-0 lg:w-[280px] lg:border-b-0 lg:border-r">
@@ -172,7 +185,10 @@ export function Sidebar({
 
       {open && subject && (
         <div className="mx-5 mt-4 rounded-[10px] border border-nav-line bg-white/[0.04] px-3 py-2.5 lg:mx-6">
-          <p className="truncate text-[12.5px] text-nav-ink-2" title={subject.label}>
+          <p
+            className="truncate text-[12.5px] text-nav-ink-2"
+            title={subject.label}
+          >
             {subject.label}
           </p>
           <p className="mt-0.5 truncate text-[11.5px] text-nav-ink-3">
@@ -180,6 +196,22 @@ export function Sidebar({
           </p>
         </div>
       )}
+
+      {/* The one destination that exists in every state. Sitting outside the
+          `open` gates deliberately: from the start screen as well as the
+          report it is how the operator reaches the portfolio, without first
+          having to invent an audit in order to leave somewhere. */}
+      <nav aria-label={t("nav.trends")} className="mt-4 flex-none px-3">
+        <button
+          type="button"
+          onClick={onOpenTrends}
+          aria-current={trendsOpen ? "true" : undefined}
+          className="nav-link flex items-center gap-2.5"
+        >
+          <TrendingUp size={14} aria-hidden />
+          {t("nav.trends")}
+        </button>
+      </nav>
 
       {open && (
         // Natural height, never a squeezed `flex-1`. The contents list and the
@@ -196,9 +228,13 @@ export function Sidebar({
         </nav>
       )}
 
-      {open && (
+      {(open || trendsOpen) && (
         <div className="flex-none px-5 pt-4 lg:px-6">
-          <button type="button" onClick={onNewAudit} className="btn btn-accent w-full justify-center">
+          <button
+            type="button"
+            onClick={onNewAudit}
+            className="btn btn-accent w-full justify-center"
+          >
             <Plus size={15} aria-hidden />
             {t("action.newAudit")}
           </button>
@@ -207,7 +243,9 @@ export function Sidebar({
 
       {history.length > 0 && (
         <div className="hidden flex-none lg:flex lg:flex-col lg:max-h-[22vh] lg:min-h-0">
-          <p className="px-6 pb-1 text-[11.5px] text-nav-ink-3">{t("section.history")}</p>
+          <p className="px-6 pb-1 text-[11.5px] text-nav-ink-3">
+            {t("section.history")}
+          </p>
           <ul className="nav-scroll min-h-0 overflow-y-auto px-3 pb-1">
             {history.map((item) => (
               <li key={item.id}>
@@ -217,8 +255,12 @@ export function Sidebar({
                   className="nav-link flex items-center gap-2.5"
                   title={item.target}
                 >
-                  <span className="tabular w-6 shrink-0 text-[13px] font-semibold">{item.score}</span>
-                  <span className="min-w-0 flex-1 truncate text-[12.5px]">{item.target}</span>
+                  <span className="tabular w-6 shrink-0 text-[13px] font-semibold">
+                    {item.score}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[12.5px]">
+                    {item.target}
+                  </span>
                 </button>
               </li>
             ))}
