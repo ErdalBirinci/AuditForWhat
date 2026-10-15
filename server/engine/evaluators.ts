@@ -1,6 +1,6 @@
 import type {
   A11yObservation, AiActObservation, Confidence, ConsentObservation, DarkPatternObservation,
-  ImpressumObservation, Infrastructure, SecurityHeadersReport, Tracker, TransparencyObservation, Verdict,
+  ImpressumObservation, Infrastructure, InternationalExtras, SecurityHeadersReport, Tracker, TransparencyObservation, Verdict,
 } from "../types.js";
 
 export interface ControlEval {
@@ -737,6 +737,492 @@ export function evalDsaExtras(t: TransparencyObservation): EvalMap {
     "Determine whether the provider has been designated as a VLOP or VLOSE under Art. 33. If so, the repository, audit and data-access obligations all attach, with the first compliance date running from designation.",
     ["Conditional on designation status"],
     "low",
+  );
+
+  return out;
+}
+
+/**
+ * The second wave of instruments: consumer, privacy and product-security
+ * statutes beyond the original twelve. Each entry maps one control to a signal
+ * the crawl actually produces - a notice, a header, a dark-pattern detector, a
+ * consent state - and where the crawl structurally cannot decide, the entry is
+ * an honest unknown for the manual workstream rather than an invented verdict.
+ * Article references were checked against the instruments themselves; the
+ * detail text says what was observed so a reviewer can re-run the call.
+ */
+export function evalInternational(
+  t: TransparencyObservation,
+  c: ConsentObservation,
+  h: SecurityHeadersReport,
+  d: DarkPatternObservation,
+  x: InternationalExtras,
+): EvalMap {
+  const out: EvalMap = {};
+  const notice = t.privacyPolicyUrl;
+
+  // Transport posture stands in for the open-textured "reasonable steps" /
+  // "appropriate safeguards" security duties in the CRA, PIPEDA, FADP, APPs
+  // and POPIA - a crawl sees the transport guarantees and nothing deeper, and
+  // the detail text says so rather than implying a full security review.
+  const transportOk = h.https && h.hsts.present && (h.hsts.maxAge ?? 0) >= 15_552_000;
+  const transport: Verdict = transportOk ? "pass" : h.https ? "warn" : "fail";
+  const transportEvidence = [
+    h.https ? "HTTPS in use" : "no HTTPS",
+    h.hsts.present ? `Strict-Transport-Security: ${h.hsts.value}` : "Strict-Transport-Security absent",
+  ];
+  const transportDetail = transportOk
+    ? `Transport posture meets the 180-day HSTS floor used for security controls: ${transportEvidence.join("; ")}.`
+    : transport === "warn"
+      ? `Transport is served over HTTPS, but HSTS is absent or shorter than 180 days, so downgrade protection is weaker than the floor: ${transportEvidence.join("; ")}.`
+      : `Transport protections are missing: ${transportEvidence.join("; ")}.`;
+
+  const accessBits = [t.mentionsAccess ? "access described" : "no access route found", t.mentionsCorrection ? "correction described" : "no correction route found"].join(", ");
+
+  // --- Cyber Resilience Act ---
+  const stx = h.securityTxt;
+  out["CRA-13-CVD"] = ev(
+    stx.valid ? "pass" : stx.contact.length > 0 ? "warn" : "fail",
+    `Art. 13(1) requires appropriate policies and procedures, and Annex I Part II point (5) requires a coordinated vulnerability disclosure policy whose contact point is reachable. The crawlable part of that duty is a published reporting channel. Observed: ${
+      stx.valid ? `a valid security.txt at ${stx.foundAt}` : stx.contact.length ? `${stx.contact.length} security contact record(s), but no valid security.txt` : "no security contact and no security.txt"
+    }.`,
+    stx.valid
+      ? "Keep the security.txt current: renew Expires before it lapses, keep Contact and Policy aligned with the real handling process, and exercise the channel before the CRA reporting dates."
+      : "Publish /.well-known/security.txt with Contact, Expires and Policy fields, and stand up the coordinated vulnerability disclosure process that Art. 13(1) and Annex I Part II point (5) require - Art. 14 reporting has applied since 11 September 2026.",
+    stx.foundAt ? [`security.txt: ${stx.foundAt}`, ...stx.contact.slice(0, 5)] : ["No security contact published"],
+    "high",
+  );
+  out["CRA-13-PROT"] = ev(
+    transport,
+    `Art. 13(2)(a) with Annex I Part I require products with digital elements to protect against unauthorised access, including the confidentiality of data in transit. This control assesses the observable transport guarantee only: ${transportDetail}`,
+    "Serve the whole product surface over HTTPS with a 180-day HSTS policy including subdomains, then run a full Annex I Part I review against the product's threat model.",
+    transportEvidence,
+    "high",
+  );
+  out["CRA-13-SUPPORT"] = ev(
+    x.supportDisclosure ? "pass" : "warn",
+    `Art. 13(8) requires a support period of at least five years unless a shorter one is justified, and Art. 13(19) requires the end date of that period to be given to the customer at purchase. ${x.supportDisclosure ? "The site states when support ends." : "No support-period or end-of-support statement was found in the crawled text."}`,
+    "State the support period and its end date (month and year) in the product documentation and at the point of purchase.",
+    x.supportDisclosure ? ["End-of-support statement found in crawled text"] : ["No support-period statement found in crawled text"],
+    "medium",
+  );
+  Object.assign(
+    out,
+    manualControls({
+      "CRA-14-REPORT": "Art. 14(3) obliges manufacturers to notify the CSIRT of an actively exploited vulnerability without undue delay - an early warning within 24 hours, a notification within 72 hours and a final report within 14 days (one month for incidents).",
+    }),
+  );
+
+  // --- Unfair Commercial Practices Directive ---
+  const examples = (xs: string[]) => xs.slice(0, 3).map((e) => `"${e.slice(0, 90)}"`);
+  out["UCPD-8-AGG"] = ev(
+    d.confirmshaming.length || d.forcedAction.length ? "fail" : "pass",
+    `Art. 8 prohibits harassment, undue influence and exploitation of a misfortune that materially impairs the consumer's freedom of choice, which is the standard the Commission's guidance applies to confirm-shaming and forced-action patterns. Observed: ${d.confirmshaming.length} confirm-shaming and ${d.forcedAction.length} forced-action pattern(s).`,
+    "Offer the decline path with the same prominence as the accept path, and remove wording that shames or obstructs a refusal.",
+    [...examples(d.confirmshaming), ...examples(d.forcedAction)],
+    "high",
+  );
+  out["UCPD-7-OMIT"] = ev(
+    d.hiddenInformation.length ? "fail" : "pass",
+    `Art. 7(2) and 7(4) treat the omission of material information the consumer needs - including information about the trader's identity and about costs - as unfair when it causes or is likely to cause a transactional decision the consumer would not otherwise take. Observed: ${d.hiddenInformation.length} hidden or de-emphasised mandatory element(s).`,
+    "Present material terms, mandatory costs and required links where the decision is made, at the same visual weight as the promotional copy.",
+    examples(d.hiddenInformation),
+    "high",
+  );
+  out["UCPD-5-URGENT"] = ev(
+    d.urgentLanguage.length ? "fail" : "pass",
+    `Art. 5(3) covers commercial practices containing false information that deceive or are likely to deceive the average consumer, which is where invented time pressure and false scarcity sit under the Commission's guidance. Observed: ${d.urgentLanguage.length} urgency or scarcity claim(s).`,
+    "Remove countdowns, stock claims and deadlines that do not reflect real availability, or substantiate each claim and keep the evidence on file.",
+    examples(d.urgentLanguage),
+    "medium",
+  );
+  out["UCPD-AI13-ADS"] = ev(
+    d.disguisedAds.length ? "fail" : "pass",
+    `Annex I point (13) blacklists using editorial content to promote a product where the trader paid for the promotion without clearly disclosing that fact. Observed: ${d.disguisedAds.length} disclosure gap(s) where an advertisement is presented as editorial or organic content.`,
+    "Label paid and affiliate placements conspicuously at the point of the message, not only on a linked disclosure page.",
+    examples(d.disguisedAds),
+    "medium",
+  );
+
+  // --- PIPEDA ---
+  out["CA-12-OPEN"] = ev(
+    notice ? "pass" : "fail",
+    `Principle 8 (s. 12) requires policies and practices relating to personal information to be readily available to individuals in a form that is generally understandable, and to be specific about what an individual can expect. ${notice ? `Privacy notice found at ${notice}.` : "No privacy notice link was found on the crawled pages."}`,
+    "Publish a plain-language privacy notice reachable from every page, naming the practices, purposes and contact routes an individual can expect.",
+    notice ? [`Privacy notice: ${notice}`] : ["No privacy notice on the crawled pages"],
+    "high",
+  );
+  out["CA-13-ACCESS"] = ev(
+    t.mentionsAccess ? "pass" : "warn",
+    `Principle 9 (s. 13) requires an individual, on request, to be informed of the existence, use and disclosure of their personal information and to be given access to it. ${t.mentionsAccess ? "A right-of-access route is described in the crawled text." : "No right-of-access route was found in the crawled text."}`,
+    "Publish how an individual requests access - the form, the address, the identity-verification step and the response timeline.",
+    [t.mentionsAccess ? "Access route found" : "No access route found"],
+    "high",
+  );
+  out["CA-14-CHALLENGE"] = ev(
+    t.mentionsComplaint && notice ? "pass" : "warn",
+    `Principle 10 (s. 14) requires a procedure for challenging compliance and recourse to the Privacy Commissioner for individuals who remain unsatisfied. Observed: complaint procedure ${t.mentionsComplaint ? "found" : "not found"}, privacy notice ${notice ? "found" : "missing"}.`,
+    "Describe the internal complaint procedure, name the Office of the Privacy Commissioner of Canada as the recourse, and give the OPC's contact details.",
+    [t.mentionsComplaint ? "Complaint procedure found" : "No complaint procedure found"],
+    "medium",
+  );
+  out["CA-7-CONSENT"] = ev(
+    !c.bannerDetected ? "unknown" : c.priorConsent ? "pass" : "fail",
+    `Principle 3 (s. 7) requires meaningful consent: the knowledge and understanding that permits an individual to opt in, and consent that continues until they withdraw it. Observed banner state: ${
+      c.bannerDetected
+        ? `banner present, prior consent ${c.priorConsent ? "given" : "not given"}${c.preConsentTrackers.length ? `, ${c.preConsentTrackers.length} tracker(s) set before consent` : ""}`
+        : "no consent banner observed, so pre-consent processing cannot be judged from the page"
+    }.`,
+    c.bannerDetected
+      ? "Collect and document consent before any non-exempt processing, with a genuinely optional opt-in and a withdrawal path as easy as the grant."
+      : "If the site sets non-essential cookies or tracks individuals, present a consent layer before processing; if it does not, record that finding in the audit trail so the unknown is closed.",
+    [c.bannerDetected ? `Consent banner observed; prior consent ${c.priorConsent ? "given" : "not given"}` : "No consent banner observed"],
+    "medium",
+  );
+  out["CA-101-BREACH"] = ev(
+    t.mentionsBreach ? "pass" : "warn",
+    `Section 10.1 requires a report to the Privacy Commissioner as soon as feasible after a breach of security safeguards creating a real risk of significant harm, with notification to affected individuals and record-keeping. Observed: ${t.mentionsBreach ? "a breach section in the crawled text" : "no breach section in the crawled text"}.`,
+    "Document the breach-reporting path to the OPC, the harm assessment, individual notification content and the retention record for every breach.",
+    [t.mentionsBreach ? "Breach disclosure found" : "No breach disclosure found"],
+    "high",
+  );
+  out["CA-11-SAFE"] = ev(
+    transport,
+    `Principle 7 (s. 11) requires safeguards appropriate to the sensitivity of the information, including protection against loss, theft and unauthorised access. This control observes transport safeguards only: ${transportDetail}`,
+    "Serve the whole surface over HTTPS with a 180-day HSTS policy, then document the wider safeguard set - access control, encryption at rest, retention limits - against the sensitivity of what is held.",
+    transportEvidence,
+    "high",
+  );
+
+  // --- Swiss FADP ---
+  out["CH-19-INFO"] = ev(
+    notice ? (t.noticePagesRead > 0 ? "pass" : "warn") : "fail",
+    `Art. 19 obliges the controller to inform the data subject, in a form that is generally understandable, about the identity of the controller, the purposes and categories of processing, the recipients, the rights and the right to complain to the FDPIC. Observed: ${
+      notice ? (t.noticePagesRead > 0 ? `notice published at ${notice} and opened by the audit` : `notice linked at ${notice}, but the audit could not open it`) : "no privacy notice found"
+    }.`,
+    "Publish the Art. 19 information in the notice itself in generally understandable form, and keep the link reachable.",
+    notice ? [`Privacy notice: ${notice}`] : ["No privacy notice found"],
+    "high",
+  );
+  out["CH-25-ACCESS"] = ev(
+    t.mentionsAccess ? "pass" : "warn",
+    `Art. 25 gives the data subject the right to request information about the processing of their data free of charge and once per year, in the form generally used. Observed: ${t.mentionsAccess ? "an access route in the crawled text" : "no access route in the crawled text"}.`,
+    "Publish how to exercise the right of information - the channel, the identity-verification step and the response timing.",
+    [t.mentionsAccess ? "Access route found" : "No access route found"],
+    "medium",
+  );
+  out["CH-24-BREACH"] = ev(
+    t.mentionsBreach ? "pass" : "warn",
+    `Art. 24(1) requires the controller to notify the FDPIC as soon as possible of breaches of data security, and the data subject where there is a high risk to their personality or fundamental rights. Observed: ${t.mentionsBreach ? "a breach section in the crawled text" : "no breach section in the crawled text"}.`,
+    "Document the notification path to the FDPIC (and to data subjects for high-risk breaches) with timing, content and an internal record of every breach.",
+    [t.mentionsBreach ? "Breach disclosure found" : "No breach disclosure found"],
+    "high",
+  );
+  out["CH-8-SEC"] = ev(
+    transport,
+    `Art. 8 requires technical and organisational measures appropriate to the risk, taking the state of the art and the nature of the data into account. This control observes transport measures only: ${transportDetail}`,
+    "Serve the whole surface over HTTPS with a 180-day HSTS policy, then document the wider technical and organisational measures - access control, encryption, logging, deletion - against the actual risk.",
+    transportEvidence,
+    "medium",
+  );
+  out["CH-16-XBORDER"] = ev(
+    t.mentionsTransfers ? "pass" : "unknown",
+    `Arts. 16-17 permit disclosure abroad only where the destination state provides adequate protection or a statutory derogation applies. Observed: ${
+      t.mentionsTransfers ? "cross-border processing is disclosed in the crawled text, so the Art. 16(2) / Art. 17 basis should be stated for each destination" : "no cross-border processing disclosed; whether transfers occur is not determinable from the page alone"
+    }.`,
+    t.mentionsTransfers
+      ? "Name the destination countries, the adequacy decision or safeguard (SCCs, DPA) relied on for each, and list them in the register of processing activities."
+      : "If any transfer exists - processors, analytics, hosting - disclose it and document the adequacy decision or safeguard for each destination; if none exists, close this control in the audit trail.",
+    [t.mentionsTransfers ? "Cross-border processing disclosed" : "No cross-border processing disclosed"],
+    "medium",
+  );
+  out["CH-22-DPIA"] = ev(
+    t.mentionsDpia ? "pass" : "unknown",
+    `Arts. 22-23 require a data protection impact assessment before processing that may entail a high risk to the personality or fundamental rights of data subjects, and prior consultation with the FDPIC where the risk cannot be mitigated. Observed: ${
+      t.mentionsDpia ? "a DPIA reference in the crawled text" : "no DPIA reference in the crawled text"
+    }. Whether high-risk processing exists is a question of substance a crawl cannot answer.`,
+    "Screen each processing activity against the high-risk criteria, run and document the DPIA where triggered, and consult the FDPIC where the risk remains high.",
+    [t.mentionsDpia ? "DPIA reference found" : "No DPIA reference found"],
+    "medium",
+  );
+
+  // --- Privacy Act 1988 (Cth) / Australian Privacy Principles ---
+  out["AU-APP1-POLICY"] = ev(
+    notice ? "pass" : "fail",
+    `APP 1.3 requires a clearly expressed and up-to-date privacy policy, and APP 1.4 requires it to cover how individuals may access and correct their information, the kinds of information collected, and the main consequences of not providing it. ${notice ? `Privacy policy found at ${notice}.` : "No privacy policy link was found on the crawled pages."}`,
+    "Publish an APP 1.4 compliant privacy policy - about the entity, the kinds of information held, how it is collected and used, disclosure, access and correction, complaints, and whether information goes overseas.",
+    notice ? [`Privacy policy: ${notice}`] : ["No privacy policy on the crawled pages"],
+    "high",
+  );
+  out["AU-APP5-NOTICE"] = ev(
+    notice ? "pass" : t.piiCollectingFields.length > 0 ? "fail" : "unknown",
+    `APP 5.1 requires an entity, at or before the time of collection, to take reasonable steps to notify an individual of the entity's identity and contact details, the purposes of collection, the consequences if information is not provided, to whom it is usually disclosed, and how to access and correct it. Observed: ${
+      notice ? "a published notice that the collection flow can point to" : t.piiCollectingFields.length ? `${t.piiCollectingFields.length} collection field(s) without any published notice` : "no collection fields and no published notice on the crawled pages"
+    }.`,
+    "Put the APP 5 collection notice at the form itself (or a directly linked notice) covering identity, purpose, disclosure, consequences and the access route.",
+    [t.piiCollectingFields.length ? `Collection fields: ${t.piiCollectingFields.slice(0, 8).join(", ")}` : "No collection fields observed"],
+    "high",
+  );
+  out["AU-APP7-MARKETING"] = ev(
+    t.mentionsMarketingOptout ? "pass" : "warn",
+    `APP 7.1 prohibits direct marketing by electronic communication without consent, and APP 7.8 requires a simple means of opt-out in every marketing message that is given effect within five business days. Observed: ${t.mentionsMarketingOptout ? "an unsubscribe or opt-out mechanism in the crawled text" : "no marketing opt-out mechanism in the crawled text"}.`,
+    "Add a working unsubscribe link to every marketing message, honour it within five business days, and record the consent or exception relied on for each campaign.",
+    [t.mentionsMarketingOptout ? "Marketing opt-out found" : "No marketing opt-out found"],
+    "medium",
+  );
+  out["AU-APP8-XBORDER"] = ev(
+    t.mentionsTransfers ? "pass" : "warn",
+    `APP 8.1 prohibits disclosing personal information to an overseas recipient unless APP 8.2 applies - the individual consents, or the recipient is bound by comparable privacy protections, or a specified exception is met. Observed: ${
+      t.mentionsTransfers ? "overseas disclosure is disclosed in the crawled text; the APP 8.2 basis should be stated for each recipient" : "no overseas disclosure in the crawled text"
+    }.`,
+    "Name the overseas recipients or countries, and record for each whether consent or contractual/legally binding obligations supply the APP 8.2 basis.",
+    [t.mentionsTransfers ? "Overseas disclosure mentioned" : "No overseas disclosure mentioned"],
+    "medium",
+  );
+  out["AU-APP11-SEC"] = ev(
+    transport,
+    `APP 11.1 requires reasonable steps to protect personal information from misuse, interference and loss, and from unauthorised access, modification or disclosure. This control observes transport protections only: ${transportDetail}`,
+    "Serve the whole surface over HTTPS with a 180-day HSTS policy, then document the wider reasonable-steps set - access control, encryption at rest, destruction schedules - against the sensitivity of what is held.",
+    transportEvidence,
+    "high",
+  );
+  out["AU-APP12-ACCESS"] = ev(
+    t.mentionsAccess && t.mentionsCorrection ? "pass" : "warn",
+    `APP 12.3 requires an entity on request to give access to the personal information it holds, and APP 13.1 to correct information that is inaccurate, out-of-date, incomplete, irrelevant or misleading. Observed: ${accessBits}.`,
+    "Publish both request channels - access under APP 12 and correction under APP 13 - with the identity step, response time (30 days) and the complaint route to the OAIC.",
+    [accessBits],
+    "medium",
+  );
+  out["AU-NDB-BREACH"] = ev(
+    t.mentionsBreach ? "pass" : "warn",
+    `The Notifiable Data Breaches scheme (Part IIIC) requires an entity to assess a suspected eligible data breach expeditiously and, where it qualifies, notify the OAIC and affected individuals as soon as practicable. Observed: ${t.mentionsBreach ? "a breach section in the crawled text" : "no breach section in the crawled text"}.`,
+    "Document the assessment step, the eligible-data-breach test, the OAIC notification content and the individual notification statement, and keep a register of assessments.",
+    [t.mentionsBreach ? "Breach disclosure found" : "No breach disclosure found"],
+    "high",
+  );
+
+  // --- POPIA ---
+  out["ZA-18-NOTICE"] = ev(
+    notice ? "pass" : "fail",
+    `Section 18(1) requires the data subject to be made aware, before collection or as soon as reasonably practicable after it, of what is collected, the responsible party's identity and address, the purpose, whether supply is voluntary or mandatory, the consequences of failure to provide, any third-country transfer, the recipients, the rights of access, correction and objection, and the right to complain to the Information Regulator with its contact details. Observed: ${
+      notice ? `a privacy notice at ${notice}` : "no privacy notice found on the crawled pages"
+    }.`,
+    "Publish a notice covering every s. 18(1)(a)-(h) item, and repeat it at the point of collection for each form.",
+    notice ? [`Privacy notice: ${notice}`] : ["No privacy notice on the crawled pages"],
+    "high",
+  );
+  out["ZA-18-REGULATOR"] = ev(
+    t.mentionsComplaint ? "pass" : "warn",
+    `Section 18(1)(h)(v) requires the notice to state the data subject's right to lodge a complaint with the Information Regulator, and that right to carry the Regulator's contact details. Observed: ${
+      t.mentionsComplaint ? "a complaint reference in the crawled text" : "no complaint reference in the crawled text"
+    }.`,
+    "State the complaint right in the notice with the Information Regulator's current contact details, alongside the internal escalation route.",
+    [t.mentionsComplaint ? "Complaint reference found" : "No complaint reference found"],
+    "medium",
+  );
+  out["ZA-23-ACCESS"] = ev(
+    t.mentionsAccess && t.mentionsCorrection ? "pass" : "warn",
+    `Section 23 gives the data subject the right to confirm free of charge whether the responsible party holds personal information about them and to request the record, and s. 24 the right to correction or deletion of inaccurate, irrelevant, excessive, out-of-date, incomplete, misleading or unlawfully collected information. Observed: ${accessBits}.`,
+    "Publish both routes - confirmation and record access under s. 23, correction and deletion under s. 24 - with the identity step and the Regulator's complaint contact as recourse.",
+    [accessBits],
+    "high",
+  );
+  out["ZA-22-BREACH"] = ev(
+    t.mentionsBreach ? "pass" : "warn",
+    `Section 22(1)-(2) requires notification of the Information Regulator and the affected data subject, as soon as reasonably possible, where there are reasonable grounds to believe personal information has been accessed or acquired by an unauthorised person. Observed: ${t.mentionsBreach ? "a breach section in the crawled text" : "no breach section in the crawled text"}.`,
+    "Document the discovery-to-notification path to the Regulator and data subjects, the delay grounds (law-enforcement needs), and the written content of the data-subject notification under s. 22(4)-(5).",
+    [t.mentionsBreach ? "Breach disclosure found" : "No breach disclosure found"],
+    "high",
+  );
+  out["ZA-19-SEC"] = ev(
+    transport,
+    `Section 19 requires the responsible party to secure the integrity and confidentiality of personal information and to take reasonable measures to prevent loss of, damage to, or unauthorised access to it. This control observes transport measures only: ${transportDetail}`,
+    "Serve the whole surface over HTTPS with a 180-day HSTS policy, then document the wider reasonable measures - access control, encryption, processing restrictions - that s. 19 expects.",
+    transportEvidence,
+    "medium",
+  );
+  out["ZA-55-INFO"] = ev(
+    t.mentionsInfoOfficer ? "pass" : "warn",
+    `Section 55 makes the head of the responsible party its Information Officer by default, and Regulation 4(1) of the POPIA Regulations adds duties: a compliance framework, a personal information impact assessment, a manual under the PAIA provisions, and internal measures for access requests. Observed: ${
+      t.mentionsInfoOfficer ? "an Information Officer reference in the crawled text" : "no Information Officer reference in the crawled text"
+    }.`,
+    "Name the Information Officer publicly, register the role with the Information Regulator, and publish the PAIA/POPIA manual as Regulation 4(1)(c) requires.",
+    [t.mentionsInfoOfficer ? "Information Officer mentioned" : "No Information Officer mentioned"],
+    "medium",
+  );
+  Object.assign(
+    out,
+    manualControls({
+      "ZA-69-MARKETING": "Section 69 prohibits electronic direct marketing without consent, limits the approach for consent to a single request, and s. 69(4) requires every message to carry the sender's identity and an address to which a stop request may be sent.",
+    }),
+  );
+
+  // --- PIPL ---
+  out["CN-17-NOTICE"] = ev(
+    notice ? "pass" : "fail",
+    `Article 17(1) requires notification before processing: the identity and contact details of the personal information processor, the purposes and methods of processing, the categories of personal information processed, the retention period, and the procedures by which individuals exercise their rights under Art. 45 to 47 - in clear and easily understandable language. Observed: ${
+      notice ? `a privacy notice at ${notice}` : "no privacy notice found on the crawled pages"
+    }.`,
+    "Publish every Art. 17(1) item in clear language, in Chinese where the service is offered, and repeat it at the point of collection.",
+    notice ? [`Privacy notice: ${notice}`] : ["No privacy notice on the crawled pages"],
+    "high",
+  );
+  out["CN-15-WITHDRAW"] = ev(
+    t.mentionsConsentWithdrawal ? "pass" : "warn",
+    `Article 15 gives individuals the right to withdraw consent, and requires the processor to provide a convenient method of withdrawal - which must be as easy as giving consent. Observed: ${
+      t.mentionsConsentWithdrawal ? "a consent-withdrawal route in the crawled text" : "no consent-withdrawal route in the crawled text"
+    }.`,
+    "Add a withdrawal path (an in-notice toggle or a one-step form) as easy as the opt-in, and confirm withdrawal propagates to every downstream recipient.",
+    [t.mentionsConsentWithdrawal ? "Withdrawal route found" : "No withdrawal route found"],
+    "medium",
+  );
+  out["CN-38-XBORDER"] = ev(
+    t.mentionsTransfers ? "pass" : "unknown",
+    `Arts. 38-39 require a lawful route for providing personal information abroad - a security assessment, certification, or the CAC standard contract - and separate consent from the individual after notice of the overseas recipient's identity, contact details, purposes, categories and methods of exercising rights. Observed: ${
+      t.mentionsTransfers ? "cross-border processing is disclosed; the Art. 38 route and Art. 39 separate consent should be documented for each transfer" : "no cross-border processing disclosed; whether transfers occur is not determinable from the page alone"
+    }.`,
+    t.mentionsTransfers
+      ? "Document which Art. 38 route applies to each transfer and capture the separate Art. 39 consent with the full recipient disclosure."
+      : "If any transfer exists, route it through the applicable Art. 38 mechanism and collect separate consent with the Art. 39 disclosures; if none exists, close this control in the audit trail.",
+    [t.mentionsTransfers ? "Cross-border processing disclosed" : "No cross-border processing disclosed"],
+    "medium",
+  );
+  out["CN-52-OFFICER"] = ev(
+    t.mentionsDpo ? "pass" : "warn",
+    `Article 52 requires processors handling personal information above the volume threshold set by the CAC to designate a personal information protection officer, and to publish the officer's name and contact details. Observed: ${
+      t.mentionsDpo ? "an officer contact in the crawled text" : "no officer contact in the crawled text"
+    }.`,
+    "Designate the personal information protection officer (Art. 52), publish the name and contact route, and give the officer the Art. 53 duties over compliance and education.",
+    [t.mentionsDpo ? "Officer contact found" : "No officer contact found"],
+    "medium",
+  );
+  out["CN-45-ACCESS"] = ev(
+    t.mentionsAccess ? (t.mentionsErasure ? "pass" : "warn") : "warn",
+    `Arts. 44-47 give individuals the right to know and decide on processing, to request an explanation of processing rules, to copy and reproduce their information, and to correct or delete it. Observed: ${accessBits}${t.mentionsErasure ? ", erasure described" : ", no erasure route found"}.`,
+    "Publish the Art. 45-47 exercise channels - access and copy, correction, deletion - with identity verification and response timing, in Chinese and in the language of the service.",
+    [t.mentionsAccess ? "Access route found" : "No access route found"],
+    "high",
+  );
+  out["CN-31-CHILDREN"] = ev(
+    !x.childDirected ? "unknown" : t.mentionsChildren ? "pass" : "warn",
+    `Article 31 requires separate rules for personal information of minors under fourteen: consent from the minor's guardian, and special rules from the CAC on handlers of that information. Observed: ${
+      !x.childDirected ? "no children's surface was detected, so whether under-14 users are in scope cannot be judged from the crawl" : t.mentionsChildren ? "a children's privacy section in the crawled text" : "a children's surface was detected but no children's privacy information"
+    }.`,
+    "Where under-14 users are in scope, gate collection on guardian consent, publish the children's privacy rules, and register the special rules the CAC requires.",
+    [x.childDirected ? "Children's surface detected" : "No children's surface detected"],
+    "medium",
+  );
+
+  // --- US State Consumer Privacy Acts ---
+  out["US-SP-NOTICE"] = ev(
+    notice ? "pass" : "fail",
+    `The VCDPA (Va. Code § 59.1-578(B)) and CTDPA (Conn. Gen. Stat. § 42-518(a)) require a reasonably accessible, clear and complete privacy notice covering the categories of data, purposes, recipients, the rights and how to exercise them, and the sale/targeted-advertising disclosures. Observed: ${
+      notice ? `a privacy notice at ${notice}` : "no privacy notice found on the crawled pages"
+    }.`,
+    "Publish a privacy notice containing every § 59.1-578(B) / § 42-518(a) element, including the categories processed, the purpose, the recipients, and each right with its exercise channel.",
+    notice ? [`Privacy notice: ${notice}`] : ["No privacy notice on the crawled pages"],
+    "high",
+  );
+  out["US-SP-APPEAL"] = ev(
+    t.mentionsAppeal ? "pass" : "fail",
+    `Virginia (§ 59.1-577(C)) and Connecticut (§ 42-518(d)) require a controller that refuses a consumer's request to provide the reasons and an appeal process, conspicuously available, answered within 60 days (Connecticut: 45 plus a 60-day extension), with the attorney general contacted where the appeal is denied. Observed: ${
+      t.mentionsAppeal ? "an appeal process in the crawled text" : "no appeal process in the crawled text"
+    }.`,
+    "Add a conspicuous appeal channel to the privacy notice: how to appeal a denial, the response deadline, and the step of notifying the state attorney general when the appeal is denied.",
+    [t.mentionsAppeal ? "Appeal process found" : "No appeal process found"],
+    "high",
+  );
+  out["US-SP-UOOM"] = ev(
+    t.mentionsGpc ? "pass" : "warn",
+    `Colorado (C.R.S. § 6-1-1306(1)(a)(IV), § 6-1-1313 and 4 CCR 904-3 Rules 5.07-5.08) has required controllers to recognise universally accepted opt-out preference signals, such as Global Privacy Control, since 1 July 2024; Connecticut follows the same duty. Observed: ${
+      t.mentionsGpc ? "the notice acknowledges the opt-out preference signal" : "no acknowledgement of opt-out preference signals in the crawled text"
+    }.`,
+    "Implement Sec-GPC handling: honour the signal as a valid opt-out for sale and targeted advertising on every page, without requiring an account, and say so in the notice.",
+    [t.mentionsGpc ? "GPC acknowledged" : "No GPC acknowledgement"],
+    "high",
+  );
+  out["US-SP-TARGETED"] = ev(
+    t.mentionsTargetedAds || t.ccpaOptOutLink ? "pass" : "unknown",
+    `Va. Code § 59.1-578(D) and Conn. Gen. Stat. § 42-518(a)(5)-(6) require a controller that sells personal data or processes it for targeted advertising to disclose that processing clearly and conspicuously and to provide a means to opt out (a link, for Connecticut). Observed: ${
+      t.mentionsTargetedAds || t.ccpaOptOutLink ? "a sale or targeted-advertising disclosure or opt-out link" : "no sale or targeted-advertising disclosure - whether the controller engages in either is not determinable from the page"
+    }.`,
+    t.mentionsTargetedAds || t.ccpaOptOutLink
+      ? "Confirm the opt-out link routes to a mechanism that effects the opt-out for both sale and targeted advertising, including for opt-out preference signals."
+      : "If the site sells personal data or runs targeted advertising, add the clear and conspicuous disclosure and the opt-out link; if it does neither, record that in the audit trail to close the control.",
+    [t.ccpaOptOutLink ? "Do-not-sell/share link found" : t.mentionsTargetedAds ? "Targeted-advertising disclosure found" : "No sale or targeted-advertising disclosure"],
+    "medium",
+  );
+  Object.assign(
+    out,
+    manualControls({
+      "US-SP-SENSITIVE": "Va. Code § 59.1-578(A) prohibits processing sensitive data - including precise geolocation, health, biometric and genetic data, and data of known children - without consent (or a statutory exception).",
+      "US-SP-ASSESS": "C.R.S. § 6-1-1309 requires documented data protection assessments before processing that presents a heightened risk of harm, such as targeted advertising, sale, and certain profiling or sensitive-data uses.",
+    }),
+  );
+
+  // --- COPPA ---
+  out["US-COPPA-NOTICE"] = ev(
+    t.mentionsChildren ? "pass" : "fail",
+    `16 C.F.R. § 312.4 requires a direct online notice and a privacy policy covering the practices of the operator with respect to children's personal information - the types collected, uses, disclosure practices, and the means by which a parent can review and delete them. Observed: ${
+      t.mentionsChildren ? "a children's privacy reference in the crawled text" : "no children's privacy reference in the crawled text"
+    } (the site was scoped to COPPA by a detected children's surface).`,
+    "Publish the § 312.4 online notice and privacy policy at the children's section: what is collected from children, how it is used, to whom it is disclosed, and how a parent reviews, deletes or refuses further collection.",
+    [t.mentionsChildren ? "Children's privacy reference found" : "No children's privacy reference found"],
+    "high",
+  );
+  out["US-COPPA-REVIEW"] = ev(
+    !t.mentionsChildren ? "fail" : t.mentionsErasure ? "pass" : "warn",
+    `16 C.F.R. § 312.6 gives a parent the right to review the personal information collected from their child, to refuse further collection or use, and to direct its deletion. Observed: ${
+      t.mentionsChildren ? (t.mentionsErasure ? "both a children's section and a deletion route" : "a children's section, but no deletion route") : "no children's section to carry the parental rights"
+    }.`,
+    "Add a parent-facing review and delete channel - identity verification against § 312.6(b) standards, the review, the refusal of further collection, and the deletion - and describe it in the children's notice.",
+    [t.mentionsErasure ? "Deletion route found" : "No deletion route found"],
+    "medium",
+  );
+  out["US-COPPA-RETENTION"] = ev(
+    t.mentionsChildren && t.mentionsRetention ? "pass" : "warn",
+    `16 C.F.R. § 312.10 requires a written, reasonably accessible children's information retention policy - a child's personal information may be retained only as long as reasonably necessary for the purpose collected, and then deleted securely. Observed: ${
+      t.mentionsChildren && t.mentionsRetention ? "a children's section with a retention statement" : t.mentionsChildren ? "a children's section without a retention statement" : "no children's section"
+    }.`,
+    "Write the children's retention policy: the purpose, the retention period, secure deletion at expiry, and a reference to it from the children's notice.",
+    [t.mentionsRetention ? "Retention statement found" : "No retention statement found"],
+    "medium",
+  );
+  Object.assign(
+    out,
+    manualControls({
+      "US-COPPA-CONSENT": "16 C.F.R. § 312.5 requires verifiable parental consent before collecting, using or disclosing personal information from a child - the consent mechanism and its verification are interactive and must be tested by hand.",
+      "US-COPPA-FIELD": "16 C.F.R. § 312.7 prohibits conditioning a child's participation on disclosure of more personal information than is reasonably necessary for the activity - whether an activity needs each field is a product judgement.",
+    }),
+  );
+
+  // --- VPPA ---
+  const gated = c.bannerDetected && c.priorConsent;
+  out["US-VPPA-DISC"] = ev(
+    x.videoEmbeds === 0 ? "na" : x.trackerCount > 0 && !gated ? "fail" : x.trackerCount > 0 ? "warn" : "pass",
+    `18 U.S.C. § 2710(b)(1) forbids a video tape service provider from knowingly disclosing personally identifiable information concerning any consumer, which courts have applied to embedded video players that transmit viewing activity alongside trackers. Observed: ${
+      x.videoEmbeds === 0
+        ? "no third-party video player on the crawl, so no disclosure channel exists here"
+        : `${x.videoEmbeds} page(s) embed a third-party video player with ${x.trackerCount} third-party tracker(s) present, ${gated ? "behind a consent gate that records prior consent" : "and no consent gate recorded prior consent"}`
+    }.`,
+    x.videoEmbeds === 0
+      ? "No action needed for this control on this crawl; re-run it if video players are added."
+      : gated
+        ? "Confirm the consent the player relies on is informed written consent under § 2710(b)(2)(B), obtained before the player loads, and scope it to each disclosure."
+        : "Do not load the third-party player or any tracker before consent: gate the embed behind a consent layer, or switch to a no-cookie embed so viewing activity is not transmitted to third parties.",
+    [
+      `Video embeds: ${x.videoEmbeds}`,
+      `Third-party trackers: ${x.trackerCount}`,
+      c.bannerDetected ? `Consent banner observed; prior consent ${c.priorConsent ? "given" : "not given"}` : "No consent banner",
+    ],
+    "high",
+  );
+  Object.assign(
+    out,
+    manualControls({
+      "US-VPPA-CONSENT": "18 U.S.C. § 2710(b)(2)(B) requires informed written consent, obtained in a manner reasonably calculated to inform, before each disclosure of viewing activity - the form, timing and scope of that consent are interactive facts.",
+      "US-VPPA-RETAIN": "18 U.S.C. § 2710(e) requires personally identifiable information to be destroyed as soon as practicable and no later than one year after it is no longer necessary for the purpose collected - retention schedules live outside the site.",
+    }),
   );
 
   return out;

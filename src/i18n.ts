@@ -15,7 +15,7 @@ const en: Dict = {
   "app.name": "Sovereign Auditor",
   "app.tagline": "Regulatory compliance and web telemetry for teams that have to prove it.",
   "app.description":
-    "Crawls a public target, resolves where it is actually hosted, and assesses it against the instruments that bind it - GDPR, ePrivacy, EAA, DSA, EU AI Act, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD and the APAC baseline.",
+    "Crawls a public target, resolves where it is actually hosted, and assesses it against the instruments that bind it - GDPR, ePrivacy, EAA, DSA, EU AI Act, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD, the APAC baseline, the Cyber Resilience Act, PIPEDA, POPIA, PIPL, COPPA and more.",
 
   "field.target": "Target",
   "field.target.hint": "A host such as example.eu, or a full https:// address.",
@@ -411,13 +411,16 @@ const en: Dict = {
   "landing.fw.9.name": "APAC baseline",
   "landing.fw.9.note":
     "Singapore PDPA, Thailand PDPA, Indonesia PDP Law and Japan APPI, gated on the same hosting evidence.",
+  "landing.fw.10.name": "National and consumer instruments",
+  "landing.fw.10.note":
+    "The Cyber Resilience Act and the Unfair Commercial Practices Directive (EU), PIPEDA (Canada), the Swiss FADP, the Australian Privacy Act and APPs, POPIA (South Africa), PIPL (China), the US state privacy acts, COPPA and the Video Privacy Protection Act - each gated on its own territorial trigger.",
 };
 
 const tr: Dict = {
   "app.name": "Sovereign Auditor",
   "app.tagline": "Kanıtla yükümlü ekipler için mevzuat uyumluluğu ve web telemetrisi.",
   "app.description":
-    "Genel erişime açık bir hedefi tarar, gerçekten nerede barındırıldığını çözümleyir ve onu bağlayan mevzuata göre değerlendirir: GDPR, ePrivacy, EAA, DSA, Yapay Zeka Yasası, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD ve APAC temel çerçevesi.",
+    "Genel erişime açık bir hedefi tarar, gerçekten nerede barındırıldığını çözümleyir ve onu bağlayan mevzuata göre değerlendirir: GDPR, ePrivacy, EAA, DSA, Yapay Zeka Yasası, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD, APAC temel çerçevesi, Siber Direnç Yasası, PIPEDA, POPIA, PIPL, COPPA ve daha fazlası.",
 
   "field.target": "Hedef",
   "field.target.hint": "example.eu gibi bir alan adı ya da tam bir https:// adresi.",
@@ -808,13 +811,16 @@ const tr: Dict = {
   "landing.fw.9.name": "APAC temel çerçevesi",
   "landing.fw.9.note":
     "Singapur PDPA, Tayland PDPA, Endonezya PDP Yasası ve Japonya APPI; aynı barındırma kanıtına bağlanır.",
+  "landing.fw.10.name": "Ulusal ve tüketici mevzuatı",
+  "landing.fw.10.note":
+    "Siber Direnç Yasası ve Haksız Ticari Uygulamalar Direktifi (AB), PIPEDA (Kanada), İsviçre FADP'si, Avustralya Gizlilik Yasası, POPIA (Güney Afrika), PIPL (Çin), ABD eyalet gizlilik yasaları, COPPA ve Video Gizlilik Yasası - her biri kendi toprak tetiğine bağlanır.",
 };
 
 const de: Dict = {
   "app.name": "Sovereign Auditor",
   "app.tagline": "Regulatorische Konformität und Web-Telemetrie für Teams, die es belegen müssen.",
   "app.description":
-    "Durchsucht ein öffentliches Ziel, ermittelt den tatsächlichen Hosting-Standort und prüft es gegen die maßgeblichen Rechtsakte: DSGVO, ePrivacy, EAA, DSA, KI-Verordnung, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD und die APAC-Basislinie.",
+    "Durchsucht ein öffentliches Ziel, ermittelt den tatsächlichen Hosting-Standort und prüft es gegen die maßgeblichen Rechtsakte: DSGVO, ePrivacy, EAA, DSA, KI-Verordnung, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD, die APAC-Basislinie, Cyber Resilience Act, PIPEDA, POPIA, PIPL, COPPA und mehr.",
 
   "field.target": "Ziel",
   "field.target.hint": "Ein Host wie example.de oder eine vollständige https://-Adresse.",
@@ -1207,13 +1213,16 @@ const de: Dict = {
   "landing.fw.9.name": "APAC-Grundlinie",
   "landing.fw.9.note":
     "Singapur PDPA, Thailand PDPA, indonesisches PDP-Gesetz und Japan APPI, gebunden an dieselben Hosting-Nachweise.",
+  "landing.fw.10.name": "Nationale und Verbrauchervorschriften",
+  "landing.fw.10.note":
+    "Cyber Resilience Act und Unfair Commercial Practices Directive (EU), PIPEDA (Kanada), schweizerisches FADP, australisches Privacy Act mit APPs, POPIA (Südafrika), PIPL (China), US-Bundesstaaten-Datenschutzgesetze, COPPA und Video Privacy Protection Act - jeweils an ihrem eigenen Territorialitätsanlass gebunden.",
 };
 
 const fr: Dict = {
   "app.name": "Sovereign Auditor",
   "app.tagline": "Conformité réglementaire et télémétrie web pour les équipes qui doivent le prouver.",
   "app.description":
-    "Explore une cible publique, détermine où elle est réellement hébergée et l'évalue au regard des textes qui la lient : RGPD, ePrivacy, EAA, DSA, règlement sur l'IA, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD et le socle APAC.",
+    "Explore une cible publique, détermine où elle est réellement hébergée et l'évalue au regard des textes qui la lient : RGPD, ePrivacy, EAA, DSA, règlement sur l'IA, NIS 2, DDG § 5, CCPA, UK GDPR, LGPD, le socle APAC, le règlement sur la résilience cyber, PIPEDA, POPIA, PIPL, COPPA et plus encore.",
 
   "field.target": "Cible",
   "field.target.hint": "Un hôte comme example.fr, ou une adresse https:// complète.",
@@ -1606,6 +1615,9 @@ const fr: Dict = {
   "landing.fw.9.name": "Socle APAC",
   "landing.fw.9.note":
     "Singapour PDPA, Thaïlande PDPA, loi indonésienne PDP et Japon APPI, conditionnés par les mêmes preuves d'hébergement.",
+  "landing.fw.10.name": "Textes nationaux et de consommation",
+  "landing.fw.10.note":
+    "Règlement sur la résilience cyber et directive sur les pratiques commerciales déloyales (UE), PIPEDA (Canada), LPD suisse, Privacy Act australien et APP, POPIA (Afrique du Sud), PIPL (Chine), lois étatiques américaines, COPPA et Video Privacy Protection Act - chacun conditionné par son propre déclencheur territorial.",
 };
 
 /**
@@ -1644,6 +1656,16 @@ export const FRAMEWORK_SHORT: Record<FrameworkId, string> = {
   pecr: "PECR",
   lgpd: "LGPD",
   apac: "APAC PDPA",
+  cra: "CRA",
+  ucpd: "UCPD",
+  pipeda: "PIPEDA",
+  fadp: "Swiss FADP",
+  auapp: "APPs",
+  popia: "POPIA",
+  pipl: "PIPL",
+  usstate: "US State",
+  coppa: "COPPA",
+  vppa: "VPPA",
 };
 
 export type T = (key: string) => string;

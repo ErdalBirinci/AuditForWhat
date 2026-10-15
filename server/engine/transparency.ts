@@ -9,11 +9,25 @@ const TOPICS: { key: keyof Omit<TransparencyObservation, "privacyPolicyUrl" | "d
   { key: "mentionsLegalBases", patterns: [/\b(legal\s*basis|rechtliche\s*grundlage|legal\s*fondement|base\s*legal|legalidade|grundlage|unlauter)\b|Art\.\s*6\s*Abs\.\s*1|art\.?\s*6\s*(des|de)?\s*r[èg]glement|LGPD\s*art\.?\s*7\b/i] },
   { key: "mentionsBreach", patterns: [/\b(data\s*breach|datenpanne|violation\s*de\s*donn[ée]es|viola[çc][ãa]o\s*de\s*dados|verletzung\s*des\s*datenschutzes|ihlal|s[ıi]z[ıi]lma|notifica[çc][ãa]o\s*de\s*seguran[çc]a)\b/i] },
   { key: "mentionsDpia", patterns: [/\b(data\s*protection\s*impact\s*assessment|DPIA|Folgenabsch[äa]tzung|[ée]valuation\s*d'?impact|avalia[çc][ãa]o\s*de\s*impacto|etki\s*degerlendirmesi)\b/i] },
-  { key: "mentionsDpo", patterns: [/\b(data\s*protection\s*officer|Datenschutzbeauftragter|d[ée]l[ée]gu[ée]e\s*[àa]\s*la\s*protection|encarregado|veri\s*koruma\s*görevlisi|DPO)\b/i] },
+  { key: "mentionsDpo", patterns: [/\b(data\s*protection\s*officer|Datenschutzbeauftragter|d[ée]l[ée]gu[ée]e\s*[àa]\s*la\s*protection|encarregado|veri\s*koruma\s*görevlisi|DPO)\b/i, /个人信息保护负责人|个人信息保护部门/] },
   { key: "mentionsTransfers", patterns: [/\b(third[- ]country\s*transfer|international\s*transfer|Drittland|transfert\s*(international|vers\s*un\s*tiers)|[üu]bermittlung\s*(in|an)\s*(ein\s*)?Drittland|transferência\s*internacional|yurt\s*d[ıi][şs][ıi]na\s*aktarım|adequacy|angemessenheitsbeschluss|IDTA|Standard\s*Contractual\s*Clauses|SCC|UK\s*Addendum)\b/i] },
   { key: "mentionsRetention", patterns: [/\b(retention\s*period|Speicherdauer|Aufbewahrung|dur[ée]e\s*de\s*conservation|per[íi]odo\s*de\s*retenc[ãa]o|saklama\s*süresi|storage\s*period)\b/i] },
   { key: "mentionsComplaint", patterns: [/\b(lodge\s*a\s*complaint|Beschwerderecht|reclamation|reclama[çc][ãa]o|sik[áa]yet|complaint\s*(to|with)\s*(a|the)\s*(supervisory|data\s*protection)\s*authority|BfDI|CNIL|Garante|AEPD|Autoriteit\s*Persoonsgegevens)\b/i] },
   { key: "mentionsGpc", patterns: [/\bGlobal\s*Privacy\s*Control\b|\bGPC\b/i] },
+  { key: "mentionsAccess", patterns: [
+      /\b(right\s*to\s*access|right\s*of\s*access|request\s*(access|a\s*copy|copies)|access\s*(your|the|their|our\s*customers['’]?)\s*(personal\s*)?(data|information)|Auskunftsrecht|droit\s*d['’]acc[èe]s|direito\s*de\s*acesso|eri[şs]im\s*hakk[ıi]|accesso\s*ai\s*dati)\b/i,
+      /查阅|访问.*个人信息|个人信息.*查阅/,
+    ] },
+  { key: "mentionsCorrection", patterns: [
+      /\b(right\s*to\s*(rectify|correction)|rectification\s*of\s*(your\s*)?(personal\s*)?(data|information)|correct\s*(your\s*)?(personal\s*)?(data|information)|Berichtigung|droit\s*de\s*rectification|direito\s*de\s*retifica[çc][ãa]o|d[üu]zeltme\s*hakk[ıi]|d[üu]zenleme\s*hakk[ıi])\b/i,
+      /更正(与)?删除|个人信息.*更正/,
+    ] },
+  { key: "mentionsChildren", patterns: [/\b(children'?s\s*privacy|privacy\s*(notice|policy|statement)?\s*(for|about|of)\s*children|directed\s*to\s*children|for\s*children|under\s*(the\s*age\s*of\s*)?(13|fourteen|14)|kids?\s*(zone|area|club|section|privacy|mode)|children'?s\s*data|Kinder\s*unter|enfants\s*de\s*moins|çocuklar[ıi]n\s*ki[şs]isel)\b/i] },
+  { key: "mentionsAppeal", patterns: [/\b(appeal\s*(process|procedure|our\s*decision|a\s*(decision|denial)|the\s*decision)|right\s*to\s*appeal|appeal\s*a\s*denied|reconsideration|Beschwerdeverfahren|droit\s*de\s*recours|право\s*на\s*обжалование)\b/i] },
+  { key: "mentionsConsentWithdrawal", patterns: [/\b(withdraw\s*(your\s*)?consent|withdrawal\s*of\s*consent|Widerruf\s*(Ihrer\s*)?Einwilligung|retirer\s*(votre\s*)?consentement|withdraw\s*this\s*consent)\b/i, /撤回同意/] },
+  { key: "mentionsInfoOfficer", patterns: [/\b(information\s*officer|inligtingsbeampte|deputy\s*information\s*officer)\b/i] },
+  { key: "mentionsTargetedAds", patterns: [/\b(targeted\s*advertis\w*|cross[-\s]context\s*behavio[u]ral\s*advertis\w*|do\s*not\s*sell\s*or\s*share|sell\s*(your|their|our\s*customers['’]?)\s*personal\s*information)\b/i] },
+  { key: "mentionsMarketingOptout", patterns: [/\b(unsubscribe|opt[-\s]?out\s*(of|from)\s*(our\s*)?(marketing|e?-?mails?|newsletters?)|stop\s*(receiving|these\s*e?-?mails?|marketing))\b/i] },
 ];
 
 export interface TransparencyInput {
@@ -199,6 +213,9 @@ export function analyseTransparency(input: TransparencyInput): TransparencyObser
     mentionsBreach: false, mentionsDpia: false, mentionsDpo: false,
     dpoContact: null, mentionsTransfers: false, mentionsRetention: false,
     mentionsComplaint: false, mentionsGpc: false,
+    mentionsAccess: false, mentionsCorrection: false, mentionsChildren: false,
+    mentionsAppeal: false, mentionsConsentWithdrawal: false, mentionsInfoOfficer: false,
+    mentionsTargetedAds: false, mentionsMarketingOptout: false,
     ccpaOptOutLink: /do\s*not\s*sell\s*or\s*share/i.test(combinedText) || /1798\.135/i.test(combinedText),
     ccpaSensitiveLimitLink: /limit\s*(the\s*use\s*of\s*)?my\s*sensitive\s*personal\s*information/i.test(combinedText),
     accessibilityStatementUrl: null,

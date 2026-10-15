@@ -3,10 +3,11 @@ import { describe, it } from "node:test";
 import { calibrate, formatDisagreement, type TruthCase } from "./calibration.js";
 import {
   evalSecurity, evalConsent, evalTransparency, evalA11y, evalTrackers, evalImpressum, evalAiAct, evalDarkPatterns,
+  evalInternational,
 } from "./evaluators.js";
 import {
   SECURITY_CASES, CONSENT_CASES, TRANSPARENCY_CASES, A11Y_CASES, TRACKER_CASES,
-  IMPRESSUM_CASES, AIACT_CASES, DARKPATTERN_CASES,
+  IMPRESSUM_CASES, AIACT_CASES, DARKPATTERN_CASES, INTERNATIONAL_CASES,
 } from "./calibration-corpus.js";
 
 /**
@@ -29,6 +30,7 @@ const SUITES: { name: string; run: (...args: never[]) => unknown; cases: TruthCa
   { name: "evalImpressum", run: evalImpressum as never, cases: IMPRESSUM_CASES },
   { name: "evalAiAct", run: evalAiAct as never, cases: AIACT_CASES },
   { name: "evalDarkPatterns", run: evalDarkPatterns as never, cases: DARKPATTERN_CASES },
+  { name: "evalInternational", run: evalInternational as never, cases: INTERNATIONAL_CASES },
 ];
 
 describe("engine calibration", () => {

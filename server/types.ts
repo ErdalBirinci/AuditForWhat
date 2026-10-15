@@ -28,9 +28,19 @@ export type FrameworkId =
   | "ukgdpr"
   | "pecr"
   | "lgpd"
-  | "apac";
+  | "apac"
+  | "cra"
+  | "ucpd"
+  | "pipeda"
+  | "fadp"
+  | "auapp"
+  | "popia"
+  | "pipl"
+  | "usstate"
+  | "coppa"
+  | "vppa";
 
-export type LegalFamily = "EU" | "DE" | "US" | "UK" | "BR" | "APAC";
+export type LegalFamily = "EU" | "DE" | "US" | "UK" | "BR" | "APAC" | "CA" | "CH" | "AU" | "ZA" | "CN";
 
 export type Region =
   | "EU"
@@ -39,6 +49,11 @@ export type Region =
   | "US"
   | "BR"
   | "APAC"
+  | "CA"
+  | "CH"
+  | "AU"
+  | "ZA"
+  | "CN"
   | "GLOBAL"
   | "UNKNOWN";
 
@@ -449,6 +464,30 @@ export interface TransparencyObservation {
   /** The notice actually read, when one was fetched. Null means none was. */
   noticeCheckedUrl: string | null;
   noticePagesRead: number;
+  mentionsAccess: boolean;
+  mentionsCorrection: boolean;
+  mentionsChildren: boolean;
+  mentionsAppeal: boolean;
+  mentionsConsentWithdrawal: boolean;
+  mentionsInfoOfficer: boolean;
+  mentionsTargetedAds: boolean;
+  mentionsMarketingOptout: boolean;
+}
+
+/**
+ * Signals the jurisdictional evaluators need that no module computes on its
+ * own: video embeds and tracker co-occurrence for the VPPA, a children's
+ * surface for COPPA, and the CRA support-period disclosure.
+ */
+export interface InternationalExtras {
+  /** A children's surface was detected anywhere in the crawl. */
+  childDirected: boolean;
+  /** Pages embedding a third-party video player (YouTube, Vimeo, and such). */
+  videoEmbeds: number;
+  /** The site states when product or service support ends. */
+  supportDisclosure: boolean;
+  /** Third-party trackers observed on the crawl. */
+  trackerCount: number;
 }
 
 export interface EngineInfo {

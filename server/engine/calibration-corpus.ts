@@ -21,7 +21,7 @@
 import type { TruthCase } from "./calibration.js";
 import type {
   A11yObservation, AiActObservation, ConsentObservation, DarkPatternObservation,
-  Infrastructure, ImpressumObservation, SecurityHeadersReport, Tracker, TransparencyObservation,
+  Infrastructure, ImpressumObservation, InternationalExtras, SecurityHeadersReport, Tracker, TransparencyObservation,
 } from "../types.js";
 
 const emptyHeaders = (over: Partial<SecurityHeadersReport> = {}): SecurityHeadersReport => ({
@@ -86,6 +86,14 @@ const emptyTransparency = (over: Partial<TransparencyObservation> = {}): Transpa
   noticeDisclosures: [],
   noticeCheckedUrl: null,
   noticePagesRead: 0,
+  mentionsAccess: false,
+  mentionsCorrection: false,
+  mentionsChildren: false,
+  mentionsAppeal: false,
+  mentionsConsentWithdrawal: false,
+  mentionsInfoOfficer: false,
+  mentionsTargetedAds: false,
+  mentionsMarketingOptout: false,
   ...over,
 });
 
@@ -495,5 +503,164 @@ export const DARKPATTERN_CASES: TruthCase[] = [
     because: "Forced action under Art. 25(1)(b) is serious, but the engine's severity map reserves `fail` for the constructs the CJEU and the Commission treat as presumptively invalid - confirmshaming, preselection, misdirected hierarchy and hidden mandatory links. Forced action alone sits in the middle band, which is a defensible policy rather than a defect.",
     observation: [emptyDarkPatterns({ forcedAction: ["Consent to marketing bundled with account creation"], score: 60 })],
     expect: { "DSA-A25": "warn" },
+  },
+];
+
+const emptyInternationalExtras = (over: Partial<InternationalExtras> = {}): InternationalExtras => ({
+  childDirected: false,
+  videoEmbeds: 0,
+  supportDisclosure: false,
+  trackerCount: 0,
+  ...over,
+});
+
+/**
+ * Truth cases for evalInternational - the second wave of instruments (CRA,
+ * UCPD, PIPEDA, FADP, the Australian APPs, POPIA, PIPL, the state consumer
+ * privacy acts, COPPA and the VPPA). Each case fixes one observation and the
+ * verdict the control must take on it, so a later refactor that changes the
+ * outcome is caught rather than silently shipped.
+ */
+export const INTERNATIONAL_CASES: TruthCase[] = [
+  {
+    id: "no-security-contact-no-notice",
+    because: "Three instruments, three independent observations from one crawl: no security contact fails the CRA disclosure control, HTTPS without HSTS lands on the transport warn path, and no privacy notice fails PIPEDA Principle 8 and FADP Art. 19.",
+    observation: [emptyTransparency(), emptyConsent(), emptyHeaders(), emptyDarkPatterns(), emptyInternationalExtras()],
+    expect: { "CRA-13-CVD": "fail", "CRA-13-PROT": "warn", "CA-12-OPEN": "fail", "CH-19-INFO": "fail" },
+  },
+  {
+    id: "security-txt-and-hsts-present",
+    because: "A valid security.txt is the crawlable evidence of the coordinated vulnerability disclosure channel Annex I Part II point (5) requires, and a 365-day HSTS policy clears the transport floor both CRA and PIPEDA Principle 7 are judged against.",
+    observation: [
+      emptyTransparency({ privacyPolicyUrl: "https://example.ch/privacy", noticePagesRead: 1 }),
+      emptyConsent(),
+      emptyHeaders({
+        hsts: { present: true, value: "max-age=31536000; includeSubDomains", maxAge: 31_536_000, includeSubDomains: true, preload: false },
+        securityTxt: { foundAt: "/.well-known/security.txt", status: 200, contact: ["mailto:sec@example.ch"], expires: "2027-01-01", policy: [], ack: [], hiring: null, canonical: null, valid: true, issues: [] },
+      }),
+      emptyDarkPatterns(),
+      emptyInternationalExtras(),
+    ],
+    expect: { "CRA-13-CVD": "pass", "CRA-13-PROT": "pass", "CH-19-INFO": "pass", "CA-12-OPEN": "pass" },
+  },
+  {
+    id: "aggressive-interface",
+    because: "Confirm-shaming and forced action are the Art. 8 patterns the detector reports and the control fails on them; the false-scarcity claim fails UCPD Art. 5(3) on its own evidence, independently of the other patterns.",
+    observation: [
+      emptyTransparency(),
+      emptyConsent(),
+      emptyHeaders(),
+      emptyDarkPatterns({ confirmshaming: ["No thanks, I don't like saving money"], forcedAction: ["You must create an account to continue"], urgentLanguage: ["Only 1 left - reserved in your cart"], score: 45 }),
+      emptyInternationalExtras(),
+    ],
+    expect: { "UCPD-8-AGG": "fail", "UCPD-5-URGENT": "fail" },
+  },
+  {
+    id: "clean-interface",
+    because: "Absence of the patterns is the pass condition for the UCPD controls - no hidden mandatory links, no urgency claims, no disguised ads - and PIPEDA's consent control stays an unknown when no banner exists to judge.",
+    observation: [emptyTransparency(), emptyConsent(), emptyHeaders(), emptyDarkPatterns({ score: 100 }), emptyInternationalExtras()],
+    expect: { "UCPD-8-AGG": "pass", "UCPD-7-OMIT": "pass", "UCPD-5-URGENT": "pass", "UCPD-AI13-ADS": "pass", "CA-7-CONSENT": "unknown" },
+  },
+  {
+    id: "banner-without-prior-consent",
+    because: "A recorded consent banner with no prior consent is the pre-consent processing state PIPEDA Principle 3 (s. 7) forbids, so the control fails on the consent observation rather than on the notice.",
+    observation: [
+      emptyTransparency(),
+      emptyConsent({ bannerDetected: true, priorConsent: false, preConsentTrackers: ["tracker.example"] }),
+      emptyHeaders(),
+      emptyDarkPatterns(),
+      emptyInternationalExtras(),
+    ],
+    expect: { "CA-7-CONSENT": "fail" },
+  },
+  {
+    id: "collect-without-notice",
+    because: "Collection fields with no published notice is exactly the APP 5.1 failure mode - information is taken before any notice exists to accompany it - while the APP 1.3 policy control fails on the same input for its own reason.",
+    observation: [
+      emptyTransparency({ piiCollectingFields: ["email", "postcode"] }),
+      emptyConsent(),
+      emptyHeaders(),
+      emptyDarkPatterns(),
+      emptyInternationalExtras(),
+    ],
+    expect: { "AU-APP5-NOTICE": "fail", "AU-APP1-POLICY": "fail" },
+  },
+  {
+    id: "regulator-reference-without-notice",
+    because: "POPIA s. 18(1)(h)(v) is specifically about carrying the Information Regulator complaint right: a complaint reference passes it even though the wider s. 18 notice control fails on the missing notice - the two duties are separate.",
+    observation: [emptyTransparency({ mentionsComplaint: true }), emptyConsent(), emptyHeaders(), emptyDarkPatterns(), emptyInternationalExtras()],
+    expect: { "ZA-18-REGULATOR": "pass", "ZA-18-NOTICE": "fail" },
+  },
+  {
+    id: "withdrawal-route-present",
+    because: "PIPL Art. 15 asks whether a convenient withdrawal route exists; the route in the crawled text passes the control on its own.",
+    observation: [emptyTransparency({ mentionsConsentWithdrawal: true }), emptyConsent(), emptyHeaders(), emptyDarkPatterns(), emptyInternationalExtras()],
+    expect: { "CN-15-WITHDRAW": "pass" },
+  },
+  {
+    id: "withdrawal-route-absent",
+    because: "Without the route the control warns rather than fails: consent may still be withdrawable through a channel the crawl did not read, so the verdict goes to the manual workstream instead of inventing a breach.",
+    observation: [emptyTransparency(), emptyConsent(), emptyHeaders(), emptyDarkPatterns(), emptyInternationalExtras()],
+    expect: { "CN-15-WITHDRAW": "warn" },
+  },
+  {
+    id: "notice-without-appeal",
+    because: "The appeal duty (Va. Code § 59.1-577(C), Conn. Gen. Stat. § 42-518(d)) fails when the published notice carries no appeal process, while the notice control itself passes - a notice can exist and still be non-compliant.",
+    observation: [
+      emptyTransparency({ privacyPolicyUrl: "https://example.com/privacy" }),
+      emptyConsent(),
+      emptyHeaders(),
+      emptyDarkPatterns(),
+      emptyInternationalExtras(),
+    ],
+    expect: { "US-SP-NOTICE": "pass", "US-SP-APPEAL": "fail" },
+  },
+  {
+    id: "gpc-acknowledged",
+    because: "An acknowledged Global Privacy Control reference passes Colorado's universal opt-out control: the crawl can prove the signal is engaged with, and the implementation check is called out in the detail text rather than assumed either way.",
+    observation: [emptyTransparency({ mentionsGpc: true }), emptyConsent(), emptyHeaders(), emptyDarkPatterns(), emptyInternationalExtras()],
+    expect: { "US-SP-UOOM": "pass" },
+  },
+  {
+    id: "child-site-without-children-notice",
+    because: "A scoped child-directed site with no children's privacy reference fails 16 C.F.R. § 312.4, has no § 312.6 parental review route to point at, and warns on § 312.10 because a retention policy cannot attach to a section that does not exist.",
+    observation: [
+      emptyTransparency(),
+      emptyConsent(),
+      emptyHeaders(),
+      emptyDarkPatterns(),
+      emptyInternationalExtras({ childDirected: true }),
+    ],
+    expect: { "US-COPPA-NOTICE": "fail", "US-COPPA-REVIEW": "fail", "US-COPPA-RETENTION": "warn" },
+  },
+  {
+    id: "no-video-player",
+    because: "The VPPA control is scoped by observation: with no video player on the crawl it returns 'na' and drops out of the score denominator instead of pretending a review happened.",
+    observation: [emptyTransparency(), emptyConsent(), emptyHeaders(), emptyDarkPatterns(), emptyInternationalExtras({ trackerCount: 7 })],
+    expect: { "US-VPPA-DISC": "na" },
+  },
+  {
+    id: "video-embed-without-consent",
+    because: "An embedded player alongside third-party trackers with no recorded consent is the § 2710(b)(1) failure mode: viewing activity reaches third parties with no consent gate in front of it.",
+    observation: [
+      emptyTransparency(),
+      emptyConsent({ bannerDetected: false, priorConsent: false }),
+      emptyHeaders(),
+      emptyDarkPatterns(),
+      emptyInternationalExtras({ videoEmbeds: 2, trackerCount: 7 }),
+    ],
+    expect: { "US-VPPA-DISC": "fail" },
+  },
+  {
+    id: "video-embed-behind-consent",
+    because: "With a consent gate recording prior consent the same embed warns instead of failing: consent exists, but whether it is informed written consent under § 2710(b)(2)(B) is a manual question the crawl cannot settle.",
+    observation: [
+      emptyTransparency(),
+      emptyConsent({ bannerDetected: true, priorConsent: true }),
+      emptyHeaders(),
+      emptyDarkPatterns(),
+      emptyInternationalExtras({ videoEmbeds: 2, trackerCount: 7 }),
+    ],
+    expect: { "US-VPPA-DISC": "warn" },
   },
 ];

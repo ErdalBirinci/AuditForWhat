@@ -15,13 +15,13 @@ npm run dev               # UI on :5180
 
 ## What it assesses
 
-**EU.** GDPR (Reg. (EU) 2016/679), ePrivacy (Dir. 2002/58/EC as construed in C-673/17, *Planet49*), European Accessibility Act (Dir. (EU) 2019/882 with EN 301 549 and WCAG 2.1 AA), Digital Services Act (Reg. (EU) 2022/2065, Art. 25 dark patterns), EU AI Act (Reg. (EU) 2024/1689, Art. 50), NIS 2 (Dir. (EU) 2022/2555), and German DDG § 5 (Impressum).
+**EU.** GDPR (Reg. (EU) 2016/679), ePrivacy (Dir. 2002/58/EC as construed in C-673/17, *Planet49*), European Accessibility Act (Dir. (EU) 2019/882 with EN 301 549 and WCAG 2.1 AA), Digital Services Act (Reg. (EU) 2022/2065, Art. 25 dark patterns), EU AI Act (Reg. (EU) 2024/1689, Art. 50), NIS 2 (Dir. (EU) 2022/2555), the Cyber Resilience Act (Reg. (EU) 2024/2847, vulnerability handling and support periods), the Unfair Commercial Practices Directive (Dir. 2005/29/EC, Arts. 5-8 and the Annex I blacklist), and German DDG § 5 (Impressum).
 
-**Global.** CCPA/CPRA, ADA Title III, FTC Act § 5, UK GDPR, PECR, LGPD, and an APAC baseline (Singapore PDPA, Thailand PDPA, Indonesia PDP Law, Japan APPI).
+**Global.** CCPA/CPRA, ADA Title III, FTC Act § 5, UK GDPR, PECR, LGPD, an APAC baseline (Singapore PDPA, Thailand PDPA, Indonesia PDP Law, Japan APPI), and the national instruments: PIPEDA (Canada), the revised FADP (Switzerland), the Privacy Act 1988 with the Australian Privacy Principles (Australia), POPIA (South Africa), PIPL (China), plus the US state consumer privacy acts (VCDPA, CPA, CTDPA, UCPA), COPPA and the Video Privacy Protection Act.
 
 ## Sovereign territoriality
 
-The auditor resolves the target's IP, ASN, operator and country, then gates every instrument on that jurisdiction. A service hosted in Germany is assessed against the seven EU instruments and *excludes* CCPA, ADA and FTC Act — but each exclusion records the excluded instrument's own extraterritorial trigger, because a framework nobody tested cannot be reported as inapplicable.
+The auditor resolves the target's IP, ASN, operator and country, then gates every instrument on that jurisdiction. A service hosted in Germany is assessed against the full EU set — from GDPR to the Cyber Resilience Act — and *excludes* CCPA, ADA and FTC Act, but each exclusion records the excluded instrument's own extraterritorial trigger, because a framework nobody tested cannot be reported as inapplicable. The gate reads hosting, TLD and language for the conduct-based statutes too: PIPEDA binds on Canadian activity, the FADP on a Swiss connection, PIPL on PRC-facing services, and COPPA only once a children's surface appears in the crawl.
 
 The gate is deliberately conservative in one direction only: it never excludes an instrument whose trigger it cannot rule out. CCPA turns on revenue and data-volume thresholds that a web page cannot reveal, so a non-US service is marked out of the binding set with that limitation stated, not silently dropped.
 

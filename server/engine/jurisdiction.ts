@@ -43,6 +43,11 @@ export function regionLabel(region: Region): string {
     case "US": return "United States";
     case "BR": return "Brazil";
     case "APAC": return "Asia-Pacific";
+    case "CA": return "Canada";
+    case "CH": return "Switzerland";
+    case "AU": return "Australia";
+    case "ZA": return "South Africa";
+    case "CN": return "China";
     case "GLOBAL": return "Global";
     default: return "Undetermined";
   }
@@ -376,7 +381,16 @@ export function applicability(
   framework: string,
   hosting: Region,
   tld: string,
-  observations: { hasEuLanguageHint: boolean; tracksEuUsers: boolean },
+  observations: {
+    hasEuLanguageHint: boolean;
+    tracksEuUsers: boolean;
+    /** Geo-IP country of the hosting, from the infrastructure probe. */
+    hostingCountry?: string | null;
+    /** A children's surface was detected anywhere in the crawl (COPPA). */
+    childDirected?: boolean;
+    /** Landing language or TLD suggests the People's Republic of China. */
+    zhHint?: boolean;
+  },
 ): ApplicabilityDecision {
   const euish = hosting === "EU" || hosting === "DE";
   // `tld` arrives as a bare public-suffix fragment ("de", "eu"), so a plain
@@ -507,6 +521,117 @@ export function applicability(
         reason: sgish
           ? `The service is hosted in the Asia-Pacific region, where the Singapore PDPA, Thailand PDPA, Indonesia PDP Law and comparable statutes share a common shape: consent, purpose limitation, a designated DPO, breach notification and transfer limitation. The regional baseline is applied.`
           : `APAC data protection statutes are territorial to each jurisdiction. Outside the region on this evidence, the regional baseline is reported for cross-border planning only.`,
+      };
+    }
+
+    case "cra": {
+      const inMarket = euish || regionOf(observations.hostingCountry ?? null) === "EU";
+      return {
+        binding: inMarket,
+        reason: inMarket
+          ? `The Cyber Resilience Act applies to products with digital elements made available on the Union market (Art. 2), which reaches providers established in ${regionLabel(hosting)} and in the wider EU by geo-IP. Reporting duties under Art. 14 applied from 11 September 2026 and full application follows on 11 December 2027, so vulnerability handling is assessed as binding law today and the remaining duties as readiness.`
+          : `CRA Art. 2 reaches products placed on the Union market. Without an EU establishment or market signal on this evidence the Act is reported as a readiness cross-reference, not as binding law.`,
+      };
+    }
+
+    case "ucpd": {
+      const inMarket = euish || regionOf(observations.hostingCountry ?? null) === "EU" || observations.hasEuLanguageHint;
+      return {
+        binding: inMarket,
+        reason: inMarket
+          ? `The UCPD applies to unfair commercial practices affecting consumers where the trader or the consumer is in the internal market (Art. 3). Language, hosting and EU signals found, so the Directive is applied as binding law to the observed interface practices.`
+          : `The UCPD's territorial hook (Art. 3) needs an internal-market connection in the trader or the consumer. Without EU signals on this evidence the Directive is reported as a cross-reference for interface design.`,
+      };
+    }
+
+    case "pipeda": {
+      const inCanada = tldIs("ca") || (observations.hostingCountry ?? "").toUpperCase() === "CA";
+      return {
+        binding: inCanada,
+        reason: inCanada
+          ? `PIPEDA applies to commercial activities carried on in Canada, including foreign operators that collect, use or disclose personal information in the course of commercial activity in Canada (s. 4(1)(b)). Canadian signals found, so PIPEDA is applied as binding law.`
+          : `PIPEDA's reach is conduct-based, not location-based: foreign operators fall in scope when they handle personal information in a commercial activity in Canada. Without Canadian signals (hosting or .ca) on this evidence, it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "fadp": {
+      const inSwiss = tldIs("ch") || (observations.hostingCountry ?? "").toUpperCase() === "CH";
+      return {
+        binding: inSwiss,
+        reason: inSwiss
+          ? `The revised FADP applies to data processing by private persons in Switzerland and to processing abroad that has effects in Switzerland. Swiss signals found (hosting or .ch), so the Act is applied as binding law with the FDPIC as regulator.`
+          : `The FADP's reach needs a Swiss connection (Art. 3). Without Swiss signals on this evidence the Act is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "auapp": {
+      const inAustralia = tldIs("au") || (observations.hostingCountry ?? "").toUpperCase() === "AU";
+      return {
+        binding: inAustralia,
+        reason: inAustralia
+          ? `The Privacy Act 1988 (Cth) binds entities with an Australian link, and the APPs in Schedule 1 set the transparency, security, access and cross-border duties for them. Australian signals found, so the Act is applied as binding law with the OAIC as regulator.`
+          : `The Privacy Act's territorial reach needs an Australian link (s. 5B - carrying on business, or collecting personal information in Australia). Without Australian signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "popia": {
+      const inSouthAfrica = tldIs("za") || (observations.hostingCountry ?? "").toUpperCase() === "ZA";
+      return {
+        binding: inSouthAfrica,
+        reason: inSouthAfrica
+          ? `POPIA binds a responsible party who processes personal information in the Republic or who, as a data subject, is resident in South Africa when processing happens there. South African signals found, so POPIA is applied as binding law with the Information Regulator as regulator.`
+          : `POPIA's obligations are territorial to processing carried out by a responsible party in the Republic. Without South African signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "pipl": {
+      const inPRC = tldIs("cn") || (observations.hostingCountry ?? "").toUpperCase() === "CN" || Boolean(observations.zhHint);
+      return {
+        binding: inPRC,
+        reason: inPRC
+          ? `PIPL Art. 3 applies to processing of natural persons' personal information within the People's Republic of China, and reaches offshore handlers that provide services to individuals in the PRC or analyse their activities there. PRC signals found, so PIPL is applied as binding law with the CAC as regulator.`
+          : `PIPL's territorial hooks (Art. 3 - services offered to, or activities analysed of, individuals in the PRC) are not supported by this evidence. Reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "usstate": {
+      const usish = hosting === "US" || (observations.hostingCountry ?? "").toUpperCase() === "US";
+      return {
+        binding: usish,
+        reason: usish
+          ? `The Virginia CDPA, Colorado CPA, Connecticut CTDPA and Utah UCPA apply to entities that do business in the enacting states and meet revenue or data-volume thresholds. US signals found, so the acts are applied as binding law; threshold facts that a crawl cannot see are stated in control detail rather than assumed.`
+          : `State privacy acts are territorial to controllers doing business in the enacting states. Without US signals on this evidence they are reported as cross-references, not as binding law.`,
+      };
+    }
+
+    case "coppa": {
+      const usish = hosting === "US" || (observations.hostingCountry ?? "").toUpperCase() === "US";
+      const childish = Boolean(observations.childDirected);
+      if (usish && childish) {
+        return {
+          binding: true,
+          reason: `COPPA applies to operators of websites and online services directed to children under 13 (15 U.S.C. § 6501(1)). A children's surface was detected in the crawl on US infrastructure, so the Rule is applied as binding law.`,
+        };
+      }
+      if (usish) {
+        return {
+          binding: false,
+          reason: `COPPA reaches only sites and services directed to children under 13. No child-directed surface was detected in the crawl, so the Rule is excluded rather than failed - a consumer site is not covered - and reported as a cross-reference.`,
+        };
+      }
+      return {
+        binding: false,
+        reason: `COPPA's hooks (a US operator, or collection from children located in the US) are not supported by this evidence. Excluded and reported as a cross-reference.`,
+      };
+    }
+
+    case "vppa": {
+      const usish = hosting === "US" || (observations.hostingCountry ?? "").toUpperCase() === "US";
+      return {
+        binding: usish,
+        reason: usish
+          ? `The VPPA binds video tape service providers - entities in the business of storing or renting audio-visual material - that disclose personally identifiable viewing information (18 U.S.C. § 2710(b)). US signals found, so the Act is applied as binding law; controls return "not observed" when no video player is present on the crawl.`
+          : `The VPPA is a US statute with a narrow territorial and commercial scope. Without US signals on this evidence it is reported as a cross-reference, not as binding law.`,
       };
     }
 

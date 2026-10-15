@@ -21,7 +21,7 @@ import { analyseImpressum, IMPRESSUM_LINK } from "./impressum.js";
 import { analyseTransparency, PRIVACY_LINK } from "./transparency.js";
 import {
   evalSecurity, evalConsent, evalTrackers, evalTransparency, evalA11y, evalDarkPatterns,
-  evalAiAct, evalImpressum, evalDsaExtras, manualControls, type EvalMap,
+  evalAiAct, evalImpressum, evalDsaExtras, evalInternational, manualControls, type EvalMap,
 } from "./evaluators.js";
 import { assessFramework, buildScorecard, buildDossier } from "./scoring.js";
 import { heuristicNarrative } from "./intelligence.js";
@@ -153,7 +153,13 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // ------------------------------------------------------- territoriality
   const hosting = infra.hostingRegion;
   const tld = target.hostname.split(".").pop()?.toLowerCase() ?? "";
-  const observationsForScope = { hasEuLanguageHint: false, tracksEuUsers: false };
+  const observationsForScope = {
+    hasEuLanguageHint: false,
+    tracksEuUsers: false,
+    hostingCountry: infrastructure.countryCode ?? null,
+    childDirected: false,
+    zhHint: false,
+  };
   const territory = {
     hosting,
     euish: hosting === "EU" || hosting === "DE",
@@ -363,8 +369,18 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const euLanguageSignals = /(\b(und|der|die|das|datenschutz|impressum|agb)\b)|(\b(le|la|les|confidentialit|mentions légales|conditions générales)\b)|(\b(ve|ile|bir|ve|gizlilik|çerez|kvkk)\b)/i;
   observationsForScope.hasEuLanguageHint = euLanguageSignals.test(landing.body.slice(0, 200_000)) || Boolean(landing.lang && /^(de|fr|nl|it|es|pl|pt|sv|da|fi|el|cs|ro|hu|sk|sl|hr|et|lv|lt|mt|cy)$/i.test(landing.lang));
   observationsForScope.tracksEuUsers = trackers.some((t) => t.countryHint && EU_EEA.has(t.countryHint));
+  // A children's surface is what brings an operator inside COPPA (16 C.F.R. /
+  // 15 U.S.C. § 6501(1)), and PRC-language signals bring a site inside PIPL's
+  // Art. 3 hooks. Both are read from the crawl here, before the territoriality
+  // loop runs, so the decision sees them.
+  const childSurfaceSignals = /(^|\/)kids?(\/|[-_])|children'?s\s*(privacy|policy|zone|club|section|game)|directed\s*to\s*children|for\s*children|under\s*(the\s*age\s*of\s*)?(13|fourteen)/i;
+  observationsForScope.childDirected = pages.some((p) => childSurfaceSignals.test(p.body.slice(0, 100_000)));
+  observationsForScope.zhHint = /^zh\b|^(zh|yue)-/i.test(landing.lang ?? "") || tld === "cn";
 
-  const allIds: FrameworkId[] = ["gdpr", "eprivacy", "eaa", "dsa", "aiact", "nis2", "ddg", "ccpa", "ada", "ftc", "ukgdpr", "pecr", "lgpd", "apac"];
+  const allIds: FrameworkId[] = [
+    "gdpr", "eprivacy", "eaa", "dsa", "aiact", "nis2", "ddg", "ccpa", "ada", "ftc", "ukgdpr", "pecr", "lgpd", "apac",
+    "cra", "ucpd", "pipeda", "fadp", "auapp", "popia", "pipl", "usstate", "coppa", "vppa",
+  ];
   const decisions = new Map<FrameworkId, { binding: boolean; reason: string }>();
   // No early exit here. This loop is pure in-memory computation, so there is
   // nothing to abandon - and a break would silently produce a territoriality
@@ -393,6 +409,17 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     ...evalAiAct(aiAct),
     ...evalImpressum(impressum),
     ...evalDsaExtras(transparency),
+    // The international set - CRA, UCPD, PIPEDA, FADP, the APPs, POPIA, PIPL,
+    // the state consumer privacy acts, COPPA and the VPPA - is derived from
+    // signals the crawl already holds. Video embeds, support-period language
+    // and the tracker inventory are counted once here instead of re-inspecting
+    // the pages inside every evaluator.
+    ...evalInternational(transparency, consent, securityHeaders, darkPatterns, {
+      childDirected: observationsForScope.childDirected,
+      videoEmbeds: pages.filter((p) => /youtube(-nocookie)?\.com\/embed\/|player\.vimeo\.com|vimeo\.com\/video|brightcove\.com|wistia|vidyard|jwplatform/i.test(p.body)).length,
+      supportDisclosure: pages.some((p) => /end[-\s]of[-\s](support|life)|support\s*(period|until|ends|ending)|sunset\s*(date|notice)|maintained\s*until/i.test(p.body.slice(0, 120_000))),
+      trackerCount: trackers.length,
+    }),
     ...manualControls({
       "EAA-CONTRAST": "Contrast ratios depend on computed styles in a rendered document.",
       "EAA-TARGET": "Target size depends on the rendered box, including padding that a static fetch does not expose.",

@@ -71,6 +71,66 @@ export const FRAMEWORKS: Record<FrameworkId, FrameworkDef> = {
     family: "APAC", citation: "Singapore PDPA 2012, Thailand PDPA 2019, Indonesia PDP Law 2022, Japan APPI", homeRegions: ["APAC"],
     regulator: "PDPC (SG), PDPC (TH), PDP Authority (ID), PPC (JP)", maxPenalty: "Jurisdiction specific; up to 4% of annual turnover in Singapore",
   },
+  cra: {
+    id: "cra", name: "Cyber Resilience Act (Regulation (EU) 2024/2847)", short: "Cyber Resilience Act",
+    family: "EU", citation: "Regulation (EU) 2024/2847 (Cyber Resilience Act)", homeRegions: ["EU"],
+    regulator: "National market surveillance authorities, with CSIRTs coordinated by ENISA",
+    maxPenalty: "Up to EUR 15 000 000 or 2.5 % of total worldwide annual turnover (Art. 64(2))",
+  },
+  ucpd: {
+    id: "ucpd", name: "Unfair Commercial Practices Directive (Directive 2005/29/EC, as amended)", short: "Unfair Commercial Practices Directive",
+    family: "EU", citation: "Directive 2005/29/EC (UCPD), as amended by Directive (EU) 2019/2161", homeRegions: ["EU"],
+    regulator: "National consumer protection authorities (CPC Network, ECC-Net)",
+    maxPenalty: "Set by national transposition; Directive (EU) 2019/2161 requires effective, proportionate and dissuasive fines with minimum levels",
+  },
+  pipeda: {
+    id: "pipeda", name: "Personal Information Protection and Electronic Documents Act (PIPEDA)", short: "PIPEDA",
+    family: "CA", citation: "S.C. 2000, c. 5 (PIPEDA), Schedule 1 and s. 10.1", homeRegions: ["CA"],
+    regulator: "Office of the Privacy Commissioner of Canada (OPC)",
+    maxPenalty: "No administrative fines; Federal Court orders and damages as the Court considers just (ss. 14-16)",
+  },
+  fadp: {
+    id: "fadp", name: "Swiss Federal Act on Data Protection (FADP / revDSG)", short: "Swiss FADP",
+    family: "CH", citation: "Federal Act of 25 September 2020 on Data Protection (FADP, SR 235.1)", homeRegions: ["CH"],
+    regulator: "Federal Data Protection and Information Commissioner (FDPIC)",
+    maxPenalty: "Criminal fines up to CHF 250 000 for responsible individuals; up to CHF 50 000 for legal persons (Art. 60 et seq.)",
+  },
+  auapp: {
+    id: "auapp", name: "Privacy Act 1988 (Cth) - Australian Privacy Principles", short: "Privacy Act / APPs",
+    family: "AU", citation: "Privacy Act 1988 (Cth), Schedule 1 (APP 1-13); Part IIIC (Notifiable Data Breaches)", homeRegions: ["AU"],
+    regulator: "Office of the Australian Information Commissioner (OAIC)",
+    maxPenalty: "Civil penalties for serious or repeated interference with privacy up to A$50 million (body corporate)",
+  },
+  popia: {
+    id: "popia", name: "Protection of Personal Information Act 4 of 2013 (POPIA)", short: "POPIA",
+    family: "ZA", citation: "Protection of Personal Information Act 4 of 2013 (POPIA)", homeRegions: ["ZA"],
+    regulator: "Information Regulator (South Africa)",
+    maxPenalty: "Administrative fines up to R10 million; imprisonment up to 10 years for serious offences (ss. 107, 109)",
+  },
+  pipl: {
+    id: "pipl", name: "Personal Information Protection Law (PIPL, People's Republic of China)", short: "PIPL",
+    family: "CN", citation: "Personal Information Protection Law of the PRC (adopted 20 August 2021)", homeRegions: ["CN"],
+    regulator: "Cyberspace Administration of China (CAC) and provincial cyberspace authorities",
+    maxPenalty: "Up to RMB 50 000 000 or 5 % of prior-year turnover; responsible individuals fined RMB 100 000-1 000 000 (Art. 66)",
+  },
+  usstate: {
+    id: "usstate", name: "US State Consumer Privacy Acts (VCDPA, CPA, CTDPA, UCPA)", short: "US State Privacy Laws",
+    family: "US", citation: "Va. Code § 59.1-575 et seq.; Colo. Rev. Stat. § 6-1-1301 et seq.; Conn. Gen. Stat. § 42-515 et seq.; Utah Code § 13-61-101 et seq.",
+    homeRegions: ["US"], regulator: "State attorneys general",
+    maxPenalty: "Attorney-general enforcement with statutory civil penalties (e.g. Va. Code § 59.1-579: up to $7 500 per violation)",
+  },
+  coppa: {
+    id: "coppa", name: "Children's Online Privacy Protection Act (COPPA)", short: "COPPA",
+    family: "US", citation: "15 U.S.C. § 6501 et seq.; 16 C.F.R. Part 312", homeRegions: ["US"],
+    regulator: "Federal Trade Commission (FTC)",
+    maxPenalty: "Civil penalties per violation of the COPPA Rule, adjusted annually (currently above US$50 000)",
+  },
+  vppa: {
+    id: "vppa", name: "Video Privacy Protection Act (VPPA)", short: "Video Privacy Protection Act",
+    family: "US", citation: "Video Privacy Protection Act, 18 U.S.C. § 2710", homeRegions: ["US"],
+    regulator: "US federal courts (private right of action for disclosure)",
+    maxPenalty: "Actual damages or US$2 500 liquidated damages, punitive damages and fees (§ 2710(c))",
+  },
 };
 
 const ctl = (id: string, framework: FrameworkId, article: string, title: string, severity: Severity, manualOnly = false): ControlDef =>
@@ -186,6 +246,80 @@ export const CONTROLS: ControlDef[] = [
   ctl("APAC-DPO", "apac", "PDPA accountability", "Designated data protection officer or complaint channel", "medium"),
   ctl("APAC-BREACH", "apac", "PDPA breach notification", "Breach notification readiness", "medium"),
   ctl("APAC-TRANSFER", "apac", "PDPA transfer limitation", "Cross-border transfer safeguards", "high"),
+
+  // --- Cyber Resilience Act ---
+  ctl("CRA-13-CVD", "cra", "Art. 13(1); Annex I Part II(5)", "Coordinated vulnerability disclosure policy with a published reporting channel", "high"),
+  ctl("CRA-13-PROT", "cra", "Art. 13(2)(a); Annex I Part I", "Products protected against unauthorised access - transport protections observed", "high"),
+  ctl("CRA-13-SUPPORT", "cra", "Art. 13(8), 13(19)", "Support period and its end date stated for products with digital elements", "medium"),
+  ctl("CRA-14-REPORT", "cra", "Art. 14(3)", "Actively exploited vulnerabilities reported to the CSIRT within 24 h / 72 h", "high", true),
+
+  // --- Unfair Commercial Practices Directive ---
+  ctl("UCPD-8-AGG", "ucpd", "Art. 8", "No aggressive or coercive practices (confirm-shaming, forced action)", "high"),
+  ctl("UCPD-7-OMIT", "ucpd", "Art. 7(2), 7(4)", "Material information not omitted - no hidden mandatory links or costs", "high"),
+  ctl("UCPD-5-URGENT", "ucpd", "Art. 5(3)", "No false urgency or false scarcity claims", "medium"),
+  ctl("UCPD-AI13-ADS", "ucpd", "Annex I(13)", "Editorial content promoting a product disclosed as advertising", "medium"),
+
+  // --- PIPEDA ---
+  ctl("CA-12-OPEN", "pipeda", "Sch. 1, Principle 8 (s.12)", "Openness - policies and practices readily available", "high"),
+  ctl("CA-13-ACCESS", "pipeda", "Sch. 1, Principle 9 (s.13)", "Individual access - how to request the personal information held", "high"),
+  ctl("CA-14-CHALLENGE", "pipeda", "Sch. 1, Principle 10 (s.14)", "Challenging compliance - complaint procedure and OPC recourse", "medium"),
+  ctl("CA-7-CONSENT", "pipeda", "Sch. 1, Principle 3 (s.7)", "Meaningful consent - no processing before consent", "high"),
+  ctl("CA-101-BREACH", "pipeda", "s.10.1", "Breach of security safeguards reported to the OPC as soon as feasible", "high"),
+  ctl("CA-11-SAFE", "pipeda", "Sch. 1, Principle 7 (s.11)", "Safeguards appropriate to the sensitivity of the information", "high"),
+
+  // --- Swiss FADP ---
+  ctl("CH-19-INFO", "fadp", "Art. 19", "Duty to provide information - information in a generally accessible form", "high"),
+  ctl("CH-25-ACCESS", "fadp", "Art. 25", "Right of information - access on request", "medium"),
+  ctl("CH-24-BREACH", "fadp", "Art. 24", "Breach notification to the FDPIC as soon as possible", "high"),
+  ctl("CH-8-SEC", "fadp", "Art. 8", "Data security - technical and organisational measures", "medium"),
+  ctl("CH-16-XBORDER", "fadp", "Art. 16-17", "Disclosure abroad - adequate protection or a statutory derogation", "medium"),
+  ctl("CH-22-DPIA", "fadp", "Art. 22-23", "Data protection impact assessment for high-risk processing", "medium"),
+
+  // --- Privacy Act 1988 (Cth) / APPs ---
+  ctl("AU-APP1-POLICY", "auapp", "APP 1.3-1.4", "Clearly expressed, up-to-date privacy policy with the required matters", "high"),
+  ctl("AU-APP5-NOTICE", "auapp", "APP 5.1", "Collection notice available at or before collection", "high"),
+  ctl("AU-APP7-MARKETING", "auapp", "APP 7.1, 7.8", "Direct marketing - opt-out available in every communication", "medium"),
+  ctl("AU-APP8-XBORDER", "auapp", "APP 8.1", "Reasonable steps for overseas recipients' compliance", "medium"),
+  ctl("AU-APP11-SEC", "auapp", "APP 11.1", "Reasonable steps to protect personal information", "high"),
+  ctl("AU-APP12-ACCESS", "auapp", "APP 12.3, 13.1", "Access to and correction of personal information on request", "medium"),
+  ctl("AU-NDB-BREACH", "auapp", "Part IIIC (NDB scheme)", "Eligible data breaches notified to the OAIC and affected individuals", "high"),
+
+  // --- POPIA ---
+  ctl("ZA-18-NOTICE", "popia", "s.18(1)(a)-(h)", "Notification of the data subject at collection", "high"),
+  ctl("ZA-18-REGULATOR", "popia", "s.18(1)(h)(v)", "Right to lodge a complaint with the Information Regulator, with contact details", "medium"),
+  ctl("ZA-23-ACCESS", "popia", "ss. 23-24", "Access to and correction of personal information", "high"),
+  ctl("ZA-22-BREACH", "popia", "s.22(1)-(2)", "Security compromises notified to the Regulator and data subjects as soon as reasonably possible", "high"),
+  ctl("ZA-19-SEC", "popia", "s.19", "Security measures for integrity and confidentiality", "medium"),
+  ctl("ZA-55-INFO", "popia", "s. 55; Reg. 4(1)", "Designated Information Officer with a published manual", "medium"),
+  ctl("ZA-69-MARKETING", "popia", "s.69", "Consent for electronic direct marketing; identification and opt-out contact in every message", "medium", true),
+
+  // --- PIPL ---
+  ctl("CN-17-NOTICE", "pipl", "Art. 17(1)", "Notice - identity, purposes, categories, retention and how to exercise rights", "high"),
+  ctl("CN-15-WITHDRAW", "pipl", "Art. 15", "Consent may be withdrawn; a convenient withdrawal means is provided", "medium"),
+  ctl("CN-38-XBORDER", "pipl", "Art. 38-39", "Cross-border transfer - separate consent and overseas recipient details", "medium"),
+  ctl("CN-52-OFFICER", "pipl", "Art. 52", "Personal information protection officer and contact route", "medium"),
+  ctl("CN-45-ACCESS", "pipl", "Arts. 44-47", "Rights to know, copy, correct and delete personal information", "high"),
+  ctl("CN-31-CHILDREN", "pipl", "Art. 31", "Guardian consent for processing personal information of children under 14", "medium"),
+
+  // --- US State Consumer Privacy Acts ---
+  ctl("US-SP-NOTICE", "usstate", "Va. Code § 59.1-578(B); Conn. Gen. Stat. § 42-518(a)", "Privacy notice with the required elements", "high"),
+  ctl("US-SP-APPEAL", "usstate", "Va. Code § 59.1-577(C); Conn. Gen. Stat. § 42-518(d)", "Published appeal process for denied requests", "high"),
+  ctl("US-SP-UOOM", "usstate", "C.R.S. § 6-1-1306(1)(a)(IV), § 6-1-1313; 4 CCR 904-3 Rules 5.07-5.08", "Universal opt-out mechanisms recognised (opt-out preference signals)", "high"),
+  ctl("US-SP-TARGETED", "usstate", "Va. Code § 59.1-578(D); Conn. Gen. Stat. § 42-518(a)(5)-(6)", "Sale and targeted advertising disclosed with an opt-out link", "medium"),
+  ctl("US-SP-SENSITIVE", "usstate", "Va. Code § 59.1-578(A)", "Consent before processing sensitive data", "medium", true),
+  ctl("US-SP-ASSESS", "usstate", "C.R.S. § 6-1-1309", "Data protection assessments for risky processing", "medium", true),
+
+  // --- COPPA ---
+  ctl("US-COPPA-NOTICE", "coppa", "16 C.F.R. § 312.4", "Online notice covering collection, uses, disclosure and parental rights", "high"),
+  ctl("US-COPPA-CONSENT", "coppa", "16 C.F.R. § 312.5", "Verifiable parental consent before collecting from a child", "high", true),
+  ctl("US-COPPA-REVIEW", "coppa", "16 C.F.R. § 312.6", "Parental review, deletion and refusal of further collection", "medium"),
+  ctl("US-COPPA-RETENTION", "coppa", "16 C.F.R. § 312.10", "Written children's data retention and deletion policy", "medium"),
+  ctl("US-COPPA-FIELD", "coppa", "16 C.F.R. § 312.7", "Participation not conditioned on unnecessary collection", "low", true),
+
+  // --- VPPA ---
+  ctl("US-VPPA-DISC", "vppa", "18 U.S.C. § 2710(b)(1)", "No disclosure of viewing activity to third parties without consent", "high"),
+  ctl("US-VPPA-CONSENT", "vppa", "18 U.S.C. § 2710(b)(2)(B)", "Informed written consent for each disclosure", "high", true),
+  ctl("US-VPPA-RETAIN", "vppa", "18 U.S.C. § 2710(e)", "Viewing records destroyed within one year of no longer being needed", "medium", true),
 ];
 
 export const CONTROLS_BY_ID: Record<string, ControlDef> = Object.fromEntries(CONTROLS.map((c) => [c.id, c]));

@@ -104,7 +104,7 @@ export function buildScorecard(assessments: FrameworkAssessment[]): Scorecard {
     earned += controlWeights * (a.score / 100);
   }
 
-  const families = ["EU", "DE", "US", "UK", "BR", "APAC"] as const;
+  const families = ["EU", "DE", "US", "UK", "BR", "APAC", "CA", "CH", "AU", "ZA", "CN"] as const;
   const byFamily = families
     .map((family) => {
       const inFamily = binding.filter((a) => a.family === family);

@@ -39,7 +39,7 @@ const PRICE = "29,99 €";
    held here. The strings moved to i18n.ts, so these lists no longer exist
    as data — a framework's name and its note are two keys looked up at render
    time, which is also the only way the list can follow a language change. */
-const FRAMEWORK_COUNT = 10;
+const FRAMEWORK_COUNT = 11;
 const STEP_COUNT = 4;
 const LIMIT_COUNT = 4;
 
