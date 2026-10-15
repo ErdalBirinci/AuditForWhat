@@ -1,9 +1,16 @@
-import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
+import {
+  Fragment,
+  useEffect,
+  useState,
+  type FormEvent,
+  type CSSProperties,
+} from "react";
 import { translate, type Locale, type T } from "./i18n";
 import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker } from "./components/Chrome";
 import { normalizeSite, validEmail } from "./shared/url";
+import { CreditCard, FileDown, FileText, Globe, Scale } from "lucide-react";
 
 /* The sales page's typeface pair, self-hosted through @fontsource: the page
    that sells a local-first auditor must not fetch its own fonts from someone
@@ -52,6 +59,24 @@ const PRICE = "29,99 €";
    time, which is also the only way the list can follow a language change. */
 const FRAMEWORK_COUNT = 11;
 const STEP_COUNT = 4;
+
+/** One icon per step, so the ring can say what happens before the sentence
+ *  under it does. Order matches the prose; `FileDown` is the PDF arriving. */
+const STEP_ICONS = [CreditCard, Globe, Scale, FileDown];
+
+/** The five documents the dossier ships alongside the report — the count
+ *  the footer promises, kept next to the list it describes. */
+const DELIVER_DOCS = 5;
+
+/** The miniature's four findings: two criticals, a conditional and a pass —
+ *  the spread a real dossier shows. The rails carry verdict hues, which on
+ *  this page appear nowhere except inside a picture of the report. */
+const DELIVER_ROWS: readonly { sev: string; rail: string; find: number }[] = [
+  { sev: "severity.critical", rail: "var(--color-vivid-red)", find: 0 },
+  { sev: "severity.critical", rail: "var(--color-vivid-red)", find: 1 },
+  { sev: "severity.medium", rail: "var(--color-vivid-amber)", find: 2 },
+  { sev: "verdict.pass", rail: "var(--color-vivid-green)", find: 3 },
+];
 const LIMIT_COUNT = 4;
 
 /* Type and spacing, written out rather than tokenised because they belong to
@@ -174,6 +199,15 @@ const FRAMEWORK_CODES: readonly string[] = [
   "APAC",
   "MIXED",
 ];
+
+/** The gating diagram's worked example — the German-hosted site the prose
+ *  above already describes. Same code list, same order as the register below:
+ *  these bind because the hosting is in the EU, and the struck ones are the
+ *  written-down exclusion. `MIXED` stays out on purpose: each of its
+ *  instruments carries its own trigger, so a single chip row cannot say
+ *  whether it binds — that is what the register's notes are for. */
+const JURIS_BINDING: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
+const JURIS_EXCLUDED: readonly number[] = [7, 8, 9];
 
 /** `normalizeSite` and `validEmail` moved to ./shared/url — see the note there. */
 
@@ -902,53 +936,39 @@ export function Landing() {
           <h2 id="steps-heading" style={HEADING}>
             {t("landing.steps.heading")}
           </h2>
-          <ol
-            style={{
-              listStyle: "none",
-              padding: 0,
-              margin: `${MICRO} 0 0`,
-              ...MEASURE,
-            }}
-          >
+          {/* One rail through four icon rings, not a stack of rows: this
+              section's whole job is "in this order", and a rail says that in
+              one glance where four numbered rows only listed it. The icon
+              carries the hue and the claim; the mono number carries the
+              sequence; the sentence carries the evidence. The rail is drawn
+              behind the rings and turns vertical below the breakpoint. */}
+          <ol className="landing-pipe">
             {Array.from({ length: STEP_COUNT }, (_, index) => {
-              /* A pale field inside a vivid ring: the vivid hue alone could
-                 not carry a numeral at this size, and the numeral is the
-                 only thing here that is not repeated in the prose. */
               const stepHue = hueAt(index);
+              const StepIcon = STEP_ICONS[index] ?? CreditCard;
               return (
-                <li
-                  key={index}
-                  style={{
-                    ...RULE_TOP,
-                    display: "grid",
-                    gridTemplateColumns: "34px 1fr",
-                    gap: INSET,
-                    padding: `${INSET} 0`,
-                  }}
-                >
+                <li key={index} className="landing-pipe-node">
                   <span
                     aria-hidden="true"
-                    style={{
-                      display: "grid",
-                      placeItems: "center",
-                      width: 30,
-                      height: 30,
-                      borderRadius: 999,
-                      background: stepHue.tint,
-                      border: `2px solid ${stepHue.rail}`,
-                      fontVariantNumeric: "tabular-nums",
-                      color: "var(--color-ink)",
-                      fontSize: HINT,
-                      fontWeight: 600,
-                    }}
+                    className="landing-pipe-ring"
+                    style={{ "--hue": stepHue.rail } as CSSProperties}
                   >
-                    {index + 1}
+                    <StepIcon size={22} strokeWidth={1.8} />
                   </span>
-                  <div>
-                    <h3 style={{ fontSize: BODY, fontWeight: 600, margin: 0 }}>
+                  <div className="landing-pipe-text">
+                    <span aria-hidden="true" className="landing-pipe-no">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <h3
+                      style={{
+                        fontSize: BODY,
+                        fontWeight: 600,
+                        margin: "2px 0 0",
+                      }}
+                    >
                       {t(`landing.step.${index}.title`)}
                     </h3>
-                    <p style={{ ...PARA, margin: "0.3em 0 0" }}>
+                    <p style={{ ...PARA, fontSize: 13.5, margin: "4px 0 0" }}>
                       {t(`landing.step.${index}.body`)}
                     </p>
                   </div>
@@ -964,6 +984,50 @@ export function Landing() {
           </h2>
           <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
             {t("landing.examines.body")}
+          </p>
+
+          {/* The gating, drawn: the paragraph above, as a line. Target →
+              resolved hosting → the instruments that bind because of it, and
+              the ones that do not bound in dashed, struck-through lines.
+              aria-hidden because it is a picture of the sentence above it and
+              a rehearsal of the register below; both are real text. */}
+          <div className="landing-jur" aria-hidden="true">
+            <span className="landing-jur-target">
+              <Globe size={16} strokeWidth={1.8} />
+              example.com
+            </span>
+            <span className="landing-jur-wire" />
+            <div className="landing-jur-gates">
+              <span className="landing-jur-host">
+                <b>DE</b>
+                <small>AS24940 · HETZNER · EU</small>
+              </span>
+              <span className="landing-jur-chips">
+                {JURIS_BINDING.map((codeIndex) => (
+                  <span
+                    key={codeIndex}
+                    className="landing-jur-chip"
+                    style={{ "--hue": hueAt(codeIndex).rail } as CSSProperties}
+                  >
+                    {FRAMEWORK_CODES[codeIndex] ?? ""}
+                  </span>
+                ))}
+                {JURIS_EXCLUDED.map((codeIndex) => (
+                  <span
+                    key={codeIndex}
+                    className="landing-jur-chip landing-jur-chip-off"
+                  >
+                    {FRAMEWORK_CODES[codeIndex] ?? ""}
+                  </span>
+                ))}
+              </span>
+            </div>
+          </div>
+          <p style={{ ...PARA, fontSize: HINT, margin: `${MICRO} 0 0` }}>
+            {t("landing.juris.foot")}{" "}
+            <code className="landing-jur-exclusion">
+              {t("landing.juris.exclusion")}
+            </code>
           </p>
 
           {/* Still a description list, restyled as a register: the pastel
@@ -997,6 +1061,129 @@ export function Landing() {
               );
             })}
           </dl>
+        </section>
+
+        {/* What arrives, drawn: the stack is a picture of the dossier the
+            footer promises, and the five documents beside it are the same
+            list the footer names. The verdict hues appear here — inside a
+            miniature of the report, which is the one place on this page
+            where they mean something rather than decorate. */}
+        <section aria-labelledby="deliver-heading" style={SECTION}>
+          <div className="landing-deliver">
+            <div className="landing-docstack" aria-hidden="true">
+              <div className="landing-doc landing-doc-back2" />
+              <div className="landing-doc landing-doc-back1" />
+              <div className="landing-doc landing-doc-front">
+                <span className="landing-doc-pdf">
+                  {t("landing.deliver.badge")}
+                </span>
+                <div className="landing-doc-head">
+                  <svg
+                    viewBox="0 0 60 60"
+                    width="52"
+                    height="52"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="30"
+                      cy="30"
+                      r="24"
+                      fill="none"
+                      stroke="var(--color-line-soft)"
+                      strokeWidth="7"
+                    />
+                    <circle
+                      cx="30"
+                      cy="30"
+                      r="24"
+                      fill="none"
+                      stroke="var(--color-vivid-red)"
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                      strokeDasharray="72 151"
+                      transform="rotate(-90 30 30)"
+                    />
+                    <text
+                      x="30"
+                      y="31"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize="17"
+                      fontWeight="700"
+                      fill="var(--color-ink)"
+                    >
+                      48
+                    </text>
+                  </svg>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700 }}>
+                      {t("landing.deliver.score").replace("{score}", "48")}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 10.5,
+                        color: "var(--color-ink-3)",
+                        marginTop: 2,
+                      }}
+                    >
+                      {t("landing.deliver.ledger")}
+                    </div>
+                  </div>
+                </div>
+                {DELIVER_ROWS.map((row) => (
+                  <div key={row.find} className="landing-doc-row">
+                    <span
+                      className="landing-doc-rail"
+                      style={{ background: row.rail }}
+                    />
+                    <span>
+                      <b>{t(row.sev)}</b> —{" "}
+                      {t(`landing.deliver.find.${row.find}`)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="landing-deliver-kicker">
+                {t("landing.deliver.kicker")}
+              </p>
+              <h2 id="deliver-heading" style={HEADING}>
+                {t("landing.deliver.heading")}
+              </h2>
+              <p style={{ ...PARA, margin: `${MICRO} 0 0` }}>
+                {t("landing.deliver.body")}
+              </p>
+              <ul className="landing-doclist">
+                {Array.from({ length: DELIVER_DOCS }, (_, index) => (
+                  <li key={index}>
+                    <FileText size={15} strokeWidth={1.8} aria-hidden="true" />
+                    {t(`landing.deliver.doc.${index}`)}
+                  </li>
+                ))}
+              </ul>
+              <div className="landing-timeline" aria-hidden="true">
+                {[0, 1, 2, 3].map((index) => (
+                  <Fragment key={index}>
+                    {index > 0 ? (
+                      <span className="landing-timeline-seg" />
+                    ) : null}
+                    <span className="landing-timeline-node">
+                      <span
+                        className={
+                          index === 1 || index === 2
+                            ? "landing-timeline-dot landing-timeline-dot-hollow"
+                            : "landing-timeline-dot"
+                        }
+                      />
+                      <span>{t(`landing.deliver.tl.${index}`)}</span>
+                    </span>
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* No amber, no rail: the caution is the copy's job. Colour on this

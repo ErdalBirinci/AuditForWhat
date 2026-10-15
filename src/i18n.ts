@@ -410,6 +410,32 @@ const en: Dict = {
     "Every automated claim in the report carries the observation it rests on, so a qualified reviewer can confirm or reject it.",
   "landing.limits.read": "Read a finished one — a full audit of example.com",
 
+  "landing.juris.foot":
+    "Solid lines bind. Dashed, struck lines are excluded — with the trigger written down, never assumed away.",
+  "landing.juris.exclusion": "exclusion: hosted outside CCPA thresholds",
+
+  "landing.deliver.kicker": "DELIVERY",
+  "landing.deliver.heading": "One report. Five remediation plans.",
+  "landing.deliver.body":
+    "Every finding ships with the document that helps you fix it — generated from your own audit, not a generic checklist.",
+  "landing.deliver.badge": "PDF · DOSSIER",
+  "landing.deliver.score": "example.com — overall {score}",
+  "landing.deliver.ledger": "Evidence, hash-chained · ledger verified",
+  "landing.deliver.find.0": "trackers fired before consent (ePrivacy)",
+  "landing.deliver.find.1":
+    "no lawful-basis statement in the notice (GDPR Art. 13)",
+  "landing.deliver.find.2": "2 of 12 images missing alt text (EAA)",
+  "landing.deliver.find.3": "security.txt published and reachable",
+  "landing.deliver.doc.0": "Article 30 record template",
+  "landing.deliver.doc.1": "DPIA scaffold",
+  "landing.deliver.doc.2": "Chapter V transfer assessment",
+  "landing.deliver.doc.3": "NIS 2 measures checklist",
+  "landing.deliver.doc.4": "Prioritised remediation plan",
+  "landing.deliver.tl.0": "pay",
+  "landing.deliver.tl.1": "crawl",
+  "landing.deliver.tl.2": "≤ 24 h",
+  "landing.deliver.tl.3": "inbox",
+
   "landing.footer.price":
     "{price} all taxes included. Delivery within 24 hours to the address you give. Questions before you order:",
   "landing.footer.note":
@@ -895,6 +921,32 @@ const tr: Dict = {
     "Rapor içindeki her otomatik iddia, dayandığı gözlemi taşır; böylece yetkin bir inceleyen onu doğrulayabilir ya da reddedebilir.",
   "landing.limits.read":
     "Tamamlanmış bir örnek okuyun — example.com denetiminin tamamı",
+
+  "landing.juris.foot":
+    "Düz çizgiler bağlar. Kesik ve üstü çizili çizgiler dışlanır — dışlamanın gerekçesi yazıyla belirtilir, asla varsayılmaz.",
+  "landing.juris.exclusion": "dışlama: CCPA eşikleri dışında barındırılıyor",
+
+  "landing.deliver.kicker": "TESLİMAT",
+  "landing.deliver.heading": "Tek rapor. Beş düzeltme planı.",
+  "landing.deliver.body":
+    "Her bulgu, onu düzeltmenize yardım eden belgeyle birlikte gelir — genel bir kontrol listesinden değil, sizin denetimden üretilir.",
+  "landing.deliver.badge": "PDF · DOSYA",
+  "landing.deliver.score": "example.com — genel {score}",
+  "landing.deliver.ledger": "Kanıt, hash zincirli · defter doğrulandı",
+  "landing.deliver.find.0": "izin öncesi izleyiciler çalıştı (ePrivacy)",
+  "landing.deliver.find.1":
+    "bildirimde hukuki dayanak ifadesi yok (GDPR Md. 13)",
+  "landing.deliver.find.2": "12 görselden 2'sinde alt metin eksik (EAA)",
+  "landing.deliver.find.3": "security.txt yayında ve erişilebilir",
+  "landing.deliver.doc.0": "Md. 30 kayıt şablonu",
+  "landing.deliver.doc.1": "DPIA iskeleti",
+  "landing.deliver.doc.2": "Bölüm V veri aktarımı değerlendirmesi",
+  "landing.deliver.doc.3": "NIS 2 tedbir kontrol listesi",
+  "landing.deliver.doc.4": "Önceliklendirilmiş düzeltme planı",
+  "landing.deliver.tl.0": "öde",
+  "landing.deliver.tl.1": "tarama",
+  "landing.deliver.tl.2": "≤ 24 sa",
+  "landing.deliver.tl.3": "gelen kutusu",
 
   "landing.footer.price":
     "Tüm vergiler dahil {price}. Belirttiğiniz adrese 24 saatte teslim. Siparişten önce sorularınız olursa:",
@@ -1394,6 +1446,33 @@ const de: Dict = {
   "landing.limits.read":
     "Lesen Sie eine fertige — das vollständige Audit von example.com",
 
+  "landing.juris.foot":
+    "Durchgezogene Linien binden. Gestrichelte, durchgestrichene Linien werden ausgeschlossen — der Grund ist notiert, nie stillschweigend unterstellt.",
+  "landing.juris.exclusion":
+    "Ausschluss: außerhalb der CCPA-Schwellen gehostet",
+
+  "landing.deliver.kicker": "LIEFERUNG",
+  "landing.deliver.heading": "Ein Bericht. Fünf Maßnahmenpläne.",
+  "landing.deliver.body":
+    "Jeder Befund kommt mit dem Dokument, das bei der Behebung hilft — erzeugt aus Ihrer eigenen Prüfung, nicht aus einer generischen Checkliste.",
+  "landing.deliver.badge": "PDF · AKTE",
+  "landing.deliver.score": "example.com — Gesamtwert {score}",
+  "landing.deliver.ledger": "Beleg, hash-verkettet · Hauptbuch verifiziert",
+  "landing.deliver.find.0": "Tracker feuerten vor der Einwilligung (ePrivacy)",
+  "landing.deliver.find.1":
+    "kein rechlicher Grund im Hinweis genannt (DSGVO Art. 13)",
+  "landing.deliver.find.2": "2 von 12 Bildern ohne Alt-Text (EAA)",
+  "landing.deliver.find.3": "security.txt veröffentlicht und erreichbar",
+  "landing.deliver.doc.0": "Art.-30-Verzeichnis-Vorlage",
+  "landing.deliver.doc.1": "DPIA-Gerüst",
+  "landing.deliver.doc.2": "Kap.-V-Transferbewertung",
+  "landing.deliver.doc.3": "NIS-2-Maßnahmen-Checkliste",
+  "landing.deliver.doc.4": "Priorisierter Maßnahmenplan",
+  "landing.deliver.tl.0": "zahlen",
+  "landing.deliver.tl.1": "Crawl",
+  "landing.deliver.tl.2": "≤ 24 Std",
+  "landing.deliver.tl.3": "Posteingang",
+
   "landing.footer.price":
     "{price} alle Steuern enthalten. Lieferung innerhalb von 24 Stunden an Ihre Adresse. Fragen vor der Bestellung:",
   "landing.footer.note":
@@ -1889,6 +1968,32 @@ const fr: Dict = {
     "Chaque affirmation automatisée du rapport porte l'observation sur laquelle elle repose, afin qu'un vérificateur qualifié puisse la confirmer ou la rejeter.",
   "landing.limits.read":
     "Lisez un dossier terminé : l'audit complet sur example.com",
+
+  "landing.juris.foot":
+    "Les traits pleins engagent. Les traits pointillés ou barrés excluent — le motif est écrit, jamais supposé.",
+  "landing.juris.exclusion": "exclusion : hébergé hors des seuils CCPA",
+
+  "landing.deliver.kicker": "LIVRAISON",
+  "landing.deliver.heading": "Un rapport. Cinq plans de remédiation.",
+  "landing.deliver.body":
+    "Chaque constat livre le document qui aide à le corriger — issu de votre propre audit, pas d'une liste générique.",
+  "landing.deliver.badge": "PDF · DOSSIER",
+  "landing.deliver.score": "example.com — score global {score}",
+  "landing.deliver.ledger": "Preuve, chaînée par hachage · registre vérifié",
+  "landing.deliver.find.0": "traceurs déclenchés avant consentement (ePrivacy)",
+  "landing.deliver.find.1":
+    "aucune base légale indiquée dans l'avis (RGPD art. 13)",
+  "landing.deliver.find.2": "2 images sur 12 sans texte alternatif (EAA)",
+  "landing.deliver.find.3": "security.txt publié et accessible",
+  "landing.deliver.doc.0": "Modèle de registre article 30",
+  "landing.deliver.doc.1": "Squelette d'IPD",
+  "landing.deliver.doc.2": "Évaluation des transferts (chapitre V)",
+  "landing.deliver.doc.3": "Liste des mesures NIS 2",
+  "landing.deliver.doc.4": "Plan de remédiation priorisé",
+  "landing.deliver.tl.0": "payer",
+  "landing.deliver.tl.1": "exploration",
+  "landing.deliver.tl.2": "≤ 24 h",
+  "landing.deliver.tl.3": "boîte de réception",
 
   "landing.footer.price":
     "{price} toutes taxes comprises. Livraison sous 24 heures à l'adresse que vous donnez. Une question avant de commander :",
