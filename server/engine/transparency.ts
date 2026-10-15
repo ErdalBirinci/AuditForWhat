@@ -35,21 +35,8 @@ export interface TransparencyInput {
   fetchedLegalPages: PageArtifact[];
 }
 
-/**
- * One disclosure GDPR Articles 13 and 14 require, and whether it was found.
- *
- * The requirement is quoted by article rather than paraphrased, and the
- * evidence is the sentence that was matched, so a reader who disputes a
- * "missing" can go and look instead of arguing with a boolean. An audit that
- * says "retention: no" and stops is asserting something it has not shown.
- */
-export interface DisclosureCheck {
-  article: string;
-  requirement: string;
-  present: boolean;
-  /** The sentence found, or null. Shows the finding is a reading, not a guess. */
-  evidence: string | null;
-}
+/** `DisclosureCheck` comes from `../types.js`, which the observation type also
+ *  uses - re-exported here so module consumers keep their import path. */
 
 /**
  * The Items the notice must contain, in Article 13 order.

@@ -137,13 +137,13 @@ const emptyA11y = (over: Partial<A11yObservation> = {}): A11yObservation => ({
 const emptyImpressum = (over: Partial<ImpressumObservation> = {}): ImpressumObservation => ({
   detected: true,
   url: "https://example.eu/impressum",
+  hasRepresentation: false,
   hasCompanyName: true,
   hasPostalAddress: true,
   hasPhone: true,
   hasEmail: true,
   hasRegisterEntry: true,
   hasVatId: true,
-  missing: [],
   score: 100,
   ...over,
 });
@@ -175,21 +175,28 @@ const emptyDarkPatterns = (over: Partial<DarkPatternObservation> = {}): DarkPatt
 
 const emptyInfra = (over: Partial<Infrastructure> = {}): Infrastructure => ({
   hostname: "example.eu",
-  ip: "203.0.113.10",
-  hostingRegion: "EU",
-  hostingCountry: "DE",
-  organization: "Example Telecom",
+  addresses: ["203.0.113.10"],
+  primaryIp: "203.0.113.10",
+  isPrivate: false,
+  reverseDns: null,
   asn: "AS64500",
-  tls: { issuer: "Let's Encrypt", valid: true, daysRemaining: 80, protocol: "TLSv1.3", selfSigned: false },
+  organization: "Example Telecom",
+  isp: null,
+  country: "Germany",
+  countryCode: "DE",
+  region: null,
+  city: null,
+  hostingRegion: "EU",
+  confidence: "high",
+  resolverSource: "dns",
+  nameservers: [],
   mailPolicy: {
     spf: "v=spf1 -all",
     dmarc: "v=DMARC1; p=reject;",
     mtasts: "_mta-sts.example.eu",
-    dnssec: false,
   },
-  registrar: null,
-  cdn: null,
-  confidence: "high",
+  tls: { https: true, redirectFromHttp: true, hstsPreloadListed: false },
+  notes: [],
   ...over,
 });
 
@@ -451,13 +458,13 @@ export const IMPRESSUM_CASES: TruthCase[] = [
   {
     id: "impressum-missing-address",
     because: "The identity duty is name and postal address, so an address gap is a failure of § 5(1) No. 1 rather than a warning. The contact control is separate: email and telephone are both present in this case, so that control passes on its own terms.",
-    observation: [emptyImpressum({ detected: true, hasCompanyName: true, hasPostalAddress: false, missing: ["postal address"] })],
+    observation: [emptyImpressum({ detected: true, hasCompanyName: true, hasPostalAddress: false })],
     expect: { "DDG-5-IDENT": "fail", "DDG-5-CONTACT": "pass" },
   },
   {
     id: "no-impressum-found",
     because: "No imprint anywhere on a German-facing site fails the obligation outright.",
-    observation: [emptyImpressum({ detected: false, url: null, hasCompanyName: false, hasPostalAddress: false, missing: ["name", "postal address"] })],
+    observation: [emptyImpressum({ detected: false, url: null, hasCompanyName: false, hasPostalAddress: false })],
     expect: { "DDG-5-IDENT": "fail" },
   },
 ];

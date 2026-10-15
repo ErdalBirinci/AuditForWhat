@@ -120,6 +120,7 @@ export type PhaseId =
   | "accessibility"
   | "regulatory"
   | "intelligence"
+  | "services"
   | "seal";
 
 export type PhaseStatus = "pending" | "running" | "done" | "skipped" | "failed";

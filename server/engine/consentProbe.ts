@@ -24,6 +24,17 @@
 import { browserEnabled, withIsolatedPage } from "../util/browser.js";
 import { config } from "../config.js";
 import { identifyVendor, isConsentManagerCookie, classifyCookie } from "./trackers.js";
+
+/** What this probe needs of a clickable element, stated structurally. */
+type Clickable = { textContent: string | null; click(): void };
+
+/* The evaluate() callbacks below are serialised and executed inside the
+   browser tab, not in Node. The one DOM global they touch is therefore
+   declared here structurally, instead of pulling the whole DOM lib into the
+   server build. */
+declare const document: {
+  querySelectorAll<E>(selector: string): ArrayLike<E> & Iterable<E>;
+};
 import { ACCEPT_LABEL } from "./consent.js";
 
 /** A vendor that exists to serve ads, measure behaviour, or embed a social widget.
@@ -78,7 +89,14 @@ async function settle(tab: { evaluate<T>(fn: () => T): Promise<T> }): Promise<vo
   while (Date.now() - started < 4000) {
     const pending = await tab
       .evaluate(
-        () => performance.getEntriesByType("resource").filter((entry) => !entry.responseEnd).length,
+        // getEntriesByType is typed as PerformanceEntry, which carries no
+        // timing detail: the entry is narrowed structurally to the one field
+        // this check needs rather than pulling the DOM lib into the server
+        // build.
+        () =>
+          performance
+            .getEntriesByType("resource")
+            .filter((entry) => !(entry as { responseEnd?: number }).responseEnd).length,
       )
       .catch(() => 0);
     if (pending === 0) break;
@@ -136,7 +154,7 @@ export async function probeConsent(url: string): Promise<ConsentProbeResult> {
       const clicked = await tab
         .evaluate((pattern: string) => {
           const accept = new RegExp(pattern, "i");
-          const candidates = [...document.querySelectorAll<HTMLElement>(
+          const candidates = [...document.querySelectorAll<Clickable>(
             "button, a[role=button], input[type=button], [role=button], .cc-btn, .cmp__button",
           )];
           const target = candidates.find((el) => accept.test((el.textContent ?? "").replace(/\s+/g, " ").trim()));

@@ -9,7 +9,6 @@ import { analyseSecurityTxt } from "./headers.js";
 import { EvidenceLedger, canonical, sha256, GENESIS } from "./ledger.js";
 import { heuristicNarrative, type IntelligenceInput } from "./intelligence.js";
 import { analyseAccessibility } from "./a11y.js";
-import { buildTrackerInventory, classifyCookie, isConsentManagerCookie } from "./trackers.js";
 import { analyseConsent } from "./consent.js";
 import { analyseTransparency } from "./transparency.js";
 import { probeServiceSurface, parseOidc } from "./serviceSurface.js";
@@ -532,8 +531,6 @@ describe("consent timing evidence", () => {
 });
 
 describe("Art. 13 / 14 notice contents", () => {
-  const own = new Set(["example.eu"]);
-
   function noticePage(body: string): { pages: PageArtifact[]; legal: PageArtifact[] } {
     const $ = cheerio.load(body);
     const page: PageArtifact = {
