@@ -60,10 +60,28 @@ export function evalSecurity(h: SecurityHeadersReport, infra: Infrastructure): E
     headerSummary,
   );
 
-  const cspSeverityOk = h.csp.present && !h.csp.unsafeInline && !h.csp.unsafeEval;
+  /**
+   * Whether the CSP actually constrains the page.
+   *
+   * `reportOnly` is part of the test, and its absence here was a false
+   * assurance caught by the calibration corpus: a policy sent as
+   * `Content-Security-Policy-Report-Only` changes no browser behaviour, so a
+   * site that deployed a strict report-only policy was reported as satisfying
+   * a control about an enforced defence. The header summary now says which
+   * mode the policy arrived in, because "we have a CSP" and "we enforce one"
+   * are different findings.
+   */
+  const cspSeverityOk = h.csp.present && !h.csp.unsafeInline && !h.csp.unsafeEval && !h.csp.reportOnly;
+
+  const cspFinding: string = !h.csp.present
+    ? "There is no Content-Security-Policy, so a single injected script runs with the full authority of the page."
+    : h.csp.reportOnly
+      ? `The Content-Security-Policy is sent as report-only, which records violations without blocking them, so nothing is actually prevented from executing.`
+      : `The Content-Security-Policy allows${h.csp.unsafeInline ? " 'unsafe-inline'" : ""}${h.csp.unsafeEval ? " 'unsafe-eval'" : ""}, which leaves the principal injection defences inert.`;
+
   out["NIS-21F"] = ev(
     cspSeverityOk ? "pass" : "fail",
-    `Art. 21(2)(f) NIS 2 requires security of network and information systems. ${h.csp.present ? `The Content-Security-Policy allows${h.csp.unsafeInline ? " 'unsafe-inline'" : ""}${h.csp.unsafeEval ? " 'unsafe-eval'" : ""}, which leaves the principal injection defences inert.` : "There is no Content-Security-Policy, so a single injected script runs with the full authority of the page."}`,
+    `Art. 21(2)(f) NIS 2 requires security of network and information systems. ${cspFinding}`,
     "Publish a Content-Security-Policy with default-src 'self', object-src 'none', frame-ancestors, script-src restricted to an allow-list plus nonces or hashes, and no 'unsafe-inline' or 'unsafe-eval'. Serve it enforced first, then remove report-only.",
     headerSummary,
   );
@@ -140,20 +158,32 @@ export function evalSecurity(h: SecurityHeadersReport, infra: Infrastructure): E
 export function evalConsent(c: ConsentObservation, region: string): EvalMap {
   const out: EvalMap = {};
 
+  // The measured pre-consent request, separate from the static reading.
+  //
+  // The static reading can only see what the markup declares; the probe sees
+  // what a browser with no interaction at all actually requested. The second
+  // is stronger evidence and outranks the first, so where both exist and they
+  // disagree, the measurement is what the verdict follows.
+  const measuredPreConsent = c.timing?.ran === true
+    ? c.timing.firedBeforeConsent.filter((u) => !(c.preConsentScripts.includes(u)))
+    : [];
+
+  const staticPreConsent = c.preConsentCookies.length || c.preConsentScripts.length;
+
   const preConsentDetail =
-    c.preConsentCookies.length || c.preConsentScripts.length
-      ? `Non-essential storage or access was detected before any consent record exists: ${c.preConsentCookies.map((x) => x.name).join(", ") || "no cookies from headers"}${c.preConsentScripts.length ? `; scripts: ${c.preConsentScripts.join(", ")}` : ""}.`
+    staticPreConsent || measuredPreConsent.length
+      ? `Non-essential storage or access was detected before any consent record exists${measuredPreConsent.length ? ", measured in a browser that received no interaction at all" : ""}: ${c.preConsentCookies.map((x) => x.name).join(", ") || "no cookies from headers"}${c.preConsentScripts.length ? `; scripts: ${c.preConsentScripts.join(", ")}` : ""}${measuredPreConsent.length ? `; requests observed before any consent interaction: ${measuredPreConsent.join(", ")}` : ""}.`
       : c.bannerDetected
         ? "A consent interface is present and no non-essential cookie was provably written before a consent record. This is an absence of proof rather than proof of absence, because a response header alone cannot show when a cookie was written."
         : "No consent interface and no non-essential storage were detected in the response.";
 
-  const priorVerdict: Verdict = c.preConsentCookies.length || c.preConsentScripts.length ? "fail" : c.bannerDetected ? "pass" : "unknown";
+  const priorVerdict: Verdict = staticPreConsent || measuredPreConsent.length ? "fail" : c.bannerDetected ? "pass" : "unknown";
 
   out["EP-CONSENT"] = ev(
     priorVerdict,
     `Article 5(3) ePrivacy requires consent before storing information on, or gaining access to, information already stored in, the terminal equipment. The CJEU held in Planet49 (C-673/17) that this applies irrespective of whether the information has any effect, and that a pre-ticked box is not valid consent. ${preConsentDetail}`,
     "Delay every non-essential script, pixel and cookie until an affirmative consent record exists. Do not load the tag manager in a blocked state and then release it - withhold the request entirely, because a request that reaches a third party already discloses the IP address and the referrer.",
-    [c.priorConsent ? "No pre-consent storage detected" : "Pre-consent storage detected", c.bannerLibrary ? `Consent platform: ${c.bannerLibrary}` : "No consent platform detected"],
+    [c.priorConsent ? "No pre-consent storage detected" : "Pre-consent storage detected", c.bannerLibrary ? `Consent platform: ${c.bannerLibrary}` : "No consent platform detected", ...(measuredPreConsent.length ? [`Measured before consent: ${measuredPreConsent.length} request(s)`] : [])],
   );
 
   out["PECR-6"] = ev(
