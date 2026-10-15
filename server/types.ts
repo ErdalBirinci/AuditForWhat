@@ -5,6 +5,8 @@
  * file is the contract for the whole application.
  */
 
+import type { ServiceSurface } from "./engine/serviceSurface.js";
+
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 
 /** `na` means the control is outside territorial scope, not untested. */
@@ -517,6 +519,14 @@ export interface AuditResult {
   aiAct: AiActObservation;
   impressum: ImpressumObservation;
   transparency: TransparencyObservation;
+  /**
+   * The unauthenticated machine-facing surface.
+   *
+   * Optional because the sample records in `src/sample/` were frozen before
+   * this existed, and the report renders the section as "not measured" rather
+   * than dropping a field off an object it was promised.
+   */
+  serviceSurface?: ServiceSurface;
   frameworks: FrameworkAssessment[];
   scorecard: Scorecard;
   ledger: LedgerEntry[];

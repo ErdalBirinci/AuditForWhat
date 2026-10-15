@@ -539,7 +539,15 @@ export function isPrivateIp(ip: string): boolean {
 
 export function isLoopbackHost(hostname: string): boolean {
   const h = hostname.toLowerCase();
-  return h === "localhost" || h.endsWith(".localhost") || h === "127.0.0.1" || h === "::1" || h.endsWith(".local");
+  if (h === "localhost" || h.endsWith(".localhost")) return true;
+  if (h === "::1" || h === "[::1]" || h === "") return true;
+  // Anything that is only reachable from this machine. The previous
+  // implementation compared the string "127.0.0.1" exactly, which let
+  // 127.0.0.2 through 127.255.255.254 and every 10.x, 192.168.x and fc00::/7
+  // address with it - and an address reachable only from this host is not a
+  // site the audit can describe.
+  if (net.isIP(h)) return isPrivateIp(h);
+  return h.endsWith(".local") || h.endsWith(".internal") || h === "0.0.0.0";
 }
 
 export interface DnsSummary {

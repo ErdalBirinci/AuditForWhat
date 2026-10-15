@@ -105,7 +105,7 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
   /** Every stored score for this target, oldest first. */
   series?: { label: string; value: number }[];
 }) {
-  const { headers, infrastructure, consent, accessibility, trackers, territoriality, transparency } = result;
+  const { headers, infrastructure, consent, accessibility, trackers, territoriality, transparency, serviceSurface: surface } = result;
   // Per-page marker readings. Records written before the markers were reduced
   // across the crawl have none, and the table is hidden for them rather than
   // rendering an empty grid.
@@ -683,6 +683,98 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
                 </tbody>
               </table>
             </div>
+          </>
+        )}
+      </Section>
+
+      <Section title={t("section.serviceSurface")}>
+        {surface === undefined ? (
+          <p className="py-6 text-center text-[13px] text-ink-2">{t("surface.notMeasured")}</p>
+        ) : surface.unavailableReason !== null ? (
+          <p className="py-6 text-center text-[13px] text-ink-2">
+            {t("surface.unavailable")} <span className="block font-mono text-[11.5px] text-ink-3">{surface.unavailableReason}</span>
+          </p>
+        ) : (
+          <>
+            <p className="mb-4 max-w-[68ch] text-[13px] leading-relaxed text-ink-2">
+              {t("surface.explainer")}
+            </p>
+            <KeyValue
+              items={[
+                { key: t("surface.reachable"), value: String(surface.reachableCount) },
+                {
+                  key: t("surface.securityTxt"),
+                  value: surface.securityTxtPresent
+                    ? surface.securityTxtExpired
+                      ? <span className="text-warn">{t("surface.securityTxtExpired")}</span>
+                      : <span className="text-pass">{t("common.yes")}</span>
+                    : <span className="text-fail">{t("common.no")}</span>,
+                },
+                {
+                  key: t("surface.oidc"),
+                  value: surface.oidc ? <span className="text-pass">{t("common.yes")}</span> : <span className="text-ink-3">{t("common.none")}</span>,
+                },
+                {
+                  key: t("surface.pkce"),
+                  value: surface.oidc
+                    ? surface.oidc.advertisesPkceS256
+                      ? <span className="text-pass">{t("common.yes")}</span>
+                      : <span className="text-warn">{t("surface.pkceMissing")}</span>
+                    : "—",
+                },
+                {
+                  key: t("surface.redirectUri"),
+                  value:
+                    surface.redirectUriValidation === "not-applicable"
+                      ? "—"
+                      : surface.redirectUriValidation === "accepted"
+                        ? <span className="text-fail">{t("surface.redirectAccepted")}</span>
+                        : <span className="text-pass">{t("surface.redirectRejected")}</span>,
+                },
+                {
+                  key: t("surface.errorLeak"),
+                  value: surface.errorLeakage.length === 0 ? <span className="text-pass">{t("common.none")}</span> : <span className="text-fail">{surface.errorLeakage.length}</span>,
+                },
+              ]}
+            />
+            {/* The discovery document's endpoints, named rather than summarised:
+                a reader who can see the issuer and the token endpoint can check
+                whether the site's own documentation agrees. */}
+            {surface.oidc && (
+              <div className="mt-5">
+                <p className="label mb-2">{t("surface.discovery")}</p>
+                <KeyValue
+                  items={[
+                    { key: "Issuer", value: surface.oidc.issuer ?? "—" },
+                    { key: "Authorization", value: surface.oidc.authorizationEndpoint ?? "—" },
+                    { key: "Token", value: surface.oidc.tokenEndpoint ?? "—" },
+                    { key: "JWKS", value: surface.oidc.jwksUri ?? "—" },
+                    { key: "End session", value: surface.oidc.endSessionEndpoint ?? "—" },
+                    { key: "Grant types", value: surface.oidc.grantTypes.join(", ") || "—" },
+                  ]}
+                />
+                {surface.oidc.riskyGrantTypes.length > 0 && (
+                  <p className="mt-2.5 text-[12.5px] leading-relaxed text-warn">
+                    {t("surface.riskyGrants")}: {surface.oidc.riskyGrantTypes.join(", ")}
+                  </p>
+                )}
+              </div>
+            )}
+            {/* The leakage paths verbatim. A count of leaks is not a finding a
+                reader can act on; a path is. */}
+            {surface.errorLeakage.length > 0 && (
+              <div className="mt-5">
+                <p className="label mb-2">{t("surface.leakDetail")}</p>
+                <ul className="space-y-1.5">
+                  {surface.errorLeakage.map((leak) => (
+                    <li key={leak.path} className="text-[12.5px] leading-relaxed text-ink-2">
+                      <span className="block font-mono text-[11.5px] text-ink-3">{leak.path}</span>
+                      {leak.markers.join(", ")}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </>
         )}
       </Section>

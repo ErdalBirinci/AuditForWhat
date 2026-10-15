@@ -12,6 +12,7 @@ import { analyseAccessibility } from "./a11y.js";
 import { buildTrackerInventory, classifyCookie, isConsentManagerCookie } from "./trackers.js";
 import { analyseConsent } from "./consent.js";
 import { analyseTransparency } from "./transparency.js";
+import { probeServiceSurface, parseOidc } from "./serviceSurface.js";
 import type { PageArtifact } from "./crawler.js";
 import { assessFramework, buildScorecard } from "./scoring.js";
 import type { EvalMap } from "./evaluators.js";
@@ -611,6 +612,88 @@ describe("Art. 13 / 14 notice contents", () => {
 
     assert.equal(result.noticeCheckedUrl, null, "no notice was read");
     assert.equal(result.noticeDisclosures.length, 0, "nothing is claimed as checked");
+  });
+});
+
+/**
+ * The service surface is read through the transport, so most of it cannot be
+ * tested against a local server: the loopback guard refuses exactly the
+ * address a local test would have to use, and asserting the probe reaches
+ * 127.0.0.1 would be asserting that guard does not work.
+ *
+ * So the test splits where the code splits. The guard is tested for what it
+ * refuses, and the document parser is tested directly because it is the part
+ * with logic in it.
+ */
+describe("service surface", () => {
+  test("refuses an origin the audit has no business describing", async () => {
+    // The whole 127/8 block, not just 127.0.0.1, plus the private ranges an
+    // off-box client cannot reach.
+    for (const origin of [
+      "http://127.0.0.1:5181",
+      "http://127.0.0.2:5181",
+      "http://localhost:5181",
+      "http://10.0.0.5:5181",
+      "http://192.168.1.10:5181",
+      "http://[::1]:5181",
+    ]) {
+      const surface = await probeServiceSurface(origin);
+      assert.equal(
+        surface.unavailableReason,
+        "the origin is not routable, so no well-known path can be described",
+        `${origin} must be refused`,
+      );
+      assert.equal(surface.reachableCount, 0, `${origin} must report nothing scanned`);
+    }
+  });
+
+  test("an unroutable origin is reported rather than thrown", async () => {
+    const surface = await probeServiceSurface("not-a-url");
+    assert.equal(surface.unavailableReason, "the origin is not routable, so no well-known path can be described");
+  });
+
+  test("a discovery document is read for what it advertises", () => {
+    const oidc = parseOidc(
+      JSON.stringify({
+        issuer: "https://example.eu",
+        authorization_endpoint: "https://example.eu/authorize",
+        token_endpoint: "https://example.eu/token",
+        jwks_uri: "https://example.eu/jwks",
+        end_session_endpoint: "https://example.eu/logout",
+        grant_types_supported: ["authorization_code", "implicit"],
+        code_challenge_methods_supported: ["plain"],
+        scopes_supported: ["openid", "profile", "email"],
+      }),
+    );
+
+    assert.ok(oidc);
+    assert.equal(oidc.issuer, "https://example.eu");
+    assert.equal(oidc.authorizationEndpoint, "https://example.eu/authorize");
+    assert.equal(oidc.endSessionEndpoint, "https://example.eu/logout", "a logout endpoint is what makes withdrawability testable");
+    assert.equal(oidc.advertisesPkceS256, false, "plain is not S256");
+    assert.deepEqual(oidc.riskyGrantTypes, ["implicit"], "the implicit flow was removed from OAuth 2.1 for leaking in the URL fragment");
+    assert.deepEqual(oidc.scopesRequestable, ["openid", "profile", "email"]);
+  });
+
+  test("the password grant is flagged where it is advertised", () => {
+    const oidc = parseOidc(JSON.stringify({ grant_types_supported: ["password", "authorization_code"] }));
+    assert.deepEqual(oidc?.riskyGrantTypes, ["password"], "the resource-owner grant cannot present the authorization screen");
+  });
+
+  test("a discovery document that is not JSON is a null, never a crash", () => {
+    assert.equal(parseOidc("<html>Home</html>"), null);
+    assert.equal(parseOidc(""), null);
+    // An empty JSON object is still a discovery document; it just discloses
+    // nothing, and the caller has to be able to tell that apart.
+    assert.deepEqual(parseOidc("{}")?.issuer, null);
+  });
+
+  test("a document without code_challenge_methods_supported is not recorded as advertising S256", () => {
+    // The default is "not advertised", not "S256 present". A missing field
+    // means the server never said, which is a different finding from a
+    // server that published it.
+    const oidc = parseOidc(JSON.stringify({ issuer: "https://example.eu", grant_types_supported: [] }));
+    assert.equal(oidc?.advertisesPkceS256, false);
   });
 });
 

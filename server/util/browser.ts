@@ -216,7 +216,7 @@ export async function resetBrowser(): Promise<void> {
  * what the *page* requested. A page that issued nothing has an empty list, and
  * that is the answer.
  */
-async function observedRequests(tab: NonNullable<Awaited<ReturnType<NonNullable<typeof browser>["newPage"]>>>): Promise<string[]> {
+async function observedRequests(tab: Page): Promise<string[]> {
   try {
     const names = await tab.evaluate(() =>
       performance
@@ -226,7 +226,9 @@ async function observedRequests(tab: NonNullable<Awaited<ReturnType<NonNullable<
     );
     // The API buffers a bounded number of entries per document type. A cap here
     // keeps a pathological page from turning the audit into a URL dump.
-    return [...new Set(names)].slice(0, MAX_OBSERVED_REQUESTS);
+    // The cast is the evaluate round trip: the page's string[] arrives typed as
+    // unknown[] because serialisation cannot carry the element type.
+    return [...new Set(names as string[])].slice(0, MAX_OBSERVED_REQUESTS);
   } catch {
     return [];
   }

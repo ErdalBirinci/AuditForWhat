@@ -12,6 +12,7 @@ import { analyseSecurityHeaders, analyseSecurityTxt } from "./headers.js";
 import { buildTrackerInventory, parseSetCookie } from "./trackers.js";
 import { analyseConsent } from "./consent.js";
 import { probeConsent, type ConsentProbeResult } from "./consentProbe.js";
+import { probeServiceSurface, type ServiceSurface } from "./serviceSurface.js";
 import { browserEnabled } from "../util/browser.js";
 import { analyseAccessibility } from "./a11y.js";
 import { analyseDarkPatterns } from "./darkPatterns.js";
@@ -37,6 +38,23 @@ export interface AuditOptions {
   operator?: string | null;
   emit: (event: AuditEvent) => void;
   signal?: AbortSignal;
+}
+
+/**
+ * The one-line summary of a surface, for the progress rail.
+ *
+ * Written as prose rather than a count because the count alone reads as a
+ * score: an audit that found three well-known paths has not found three
+ * defects, and one that found none has not found nothing.
+ */
+function describeSurface(s: ServiceSurface): string {
+  if (s.unavailableReason) return `Well-known surface not measured: ${s.unavailableReason}`;
+  if (s.reachableCount === 0) return "No well-known machine-facing path was published";
+  const parts = [`${s.reachableCount} well-known path(s)`];
+  if (s.oidc) parts.push("OIDC discovery published");
+  if (!s.securityTxtPresent) parts.push("no security.txt");
+  if (s.redirectUriValidation === "accepted") parts.push("redirect_uri not validated");
+  return parts.join(", ");
 }
 
 export async function runAudit(options: AuditOptions): Promise<AuditResult> {
@@ -76,6 +94,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     "Third-party resources are read two ways. The markup says what a page declares; where a browser is installed on this host, a second load in a fresh isolated context and its resource timing say what the page actually asks for. A vendor in that second list and not the first is one no static read could have found, and it is reported as seen live. Where the audit ran fetch-only no request was observed and none is claimed to have been, which is a limit of the evidence rather than an absence of traffic.",
     "Consent timing is the sharper use of the same isolation. The page is loaded twice: once untouched, and once again after the banner's accept control has been pressed and the document reloaded. A non-essential request seen on the first load is storage before consent, measured rather than inferred from source order, and the panel reporting it below says which of the two passes each URL came from. Without a browser on the host the audit runs fetch-only and reports consent from markup alone, without the live pre-consent baseline.",
     "Accessibility markers are read against every page fetched rather than the landing page alone, and reduced to one site-wide set: a marker every page must have holds only where every page holds it, a defect on any page is carried for the site, and tallies are summed. That is conformance rather than an average, and it means a single badly marked-up subpage lowers a score an average would have hidden.",
+    "The privacy notice is checked item by item against the Article 13 and 14 disclosure list, and the matched sentence is carried as evidence. The check runs against the notice itself rather than every page the crawl reached, because a footer repeated site-wide is not a disclosure in the notice. Where no notice page was reachable the record is empty, which means untested rather than non-compliant.",
+    "The machine-facing surface is read unauthenticated: a fixed list of well-known paths on the audited origin, with GET requests only. This is deliberately not an attempted audit of an authenticated service - no credentials are held, and an endpoint that requires a valid client identifier or token answers with its own error handling. A server that accepts an unregistered redirect_uri is reported as having accepted it; one that refuses is reported as refusing. Neither is evidence about the authenticated behaviour behind that check.",
     "Static analysis does not compute rendered colour contrast or the realised size of an interactive target, including when the markup came from a browser render. Those controls are reported as requiring a rendered check.",
     "Document obligations, including the Art. 30 record, the DPIA, the transfer impact assessment and the NIS 2 risk management measures, are not observable from outside the organisation and are reported as manual workstream items.",
     "The territoriality determination rests on hosting infrastructure. It is a strong default, not a substitute for the controller's own establishment and targeting analysis under each instrument's own scope provision.",
@@ -307,11 +327,33 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const accessibility = analyseAccessibility(pages);
   ledger.add("accessibility", landing.url, accessibility.markers);
   finishPhase("accessibility", `WCAG marker score ${accessibility.score}/100`);
-
   const darkPatterns = analyseDarkPatterns(pages);
   const aiAct = analyseAiAct(pages, trackers);
   const impressum = analyseImpressum({ pages: [...pages, ...legalPages] });
   const transparency = analyseTransparency({ pages, fetchedLegalPages: legalPages });
+
+  // ------------------------------------------------------- service surface
+  // The machine-facing half of the service. Everything above reads what a
+  // visitor's browser pulls down; nothing above says anything about the
+  // endpoints the same site offers to machines, and a site can have a flawless
+  // notice, a perfect banner and an open redirect on its authorization
+  // endpoint at the same time.
+  //
+  // Unauthenticated, GET-only, against documented well-known paths on the same
+  // origin the crawl is already reading. Not an attempt to reach a protected
+  // surface: an authorization server that requires a valid client id answers
+  // with its own error handling, which is still evidence.
+  startPhase("services");
+  const surface = await probeServiceSurface(origin);
+  ledger.add("service-surface", origin, {
+    reachable: surface.reachableCount,
+    oidc: surface.oidc ? { issuer: surface.oidc.issuer, pkce: surface.oidc.advertisesPkceS256, riskyGrants: surface.oidc.riskyGrantTypes } : null,
+    securityTxt: { present: surface.securityTxtPresent, expired: surface.securityTxtExpired },
+    redirectUriValidation: surface.redirectUriValidation,
+    errorLeakage: surface.errorLeakage.map((e) => e.path),
+    unavailable: surface.unavailableReason,
+  });
+  finishPhase("services", describeSurface(surface));
 
   // ------------------------------------------------------------ regulatory
   startPhase("regulatory");
@@ -472,6 +514,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     aiAct,
     impressum,
     transparency,
+    serviceSurface: surface,
     frameworks,
     scorecard,
     ledger: ledger.list,
