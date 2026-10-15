@@ -999,23 +999,13 @@ export function Landing() {
           </dl>
         </section>
 
-        {/* Amber, and amber only. This section is a caution, so it is the one
-            place outside the report where the warning hue is allowed to
-            decorate — the reader is being told to hold something back, and
-            the colour says that before the heading does. */}
-        <section
-          aria-labelledby="limits-heading"
-          className="tint"
-          style={
-            {
-              ...SECTION,
-              "--tint": "var(--color-tint-amber)",
-              borderLeft: "3px solid var(--color-vivid-amber)",
-              padding: `clamp(20px, 4vw, 30px)`,
-              borderRadius: 14,
-            } as CSSProperties
-          }
-        >
+        {/* No amber, no rail: the caution is the copy's job. Colour on this
+            page is spent on verdicts inside the report and on the instrument
+            codes above — a decorative warning hue would cheapen both, and a
+            reader who skims past the heading would be trusting the colour
+            over the sentence. The rows reuse the register's hairlines so
+            limits and instruments read as the same kind of list: facts. */}
+        <section aria-labelledby="limits-heading" style={SECTION}>
           <h2 id="limits-heading" style={HEADING}>
             {t("landing.limits.heading")}
           </h2>
@@ -1029,6 +1019,7 @@ export function Landing() {
               margin: `${MICRO} 0 0`,
               padding: 0,
               listStyle: "none",
+              borderBottom: "1px solid var(--color-line)",
             }}
           >
             {Array.from({ length: LIMIT_COUNT }, (_, index) => (
@@ -1036,8 +1027,9 @@ export function Landing() {
                 key={index}
                 style={{
                   ...RULE_TOP,
-                  ...PARA,
-                  padding: `${INSET} 0`,
+                  padding: "15px 10px",
+                  fontSize: 13.5,
+                  lineHeight: 1.5,
                   color: "var(--color-ink-2)",
                 }}
               >
