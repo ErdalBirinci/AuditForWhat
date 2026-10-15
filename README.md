@@ -2,7 +2,7 @@
 
 A regulatory compliance and web-telemetry platform for data protection officers, cybersecurity auditors and legal teams. Point it at a public target; it crawls the site, resolves where it is actually hosted, and assesses it against the instruments that bind that controller - producing a tamper-evident evidence trail and a set of remediation documents you can deploy.
 
-**Live site:** https://erdalbirinci.github.io/Codeforwhat-Audit/ — the sales page. Its [live demo](https://erdalbirinci.github.io/Codeforwhat-Audit/demo/?audit=audit_b168f9a4-d84c-4c33-a663-7a41635eaafd) is a static build carrying a recorded audit of `example.com`: it browses, verifies its evidence chain and exports the dossier, but it does not crawl, because a static host runs no server. [How that works](#preview-deployment).
+**Live site:** https://erdalbirinci.github.io/Codeforwhat-Audit/ — the sales page. Its [live demo](https://erdalbirinci.github.io/Codeforwhat-Audit/demo/?audit=audit_3182d350-f04b-40cf-a4d6-6e344a8c57ce) is a static build carrying a recorded audit of `example.com`: it browses, verifies its evidence chain and exports the dossier, but it does not crawl, because a static host runs no server. [How that works](#preview-deployment).
 
 ```bash
 cp .env.example .env      # optional; all defaults work

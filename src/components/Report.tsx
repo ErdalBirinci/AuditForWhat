@@ -637,7 +637,11 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
       </Section>
 
       <Section title={t("section.notice")}>
-        {transparency.noticeCheckedUrl === null ? (
+        {/* `== null` rather than `=== null`: a record written before the
+            notice was measured carries no field at all, and it did not
+            fetch the notice either — so it belongs in the same branch as
+            an explicit null, not in a table of rows that do not exist. */}
+        {transparency.noticeCheckedUrl == null ? (
           <p className="py-6 text-center text-[13px] text-ink-2">{t("notice.notFetched")}</p>
         ) : (
           <>
@@ -660,7 +664,7 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-soft">
-                  {transparency.noticeDisclosures.map((d) => (
+                  {(transparency.noticeDisclosures ?? []).map((d) => (
                     <tr key={d.article} className="align-top">
                       <th scope="row" className="py-2.5 pr-3 text-left font-mono text-[11.5px] font-normal text-ink-2">
                         {d.article}

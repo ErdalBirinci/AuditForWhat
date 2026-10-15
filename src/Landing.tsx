@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
 import { translate, type Locale, type T } from "./i18n";
+import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker } from "./components/Chrome";
 import { normalizeSite, validEmail } from "./shared/url";
@@ -28,9 +29,9 @@ import { normalizeSite, validEmail } from "./shared/url";
 const BASE = String(import.meta.env.BASE_URL);
 const API_BASE = String(import.meta.env.VITE_API_BASE ?? "");
 
-/** Frozen by `npm run sample`; the preview build serves it for any id. */
-const SAMPLE_AUDIT_ID = "audit_b168f9a4-d84c-4c33-a663-7a41635eaafd";
-const DEMO_URL = `${BASE}demo/?audit=${SAMPLE_AUDIT_ID}`;
+/** The id `npm run sample` froze, taken from the record itself rather than
+ *  retyped here: the second copy is what drifts when the sample is re-taken. */
+const DEMO_URL = `${BASE}demo/?audit=${summary.id}`;
 
 const CONTACT_EMAIL = "erdalbirinci@gmail.com";
 const PRICE = "29,99 €";
