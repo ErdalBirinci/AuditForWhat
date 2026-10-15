@@ -1,6 +1,7 @@
 import type { AuditResult } from "../types";
-import { FRAMEWORK_SHORT } from "../i18n";
+import { FRAMEWORK_SHORT, severityLabel, translate, verdictLabel, type Locale } from "../i18n";
 import { endpoint, probeRuntime } from "../api";
+import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
 
 const PAGE = { width: 595.28, height: 841.89 }; // A4 at 72dpi
 const MARGIN = 48;
@@ -49,19 +50,7 @@ function tint(verdict: string): RGB {
 }
 
 /**
- * The engine's verdict word, in the report's own language.
- *
- * The screen translates the same raw values; a bare "FAIL" on paper would
- * read as a grade rather than as the legal posture the dossier is about.
- */
-function verdictLabel(verdict: string): string {
-  if (verdict === "pass") return "CONFORMING";
-  if (verdict === "warn") return "ATTENTION REQUIRED";
-  if (verdict === "fail") return "NON-CONFORMING";
-  return verdict.toUpperCase();
-}
-
-/** The severity bands as the screen draws them: one hue stepping into greys. */
+ * The severity bands as the screen draws them: one hue stepping into greys. */
 const SEVERITY_FILL: {
   critical: RGB;
   high: RGB;
@@ -86,7 +75,7 @@ function hostnameOf(target: string): string {
 
 class Writer {
   y = MARGIN;
-  constructor(private doc: Doc) {}
+  constructor(private doc: Doc, private locale: Locale = "en") {}
 
   get limit() {
     return PAGE.height - BOTTOM;
@@ -109,7 +98,7 @@ class Writer {
 
   heading(text: string, size = 15) {
     this.pageBreakIfNeeded(size + 16);
-    this.doc.setFont("helvetica", "bold");
+    this.doc.setFont("Lato", "bold");
     this.doc.setFontSize(size);
     this.doc.setTextColor(29, 29, 31);
     const lines = this.doc.splitTextToSize(text, PAGE.width - MARGIN * 2) as string[];
@@ -123,15 +112,15 @@ class Writer {
 
   label(text: string) {
     this.pageBreakIfNeeded(14);
-    this.doc.setFont("helvetica", "bold");
+    this.doc.setFont("Lato", "bold");
     this.doc.setFontSize(8);
     this.doc.setTextColor(120, 120, 126);
-    this.doc.text(text.toUpperCase(), MARGIN, this.y);
+    this.doc.text(text.toLocaleUpperCase(this.locale), MARGIN, this.y);
     this.y += 12;
   }
 
   body(text: string, size = 10, colour: [number, number, number] = [48, 48, 52]) {
-    this.doc.setFont("helvetica", "normal");
+    this.doc.setFont("Lato", "normal");
     this.doc.setFontSize(size);
     this.doc.setTextColor(...colour);
     const lines = this.doc.splitTextToSize(text, PAGE.width - MARGIN * 2) as string[];
@@ -144,7 +133,7 @@ class Writer {
   }
 
   bullet(text: string, size = 10) {
-    this.doc.setFont("helvetica", "normal");
+    this.doc.setFont("Lato", "normal");
     this.doc.setFontSize(size);
     this.doc.setTextColor(48, 48, 52);
     const width = PAGE.width - MARGIN * 2 - 12;
@@ -164,11 +153,11 @@ class Writer {
   kv(rows: [string, string][]) {
     for (const [key, value] of rows) {
       this.pageBreakIfNeeded(16);
-      this.doc.setFont("helvetica", "normal");
+      this.doc.setFont("Lato", "normal");
       this.doc.setFontSize(9);
       this.doc.setTextColor(120, 120, 126);
       this.doc.text(key, MARGIN, this.y);
-      this.doc.setFont("helvetica", "normal");
+      this.doc.setFont("Lato", "normal");
       this.doc.setTextColor(29, 29, 31);
       const lines = this.doc.splitTextToSize(value, PAGE.width - MARGIN * 2 - 150) as string[];
       for (const [index, line] of lines.entries()) {
@@ -268,7 +257,7 @@ class Writer {
   /** A wash-background chip; returns its width so text can flow after it. */
   chip(x: number, baselineY: number, text: string, fg: RGB, bg: RGB, size = 8): number {
     const doc = this.doc;
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Lato", "bold");
     doc.setFontSize(size);
     const width = doc.getTextWidth(text) + 12;
     doc.setFillColor(...bg);
@@ -324,7 +313,23 @@ async function buildDossier(
 ): Promise<{ blob: Blob; filename: string }> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
-  const w = new Writer(doc);
+
+  // The dossier speaks the locale it is asked for. jsPDF's standard fonts are
+  // WinAnsi-encoded and cannot draw the Turkish dotted or dotless i at all,
+  // so two subsetted Lato faces ride along: every glyph the report needs is
+  // available in every language the interface offers.
+  doc.addFileToVFS("Lato-Regular.ttf", LATO_REGULAR);
+  doc.addFont("Lato-Regular.ttf", "Lato", "normal");
+  doc.addFileToVFS("Lato-Bold.ttf", LATO_BOLD);
+  doc.addFont("Lato-Bold.ttf", "Lato", "bold");
+  doc.setFont("Lato", "normal");
+
+  const LOCALES: readonly string[] = ["en", "tr", "de", "fr"];
+  // An unknown label (an old link, a hand-edited query) falls back to English
+  // rather than producing a file whose every lookup is `undefined`.
+  const locale: Locale = LOCALES.includes(localeLabel) ? (localeLabel as Locale) : "en";
+  const t = (key: string) => translate(locale, key);
+  const w = new Writer(doc, locale);
 
   // Cover: the letterhead the screen report opens with, so the paper answers
   // the same question first — whose site is this — before it answers what
@@ -336,15 +341,15 @@ async function buildDossier(
   const vivid: RGB = hue === 0 ? [64, 99, 222] : [124, 58, 237];
   const monogramTint: RGB = hue === 0 ? [238, 242, 255] : [246, 241, 255];
 
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Lato", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(...LABEL);
-  doc.text("SOVEREIGN AUDITOR - REGULATORY COMPLIANCE DOSSIER", MARGIN, w.y);
+  doc.text(t("pdf.letterhead").toLocaleUpperCase(locale), MARGIN, w.y);
   w.y += 22;
 
   doc.setFillColor(...monogramTint);
   doc.roundedRect(MARGIN, w.y - 15, 40, 40, 7, 7, "F");
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Lato", "bold");
   doc.setFontSize(18);
   doc.setTextColor(...vivid);
   doc.text(host.replace(/^www\./, "").charAt(0).toUpperCase(), MARGIN + 20, w.y + 12, { align: "center" });
@@ -352,7 +357,7 @@ async function buildDossier(
   doc.setFontSize(15);
   doc.setTextColor(...INK);
   doc.text(host, MARGIN + 52, w.y);
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Lato", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(...INK_2);
   doc.text(result.canonicalUrl, MARGIN + 52, w.y + 14);
@@ -361,17 +366,17 @@ async function buildDossier(
   // letterhead carries.
   const right = PAGE.width - MARGIN;
   const meta: [string, string][] = [
-    ["AUDIT ID", result.id],
-    ["COMPLETED", new Date(result.finishedAt).toLocaleString()],
-    ["DURATION", `${(result.durationMs / 1000).toFixed(1)} s`],
+    [t("masthead.auditId").toLocaleUpperCase(locale), result.id],
+    [t("masthead.finished").toLocaleUpperCase(locale), new Date(result.finishedAt).toLocaleString(locale)],
+    [t("masthead.duration").toLocaleUpperCase(locale), `${(result.durationMs / 1000).toFixed(1)} s`],
   ];
   let metaY = w.y - 15;
   for (const [key, value] of meta) {
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Lato", "bold");
     doc.setFontSize(7);
     doc.setTextColor(...FAINT);
     doc.text(key, right, metaY, { align: "right" });
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Lato", "normal");
     doc.setFontSize(8.5);
     doc.setTextColor(48, 48, 52);
     doc.text(value, right, metaY + 10, { align: "right" });
@@ -385,16 +390,16 @@ async function buildDossier(
   const ringCy = w.y + 62;
   const verdictColour = tone(result.scorecard.verdict);
   w.ring(ringCx, ringCy, 46, result.scorecard.overall / 100, verdictColour, 10);
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Lato", "bold");
   doc.setFontSize(28);
   doc.setTextColor(...INK);
   doc.text(String(result.scorecard.overall), ringCx, ringCy + 3, { align: "center" });
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Lato", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(...LABEL);
-  doc.text("out of 100", ringCx, ringCy + 17, { align: "center" });
-  const verdictText = verdictLabel(result.scorecard.verdict);
-  doc.setFont("helvetica", "bold");
+  doc.text(t("score.outOf"), ringCx, ringCy + 17, { align: "center" });
+  const verdictText = verdictLabel(locale, result.scorecard.verdict).toLocaleUpperCase(locale);
+  doc.setFont("Lato", "bold");
   doc.setFontSize(8);
   const verdictChipWidth = doc.getTextWidth(verdictText) + 16;
   doc.setFillColor(...tint(result.scorecard.verdict));
@@ -404,7 +409,7 @@ async function buildDossier(
 
   // Right of the ring: what binds, and why it binds.
   const rightX = MARGIN + 148;
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Lato", "normal");
   doc.setFontSize(9);
   doc.setTextColor(70, 70, 74);
   let textY = w.y + 2;
@@ -419,11 +424,11 @@ async function buildDossier(
     .flatMap((f) => f.findings)
     .filter((f) => f.verdict === "fail").length;
   const cards: { value: number; caption: string; accent: RGB }[] = [
-    { value: result.territoriality.binding.length, caption: "binding instruments", accent: [64, 99, 222] },
-    { value: blockingCount, caption: "blocking findings", accent: [179, 38, 30] },
+    { value: result.territoriality.binding.length, caption: t("score.binding"), accent: [64, 99, 222] },
+    { value: blockingCount, caption: t("score.blocking"), accent: [179, 38, 30] },
     {
       value: bindingFrameworks.reduce((sum, f) => sum + f.needsManualReview, 0),
-      caption: "controls need manual verification",
+      caption: t("score.manual"),
       accent: [124, 58, 237],
     },
   ];
@@ -436,11 +441,11 @@ async function buildDossier(
     // it names the card's subject without tinting the whole box.
     doc.setFillColor(...card.accent);
     doc.rect(x, w.y + 2, 2.5, 50, "F");
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Lato", "bold");
     doc.setFontSize(17);
     doc.setTextColor(...INK);
     doc.text(String(card.value), x + 12, w.y + 22);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Lato", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(110, 110, 116);
     let captionY = w.y + 34;
@@ -453,9 +458,9 @@ async function buildDossier(
 
   // Score by instrument — the same bars the hero panel draws.
   w.rule();
-  w.label("Score by instrument");
+  w.label(t("score.byInstrument"));
   for (const framework of bindingFrameworks) {
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Lato", "normal");
     doc.setFontSize(9);
     doc.setTextColor(48, 48, 52);
     doc.text(framework.short, MARGIN, w.y + 7);
@@ -466,7 +471,7 @@ async function buildDossier(
       framework.score / 100,
       tone(framework.verdict),
     );
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Lato", "bold");
     doc.setTextColor(...INK);
     doc.text(String(framework.score), PAGE.width - MARGIN, w.y + 7, { align: "right" });
     w.y += 16;
@@ -475,7 +480,7 @@ async function buildDossier(
 
   // Findings by verdict — one bar, four segments, counts printed beneath so
   // the picture is never the only carrier.
-  w.label("Findings by verdict");
+  w.label(t("overview.byVerdict"));
   const allFindings = result.frameworks.flatMap((f) => f.findings);
   const verdictCounts = {
     pass: allFindings.filter((f) => f.verdict === "pass").length,
@@ -495,12 +500,12 @@ async function buildDossier(
   );
   w.y += 19;
   const legend: [RGB, string][] = [
-    [VERDICT_FILL.pass, `${verdictCounts.pass} conforming`],
-    [VERDICT_FILL.warn, `${verdictCounts.warn} attention required`],
-    [VERDICT_FILL.fail, `${verdictCounts.fail} non-conforming`],
-    [VERDICT_FILL.neutral, `${manualCount} manual`],
+    [VERDICT_FILL.pass, `${verdictCounts.pass} ${verdictLabel(locale, "pass")}`],
+    [VERDICT_FILL.warn, `${verdictCounts.warn} ${verdictLabel(locale, "warn")}`],
+    [VERDICT_FILL.fail, `${verdictCounts.fail} ${verdictLabel(locale, "fail")}`],
+    [VERDICT_FILL.neutral, `${manualCount} ${t("findings.manual")}`],
   ];
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Lato", "normal");
   doc.setFontSize(8.5);
   let legendX = MARGIN;
   for (const [colour, text] of legend) {
@@ -512,16 +517,16 @@ async function buildDossier(
   w.y += 16;
   doc.setFontSize(9);
   doc.setTextColor(...LABEL);
-  doc.text(`${allFindings.length} findings`, MARGIN, w.y);
+  doc.text(`${allFindings.length} ${t("pdf.findings")}`, MARGIN, w.y);
   w.y += 10;
 
   // Open findings by severity — the ring from At a glance, arcs sweeping
   // from twelve o'clock, counts in the legend beside it.
   w.rule();
-  w.label("Open findings by severity");
+  w.label(t("overview.bySeverity"));
   const open = allFindings.filter((f) => f.verdict === "warn" || f.verdict === "fail");
   const severityRows = (["critical", "high", "medium", "low", "info"] as const).map((severity) => ({
-    label: severity === "info" ? "informational" : severity,
+    label: severityLabel(locale, severity),
     value: open.filter((f) => f.severity === severity).length,
     colour: SEVERITY_FILL[severity],
   }));
@@ -539,11 +544,11 @@ async function buildDossier(
     if (sweep > 0.04) w.arc(donutCx, donutCy, 35, angle, sweep - 0.04, row.colour, 13);
     angle += sweep;
   }
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Lato", "bold");
   doc.setFontSize(18);
   doc.setTextColor(...INK);
   doc.text(String(openTotal), donutCx, donutCy + 4, { align: "center" });
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Lato", "normal");
   doc.setFontSize(8.5);
   let severityY = w.y + 6;
   for (const row of severityRows) {
@@ -557,33 +562,33 @@ async function buildDossier(
   w.y += 100;
 
   w.kv([
-    ["Conducted", `${new Date(result.startedAt).toLocaleString()} - ${new Date(result.finishedAt).toLocaleString()}`],
-    ["Hosting", `${result.infrastructure.country ?? "unknown"} (${result.infrastructure.countryCode ?? "--"}), ${result.infrastructure.hostingRegion}`],
-    ["Autonomous system", `${result.infrastructure.asn ?? "unknown"} - ${result.infrastructure.organization ?? "unknown"}`],
-    ["Assessment engine", "Local heuristic rule engine"],
-    ["Binding instruments", result.territoriality.binding.map((id) => FRAMEWORK_SHORT[id]).join(", ") || "none"],
+    [t("pdf.conducted"), `${new Date(result.startedAt).toLocaleString(locale)} - ${new Date(result.finishedAt).toLocaleString(locale)}`],
+    [t("pdf.hosting"), `${result.infrastructure.country ?? t("pdf.unknown")} (${result.infrastructure.countryCode ?? "--"}), ${result.infrastructure.hostingRegion}`],
+    [t("infra.asn"), `${result.infrastructure.asn ?? t("pdf.unknown")} - ${result.infrastructure.organization ?? t("pdf.unknown")}`],
+    [t("pdf.engine"), t("pdf.engineValue")],
+    [t("pdf.bindingInstruments"), result.territoriality.binding.map((id) => FRAMEWORK_SHORT[id]).join(", ") || t("common.none")],
   ]);
 
   w.rule();
-  w.heading("Sovereign territoriality determination", 13);
+  w.heading(t("territoriality.heading"), 13);
   w.body(result.territoriality.principle);
   for (const reason of result.territoriality.reasoning.slice(0, 8)) w.bullet(reason, 9.5);
   if (result.territoriality.excluded.length) {
     w.y += 4;
-    w.label("Excluded, with reasons");
+    w.label(t("territoriality.excluded"));
     for (const item of result.territoriality.excluded) {
       w.bullet(`${FRAMEWORK_SHORT[item.id]} - ${item.reason}`, 9.5);
     }
   }
 
   w.rule();
-  w.heading("Blocking findings", 13);
+  w.heading(t("pdf.blocking"), 13);
   const blocking = result.frameworks
     .filter((f) => f.binding)
     .flatMap((f) => f.findings)
     .filter((f) => f.verdict === "fail");
   if (blocking.length === 0) {
-    w.body("No failing control was detected within the binding frameworks on the evidence collected.");
+    w.body(t("pdf.noBlocking"));
   } else {
     for (const finding of blocking) {
       w.pageBreakIfNeeded(70);
@@ -593,7 +598,7 @@ async function buildDossier(
       const chipWidth = w.chip(
         MARGIN,
         w.y - 4,
-        finding.severity.toUpperCase(),
+        severityLabel(locale, finding.severity).toLocaleUpperCase(locale),
         finding.severity === "medium" ? tone("warn") : tone("fail"),
         finding.severity === "medium"
           ? VERDICT_TINT.warn
@@ -602,21 +607,21 @@ async function buildDossier(
             : VERDICT_TINT.neutral,
         7.5,
       );
-      doc.setFont("helvetica", "bold");
+      doc.setFont("Lato", "bold");
       doc.setFontSize(10.5);
       doc.setTextColor(...tone("fail"));
       doc.text(`${finding.id} - ${finding.title}`, MARGIN + chipWidth + 8, w.y);
       w.y += 15;
       doc.setTextColor(120, 120, 126);
-      doc.setFont("helvetica", "normal");
+      doc.setFont("Lato", "normal");
       doc.setFontSize(8.5);
       doc.text(`${FRAMEWORK_SHORT[finding.framework]} - ${finding.article}`, MARGIN, w.y);
       w.y += 14;
       w.body(finding.detail, 9.5);
-      doc.setFont("helvetica", "italic");
+      doc.setFont("Lato", "bold");
       doc.setTextColor(70, 70, 74);
       doc.setFontSize(9.5);
-      doc.text("Remediation:", MARGIN, w.y);
+      doc.text(`${t("findings.remediation")}:`, MARGIN, w.y);
       w.y += 12;
       w.body(finding.remediation, 9.5, [70, 70, 74]);
       w.y += 4;
@@ -632,13 +637,13 @@ async function buildDossier(
     // The tile header the screen draws, minus the card: score, meter, and
     // the verdict composition the score folds away.
     const frameworkColour = tone(framework.verdict);
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Lato", "bold");
     doc.setFontSize(22);
     doc.setTextColor(...frameworkColour);
     const scoreText = String(framework.score);
     doc.text(scoreText, MARGIN, w.y + 2);
     const scoreWidth = doc.getTextWidth(scoreText);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Lato", "normal");
     doc.setFontSize(9);
     doc.setTextColor(...FAINT);
     doc.text("/ 100", MARGIN + scoreWidth + 6, w.y + 2);
@@ -663,35 +668,39 @@ async function buildDossier(
       7,
     );
     w.y += 16;
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Lato", "normal");
     doc.setFontSize(8.5);
     doc.setTextColor(...INK_2);
     doc.text(
-      `${composition.pass} conforming - ${composition.warn} attention required - ` +
-        `${composition.fail} non-conforming - ${composition.manual} manual`,
+      `${composition.pass} ${verdictLabel(locale, "pass")} - ${composition.warn} ${verdictLabel(locale, "warn")} - ` +
+        `${composition.fail} ${verdictLabel(locale, "fail")} - ${composition.manual} ${t("findings.manual")}`,
       MARGIN,
       w.y,
     );
     w.y += 16;
 
     w.kv([
-      ["Applicability", framework.applicability],
-      ["Regulator", framework.regulator],
-      ["Maximum exposure", framework.maxPenalty],
-      ["Manual review", `${framework.needsManualReview} control(s)`],
+      [t("pdf.applicability"), framework.applicability],
+      [t("pdf.regulator"), framework.regulator],
+      [t("pdf.maxExposure"), framework.maxPenalty],
+      [t("pdf.manualReview"), `${framework.needsManualReview} ${t("pdf.controls")}`],
     ]);
 
     for (const finding of framework.findings) {
       w.pageBreakIfNeeded(44);
-      doc.setFont("helvetica", "normal");
+      doc.setFont("Lato", "normal");
       doc.setFontSize(8.5);
       doc.setTextColor(120, 120, 126);
-      doc.text(`${finding.id} | ${finding.article} | ${finding.severity}`, MARGIN, w.y);
+      doc.text(
+        `${finding.id} | ${finding.article} | ${severityLabel(locale, finding.severity)}`,
+        MARGIN,
+        w.y,
+      );
       w.y += 11;
-      doc.setFont("helvetica", "bold");
+      doc.setFont("Lato", "bold");
       doc.setFontSize(10);
       doc.setTextColor(...tone(finding.verdict));
-      doc.text(`${finding.verdict.toUpperCase().padEnd(7)} ${finding.title}`, MARGIN, w.y);
+      doc.text(`${verdictLabel(locale, finding.verdict)} - ${finding.title}`, MARGIN, w.y);
       w.y += 14;
       if (finding.verdict !== "pass") {
         w.body(finding.detail, 9);
@@ -704,54 +713,58 @@ async function buildDossier(
   // Telemetry and consent
   doc.addPage();
   w.y = MARGIN;
-  w.heading("Third-party telemetry", 13);
+  w.heading(t("section.trackers"), 13);
   w.body(
-    `${result.trackers.length} distinct third-party resource(s) were referenced by the crawled pages. ` +
-      `${result.trackers.filter((t) => t.transfersOutsideEu).length} vendor(s) are established outside the Union and require a Chapter V transfer tool.`,
+    t("pdf.trackersIntro")
+      .replace("{n}", String(result.trackers.length))
+      .replace("{m}", String(result.trackers.filter((trk) => trk.transfersOutsideEu).length)),
   );
   for (const tracker of result.trackers.slice(0, 25)) {
     w.bullet(
-      `${tracker.name} (${tracker.category}) - ${tracker.domain} - establishment ${tracker.countryHint ?? "unknown"} - ${tracker.count} request(s)`,
+      `${tracker.name} (${tracker.category}) - ${tracker.domain} - ${t("trackers.establishment")} ${
+        tracker.countryHint ?? t("pdf.unknown")
+      } - ${tracker.count} ${t("pdf.requests")}`,
       9,
     );
   }
 
   w.rule();
-  w.heading("Consent posture", 13);
+  w.heading(t("section.consent"), 13);
   w.kv([
-    ["Consent interface", result.consent.bannerDetected ? `present (${result.consent.bannerLibrary ?? "custom"})` : "absent"],
-    ["Accept control", result.consent.acceptAllLabel ?? "not found"],
-    ["Reject control", result.consent.rejectAllLabel ?? "not found"],
-    ["Reject parity", result.consent.rejectParity ? "yes" : "no"],
-    ["Granular purposes", result.consent.granularCategories ? "yes" : "no"],
-    ["Withdrawal route", result.consent.withdrawalMechanism ? "yes" : "no"],
-    ["Pre-consent storage", result.consent.priorConsent ? "none detected" : "detected"],
+    [t("consent.banner"), result.consent.bannerDetected ? `${t("headers.present")} (${result.consent.bannerLibrary ?? t("pdf.custom")})` : t("headers.absent")],
+    [t("consent.accept"), result.consent.acceptAllLabel ?? t("pdf.notFound")],
+    [t("consent.reject"), result.consent.rejectAllLabel ?? t("pdf.notFound")],
+    [t("consent.parity"), result.consent.rejectParity ? t("common.yes") : t("common.no")],
+    [t("consent.granular"), result.consent.granularCategories ? t("common.yes") : t("common.no")],
+    [t("consent.withdrawal"), result.consent.withdrawalMechanism ? t("common.yes") : t("common.no")],
+    [t("consent.preconsent"), result.consent.priorConsent ? t("pdf.noPreconsent") : t("pdf.detected")],
   ]);
   for (const pattern of result.consent.suspiciousPatterns) w.bullet(pattern, 9.5);
 
   w.rule();
-  w.heading("What this audit cannot see", 13);
+  w.heading(t("section.limitations"), 13);
   for (const limitation of result.limitations) w.bullet(limitation, 9.5);
 
   w.rule();
-  w.heading("Evidence integrity", 13);
+  w.heading(t("section.evidence"), 13);
   w.kv([
-    ["Entries", `${result.ledger.length}`],
-    ["Chain root", result.seal.root],
-    ["Signature", `${result.seal.signatureAlgorithm} under key ${result.seal.keyId}`],
-    ["Sealed", new Date(result.seal.sealedAt).toLocaleString()],
+    [t("evidence.chainEntries"), `${result.ledger.length}`],
+    [t("evidence.root"), result.seal.root],
+    [t("pdf.signature"), `${result.seal.signatureAlgorithm} (${t("evidence.key")}: ${result.seal.keyId})`],
+    [t("evidence.sealedAt"), new Date(result.seal.sealedAt).toLocaleString(locale)],
   ]);
   w.body(result.seal.verificationInstructions, 9);
 
   // Footer on every page
   const pages = doc.getNumberOfPages();
+  const footerTemplate = t("pdf.footer").replace("{id}", result.id);
   for (let page = 1; page <= pages; page++) {
     doc.setPage(page);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Lato", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(150, 150, 155);
     doc.text(
-      `Codeforwhat Sovereign Auditor - ${result.id} - page ${page} of ${pages}`,
+      footerTemplate.replace("{page}", String(page)).replace("{pages}", String(pages)),
       MARGIN,
       PAGE.height - 28,
     );

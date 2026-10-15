@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import type { AuditResult } from "../types";
 import { FRAMEWORK_SHORT, verdictLabel, type Locale, type T } from "../i18n";
-import { dossierAttachment, exportDossier, exportJson, warmPdf, type SaveOutcome } from "../lib/pdf";
+import type { SaveOutcome } from "../lib/pdf";
 import { endpoint, knownRuntime, probeRuntime } from "../api";
 import { compareAudits } from "../lib/compare";
 import { Comparison } from "./Comparison";
@@ -223,6 +223,7 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
     setSendError(null);
     setSentTo(null);
     try {
+      const { dossierAttachment } = await import("../lib/pdf");
       const attachment = await dossierAttachment(result, locale);
       const response = await fetch(endpoint("/api/deliver"), {
         method: "POST",
@@ -245,7 +246,7 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
   // button is pressed. See warmPdf(): loading it on click puts the download
   // outside the user gesture, and Chrome drops the file without a word.
   useEffect(() => {
-    const timer = window.setTimeout(() => warmPdf(), 1200);
+    const timer = window.setTimeout(() => void import("../lib/pdf").then((m) => m.warmPdf()), 1200);
     return () => {
       window.clearTimeout(timer);
       releaseOffered();
@@ -326,7 +327,8 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
             // audit is a file the operator can no longer trace.
             releaseOffered();
             setSaved(null);
-            exportDossier(result, locale)
+            import("../lib/pdf")
+              .then(({ exportDossier }) => exportDossier(result, locale))
               .then((outcome) => {
                 setExporting(false);
                 // Backing out of the dialog is a decision, not an event worth
@@ -351,7 +353,8 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
           onClick={() => {
             releaseOffered();
             setExportError(null);
-            void exportJson(result)
+            void import("../lib/pdf")
+              .then(({ exportJson }) => exportJson(result))
               .then((outcome) => {
                 if (outcome.kind !== "cancelled") {
                   if (outcome.kind === "offered") offeredUrl.current = outcome.url;
