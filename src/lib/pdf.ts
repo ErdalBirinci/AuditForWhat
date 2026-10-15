@@ -8,11 +8,80 @@ const BOTTOM = 56;
 
 type Doc = import("jspdf").jsPDF;
 
-function tone(verdict: string): [number, number, number] {
-  if (verdict === "pass") return [11, 110, 99];
-  if (verdict === "warn") return [138, 90, 0];
-  if (verdict === "fail") return [179, 38, 30];
-  return [90, 90, 95];
+type RGB = [number, number, number];
+
+const INK: RGB = [29, 29, 31];
+const INK_2: RGB = [90, 90, 95];
+const LABEL: RGB = [120, 120, 126];
+const FAINT: RGB = [150, 150, 155];
+const TRACK: RGB = [232, 232, 236];
+
+/* The screen report's verdict language, on paper. Same hues, printed
+   weights: the fill colours are the ones the browser draws, and the tints
+   are their wash backgrounds for chips. Typed with literal keys because
+   indexed access on a Record would make every lookup possibly undefined. */
+const VERDICT_FILL: { pass: RGB; warn: RGB; fail: RGB; neutral: RGB } = {
+  pass: [0, 167, 106],
+  warn: [183, 110, 0],
+  fail: [179, 38, 30],
+  neutral: [90, 90, 95],
+};
+
+const VERDICT_TINT: { pass: RGB; warn: RGB; fail: RGB; neutral: RGB } = {
+  pass: [230, 246, 240],
+  warn: [252, 243, 224],
+  fail: [253, 236, 234],
+  neutral: [240, 240, 242],
+};
+
+function tone(verdict: string): RGB {
+  if (verdict === "pass") return VERDICT_FILL.pass;
+  if (verdict === "warn") return VERDICT_FILL.warn;
+  if (verdict === "fail") return VERDICT_FILL.fail;
+  return VERDICT_FILL.neutral;
+}
+
+function tint(verdict: string): RGB {
+  if (verdict === "pass") return VERDICT_TINT.pass;
+  if (verdict === "warn") return VERDICT_TINT.warn;
+  if (verdict === "fail") return VERDICT_TINT.fail;
+  return VERDICT_TINT.neutral;
+}
+
+/**
+ * The engine's verdict word, in the report's own language.
+ *
+ * The screen translates the same raw values; a bare "FAIL" on paper would
+ * read as a grade rather than as the legal posture the dossier is about.
+ */
+function verdictLabel(verdict: string): string {
+  if (verdict === "pass") return "CONFORMING";
+  if (verdict === "warn") return "ATTENTION REQUIRED";
+  if (verdict === "fail") return "NON-CONFORMING";
+  return verdict.toUpperCase();
+}
+
+/** The severity bands as the screen draws them: one hue stepping into greys. */
+const SEVERITY_FILL: {
+  critical: RGB;
+  high: RGB;
+  medium: RGB;
+  low: RGB;
+  info: RGB;
+} = {
+  critical: [179, 38, 30],
+  high: [255, 122, 99],
+  medium: [183, 110, 0],
+  low: [142, 142, 147],
+  info: [199, 199, 204],
+};
+
+function hostnameOf(target: string): string {
+  try {
+    return new URL(target).hostname;
+  } catch {
+    return target;
+  }
 }
 
 class Writer {
@@ -111,6 +180,103 @@ class Writer {
     }
     this.y += 2;
   }
+
+  /* ------------------------------------------------------------- drawing
+     The graphics language of the screen report, in vector form.
+
+     The dossier used to state every number and draw none of them, on the
+     reasoning that a filed document is read rather than admired. The
+     operator's report *is* the drawing — a ring, meters, split bars — and a
+     paper copy that drops them reads as a lesser document rather than the
+     same one. What follows redraws the shapes jsPDF can express: circles,
+     arcs approximated by short strokes, rounded rectangles. Text stays real
+     text, so the file remains searchable and its numbers selectable. */
+
+  swatch(x: number, y: number, colour: RGB, size = 6) {
+    this.doc.setFillColor(...colour);
+    this.doc.roundedRect(x, y, size, size, 1.5, 1.5, "F");
+  }
+
+  meter(x: number, y: number, width: number, fraction: number, colour: RGB, height = 7) {
+    const doc = this.doc;
+    doc.setFillColor(...TRACK);
+    doc.roundedRect(x, y, width, height, height / 2, height / 2, "F");
+    const clamped = Math.min(1, Math.max(0, fraction));
+    if (clamped <= 0) return;
+    doc.setFillColor(...colour);
+    doc.roundedRect(x, y, Math.max(height, width * clamped), height, height / 2, height / 2, "F");
+  }
+
+  /**
+   * An arc, starting at `start` radians from twelve o'clock, swept clockwise.
+   *
+   * jsPDF draws no arcs, so the curve is a run of short strokes with round
+   * caps; at the radii used here the facets stay well under a hair's width.
+   */
+  arc(cx: number, cy: number, radius: number, start: number, sweep: number, colour: RGB, width: number) {
+    if (sweep <= 0) return;
+    const doc = this.doc;
+    doc.setDrawColor(...colour);
+    doc.setLineWidth(width);
+    doc.setLineCap("round");
+    if (sweep >= Math.PI * 2 - 0.001) {
+      doc.circle(cx, cy, radius, "S");
+      doc.setLineCap("butt");
+      return;
+    }
+    const point = (angle: number): [number, number] => [
+      cx + radius * Math.sin(angle),
+      cy - radius * Math.cos(angle),
+    ];
+    const steps = Math.max(2, Math.ceil(sweep / (Math.PI / 45))); // ~4° per facet
+    let [px, py] = point(start);
+    for (let step = 1; step <= steps; step++) {
+      const [x, y] = point(start + (sweep * step) / steps);
+      doc.line(px, py, x, y);
+      px = x;
+      py = y;
+    }
+    doc.setLineCap("butt");
+  }
+
+  /** A score ring: grey track, verdict-coloured sweep, number in the middle. */
+  ring(cx: number, cy: number, radius: number, fraction: number, colour: RGB, width = 10) {
+    const doc = this.doc;
+    doc.setDrawColor(...TRACK);
+    doc.setLineWidth(width);
+    doc.circle(cx, cy, radius, "S");
+    this.arc(cx, cy, radius, 0, Math.PI * 2 * Math.min(1, Math.max(0, fraction)), colour, width);
+  }
+
+  splitBar(segments: { value: number; colour: RGB }[], y: number, width: number, height = 9) {
+    const total = segments.reduce((sum, segment) => sum + segment.value, 0);
+    const doc = this.doc;
+    doc.setFillColor(...TRACK);
+    doc.roundedRect(MARGIN, y, width, height, height / 2, height / 2, "F");
+    if (!total) return;
+    const GAP = 1.2;
+    let x = MARGIN;
+    for (const segment of segments) {
+      if (segment.value <= 0) continue;
+      const segmentWidth = (segment.value / total) * width;
+      doc.setFillColor(...segment.colour);
+      doc.roundedRect(x, y, Math.max(1.5, segmentWidth - GAP), height, height / 2, height / 2, "F");
+      x += segmentWidth;
+    }
+  }
+
+  /** A wash-background chip; returns its width so text can flow after it. */
+  chip(x: number, baselineY: number, text: string, fg: RGB, bg: RGB, size = 8): number {
+    const doc = this.doc;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(size);
+    const width = doc.getTextWidth(text) + 12;
+    doc.setFillColor(...bg);
+    doc.roundedRect(x, baselineY - size * 0.8, width, size + 5.5, 3, 3, "F");
+    doc.setTextColor(...fg);
+    doc.text(text, x + 6, baselineY);
+    return width;
+  }
 }
 
 /**
@@ -145,9 +311,12 @@ function loadJsPDF(): Promise<typeof import("jspdf")> {
  * file a customer is emailed and the file the operator downloads are built by
  * the same code rather than by two copies that drift apart.
  *
- * The layout is deliberately plain: this document is meant to be filed, not
- * admired, and a regulator reading it needs the finding, its article and the
- * observation it rests on more than it needs the interface around them.
+ * The document is drawn, not screenshotted: the shapes the operator saw on
+ * screen — the verdict ring, the meters, the split bars, the severity ring —
+ * are re-expressed as jsPDF vector primitives, so the paper and the page are
+ * the same report rather than a plainer relative of it. Text stays real
+ * text: the file remains searchable, its numbers selectable, its file size
+ * in kilobytes rather than in embedded rasters.
  */
 async function buildDossier(
   result: AuditResult,
@@ -157,29 +326,241 @@ async function buildDossier(
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
   const w = new Writer(doc);
 
-  // Cover
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(26);
-  doc.setTextColor(29, 29, 31);
-  doc.text("Sovereign Auditor", MARGIN, MARGIN + 12);
-  w.y = MARGIN + 40;
+  // Cover: the letterhead the screen report opens with, so the paper answers
+  // the same question first — whose site is this — before it answers what
+  // the verdict is.
+  const host = hostnameOf(result.target);
+  /* Same two hues, same hash, as the screen's monogram: the stand-in face
+     must not borrow the colours that mean pass or fail. */
+  const hue = [...host].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 2;
+  const vivid: RGB = hue === 0 ? [64, 99, 222] : [124, 58, 237];
+  const monogramTint: RGB = hue === 0 ? [238, 242, 255] : [246, 241, 255];
 
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...LABEL);
+  doc.text("SOVEREIGN AUDITOR - REGULATORY COMPLIANCE DOSSIER", MARGIN, w.y);
+  w.y += 22;
+
+  doc.setFillColor(...monogramTint);
+  doc.roundedRect(MARGIN, w.y - 15, 40, 40, 7, 7, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(...vivid);
+  doc.text(host.replace(/^www\./, "").charAt(0).toUpperCase(), MARGIN + 20, w.y + 12, { align: "center" });
+
+  doc.setFontSize(15);
+  doc.setTextColor(...INK);
+  doc.text(host, MARGIN + 52, w.y);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(11);
-  doc.setTextColor(90, 90, 95);
-  doc.text("Regulatory compliance dossier", MARGIN, w.y);
-  w.y += 30;
+  doc.setFontSize(9.5);
+  doc.setTextColor(...INK_2);
+  doc.text(result.canonicalUrl, MARGIN + 52, w.y + 14);
+
+  // Document identity, right-aligned — the three fields the screen
+  // letterhead carries.
+  const right = PAGE.width - MARGIN;
+  const meta: [string, string][] = [
+    ["AUDIT ID", result.id],
+    ["COMPLETED", new Date(result.finishedAt).toLocaleString()],
+    ["DURATION", `${(result.durationMs / 1000).toFixed(1)} s`],
+  ];
+  let metaY = w.y - 15;
+  for (const [key, value] of meta) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(...FAINT);
+    doc.text(key, right, metaY, { align: "right" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(48, 48, 52);
+    doc.text(value, right, metaY + 10, { align: "right" });
+    metaY += 26;
+  }
+  w.y += 60;
+  w.rule();
+
+  // Verdict ring: the first number a reader wants, drawn rather than stated.
+  const ringCx = MARGIN + 58;
+  const ringCy = w.y + 62;
+  const verdictColour = tone(result.scorecard.verdict);
+  w.ring(ringCx, ringCy, 46, result.scorecard.overall / 100, verdictColour, 10);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(28);
+  doc.setTextColor(...INK);
+  doc.text(String(result.scorecard.overall), ringCx, ringCy + 3, { align: "center" });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...LABEL);
+  doc.text("out of 100", ringCx, ringCy + 17, { align: "center" });
+  const verdictText = verdictLabel(result.scorecard.verdict);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  const verdictChipWidth = doc.getTextWidth(verdictText) + 16;
+  doc.setFillColor(...tint(result.scorecard.verdict));
+  doc.roundedRect(ringCx - verdictChipWidth / 2, ringCy + 30, verdictChipWidth, 16, 8, 8, "F");
+  doc.setTextColor(...verdictColour);
+  doc.text(verdictText, ringCx, ringCy + 41, { align: "center" });
+
+  // Right of the ring: what binds, and why it binds.
+  const rightX = MARGIN + 148;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(70, 70, 74);
+  let textY = w.y + 2;
+  for (const line of doc.splitTextToSize(result.territoriality.principle, PAGE.width - MARGIN - rightX) as string[]) {
+    doc.text(line, rightX, textY);
+    textY += 12;
+  }
+
+  w.y = Math.max(ringCy + 58, textY + 8);
+  const bindingFrameworks = result.frameworks.filter((f) => f.binding);
+  const blockingCount = bindingFrameworks
+    .flatMap((f) => f.findings)
+    .filter((f) => f.verdict === "fail").length;
+  const cards: { value: number; caption: string; accent: RGB }[] = [
+    { value: result.territoriality.binding.length, caption: "binding instruments", accent: [64, 99, 222] },
+    { value: blockingCount, caption: "blocking findings", accent: [179, 38, 30] },
+    {
+      value: bindingFrameworks.reduce((sum, f) => sum + f.needsManualReview, 0),
+      caption: "controls need manual verification",
+      accent: [124, 58, 237],
+    },
+  ];
+  const cardWidth = (PAGE.width - MARGIN * 2 - 24) / 3;
+  for (const [index, card] of cards.entries()) {
+    const x = MARGIN + index * (cardWidth + 12);
+    doc.setFillColor(248, 248, 250);
+    doc.roundedRect(x, w.y, cardWidth, 54, 4, 4, "F");
+    // The accent rail is the one place boldness is spent on these cards —
+    // it names the card's subject without tinting the whole box.
+    doc.setFillColor(...card.accent);
+    doc.rect(x, w.y + 2, 2.5, 50, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(17);
+    doc.setTextColor(...INK);
+    doc.text(String(card.value), x + 12, w.y + 22);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(110, 110, 116);
+    let captionY = w.y + 34;
+    for (const line of doc.splitTextToSize(card.caption, cardWidth - 20) as string[]) {
+      doc.text(line, x + 12, captionY);
+      captionY += 9;
+    }
+  }
+  w.y += 70;
+
+  // Score by instrument — the same bars the hero panel draws.
+  w.rule();
+  w.label("Score by instrument");
+  for (const framework of bindingFrameworks) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(48, 48, 52);
+    doc.text(framework.short, MARGIN, w.y + 7);
+    w.meter(
+      MARGIN + 96,
+      w.y + 1,
+      PAGE.width - MARGIN * 2 - 96 - 26,
+      framework.score / 100,
+      tone(framework.verdict),
+    );
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...INK);
+    doc.text(String(framework.score), PAGE.width - MARGIN, w.y + 7, { align: "right" });
+    w.y += 16;
+  }
+  w.y += 4;
+
+  // Findings by verdict — one bar, four segments, counts printed beneath so
+  // the picture is never the only carrier.
+  w.label("Findings by verdict");
+  const allFindings = result.frameworks.flatMap((f) => f.findings);
+  const verdictCounts = {
+    pass: allFindings.filter((f) => f.verdict === "pass").length,
+    warn: allFindings.filter((f) => f.verdict === "warn").length,
+    fail: allFindings.filter((f) => f.verdict === "fail").length,
+  };
+  const manualCount = allFindings.length - verdictCounts.pass - verdictCounts.warn - verdictCounts.fail;
+  w.splitBar(
+    [
+      { value: verdictCounts.pass, colour: VERDICT_FILL.pass },
+      { value: verdictCounts.warn, colour: VERDICT_FILL.warn },
+      { value: verdictCounts.fail, colour: VERDICT_FILL.fail },
+      { value: manualCount, colour: VERDICT_FILL.neutral },
+    ],
+    w.y,
+    PAGE.width - MARGIN * 2,
+  );
+  w.y += 19;
+  const legend: [RGB, string][] = [
+    [VERDICT_FILL.pass, `${verdictCounts.pass} conforming`],
+    [VERDICT_FILL.warn, `${verdictCounts.warn} attention required`],
+    [VERDICT_FILL.fail, `${verdictCounts.fail} non-conforming`],
+    [VERDICT_FILL.neutral, `${manualCount} manual`],
+  ];
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  let legendX = MARGIN;
+  for (const [colour, text] of legend) {
+    w.swatch(legendX, w.y - 5, colour);
+    doc.setTextColor(...INK_2);
+    doc.text(text, legendX + 10, w.y);
+    legendX += 10 + doc.getTextWidth(text) + 16;
+  }
+  w.y += 16;
+  doc.setFontSize(9);
+  doc.setTextColor(...LABEL);
+  doc.text(`${allFindings.length} findings`, MARGIN, w.y);
+  w.y += 10;
+
+  // Open findings by severity — the ring from At a glance, arcs sweeping
+  // from twelve o'clock, counts in the legend beside it.
+  w.rule();
+  w.label("Open findings by severity");
+  const open = allFindings.filter((f) => f.verdict === "warn" || f.verdict === "fail");
+  const severityRows = (["critical", "high", "medium", "low", "info"] as const).map((severity) => ({
+    label: severity === "info" ? "informational" : severity,
+    value: open.filter((f) => f.severity === severity).length,
+    colour: SEVERITY_FILL[severity],
+  }));
+  const donutCx = MARGIN + 44;
+  const donutCy = w.y + 44;
+  doc.setDrawColor(...TRACK);
+  doc.setLineWidth(13);
+  doc.circle(donutCx, donutCy, 35, "S");
+  const openTotal = open.length;
+  let angle = 0;
+  for (const row of severityRows) {
+    const sweep = openTotal ? (row.value / openTotal) * Math.PI * 2 : 0;
+    // Two hundredths of a radian of gap keeps neighbouring bands from
+    // reading as one continuous run — the same gap the screen ring draws.
+    if (sweep > 0.04) w.arc(donutCx, donutCy, 35, angle, sweep - 0.04, row.colour, 13);
+    angle += sweep;
+  }
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(...INK);
+  doc.text(String(openTotal), donutCx, donutCy + 4, { align: "center" });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  let severityY = w.y + 6;
+  for (const row of severityRows) {
+    w.swatch(MARGIN + 104, severityY - 5, row.colour);
+    doc.setTextColor(48, 48, 52);
+    doc.text(String(row.value), MARGIN + 130, severityY, { align: "right" });
+    doc.setTextColor(...INK_2);
+    doc.text(row.label, MARGIN + 138, severityY);
+    severityY += 13;
+  }
+  w.y += 100;
 
   w.kv([
-    ["Target", result.canonicalUrl],
-    ["Audit identifier", result.id],
     ["Conducted", `${new Date(result.startedAt).toLocaleString()} - ${new Date(result.finishedAt).toLocaleString()}`],
-    ["Duration", `${Math.round(result.durationMs / 1000)}s`],
     ["Hosting", `${result.infrastructure.country ?? "unknown"} (${result.infrastructure.countryCode ?? "--"}), ${result.infrastructure.hostingRegion}`],
     ["Autonomous system", `${result.infrastructure.asn ?? "unknown"} - ${result.infrastructure.organization ?? "unknown"}`],
     ["Assessment engine", "Local heuristic rule engine"],
-    ["Overall score", `${result.scorecard.overall} / 100`],
-    ["Verdict", result.scorecard.verdict.toUpperCase()],
     ["Binding instruments", result.territoriality.binding.map((id) => FRAMEWORK_SHORT[id]).join(", ") || "none"],
   ]);
 
@@ -206,10 +587,25 @@ async function buildDossier(
   } else {
     for (const finding of blocking) {
       w.pageBreakIfNeeded(70);
+      // Severity as a wash chip, not a bracket: the same shape the screen
+      // findings list uses, so a scanning eye lands on CRITICAL the same way
+      // in both documents.
+      const chipWidth = w.chip(
+        MARGIN,
+        w.y - 4,
+        finding.severity.toUpperCase(),
+        finding.severity === "medium" ? tone("warn") : tone("fail"),
+        finding.severity === "medium"
+          ? VERDICT_TINT.warn
+          : finding.severity === "critical" || finding.severity === "high"
+            ? VERDICT_TINT.fail
+            : VERDICT_TINT.neutral,
+        7.5,
+      );
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10.5);
       doc.setTextColor(...tone("fail"));
-      doc.text(`[${finding.severity.toUpperCase()}] ${finding.id} - ${finding.title}`, MARGIN, w.y);
+      doc.text(`${finding.id} - ${finding.title}`, MARGIN + chipWidth + 8, w.y);
       w.y += 15;
       doc.setTextColor(120, 120, 126);
       doc.setFont("helvetica", "normal");
@@ -228,15 +624,60 @@ async function buildDossier(
   }
 
   // Framework by framework
-  for (const framework of result.frameworks.filter((f) => f.binding)) {
+  for (const framework of bindingFrameworks) {
     doc.addPage();
     w.y = MARGIN;
     w.heading(`${framework.name} (${framework.citation})`, 13);
+
+    // The tile header the screen draws, minus the card: score, meter, and
+    // the verdict composition the score folds away.
+    const frameworkColour = tone(framework.verdict);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(22);
+    doc.setTextColor(...frameworkColour);
+    const scoreText = String(framework.score);
+    doc.text(scoreText, MARGIN, w.y + 2);
+    const scoreWidth = doc.getTextWidth(scoreText);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(...FAINT);
+    doc.text("/ 100", MARGIN + scoreWidth + 6, w.y + 2);
+    w.meter(MARGIN + 76, w.y - 6, PAGE.width - MARGIN * 2 - 76, framework.score / 100, frameworkColour);
+    w.y += 16;
+
+    const composition = {
+      pass: framework.findings.filter((f) => f.verdict === "pass").length,
+      warn: framework.findings.filter((f) => f.verdict === "warn").length,
+      fail: framework.findings.filter((f) => f.verdict === "fail").length,
+      manual: framework.needsManualReview,
+    };
+    w.splitBar(
+      [
+        { value: composition.pass, colour: VERDICT_FILL.pass },
+        { value: composition.warn, colour: VERDICT_FILL.warn },
+        { value: composition.fail, colour: VERDICT_FILL.fail },
+        { value: composition.manual, colour: VERDICT_FILL.neutral },
+      ],
+      w.y,
+      PAGE.width - MARGIN * 2,
+      7,
+    );
+    w.y += 16;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...INK_2);
+    doc.text(
+      `${composition.pass} conforming - ${composition.warn} attention required - ` +
+        `${composition.fail} non-conforming - ${composition.manual} manual`,
+      MARGIN,
+      w.y,
+    );
+    w.y += 16;
+
     w.kv([
       ["Applicability", framework.applicability],
       ["Regulator", framework.regulator],
       ["Maximum exposure", framework.maxPenalty],
-      ["Score", `${framework.score} / 100`],
       ["Manual review", `${framework.needsManualReview} control(s)`],
     ]);
 
