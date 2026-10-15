@@ -1,6 +1,6 @@
 import type { AuditResult, Severity } from "../types";
 import type { T } from "../i18n";
-import { BarList, SplitBar, type Tone } from "./charts";
+import { BarList, Donut, SplitBar, type Tone } from "./charts";
 import { Section } from "./ui";
 
 /**
@@ -22,12 +22,16 @@ import { Section } from "./ui";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 
-const SEVERITY_TONE: Record<Severity, Tone> = {
-  critical: "fail",
-  high: "fail",
-  medium: "warn",
-  low: "neutral",
-  info: "neutral",
+/* The severity bands as a single descending run of one hue into the
+   neutrals — the same fail and neutral fills the rest of the report draws
+   with, stepped so the five read apart. The counts live in the legend, so
+   the exact lightness of a band is never the thing carrying the number. */
+const SEVERITY_FILL: Record<Severity, string> = {
+  critical: "#d93a26",
+  high: "#ff7a63",
+  medium: "#b76e00",
+  low: "#8e8e93",
+  info: "#c7c7cc",
 };
 
 /**
@@ -90,11 +94,18 @@ export function Overview({ result, t }: { result: AuditResult; t: T }) {
 
         <div className="md:border-l md:border-line md:pl-7">
           <p className="label mb-3">{t("overview.bySeverity")}</p>
-          <BarList
-            items={SEVERITIES.map((severity) => ({
+          {/* A ring rather than a second ranked bar list: the panel already
+              has two bar charts, and what this third column has to say is a
+              composition — how the open workload divides — which is the one
+              shape a ring tells better than bars. The counts repeat in the
+              legend, so nothing here depends on separating the five fills. */}
+          <Donut
+            caption={t("overview.bySeverity")}
+            centerValue={open.length}
+            segments={SEVERITIES.map((severity) => ({
               label: t(`severity.${severity}`),
               value: open.filter((f) => f.severity === severity).length,
-              tone: SEVERITY_TONE[severity],
+              fill: SEVERITY_FILL[severity],
             }))}
           />
         </div>

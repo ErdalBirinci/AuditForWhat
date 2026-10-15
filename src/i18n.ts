@@ -51,6 +51,11 @@ const en: Dict = {
   "hud.blocks": "requests",
   "hud.elapsed": "elapsed",
 
+  "masthead.auditId": "Audit ID",
+  "masthead.finished": "Completed",
+  "masthead.duration": "Duration",
+  "masthead.issuedBy": "Issued by",
+
   "phase.resolve": "DNS resolution and jurisdiction",
   "phase.robots": "Crawler policy",
   "phase.headers": "HTTP response headers",
@@ -456,6 +461,11 @@ const tr: Dict = {
   "hud.blocks": "istek",
   "hud.elapsed": "geçen süre",
 
+  "masthead.auditId": "Denetim kimliği",
+  "masthead.finished": "Tamamlandı",
+  "masthead.duration": "Süre",
+  "masthead.issuedBy": "Yürüten",
+
   "phase.resolve": "DNS çözümleme ve yargı alanı",
   "phase.robots": "Tarayıcı ilkesi",
   "phase.headers": "HTTP yanıt başlıkları",
@@ -855,6 +865,11 @@ const de: Dict = {
   "hud.pages": "Seiten",
   "hud.blocks": "Anfragen",
   "hud.elapsed": "verstrichen",
+
+  "masthead.auditId": "Prüfungs-ID",
+  "masthead.finished": "Abgeschlossen",
+  "masthead.duration": "Dauer",
+  "masthead.issuedBy": "Durchgeführt von",
 
   "phase.resolve": "DNS-Auflösung und Rechtsgebiet",
   "phase.robots": "Crawler-Richtlinie",
@@ -1257,6 +1272,11 @@ const fr: Dict = {
   "hud.pages": "pages",
   "hud.blocks": "requêtes",
   "hud.elapsed": "écoulé",
+
+  "masthead.auditId": "Identifiant d'audit",
+  "masthead.finished": "Terminé",
+  "masthead.duration": "Durée",
+  "masthead.issuedBy": "Établi par",
 
   "phase.resolve": "Résolution DNS et territorialité",
   "phase.robots": "Politique du robot d'indexation",

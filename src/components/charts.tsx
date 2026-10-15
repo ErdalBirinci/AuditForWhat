@@ -32,6 +32,13 @@ const SOLID: Record<Tone, string> = {
   neutral: "#8e8e93",
 };
 
+/**
+ * The tone palette, for legends drawn outside the charts — a shared legend
+ * above a grid of charts repeats the same swatches once per group instead of
+ * once per chart, and it needs the exact fills the charts themselves use.
+ */
+export const TONE_FILL: Record<Tone, string> = SOLID;
+
 /** Grows an SVG value from zero once the chart is on screen. */
 function useRevealed(): boolean {
   const [revealed, setRevealed] = useState(false);
@@ -181,10 +188,13 @@ export function SplitBar({
   segments,
   caption,
   height = 10,
+  showLegend = true,
 }: {
   segments: { label: string; value: number; tone: Tone }[];
   caption: string;
   height?: number;
+  /** Off where one legend already speaks for a whole grid of these bars. */
+  showLegend?: boolean;
 }) {
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   const summary = segments.map((s) => `${s.label} ${s.value}`).join(", ");
@@ -215,15 +225,119 @@ export function SplitBar({
             ))
         )}
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5" role="list">
-        {segments.map((s) => (
-          <li key={s.label} className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
-            <span
-              className="size-2.5 shrink-0 rounded-[3px]"
-              style={{ background: SOLID[s.tone] }}
-              aria-hidden
+      {showLegend && (
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5" role="list">
+          {segments.map((s) => (
+            <li key={s.label} className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
+              <span
+                className="size-2.5 shrink-0 rounded-[3px]"
+                style={{ background: SOLID[s.tone] }}
+                aria-hidden
+              />
+              <span className="text-ink">{s.value}</span> {s.label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------- donut */
+
+/**
+ * A composition ring: how one total divides, read at once.
+ *
+ * The shape is chosen for composition, not comparison — five severity bands
+ * that add up to the open workload. Ranked values keep `BarList`, because a
+ * reader comparing two bars can see the difference and a reader comparing
+ * two arcs cannot.
+ *
+ * As everywhere here, the counts are printed in the legend, so the picture
+ * is reinforcement rather than the carrier: someone who cannot separate the
+ * five fills reads the same numbers in the same order beside the ring.
+ */
+export function Donut({
+  segments,
+  caption,
+  centerValue,
+  size = 132,
+  stroke = 21,
+  format = (v) => String(v),
+}: {
+  segments: { label: string; value: number; fill: string }[];
+  caption: string;
+  /** The number in the middle — the total the segments divide. */
+  centerValue: number;
+  size?: number;
+  stroke?: number;
+  format?: (value: number) => string;
+}) {
+  const total = segments.reduce((sum, s) => sum + s.value, 0);
+  const r = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * r;
+  const summary = segments.map((s) => `${s.label} ${format(s.value)}`).join(", ");
+
+  // Each arc is a dash on a shared circle, advanced by a negative offset; a
+  // two-unit gap keeps neighbouring bands from reading as one continuous run.
+  const GAP = 2;
+  let cursor = 0;
+  const arcs = segments
+    .filter((s) => s.value > 0)
+    .map((segment) => {
+      const length = (segment.value / total) * circumference;
+      const arc = {
+        key: segment.label,
+        dash: Math.max(0.5, length - GAP),
+        offset: -cursor,
+        fill: segment.fill,
+      };
+      cursor += length;
+      return arc;
+    });
+
+  return (
+    <div className="flex flex-col items-center">
+      <div
+        className="relative"
+        style={{ width: size, height: size }}
+        role="img"
+        aria-label={`${caption}: ${summary}${total ? ` (total ${format(total)})` : ""}`}
+      >
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden focusable="false">
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="var(--color-line-soft)"
+            strokeWidth={stroke}
+          />
+          {arcs.map((arc) => (
+            <circle
+              key={arc.key}
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              stroke={arc.fill}
+              strokeWidth={stroke}
+              strokeDasharray={`${arc.dash} ${circumference - arc.dash}`}
+              strokeDashoffset={arc.offset}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
             />
-            <span className="text-ink">{s.value}</span> {s.label}
+          ))}
+        </svg>
+        <span className="tabular absolute inset-0 flex items-center justify-center text-[27px] font-semibold tracking-[-0.03em] text-ink">
+          {format(centerValue)}
+        </span>
+      </div>
+      <ul className="mt-4 w-full space-y-1.5" role="list">
+        {segments.map((s) => (
+          <li key={s.label} className="flex items-center gap-2 text-[12.5px] text-ink-2">
+            <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: s.fill }} aria-hidden />
+            <span className="tabular w-7 text-right font-medium text-ink">{format(s.value)}</span>
+            <span>{s.label}</span>
           </li>
         ))}
       </ul>

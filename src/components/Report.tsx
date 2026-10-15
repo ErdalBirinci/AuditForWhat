@@ -18,7 +18,8 @@ import { VerdictHero } from "./VerdictHero";
 import { AiActBadge } from "./AiActBadge";
 import { Overview } from "./Overview";
 import { KeyValue, Meter, Notice, Section, SeverityMark, StatusChip, Tone, VerdictBadge } from "./ui";
-import { CrawlMap, PhaseBar, Ring, Waterfall } from "./charts";
+import { CrawlMap, PhaseBar, Ring, SplitBar, TONE_FILL, Waterfall } from "./charts";
+import { Masthead } from "./Masthead";
 
 /**
  * Split an analysis paragraph into its conclusion and its support.
@@ -46,9 +47,35 @@ function FrameworkTile({ result, locale, t }: { result: AuditResult; locale: Loc
     <div>
       {/* Binding instruments are elevated because they are the ones that can
           produce a penalty. Equal treatment would misrepresent the difference. */}
+      {/* One legend for the whole grid: every tile repeats the same four
+          verdicts, and a legend per tile would print them four times over. */}
+      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5" role="list">
+        {(
+          [
+            ["pass", t("verdict.pass")],
+            ["warn", t("verdict.warn")],
+            ["fail", t("verdict.fail")],
+            ["neutral", t("findings.manual")],
+          ] as const
+        ).map(([tone, label]) => (
+          <li key={tone} className="flex items-center gap-1.5 text-[12px] text-ink-2">
+            <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: TONE_FILL[tone] }} aria-hidden />
+            {label}
+          </li>
+        ))}
+      </ul>
       <div className="grid gap-3 md:grid-cols-2">
         {binding.map((framework) => {
           const tone = Tone({ verdict: framework.verdict });
+          // The composition behind the score. The score itself is weighted
+          // and says nothing about how many checks are actually outstanding,
+          // so the mix is drawn beside it rather than folded into it.
+          const counts = {
+            pass: framework.findings.filter((f) => f.verdict === "pass").length,
+            warn: framework.findings.filter((f) => f.verdict === "warn").length,
+            fail: framework.findings.filter((f) => f.verdict === "fail").length,
+            manual: framework.needsManualReview,
+          };
           return (
             <article key={framework.id} className="rounded-[var(--r-control)] border border-line bg-surface p-4">
               <div className="flex items-start justify-between gap-3">
@@ -64,6 +91,21 @@ function FrameworkTile({ result, locale, t }: { result: AuditResult; locale: Loc
               </div>
               <div className="mt-3">
                 <Meter value={framework.score} tone={tone} />
+              </div>
+              <div className="mt-3">
+                {/* The tile carries no legend of its own; the one above the
+                    grid speaks for every bar in it. */}
+                <SplitBar
+                  caption={framework.short}
+                  height={8}
+                  showLegend={false}
+                  segments={[
+                    { label: t("verdict.pass"), value: counts.pass, tone: "pass" },
+                    { label: t("verdict.warn"), value: counts.warn, tone: "warn" },
+                    { label: t("verdict.fail"), value: counts.fail, tone: "fail" },
+                    { label: t("findings.manual"), value: counts.manual, tone: "neutral" },
+                  ]}
+                />
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <VerdictBadge verdict={framework.verdict} label={verdictLabel(locale, framework.verdict)} />
@@ -263,6 +305,7 @@ export function Report({ result, locale, t, onNewAudit, baseline, series }: {
 
   return (
     <div className="space-y-5">
+      <Masthead result={result} locale={locale} t={t} />
       <VerdictHero result={result} locale={locale} t={t} />
 
       {/* Score, then what it is made of, then the actions on it. */}
