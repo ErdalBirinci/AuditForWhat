@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import {
   mapLimit,
   request,
+  seedOriginSession,
   type ChallengeReport,
   type Observer,
 } from "../util/http.js";
@@ -463,6 +464,12 @@ export async function crawl(
           requests = rendered.requests;
           screenshot = rendered.screenshot;
           cookies = rendered.cookies.map((c) => `${c.name}=${c.value}`);
+          // A page the browser itself retrieved may hold cookies the fetch
+          // path never saw as headers — the clearance the challenge minted
+          // among them — and the identity that clearance is bound to. Both
+          // enter the origin session here so the sections after the crawl
+          // present a session the edge recognises, without another render.
+          seedOriginSession(item.url, cookies, rendered.userAgent);
           // The refusal no longer stands; do not carry it into the report as
           // though the site were still refusing us.
           if (waf === res.waf) waf = null;

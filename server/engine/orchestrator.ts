@@ -11,7 +11,12 @@ import type {
   TimelineEntry,
 } from "../types.js";
 import { config } from "../config.js";
-import { request, isLoopbackHost } from "../util/http.js";
+import {
+  request,
+  isLoopbackHost,
+  seedOriginSession,
+  originSessionPairs,
+} from "../util/http.js";
 import { resetBrowser } from "../util/browser.js";
 import { crawl, collectResources, type PageArtifact } from "./crawler.js";
 import {
@@ -193,6 +198,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   }
   progress("resolve", 0.2, `Resolving ${target.hostname}`);
   log("info", `Audit started against ${target.toString()}`);
+  // The operator's standing credentials (CRAWL_EXTRA_COOKIES) belong to this
+  // origin from the very first request — robots.txt included — rather than
+  // reaching only whichever retry rung happened to remember them.
+  seedOriginSession(target.toString(), config.crawl.extraCookies);
 
   const infra = await resolveInfrastructure(target.hostname);
   progress(
@@ -287,6 +296,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
 
   const pages = crawlOutcome.pages;
   const landing = pages[0];
+  // The session the landing page earned — clearance above all — is offered to
+  // every section that follows: security.txt, the legal pages, the consent
+  // probe, the service surface. A gated target then answers them on the
+  // first attempt instead of refusing each one in turn, which is how whole
+  // sections used to come back as 403 on a site the crawl had already read.
+  if (landing) seedOriginSession(landing.url, landing.cookies);
   if (!landing) {
     finishPhase("crawl", "No page could be retrieved.");
     // A refusal is an audit fact, not a crash. Record it, then say precisely
@@ -383,9 +398,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // The session the landing page earned. A target that gatekeeps behind a
     // clearance cookie refuses a cold probe at the edge, and the audit then
     // reports "no consent banner anywhere" for a site whose banner it was
-    // never allowed to see.
+    // never allowed to see. Raw set-cookie strings are cut to their name and
+    // value: attributes are for the response that sets a cookie, never for
+    // the header that carries one.
+    const legalCookies = landing.cookies.map((c) => c.split(";")[0] ?? "");
     const sessionHeaders: Record<string, string> =
-      landing.cookies.length > 0 ? { cookie: landing.cookies.join("; ") } : {};
+      legalCookies.length > 0 ? { cookie: legalCookies.join("; ") } : {};
     for (const candidate of candidates.slice(0, 3)) {
       if (legalPages.length >= 2) break;
       const res = await request(candidate, {
@@ -479,8 +497,14 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       0.7,
       "Recording pre-consent and post-consent behaviour",
     );
+    // The whole origin session, not one response's share of it. An isolated
+    // context seeded with only the landing response's cookies meets the
+    // challenge page again on a gated host and reports "no banner" for a site
+    // whose banner it was never allowed to see — edge clearance is session
+    // machinery, never a consent choice, so carrying it changes what the
+    // probe measures, not what decision the visitor has made.
     consentProbe = await probeConsent(landing.url, {
-      cookies: landing.cookies,
+      cookies: [...landing.cookies, ...originSessionPairs(landing.url)],
     });
     ledger.add("consent-probe", landing.url, consentProbe);
   }
@@ -524,7 +548,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // surface: an authorization server that requires a valid client id answers
   // with its own error handling, which is still evidence.
   startPhase("services");
-  const surface = await probeServiceSurface(origin);
+  const surface = await probeServiceSurface(origin, { observer, signal });
   ledger.add("service-surface", origin, {
     reachable: surface.reachableCount,
     oidc: surface.oidc

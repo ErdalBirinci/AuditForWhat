@@ -213,6 +213,17 @@ export interface HttpResult {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * The default fetch identity: a browser-shaped agent whose client hints
+ * agree with it.
+ *
+ * Kept as one constant because attempt() must recognise this exact value to
+ * know a request still carries the default identity and may be upgraded to
+ * the one the origin's session was minted under.
+ */
+const BROWSERISH_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+/**
  * A deliberately conservative HTTP client.
  *
  * Design constraints that matter for an auditor:
@@ -224,6 +235,161 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  *    "ordinary" and refuse one they consider a bot - that difference is itself
  *    audit evidence.
  */
+
+/**
+ * The session every request to an origin may draw on, for the whole audit.
+ *
+ * An edge that gates one URL gates the origin: the clearance the landing page
+ * earns is the clearance `/.well-known/security.txt`, the legal pages and the
+ * service-surface probes need too. Before this existed each of those went out
+ * cold, ran the full refusal ladder against a gate the crawl had already paid
+ * to open, and — when the ladder ran out — was recorded as a 403 section in a
+ * report about a site the audit had, one phase earlier, read perfectly well.
+ * The jar makes the session a property of the origin rather than of whichever
+ * request happened to be running when the edge minted it.
+ *
+ * Keyed by exact origin (scheme + host + port): a cross-origin redirect never
+ * carries a cookie it was not minted for.
+ */
+const originSessions = new Map<string, Map<string, string>>();
+
+/**
+ * The identity each origin's session was minted under, by exact origin.
+ *
+ * An edge binds its clearance cookie to the user agent that earned it, so a
+ * clearance minted through the installed browser (say, Chrome 155) means
+ * nothing to a fetch still claiming Chrome 131 — the session is held and
+ * refused at the same time, and every later request pays the whole challenge
+ * ladder for a cookie it is already carrying. The browser render records its
+ * agent here; the fetch path presents it with matching hints.
+ */
+const originIdentities = new Map<string, string>();
+
+function originKey(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Record cookies for the origin of `url`, so every later request to that
+ * origin offers them on its first attempt.
+ *
+ * Accepts both formats the engine passes around: clean `name=value` pairs and
+ * raw `Set-Cookie` strings. Attributes are truncated at the first `;` — a raw
+ * set-cookie otherwise arrives on the wire as a cookie literally named
+ * `path`, and a clearance value padded with `=` keeps its padding because the
+ * cut is at the semicolon, never at an equals sign.
+ */
+export function seedOriginSession(
+  url: string,
+  pairs: string[],
+  identity?: string,
+): void {
+  const key = originKey(url);
+  if (!key) return;
+  if (identity) originIdentities.set(key, identity);
+  if (pairs.length === 0) return;
+  const jar = originSessions.get(key) ?? new Map<string, string>();
+  for (const pair of pairs) {
+    const bare = pair.split(";")[0] ?? "";
+    const eq = bare.indexOf("=");
+    if (eq > 0) jar.set(bare.slice(0, eq).trim(), bare.slice(eq + 1).trim());
+  }
+  originSessions.set(key, jar);
+}
+
+/** The origin's session as one `Cookie` header value, or null when it holds nothing. */
+export function originSessionCookie(url: string): string | null {
+  const jar = originSessions.get(originKey(url));
+  if (!jar || jar.size === 0) return null;
+  return [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
+}
+
+function originSessionPairs(url: string): string[] {
+  const jar = originSessions.get(originKey(url));
+  if (!jar) return [];
+  return [...jar].map(([name, value]) => `${name}=${value}`);
+}
+
+/** The origin's session as `name=value` pairs — exported for the callers that
+ *  seed a fresh browser context (the consent probe's isolated context) with
+ *  the whole session rather than one response's share of it. */
+export { originSessionPairs };
+
+/** The identity the origin's session was minted under, when one is known. */
+export function originSessionIdentity(url: string): string | null {
+  return originIdentities.get(originKey(url)) ?? null;
+}
+
+/**
+ * One `Cookie` header from several sources, resolved name by name.
+ *
+ * Earlier sources win on a duplicate name, so the freshest pair — one the
+ * edge just set on THIS request — goes out ahead of an accumulated session
+ * value, ahead of an explicit call-site cookie, ahead of the operator's
+ * standing credentials. What this replaces concatenated one list on top of
+ * another, which *replaced* the caller's cookie header entirely: the crawl
+ * sent its clearance in `headers.cookie`, the round-trip rung overwrote it
+ * with only the challenge response's own set-cookies, and the retry went out
+ * without exactly the cookie it existed to carry.
+ *
+ * Exported because the precedence order is the whole point, and an order that
+ * silently regresses deserves a test that fails when it does.
+ */
+export function combineCookieHeader(
+  ...sources: (string[] | string | null | undefined)[]
+): string | null {
+  const merged = new Map<string, string>();
+  for (const source of sources) {
+    if (!source) continue;
+    const parts = typeof source === "string" ? source.split(";") : source;
+    for (const part of parts) {
+      const eq = part.indexOf("=");
+      if (eq <= 0) continue;
+      const name = part.slice(0, eq).trim();
+      if (!name || merged.has(name)) continue;
+      merged.set(name, part.slice(eq + 1).trim());
+    }
+  }
+  return merged.size > 0
+    ? [...merged].map(([name, value]) => `${name}=${value}`).join("; ")
+    : null;
+}
+
+/**
+ * The Client-Hint headers that agree with `userAgent`, for the fetch path.
+ *
+ * The fetch transport presents the identity its session was minted under —
+ * the installed browser's de-headed agent — because an edge binds its
+ * clearance cookie to that agent and refuses it under any other. Presenting
+ * the new user agent while the sec-ch-ua headers still claimed the old
+ * version would rebuild, on the fetch path, exactly the inconsistency that
+ * made the managed challenge refuse the browser in the first place. These
+ * headers change with the agent or not at all.
+ */
+export function clientHintHeaders(userAgent: string): Record<string, string> {
+  const major = /(?:Chrome|Chromium)\/(\d+)/.exec(userAgent)?.[1] ?? "131";
+  const brand = /Edg\//.test(userAgent) ? "Microsoft Edge" : "Google Chrome";
+  const platform = /Windows/.test(userAgent)
+    ? "Windows"
+    : /Macintosh|Mac OS X/.test(userAgent)
+      ? "macOS"
+      : /Android/.test(userAgent)
+        ? "Android"
+        : "Linux";
+  return {
+    "user-agent": userAgent,
+    "sec-ch-ua": `"Chromium";v="${major}", "${brand}";v="${major}"`,
+    "sec-ch-ua-mobile": /Mobile|Android|iPhone|iPad/.test(userAgent)
+      ? "?1"
+      : "?0",
+    "sec-ch-ua-platform": `"${platform}"`,
+  };
+}
+
 export async function request(
   url: string,
   opts: RequestOptions = {},
@@ -238,8 +404,7 @@ export async function request(
   // user agent, so a partial set reads as a script rather than a browser.
   const browserish: Record<string, string> = {
     // Never `opts.userAgent` on the opening request — see the note above.
-    "user-agent":
-      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "user-agent": BROWSERISH_UA,
     accept:
       "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
     "accept-language": "en-US,en;q=0.9",
@@ -276,10 +441,35 @@ export async function request(
     const externalAbort = () => controller.abort();
     opts.signal?.addEventListener("abort", externalAbort, { once: true });
 
-    const allCookies = [...operatorCookies, ...cookies];
-    const requestHeaders = allCookies.length
-      ? { ...headers, cookie: allCookies.join("; ") }
-      : headers;
+    // What this ladder just earned, what the origin has earned across the
+    // audit, what the call site passed explicitly, and finally the operator's
+    // standing credentials — one session, resolved name by name, freshest
+    // first. See combineCookieHeader for the precedence and for what the
+    // previous concatenation broke.
+    const cookieHeader = combineCookieHeader(
+      cookies,
+      originSessionCookie(url),
+      headers.cookie,
+      operatorCookies,
+    );
+    const requestHeaders = {
+      // When the origin's session was minted under a browser identity, every
+      // browser-shaped request presents THAT agent and its matching hints, so
+      // the clearance in the cookie jar is valid for the client offering it.
+      // Only the default identity is ever upgraded: the honest-UA rung and an
+      // operator's explicit headers keep the agent they chose.
+      ...(originSessionIdentity(url) && headers["user-agent"] === BROWSERISH_UA
+        ? clientHintHeaders(originSessionIdentity(url) as string)
+        : {}),
+      ...headers,
+      ...(cookieHeader ? { cookie: cookieHeader } : {}),
+    };
+    const cookieNames = cookieHeader
+      ? cookieHeader
+          .split(";")
+          .map((part) => part.split("=")[0]?.trim() ?? "")
+          .filter(Boolean)
+      : [];
 
     try {
       const res = await fetch(url, {
@@ -292,6 +482,9 @@ export async function request(
       const ms = Math.round(performance.now() - started);
       const hdrs = headerMap(res);
       const setCookies = collectCookies(hdrs["set-cookie"]);
+      // Whatever the edge just minted is the origin's session from now on,
+      // for every request this audit makes — this one's retries included.
+      seedOriginSession(url, setCookies);
 
       if ([301, 302, 303, 307, 308].includes(res.status)) {
         const location = hdrs["location"];
@@ -321,7 +514,7 @@ export async function request(
             waf: null,
             challenge: null,
             setCookies,
-            cookiesSent: allCookies.map((c) => c.split("=")[0]?.trim() ?? ""),
+            cookiesSent: cookieNames,
             error:
               redirectsLeft <= 0
                 ? "too many redirects"
@@ -401,7 +594,7 @@ export async function request(
         waf,
         challenge,
         setCookies,
-        cookiesSent: allCookies.map((c) => c.split("=")[0]?.trim() ?? ""),
+        cookiesSent: cookieNames,
         error: res.ok ? null : `HTTP ${res.status}`,
         redirected: false,
         observation,
@@ -451,19 +644,6 @@ export async function request(
 
   let result = await attempt(browserish);
 
-  // Every cookie every attempt in this ladder has seen, by name. An edge
-  // mints part of a session on one response and the rest on the next, so the
-  // browser transport below is handed the whole of it rather than only the
-  // last reply's share.
-  const jar = new Map<string, string>();
-  const eat = (pairs: string[]): void => {
-    for (const pair of pairs) {
-      const eq = pair.indexOf("=");
-      if (eq > 0) jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
-    }
-  };
-  eat(result.setCookies);
-
   // Escalation ladder for a refused request. Each rung is something a real
   // browser does, and the asymmetry between rungs is itself audit evidence.
   const retryable =
@@ -480,7 +660,6 @@ export async function request(
     if (result.setCookies.length > 0) {
       await sleep(800);
       const withCookies = await attempt(browserish, result.setCookies);
-      eat(withCookies.setCookies);
       if (withCookies.ok) {
         withCookies.observation.detail =
           `${withCookies.observation.detail ?? ""} cleared-after-cookie-roundtrip`.trim();
@@ -500,7 +679,6 @@ export async function request(
           "CodeforwhatSovereignAuditor/1.0 (compliance-audit)",
         accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
       });
-      eat(plain.setCookies);
       if (plain.ok) {
         plain.observation.detail =
           `${plain.observation.detail ?? ""} cleared-with-identifying-ua`.trim();
@@ -548,35 +726,54 @@ export async function request(
       const rendered = await renderPage(url, {
         observer: opts.observer,
         signal: opts.signal,
-        cookies: [...jar.keys()].map(
-          (name) => `${name}=${jar.get(name) ?? ""}`,
-        ),
+        // The origin's whole session, not just this request's ladder: the
+        // crawl's clearance, the operator's credentials and every pair the
+        // edge has minted so far, so the one transport that can open a gate
+        // arrives with the session that gate already accepted.
+        cookies: originSessionPairs(url),
       });
 
-      if (rendered && (rendered.status === 200 || rendered.challengeCleared)) {
+      // Accepted when the browser reached a real document — `ok` means the
+      // challenge markers are gone — or when the challenge demonstrably
+      // cleared. The previous test, `status === 200 || challengeCleared`,
+      // threw away the most common answer on a gated origin: a well-known
+      // path that does not exist is a 404, the profile's clearance walks the
+      // browser straight to that 404 without any challenge to clear, and the
+      // section then recorded the stale 403 the fetch rungs had collected
+      // for a path the audit had in fact reached.
+      if (rendered && (rendered.ok || rendered.challengeCleared)) {
         const html = rendered.html;
         const browserFinal = rendered.finalUrl || url;
+        const finalStatus = rendered.status ?? 200;
+        const finalOk = finalStatus >= 200 && finalStatus < 300;
         result = {
-          ok: true,
+          ok: finalOk,
           clearedByBrowser: true,
           url,
           finalUrl: browserFinal,
-          status: rendered.status ?? 200,
+          status: finalStatus,
           headers: rendered.headers,
           body: html,
           bytes: Buffer.byteLength(html),
           ms: rendered.ms,
           waf:
-            classifyChallenge(rendered.status ?? 403, rendered.headers, html)
-              ?.vendor ?? null,
+            classifyChallenge(finalStatus, rendered.headers, html)?.vendor ??
+            null,
           // Not a challenge any more: the browser already executed it.
           challenge: null,
           setCookies: rendered.cookies.map((c) => `${c.name}=${c.value}`),
           cookiesSent: [],
-          error: null,
+          error: finalOk ? null : `HTTP ${finalStatus}`,
           redirected: browserFinal !== url,
           observation: result.observation,
         };
+        // A browser session is a session: whatever it holds after the render
+        // — the clearance the challenge script minted above all — goes back
+        // into the origin jar for every fetch that follows, which is how the
+        // sections after a gated landing stop re-running the ladder. The
+        // identity it was minted under goes with it, so those fetches present
+        // an agent the clearance is actually bound to.
+        seedOriginSession(url, result.setCookies, rendered.userAgent);
       }
     }
   }

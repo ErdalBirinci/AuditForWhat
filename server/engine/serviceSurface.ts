@@ -20,7 +20,7 @@
  * reflects an invalid `redirect_uri` instead of rejecting it has told us
  * something about how it validates the rest.
  */
-import { request, isLoopbackHost } from "../util/http.js";
+import { request, isLoopbackHost, type Observer } from "../util/http.js";
 import { config } from "../config.js";
 
 /** One well-known path that exists, and what it turned out to hold. */
@@ -88,9 +88,9 @@ export interface ServiceSurface {
 /** Paths a standard or a specification says exist. Adding a path here means
  *  pointing at the document that publishes it. */
 const WELL_KNOWN_PATHS = [
-  "/.well-known/security.txt",           // RFC 9116
-  "/.well-known/oauth-authorization-server",  // RFC 8414
-  "/security.txt",                        // RFC 9116 fallback
+  "/.well-known/security.txt", // RFC 9116
+  "/.well-known/oauth-authorization-server", // RFC 8414
+  "/security.txt", // RFC 9116 fallback
   "/openapi.json",
   "/api-docs",
 ];
@@ -105,15 +105,39 @@ const OIDC_PATHS = [
  *  The implicit flow is removed from OAuth 2.1 because it leaks the token in
  *  the URL fragment; the resource-owner password grant cannot present the
  *  authorization screen the protocol is built around. */
-const RISKY_GRANTS = ["implicit", "password", "urn:ietf:params:oauth:grant-type:jwt-bearer"];
+const RISKY_GRANTS = [
+  "implicit",
+  "password",
+  "urn:ietf:params:oauth:grant-type:jwt-bearer",
+];
 
 /** What an error response looks like when it is leaking implementation detail. */
 const LEAK_MARKERS: { pattern: RegExp; label: string }[] = [
-  { pattern: /\bat\s+[A-Za-z_$][\w$.]*\s*\((?:\/|[A-Za-z]:\\)[^)]*\.(?:js|ts|rb|py|php|java|cs|go)\b/i, label: "a stack frame naming a server-side file" },
-  { pattern: /(?:node_modules|vendor\/|site-packages|\/usr\/share\/|\/opt\/[a-z-]+\/lib)/i, label: "an internal server directory" },
-  { pattern: /\b(?:Django|Express|Spring Boot|Laravel|Rails|ASP\.NET|Flask|FastAPI|Next\.js|Symfony)\b.*\b(?:Version|Error|Exception)\b/i, label: "a named framework version" },
-  { pattern: /\b(?:SQLSTATE|ORA-\d{5}|PG::|syntax error at or near|mysql_|PostgreSQL)\b/i, label: "a database error string" },
-  { pattern: /\b(?:Traceback \(most recent call last\)|Unhandled exception|RuntimeError|NullReferenceException)\b/i, label: "a raw runtime exception" },
+  {
+    pattern:
+      /\bat\s+[A-Za-z_$][\w$.]*\s*\((?:\/|[A-Za-z]:\\)[^)]*\.(?:js|ts|rb|py|php|java|cs|go)\b/i,
+    label: "a stack frame naming a server-side file",
+  },
+  {
+    pattern:
+      /(?:node_modules|vendor\/|site-packages|\/usr\/share\/|\/opt\/[a-z-]+\/lib)/i,
+    label: "an internal server directory",
+  },
+  {
+    pattern:
+      /\b(?:Django|Express|Spring Boot|Laravel|Rails|ASP\.NET|Flask|FastAPI|Next\.js|Symfony)\b.*\b(?:Version|Error|Exception)\b/i,
+    label: "a named framework version",
+  },
+  {
+    pattern:
+      /\b(?:SQLSTATE|ORA-\d{5}|PG::|syntax error at or near|mysql_|PostgreSQL)\b/i,
+    label: "a database error string",
+  },
+  {
+    pattern:
+      /\b(?:Traceback \(most recent call last\)|Unhandled exception|RuntimeError|NullReferenceException)\b/i,
+    label: "a raw runtime exception",
+  },
 ];
 
 /** A single, obviously invalid request used to see how an endpoint fails. */
@@ -140,10 +164,27 @@ function shortExcerpt(body: string): string | null {
  * is never done here is go looking for a way past a refusal: this is a read of
  * published paths, not an attempt to reach a protected surface.
  */
-async function probePath(base: string, path: string): Promise<SurfaceEndpoint> {
+/**
+ * What every request in this module shares: the audit's timeline and its
+ * cancellation.
+ *
+ * Without the observer a section that fails at the edge fails silently — its
+ * requests never reach the timeline, and an operator reading the report sees
+ * a wall of recorded 403s with no explanation of where they came from or
+ * whether anything was tried.
+ */
+type ProbeContext = { observer?: Observer; signal?: AbortSignal };
+
+async function probePath(
+  base: string,
+  path: string,
+  ctx: ProbeContext,
+): Promise<SurfaceEndpoint> {
   const res = await request(`${base}${path}`, {
     timeoutMs: Math.min(config.crawl.timeoutMs, 8000),
     redirects: 0,
+    observer: ctx.observer,
+    signal: ctx.signal,
   });
   const contentType = res.headers["content-type"] ?? null;
   const present = res.status !== null && res.status >= 200 && res.status < 300;
@@ -164,7 +205,10 @@ async function probePath(base: string, path: string): Promise<SurfaceEndpoint> {
  * timeout shorter than the crawl's. The probe is never allowed to be the thing
  * that pins an audit.
  */
-export async function probeServiceSurface(origin: string): Promise<ServiceSurface> {
+export async function probeServiceSurface(
+  origin: string,
+  ctx: ProbeContext = {},
+): Promise<ServiceSurface> {
   const unavailable: ServiceSurface = {
     origin,
     endpoints: [],
@@ -188,18 +232,34 @@ export async function probeServiceSurface(origin: string): Promise<ServiceSurfac
       return null;
     }
   })();
-  if (!host || isLoopbackHost(host)) return { ...unavailable, unavailableReason: "the origin is not routable, so no well-known path can be described" };
+  if (!host || isLoopbackHost(host))
+    return {
+      ...unavailable,
+      unavailableReason:
+        "the origin is not routable, so no well-known path can be described",
+    };
 
   try {
-    const endpoints = await Promise.all(WELL_KNOWN_PATHS.map((path) => probePath(origin, path)));
+    const endpoints = await Promise.all(
+      WELL_KNOWN_PATHS.map((path) => probePath(origin, path, ctx)),
+    );
     const reachable = endpoints.filter((e) => e.present);
     const reachableCount = reachable.length;
 
     // ---------------------------------------------------------------- OIDC
     let oidc: OidcObservation | null = null;
     for (const path of OIDC_PATHS) {
-      const res = await request(`${origin}${path}`, { timeoutMs: 6000, redirects: 0 });
-      if (res.status !== 200 || !/json/i.test(res.headers["content-type"] ?? "")) continue;
+      const res = await request(`${origin}${path}`, {
+        timeoutMs: 6000,
+        redirects: 0,
+        observer: ctx.observer,
+        signal: ctx.signal,
+      });
+      if (
+        res.status !== 200 ||
+        !/json/i.test(res.headers["content-type"] ?? "")
+      )
+        continue;
       const doc = parseOidc(res.body);
       if (doc) {
         oidc = doc;
@@ -208,15 +268,28 @@ export async function probeServiceSurface(origin: string): Promise<ServiceSurfac
     }
 
     // ---------------------------------------------------------- security.txt
-    const securityTxt = endpoints.find((e) => e.path === "/.well-known/security.txt" && e.present)
-      ?? endpoints.find((e) => e.path === "/security.txt" && e.present);
+    const securityTxt =
+      endpoints.find(
+        (e) => e.path === "/.well-known/security.txt" && e.present,
+      ) ?? endpoints.find((e) => e.path === "/security.txt" && e.present);
     let securityTxtContacts: string[] = [];
     let securityTxtExpired = false;
     if (securityTxt) {
-      const raw = (await request(`${origin}${securityTxt.path}`, { timeoutMs: 6000 })).body;
-      securityTxtContacts = [...raw.matchAll(/^Contact:\s*(.+)$/gim)].map((m) => (m[1] as string).trim());
+      const raw = (
+        await request(`${origin}${securityTxt.path}`, {
+          timeoutMs: 6000,
+          observer: ctx.observer,
+          signal: ctx.signal,
+        })
+      ).body;
+      securityTxtContacts = [...raw.matchAll(/^Contact:\s*(.+)$/gim)].map((m) =>
+        (m[1] as string).trim(),
+      );
       const expires = /^Expires:\s*(.+)$/im.exec(raw)?.[1];
-      if (expires) securityTxtExpired = Number.isFinite(Date.parse(expires)) && Date.parse(expires) < Date.now();
+      if (expires)
+        securityTxtExpired =
+          Number.isFinite(Date.parse(expires)) &&
+          Date.parse(expires) < Date.now();
     }
 
     // ---------------------------------------------- redirect_uri validation
@@ -226,7 +299,8 @@ export async function probeServiceSurface(origin: string): Promise<ServiceSurfac
     // places the requirement on the server, and a server that accepts a
     // redirect_uri it did not register forwards the authorization code to
     // whatever URL the client asked for.
-    let redirectUriValidation: ServiceSurface["redirectUriValidation"] = "not-applicable";
+    let redirectUriValidation: ServiceSurface["redirectUriValidation"] =
+      "not-applicable";
     if (oidc?.authorizationEndpoint) {
       const probe = new URL(oidc.authorizationEndpoint);
       probe.searchParams.set("response_type", "code");
@@ -234,24 +308,47 @@ export async function probeServiceSurface(origin: string): Promise<ServiceSurfac
       // Not a real target: a syntactically valid URI registered by nobody, so
       // a correct server must reject it and a broken one will accept it without
       // any code ending up anywhere.
-      probe.searchParams.set("redirect_uri", "https://auditor.invalid/never-registered");
+      probe.searchParams.set(
+        "redirect_uri",
+        "https://auditor.invalid/never-registered",
+      );
       probe.searchParams.set("scope", "openid");
-      const res = await request(probe.toString(), { timeoutMs: 6000, redirects: 0 });
+      const res = await request(probe.toString(), {
+        timeoutMs: 6000,
+        redirects: 0,
+        observer: ctx.observer,
+        signal: ctx.signal,
+      });
       // A 400/401 carrying the error back in the URL is the correct answer,
       // because a 302 here is the server agreeing to send the code to a URI it
       // never registered.
-      const refused = res.status === 400 || res.status === 401
-        || /invalid_request|invalid_redirect_uri|unauthorized_client|invalid_client/i.test(res.body)
-        || /invalid_request|invalid_redirect_uri/i.test(res.headers["location"] ?? "");
-      const accepted = res.status !== null && res.status >= 300 && res.status < 400;
-      redirectUriValidation = refused && !accepted ? "rejected" : accepted ? "accepted" : "rejected";
+      const refused =
+        res.status === 400 ||
+        res.status === 401 ||
+        /invalid_request|invalid_redirect_uri|unauthorized_client|invalid_client/i.test(
+          res.body,
+        ) ||
+        /invalid_request|invalid_redirect_uri/i.test(
+          res.headers["location"] ?? "",
+        );
+      const accepted =
+        res.status !== null && res.status >= 300 && res.status < 400;
+      redirectUriValidation =
+        refused && !accepted ? "rejected" : accepted ? "accepted" : "rejected";
     }
 
     // ------------------------------------------------------ error leakage
     const errorLeakage: { path: string; markers: string[] }[] = [];
     for (const path of ERROR_PROBE_PATHS) {
-      const res = await request(`${origin}${path}`, { timeoutMs: 6000, redirects: 3 });
-      const markers = LEAK_MARKERS.filter((m) => m.pattern.test(res.body)).map((m) => m.label);
+      const res = await request(`${origin}${path}`, {
+        timeoutMs: 6000,
+        redirects: 3,
+        observer: ctx.observer,
+        signal: ctx.signal,
+      });
+      const markers = LEAK_MARKERS.filter((m) => m.pattern.test(res.body)).map(
+        (m) => m.label,
+      );
       if (markers.length) errorLeakage.push({ path, markers });
     }
 
@@ -289,8 +386,12 @@ export async function probeServiceSurface(origin: string): Promise<ServiceSurfac
 export function parseOidc(body: string): OidcObservation | null {
   try {
     const doc = JSON.parse(body) as Record<string, unknown>;
-    const str = (v: unknown) => (typeof v === "string" && v.length > 0 ? v : null);
-    const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    const str = (v: unknown) =>
+      typeof v === "string" && v.length > 0 ? v : null;
+    const strList = (v: unknown): string[] =>
+      Array.isArray(v)
+        ? v.filter((x): x is string => typeof x === "string")
+        : [];
     const grantTypes = strList(doc.grant_types_supported ?? doc.grant_types);
     const methods = strList(doc.code_challenge_methods_supported);
     return {

@@ -17,6 +17,17 @@ export interface BrowserPageResult {
   cookies: { name: string; value: string; domain: string; path: string }[];
   /** True when the first navigation landed on a challenge and a later poll got past it. */
   challengeCleared: boolean;
+  /**
+   * The user agent the render actually ran under — the de-headed identity of
+   * this browser, or the operator's override.
+   *
+   * Carried out so the fetch transport can present the same identity. An
+   * edge binds its clearance cookie to the user agent that minted it, so a
+   * clearance earned here is refused by a fetch still claiming a different
+   * browser version, and every later request to the origin pays the whole
+   * challenge ladder for a session it is already holding.
+   */
+  userAgent: string;
   attempts: number;
   error: string | null;
   /**
@@ -212,14 +223,18 @@ export function clientHintsFor(userAgent: string): ClientHints {
 }
 
 /**
- * Turn `name=value` pairs into cookies a browser tab can be seeded with.
+ * Turn cookie pairs into cookies a browser tab can be seeded with.
  *
- * The pairs arrive the way an operator writes them in `CRAWL_EXTRA_COOKIES`
- * or the way a crawl session accumulated them: no domain, no attributes. The
- * url binding is what makes them legal to set, and the value is everything
- * after the FIRST equals sign — `cf_clearance` values carry their own `=`
- * padding, and splitting on the last one truncates the very cookie this
- * mechanism exists to carry.
+ * The pairs arrive in two shapes: clean `name=value` from a crawl session or
+ * an operator's `CRAWL_EXTRA_COOKIES`, and raw `Set-Cookie` strings from a
+ * recorded page response, attributes and all. Each pair is cut at the first
+ * `;`, which drops the attributes a Cookie header must never carry — without
+ * the cut, `cf_clearance=abc; path=/; expires=…` was seeded as a value
+ * containing `path=/`, and an edge validating the clearance rejected it, so
+ * the seeded session was worthless. The cut is at the semicolon and never at
+ * an equals sign: `cf_clearance` values carry their own `=` padding, and
+ * splitting on the last one truncates the very cookie this mechanism exists
+ * to carry. The url binding is what makes the result legal to set.
  */
 export function cookieParams(
   pairs: string[],
@@ -227,11 +242,12 @@ export function cookieParams(
 ): { name: string; value: string; url: string }[] {
   const out: { name: string; value: string; url: string }[] = [];
   for (const pair of pairs) {
-    const eq = pair.indexOf("=");
+    const bare = pair.split(";")[0] ?? "";
+    const eq = bare.indexOf("=");
     if (eq <= 0) continue;
-    const name = pair.slice(0, eq).trim();
+    const name = bare.slice(0, eq).trim();
     if (!name) continue;
-    out.push({ name, value: pair.slice(eq + 1).trim(), url });
+    out.push({ name, value: bare.slice(eq + 1).trim(), url });
   }
   return out;
 }
@@ -254,13 +270,19 @@ export function realUserAgent(raw: string): string {
 }
 
 /**
- * Give a tab the de-headed identity of the browser it runs in.
+ * Give a tab the de-headed identity of the browser it runs in, and report
+ * that identity so the session can carry it.
  *
  * Shared by the crawl render and the isolated contexts: a measurement taken
  * through a tab still carrying the HeadlessChrome token measures nothing on
- * a gated host, because the gate never opens.
+ * a gated host, because the gate never opens. The returned agent is what the
+ * edge will bind its clearance to, and the fetch transport needs to present
+ * the same one for that clearance to mean anything outside this tab.
  */
-async function applyRealUserAgent(tab: Page, override?: string): Promise<void> {
+async function applyRealUserAgent(
+  tab: Page,
+  override?: string,
+): Promise<string> {
   let raw = "";
   try {
     raw = await tab.evaluate(() => navigator.userAgent);
@@ -268,12 +290,13 @@ async function applyRealUserAgent(tab: Page, override?: string): Promise<void> {
     /* no navigator on this document — leave the browser's own default */
   }
   const ua = override ?? (raw ? realUserAgent(raw) : "");
-  if (!ua) return;
+  if (!ua) return "";
   // Client-hints metadata is rebuilt ONLY for an operator's explicit override,
   // where the browser's own hints no longer describe the stated agent. On the
   // default path the metadata is deliberately left untouched: it already
   // reports the real version, which the de-headed user agent also reports.
   await tab.setUserAgent(ua, override ? clientHintsFor(ua) : undefined);
+  return ua;
 }
 
 async function launch(): Promise<Browser> {
@@ -445,7 +468,7 @@ async function renderLocked(
     // The de-headed identity of this browser, or the operator's explicit
     // override — see applyRealUserAgent for why the HeadlessChrome token has
     // to go and the client-hints metadata has to stay.
-    await applyRealUserAgent(tab, opts.userAgent);
+    const sessionUserAgent = await applyRealUserAgent(tab, opts.userAgent);
 
     // The session, carried in: the operator's own credentials — and whatever
     // clearance the crawl has already earned — seeded before the first
@@ -582,6 +605,7 @@ async function renderLocked(
         path: c.path,
       })),
       challengeCleared,
+      userAgent: sessionUserAgent,
       attempts,
       error: passed
         ? null
