@@ -238,3 +238,139 @@ test("a later fetch passes a gated origin on the session the crawl earned", asyn
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+/**
+ * The regression for the wall of 403s: a gate is discovered once per origin,
+ * not once per URL.
+ *
+ * This local edge refuses the browserish identity with a classified managed
+ * challenge (marker body, `cf-mitigated`, and it mints a session cookie like
+ * the real one does) and permits the declared auditor. The first URL walks
+ * discovery — refusal, no cookie round-trip because the classification says
+ * none can pass, then the honest identity. The second URL must start at the
+ * winning rung: exactly one request, no browserish attempt, no ladder. Three
+ * requests total where the ungated behaviour would be six.
+ */
+test("a gate learned on one URL is not rediscovered on the next", async () => {
+  const seen: { path: string; ua: string }[] = [];
+  const server = http.createServer((req, res) => {
+    const ua = String(req.headers["user-agent"] ?? "");
+    seen.push({ path: req.url ?? "", ua });
+    if (ua.includes("CodeforwhatSovereignAuditor")) {
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.end("declared");
+      return;
+    }
+    res.writeHead(403, {
+      "content-type": "text/html",
+      "cf-mitigated": "challenge",
+      "set-cookie": "bm=1; path=/",
+    });
+    res.end("<title>Just a moment...</title>checking your browser");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const origin = `http://127.0.0.1:${port}`;
+
+  try {
+    const first = await request(`${origin}/one`, {
+      timeoutMs: 3000,
+      redirects: 0,
+      signal: AbortSignal.timeout(2500),
+    });
+    assert.equal(
+      first.status,
+      200,
+      `discovery should clear, got ${first.status}`,
+    );
+    // Browserish refused, honest cleared — and no round-trip between them,
+    // because the classification says no cookie set passes this challenge.
+    assert.equal(seen.length, 2, JSON.stringify(seen));
+    assert.ok(seen[0]?.ua.includes("Chrome"), seen[0]?.ua);
+    assert.ok(seen[1]?.ua.includes("CodeforwhatSovereignAuditor"), seen[1]?.ua);
+    assert.ok(
+      first.observation.detail?.includes("cleared-with-identifying-ua"),
+    );
+
+    const second = await request(`${origin}/two`, {
+      timeoutMs: 3000,
+      redirects: 0,
+      signal: AbortSignal.timeout(2500),
+    });
+    assert.equal(
+      second.status,
+      200,
+      `memory should clear, got ${second.status}`,
+    );
+    // The regression itself: one request for the second URL, on the winning
+    // identity, with no ladder walked and no blocked row in the timeline.
+    assert.equal(seen.length, 3, JSON.stringify(seen));
+    assert.ok(seen[2]?.path === "/two", seen[2]?.path);
+    assert.ok(seen[2]?.ua.includes("CodeforwhatSovereignAuditor"), seen[2]?.ua);
+    assert.equal(second.observation.detail, undefined);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+/**
+ * The complementary half: what the memory must NOT suppress.
+ *
+ * A 429 is classified `passableByHeaders` — a slower request clears it — so
+ * the cookie round-trip still fires here (third request on the first URL),
+ * the honest identity clears it, and only then does the memory form. The
+ * second URL then starts at the winning rung like the managed-challenge case.
+ */
+test("a passable rate limit still walks the cookie round-trip", async () => {
+  const seen: { ua: string }[] = [];
+  const server = http.createServer((req, res) => {
+    const ua = String(req.headers["user-agent"] ?? "");
+    seen.push({ ua });
+    if (ua.includes("CodeforwhatSovereignAuditor")) {
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.end("declared");
+      return;
+    }
+    res.writeHead(429, {
+      "content-type": "text/plain",
+      "retry-after": "1",
+      "set-cookie": "bm=1; path=/",
+    });
+    res.end("slow down");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const origin = `http://127.0.0.1:${port}`;
+
+  try {
+    const first = await request(`${origin}/one`, {
+      timeoutMs: 5000,
+      redirects: 0,
+      signal: AbortSignal.timeout(4000),
+    });
+    assert.equal(first.status, 200, `should clear, got ${first.status}`);
+    // browserish → round-trip → honest: the rung the challenge allows still
+    // ran, unlike on the managed challenge above.
+    assert.equal(seen.length, 3, JSON.stringify(seen));
+    assert.ok(seen[1]?.ua.includes("Chrome"), seen[1]?.ua);
+    assert.ok(seen[2]?.ua.includes("CodeforwhatSovereignAuditor"), seen[2]?.ua);
+    assert.ok(
+      first.observation.detail?.includes("cleared-with-identifying-ua"),
+    );
+
+    const second = await request(`${origin}/two`, {
+      timeoutMs: 5000,
+      redirects: 0,
+      signal: AbortSignal.timeout(4000),
+    });
+    assert.equal(
+      second.status,
+      200,
+      `memory should clear, got ${second.status}`,
+    );
+    assert.equal(seen.length, 4, JSON.stringify(seen));
+    assert.ok(seen[3]?.ua.includes("CodeforwhatSovereignAuditor"), seen[3]?.ua);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

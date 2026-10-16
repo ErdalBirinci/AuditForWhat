@@ -230,10 +230,13 @@ const BROWSERISH_UA =
  *  - it never throws: a network failure is an observation, not an exception;
  *  - it is bounded in time, redirects and bytes so a hostile target cannot
  *    pin a worker;
- *  - it retries once with a browser-like header set when a WAF challenge is
- *    suspected, because many edge defenses allow a request they consider
- *    "ordinary" and refuse one they consider a bot - that difference is itself
- *    audit evidence.
+ *  - it escalates a refusal through a ladder a real browser would walk — the
+ *    session's cookies round-tripped, the declared identity, and finally the
+ *    browser itself — because the difference between what a site refuses and
+ *    what it permits is itself audit evidence;
+ *  - it remembers which rung opened an origin, so a gate discovered once on
+ *    one URL is not re-derived — at the cost of blocked rows and settle
+ *    sleeps — on every later request to that origin.
  */
 
 /**
@@ -264,6 +267,25 @@ const originSessions = new Map<string, Map<string, string>>();
  * agent here; the fetch path presents it with matching hints.
  */
 const originIdentities = new Map<string, string>();
+
+/**
+ * Which rung last opened an origin, by exact origin.
+ *
+ * The ladder walks rungs in order because on an unknown origin order is all
+ * you know. On an origin that has already refused, the order is a lie: an
+ * edge that fingerprints the TLS stack refuses the browserish fetch on every
+ * URL regardless of the cookies and headers it carries, so "attempt, settle,
+ * round-trip, settle, attempt again" is two blocked rows and ~1.4 seconds of
+ * sleeps per page — paid on every page of the crawl, forever, to re-derive a
+ * refusal the origin handed out once. The winning rung is remembered here and
+ * the next request starts at it; the ladder still exists, it just stops being
+ * walked by default on a gate it has already met.
+ *
+ * Only the two identity-dependent rungs are worth recording. A cookie
+ * round-trip win needs no entry: the jar that win filled is already offered
+ * on every later first attempt.
+ */
+const originEscalation = new Map<string, "honest-ua" | "browser">();
 
 function originKey(url: string): string {
   try {
@@ -420,6 +442,21 @@ export async function request(
     pragma: "no-cache",
     ...config.crawl.extraHeaders,
     ...(opts.headers ?? {}),
+  };
+
+  // The stated identity — what a declared auditor actually sends. Some
+  // configurations refuse everything that imitates a browser toolkit and
+  // permit the one that says what it is, so this is the ladder's second rung;
+  // on an origin whose memory says the browserish fingerprint is refused, it
+  // is the only fetch worth making. It carries the operator's standing
+  // headers either way, so an authenticated target is not dropped at the same
+  // moment the identity changes.
+  const honest: Record<string, string> = {
+    ...config.crawl.extraHeaders,
+    ...(opts.headers ?? {}),
+    "user-agent":
+      opts.userAgent ?? "CodeforwhatSovereignAuditor/1.0 (compliance-audit)",
+    accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
   };
   const operatorCookies = config.crawl.extraCookies;
 
@@ -642,7 +679,151 @@ export async function request(
     }
   };
 
-  let result = await attempt(browserish);
+  // Which rung last opened this origin, when one has. A gate is a property of
+  // the origin, not of the URL that happened to meet it first: an edge that
+  // fingerprints the TLS stack refuses the browserish fetch on every single
+  // URL regardless of what it carries, so after the first refusal the ladder's
+  // opening rungs stop being a strategy and become a tax — two blocked rows
+  // and ~1.4 seconds of settle sleeps per page, paid on every page of the
+  // crawl, to re-derive a refusal the origin handed out once. The first
+  // refused URL still pays for the discovery (that refusal is audit
+  // evidence); every later request to the origin starts at the rung that won.
+  const escalation = originEscalation.get(originKey(url));
+
+  /**
+   * Rung 3 — a real browser, used both by the ladder and by the known-gate
+   * path below.
+   *
+   * This is the only rung that can clear a Cloudflare Managed Challenge —
+   * `Cf-Mitigated: challenge`, where the body is the challenge script and the
+   * clearance cookie is minted by *executing* it. No header set, no cookie
+   * round-trip and no user agent can fake that: the gate is asking for a
+   * JavaScript runtime with a plausible fingerprint, and the only honest
+   * answer is a browser.
+   *
+   * Without it a site behind a managed challenge was unreachable by any path
+   * in this file, and the audit reported the target as down or empty when the
+   * truth was "we did not bring a browser". The gap was invisible because the
+   * fetch rungs do clear the easier gates, so it only showed on targets that
+   * turn on the strict one — which is why it looked for so long like a bug
+   * specific to one domain.
+   *
+   * `prior` is the fetch result being escalated — null when the origin's
+   * memory said no fetch was worth making. Its `clearedByBrowser` is set
+   * before the render and whether or not the render succeeds: not a success
+   * marker, but the record that a browser has already had this URL, so a
+   * caller with its own browser retry stands down instead of firing a second
+   * engine at the same page. That matters most when the render *fails*: the
+   * extra attempt adds nothing but a second refusal, and two refusals in a
+   * row is precisely the threshold at which that caller's rate-limit guard
+   * turns the browser off for the whole crawl. One unlucky page used to end
+   * every page after it.
+   *
+   * Returns null when the render got nothing — no browser installed, launch
+   * failure, or an edge that refused the browser too — so the caller falls
+   * back to whatever fetch is still worth trying.
+   */
+  const throughBrowser = async (
+    prior: HttpResult | null,
+  ): Promise<HttpResult | null> => {
+    if (prior) prior.clearedByBrowser = true;
+    // No user agent override: the browser's own pair of UA + client hints is
+    // mutually consistent and consistent with its TLS stack, and that
+    // consistency is what the gate scores — see the note in renderLocked.
+    // The origin's whole session goes with it, so the one transport that can
+    // clear a gate arrives with the cookies every rung above held — an
+    // operator's CRAWL_EXTRA_COOKIES included, which previously reached only
+    // the fetch path and left the browser starting cold on every render.
+    const rendered = await renderPage(url, {
+      observer: opts.observer,
+      signal: opts.signal,
+      cookies: originSessionPairs(url),
+    });
+
+    // Accepted when the browser reached a real document — `ok` means the
+    // challenge markers are gone — or when the challenge demonstrably
+    // cleared. The previous test, `status === 200 || challengeCleared`,
+    // threw away the most common answer on a gated origin: a well-known path
+    // that does not exist is a 404, the profile's clearance walks the browser
+    // straight to that 404 without any challenge to clear, and the section
+    // then recorded the stale 403 the fetch rungs had collected for a path
+    // the audit had in fact reached.
+    if (!rendered || !(rendered.ok || rendered.challengeCleared)) return null;
+
+    const html = rendered.html;
+    const browserFinal = rendered.finalUrl || url;
+    const finalStatus = rendered.status ?? 200;
+    const finalOk = finalStatus >= 200 && finalStatus < 300;
+    const reached: HttpResult = {
+      ok: finalOk,
+      clearedByBrowser: true,
+      url,
+      finalUrl: browserFinal,
+      status: finalStatus,
+      headers: rendered.headers,
+      body: html,
+      bytes: Buffer.byteLength(html),
+      ms: rendered.ms,
+      waf:
+        classifyChallenge(finalStatus, rendered.headers, html)?.vendor ?? null,
+      // Not a challenge any more: the browser already executed it.
+      challenge: null,
+      setCookies: rendered.cookies.map((c) => `${c.name}=${c.value}`),
+      cookiesSent: [],
+      error: finalOk ? null : `HTTP ${finalStatus}`,
+      redirected: browserFinal !== url,
+      observation: prior?.observation ?? {
+        // The render has already emitted its own observation — the browser
+        // row the operator reads. With no fetch to inherit, the result
+        // carries a matching record rather than one for a request that
+        // never went out.
+        url,
+        method: opts.method ?? "GET",
+        status: finalStatus,
+        ms: rendered.ms,
+        bytes: Buffer.byteLength(html),
+        outcome: [403, 429, 503, 999].includes(finalStatus) ? "blocked" : "ok",
+        detail: "browser transport, direct",
+        finalUrl: browserFinal,
+      },
+    };
+    // A browser session is a session: whatever it holds after the render —
+    // the clearance the challenge script minted above all — goes back into
+    // the origin jar for every fetch that follows, and the identity it was
+    // minted under goes with it, so those fetches present an agent the
+    // clearance is actually bound to.
+    seedOriginSession(url, reached.setCookies, rendered.userAgent);
+    // And the rung itself: a render that reached a document is how this
+    // origin opens, so the next URL starts here instead of earning it again.
+    originEscalation.set(originKey(url), "browser");
+    return reached;
+  };
+
+  // Known gate, browser wins: go straight to the rung that opens it, and
+  // only for a navigation the browser can actually perform — a POST the
+  // ladder is escalating keeps its method on the fetch path. No settle sleep
+  // either: unlike a ladder rung, no fetch in this request has just been
+  // refused, and that burst is what the rung's sleep exists for.
+  if (
+    escalation === "browser" &&
+    browserEnabled() &&
+    (!opts.method || opts.method === "GET") &&
+    !opts.signal?.aborted
+  ) {
+    const direct = await throughBrowser(null);
+    if (direct) return direct;
+    // The render got nothing. Fall through: the honest identity below is the
+    // one fetch worth making on an origin whose browserish fingerprint is
+    // refused by definition.
+  }
+
+  let result = await attempt(escalation ? honest : browserish);
+  if (escalation && result.ok) {
+    // The identity the memory pointed at reached a real document again — and
+    // where a browser render had just failed, the honest fetch is now the
+    // rung that wins, so the memory follows the evidence.
+    originEscalation.set(originKey(url), "honest-ua");
+  }
 
   // Escalation ladder for a refused request. Each rung is something a real
   // browser does, and the asymmetry between rungs is itself audit evidence.
@@ -655,9 +836,18 @@ export async function request(
     // Rung 1: cookie round-trip. The challenge response may have minted a
     // session cookie (__cf_bm and friends). A browser sends it back on the
     // next request, so we do too. This clears rate-limit and legacy JS
-    // challenges; it cannot clear a managed challenge, which needs the
-    // challenge script executed first.
-    if (result.setCookies.length > 0) {
+    // challenges.
+    //
+    // Two documented refusals: a classification that says no header or cookie
+    // set passes (`passableByHeaders` false — the clearance for a JS gate is
+    // minted by executing the challenge, not by echoing one back), and an
+    // origin whose memory already knows the browserish identity is refused.
+    // Neither case has a round-trip worth making.
+    if (
+      escalation === undefined &&
+      (result.challenge?.passableByHeaders ?? true) &&
+      result.setCookies.length > 0
+    ) {
       await sleep(800);
       const withCookies = await attempt(browserish, result.setCookies);
       if (withCookies.ok) {
@@ -670,18 +860,18 @@ export async function request(
 
     // Rung 2: an honest user agent. Some configurations block requests that
     // look like a browser toolkit and permit the stated one, because the
-    // stated one identifies itself as an auditor.
-    if (!opts.signal?.aborted) {
+    // stated one identifies itself as an auditor. Skipped when the opening
+    // attempt already carried this identity — that is what an escalation to
+    // `honest` IS.
+    if (!opts.signal?.aborted && escalation === undefined) {
       await sleep(600);
-      const plain = await attempt({
-        "user-agent":
-          opts.userAgent ??
-          "CodeforwhatSovereignAuditor/1.0 (compliance-audit)",
-        accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-      });
+      const plain = await attempt(honest);
       if (plain.ok) {
         plain.observation.detail =
           `${plain.observation.detail ?? ""} cleared-with-identifying-ua`.trim();
+        // This rung opens this origin now: the next URL starts here instead
+        // of paying for a browserish refusal it was always going to get.
+        originEscalation.set(originKey(url), "honest-ua");
         return plain;
       }
       // Neither rung cleared it. Keep whichever response carried a
@@ -689,92 +879,20 @@ export async function request(
       if (!result.challenge && plain.challenge) result = plain;
     }
 
-    // Rung 3: a real browser. This exists because it is the only rung that can
-    // clear a Cloudflare Managed Challenge — `Cf-Mitigated: challenge`, where
-    // the body is the challenge script and the clearance cookie is minted by
-    // *executing* it. No header set, no cookie round-trip and no user agent can
-    // fake that: the gate is asking for a JavaScript runtime with a plausible
-    // fingerprint, and the only honest answer is a browser.
-    //
-    // Without this rung a site behind a managed challenge was unreachable by
-    // any path in this file, and the audit reported the target as down or empty
-    // when the truth was "we did not bring a browser". The gap was invisible
-    // because the two rungs above do clear the easier gates, so it only showed
-    // on targets that turn on the strict one — which is why it looked for so
-    // long like a bug specific to one domain.
-    if (browserEnabled() && !result.ok && !opts.signal?.aborted) {
-      // Let the edge's own rate window close before the next request, or the
-      // browser is refused for the transient burst the fetch rungs just made.
+    // Rung 3: the browser — see throughBrowser above. The settle belongs here
+    // and nowhere else: this rung runs after refusals, and the known-gate path
+    // never reaches it — that path has already had this URL once in this very
+    // request, and a second render would count twice against the browser's own
+    // refusal guard for one unlucky page.
+    if (
+      browserEnabled() &&
+      escalation !== "browser" &&
+      !result.ok &&
+      !opts.signal?.aborted
+    ) {
       await sleep(500);
-      // Set before the render, and whether or not it succeeds. This is not a
-      // success marker - it records that a browser has already had this URL,
-      // so a caller with its own browser retry stands down instead of firing
-      // a second engine at the same page. That matters most when this rung
-      // *fails*: the extra attempt adds nothing but a second refusal, and two
-      // refusals in a row is precisely the threshold at which that caller's
-      // rate-limit guard turns the browser off for the whole crawl. One
-      // unlucky page used to end every page after it.
-      result.clearedByBrowser = true;
-      // No user agent override: the browser's own pair of UA + client hints
-      // is mutually consistent and consistent with its TLS stack, and that
-      // consistency is what the gate scores — see the note in renderLocked.
-      // The session every rung above accumulated goes with it, so the browser
-      // presents the same cookies the fetch attempts held: an operator's
-      // CRAWL_EXTRA_COOKIES included, which previously reached only the fetch
-      // path and left the one transport that could clear the gate starting
-      // cold on every single render.
-      const rendered = await renderPage(url, {
-        observer: opts.observer,
-        signal: opts.signal,
-        // The origin's whole session, not just this request's ladder: the
-        // crawl's clearance, the operator's credentials and every pair the
-        // edge has minted so far, so the one transport that can open a gate
-        // arrives with the session that gate already accepted.
-        cookies: originSessionPairs(url),
-      });
-
-      // Accepted when the browser reached a real document — `ok` means the
-      // challenge markers are gone — or when the challenge demonstrably
-      // cleared. The previous test, `status === 200 || challengeCleared`,
-      // threw away the most common answer on a gated origin: a well-known
-      // path that does not exist is a 404, the profile's clearance walks the
-      // browser straight to that 404 without any challenge to clear, and the
-      // section then recorded the stale 403 the fetch rungs had collected
-      // for a path the audit had in fact reached.
-      if (rendered && (rendered.ok || rendered.challengeCleared)) {
-        const html = rendered.html;
-        const browserFinal = rendered.finalUrl || url;
-        const finalStatus = rendered.status ?? 200;
-        const finalOk = finalStatus >= 200 && finalStatus < 300;
-        result = {
-          ok: finalOk,
-          clearedByBrowser: true,
-          url,
-          finalUrl: browserFinal,
-          status: finalStatus,
-          headers: rendered.headers,
-          body: html,
-          bytes: Buffer.byteLength(html),
-          ms: rendered.ms,
-          waf:
-            classifyChallenge(finalStatus, rendered.headers, html)?.vendor ??
-            null,
-          // Not a challenge any more: the browser already executed it.
-          challenge: null,
-          setCookies: rendered.cookies.map((c) => `${c.name}=${c.value}`),
-          cookiesSent: [],
-          error: finalOk ? null : `HTTP ${finalStatus}`,
-          redirected: browserFinal !== url,
-          observation: result.observation,
-        };
-        // A browser session is a session: whatever it holds after the render
-        // — the clearance the challenge script minted above all — goes back
-        // into the origin jar for every fetch that follows, which is how the
-        // sections after a gated landing stop re-running the ladder. The
-        // identity it was minted under goes with it, so those fetches present
-        // an agent the clearance is actually bound to.
-        seedOriginSession(url, result.setCookies, rendered.userAgent);
-      }
+      const reached = await throughBrowser(result);
+      if (reached) return reached;
     }
   }
 
