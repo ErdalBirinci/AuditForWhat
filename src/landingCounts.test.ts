@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
 import { DICTS, LOCALES, translate } from "./i18n";
-import { FRAMEWORK_COUNT, TOTAL_FRAMEWORKS } from "./landingCounts";
+import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
 import { FRAMEWORKS } from "../server/engine/frameworks.js";
 
 /**
@@ -46,6 +47,40 @@ describe("landing counts", () => {
             value,
             key,
             `${locale.id}: ${key} is missing — the register grid renders a raw key past FRAMEWORK_COUNT`,
+          );
+          assert.notEqual(value, "", `${locale.id}: ${key} is empty`);
+        }
+      }
+    }
+  });
+});
+
+/**
+ * The screenshot strip is the page's one photographic claim: it shows the
+ * artefact it sells. A missing file would render as a torn image on the page
+ * whose whole pitch is that dossier, and an unresolved caption would hand a
+ * reader a raw key — so both are asserted here, against the same dictionaries
+ * the copy above is checked against.
+ */
+describe("landing screenshots", () => {
+  it("ships every file the strip references", () => {
+    for (const shot of SHOTS) {
+      assert.ok(
+        existsSync(new URL(`../public/shots/${shot.file}`, import.meta.url)),
+        `public/shots/${shot.file} is missing — landingCounts.SHOTS still points the landing at a picture the repository no longer carries`,
+      );
+    }
+  });
+
+  it("names every screenshot in every locale", () => {
+    for (const locale of LOCALES) {
+      for (const shot of SHOTS) {
+        for (const key of [shot.caption, shot.alt]) {
+          const value = translate(locale.id, key);
+          assert.notEqual(
+            value,
+            key,
+            `${locale.id}: ${key} is missing — the shot strip would render a raw key`,
           );
           assert.notEqual(value, "", `${locale.id}: ${key} is empty`);
         }

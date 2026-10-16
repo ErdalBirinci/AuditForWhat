@@ -1,6 +1,6 @@
 /**
- * The landing's framework counts, in one module that both the page and the
- * drift test read.
+ * The landing's shipped constants — the framework counts and the screenshot
+ * strip — in one module that both the page and the drift tests read.
  *
  * Two numbers, deliberately different.
  *
@@ -22,3 +22,45 @@
 export const TOTAL_FRAMEWORKS = 35;
 
 export const FRAMEWORK_COUNT = 11;
+
+/**
+ * The screenshots of a finished dossier that ship with the page, in `public/
+ * shots`. Same reason as the counts: the drift test reads this list without
+ * importing the page's CSS, and asserts each file exists — a picture the
+ * landing references but the repository no longer carries must fail the gate
+ * rather than the reader, who would otherwise get a torn image on a page
+ * selling the very artefact it fails to show.
+ *
+ * `caption` and `alt` are i18n keys: both strings travel in all four locales.
+ * Width and height are the files' own pixels, declared on the `<img>` so the
+ * layout reserves the space before the bytes arrive.
+ */
+export const SHOTS: readonly {
+  file: string;
+  width: number;
+  height: number;
+  caption: string;
+  alt: string;
+}[] = [
+  {
+    file: "report-verdict.jpg",
+    width: 2560,
+    height: 1640,
+    caption: "landing.shots.0.caption",
+    alt: "landing.shots.0.alt",
+  },
+  {
+    file: "report-territoriality.png",
+    width: 1984,
+    height: 1294,
+    caption: "landing.shots.1.caption",
+    alt: "landing.shots.1.alt",
+  },
+  {
+    file: "report-findings.png",
+    width: 1984,
+    height: 1660,
+    caption: "landing.shots.2.caption",
+    alt: "landing.shots.2.alt",
+  },
+];

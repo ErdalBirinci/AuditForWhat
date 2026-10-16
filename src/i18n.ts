@@ -406,6 +406,21 @@ const en: Dict = {
 
   "landing.examines.body":
     "{count} frameworks, applied only where the target’s own hosting makes them binding. A service hosted in Germany is measured against the EU instruments and excludes CCPA — with the exclusion’s trigger written down, because a framework nobody tested cannot be reported as inapplicable.",
+  "landing.shots.heading": "Inside the dossier",
+  "landing.shots.body":
+    "Three screens from a real audit of example.com, captured with the engine as it stands today — the same dossier the PDF is built from.",
+  "landing.shots.0.caption":
+    "The opening screen: the verdict, the score, and the instruments your hosting makes binding.",
+  "landing.shots.0.alt":
+    "The dossier’s first screen: an overall score, a Non-conforming verdict, and score bars for each instrument.",
+  "landing.shots.1.caption":
+    "Sovereign territoriality: what binds, what is reported as a cross-reference, and the reasoning behind each decision.",
+  "landing.shots.1.alt":
+    "The territoriality section: hosted in the United States, seven instruments treated as binding, each with its reasoning.",
+  "landing.shots.2.caption":
+    "Findings carry the control id, the article, the severity and the verdict — filterable, and each one traceable down to its observation.",
+  "landing.shots.2.alt":
+    "The findings section: a severity matrix per instrument, verdict filters, and rows such as GDPR-A13 Non-conforming.",
   "landing.limits.body":
     "Stated here and in every dossier, because a tool that overstates its coverage is worse than one that states its limits.",
   "landing.limits.evidence":
@@ -984,6 +999,21 @@ const tr: Dict = {
 
   "landing.examines.body":
     "{count} çerçeve; yalnızca hedefin kendi barındırması onları bağlayıcı kılıyorsa uygulanır. Almanya'da barındırılan bir hizmet AB araçlarına göre ölçülür ve CCPA dışlanır — dışlamanın gerekçesi yazıyla belirtilir; kimse test etmediği bir çerçeve uygulanamaz rapor edilemez.",
+  "landing.shots.heading": "Dosyanın içinden",
+  "landing.shots.body":
+    "Örnek olarak example.com üzerinde gerçek bir denetimin üç ekranı — motorun bugünkü hâliyle, PDF'in de üretildiği dosyanın ta kendisi.",
+  "landing.shots.0.caption":
+    "Açılış ekranı: karar, puan ve barındırmanızın bağlayıcı kıldığı mevzuat.",
+  "landing.shots.0.alt":
+    "Dosyanın ilk ekranı: genel puan, Uygun değil kararı ve her mevzuat için puan çubukları.",
+  "landing.shots.1.caption":
+    "Egemen toprak ilkesi: ne bağlayıcı, ne çapraz referans olarak raporlanıyor ve her kararın gerekçesi.",
+  "landing.shots.1.alt":
+    "Bölgesellik bölümü: Amerika Birleşik Devletleri'nde barındırılan hizmet, bağlayıcı kabul edilen yedi mevzuat ve gerekçeleri.",
+  "landing.shots.2.caption":
+    "Her bulgu kontrol kimliğini, maddeyi, önceliği ve kararıyla gelir — süzülebilir, her biri kanıtına kadar izlenebilir.",
+  "landing.shots.2.alt":
+    "Bulgu bölümü: mevzuata göre önem matrisi, karar süzgeçleri ve GDPR-A13 Uygun değil gibi satırlar.",
   "landing.limits.body":
     "Hem burada hem her dosyada belirtilir: kapsamını abartan bir araç, sınırlarını açıkça söyleyen bir araçtan daha kötüdür.",
   "landing.limits.evidence":
@@ -1576,6 +1606,21 @@ const de: Dict = {
 
   "landing.examines.body":
     "{count} Richtlinien, angewendet nur dort, wo das eigene Hosting des Ziels sie verbindlich macht. Ein in Deutschland gehosteter Dienst wird an den EU-Instrumenten gemessen und schließt CCPA aus — mit festgehaltener Begründung, weil eine Richtlinie, die niemand geprüft hat, nicht als unanwendbar gemeldet werden kann.",
+  "landing.shots.heading": "Im Dossier",
+  "landing.shots.body":
+    "Drei Bildschirme einer echten Prüfung von example.com, aufgenommen mit dem Motor im heutigen Stand — dasselbe Dossier, aus dem das PDF entsteht.",
+  "landing.shots.0.caption":
+    "Der Startbildschirm: das Ergebnis, der Score und die Rechtsakte, die Ihr Hosting verbindlich macht.",
+  "landing.shots.0.alt":
+    "Der erste Bildschirm des Dossiers: ein Gesamtscore, das Ergebnis Nicht konform und Score-Balken je Rechtsakt.",
+  "landing.shots.1.caption":
+    "Staatliche Territorialität: was bindet, was als Querverweis berichtet wird, und die Begründung hinter jeder Entscheidung.",
+  "landing.shots.1.alt":
+    "Der Territorialitätsabschnitt: gehostet in den Vereinigten Staaten, sieben als bindend behandelte Rechtsakte, jeweils mit Begründung.",
+  "landing.shots.2.caption":
+    "Jeder Befund trägt Kontrollkennung, Artikel, Schwere und Ergebnis — filterbar und bis zur Beobachtung nachverfolgbar.",
+  "landing.shots.2.alt":
+    "Der Befundabschnitt: eine Schwerematrix je Rechtsakt, Ergebnisfilter und Zeilen wie GDPR-A13 Nicht konform.",
   "landing.limits.body":
     "Hier und in jeder Akte genannt, denn ein Werkzeug, das seinen Prüfumfang übertreibt, ist schlechter als eines, das seine Grenzen benennt.",
   "landing.limits.evidence":
@@ -2169,6 +2214,21 @@ const fr: Dict = {
 
   "landing.examines.body":
     "{count} cadres, appliqués uniquement là où l'hébergement de la cible elle-même les rend contraignants. Un service hébergé en Allemagne est mesuré selon les instruments de l'UE et exclut la CCPA — avec la raison de l'exclusion écrite noir sur blanc, car un cadre que personne n'a testé ne peut être déclaré inapplicable.",
+  "landing.shots.heading": "Dans le dossier",
+  "landing.shots.body":
+    "Trois écrans d'un audit réel d'example.com, capturés avec le moteur tel qu'il est aujourd'hui — le même dossier dont le PDF est produit.",
+  "landing.shots.0.caption":
+    "L'écran d'ouverture : le verdict, le score et les textes que votre hébergement rend contraignants.",
+  "landing.shots.0.alt":
+    "Le premier écran du dossier : un score global, le verdict Non conforme et des barres de score par texte.",
+  "landing.shots.1.caption":
+    "Territorialité souveraine : ce qui lie, ce qui est rapporté en renvoi, et le raisonnement derrière chaque décision.",
+  "landing.shots.1.alt":
+    "La section territorialité : hébergé aux États-Unis, sept textes traités comme contraignants, chacun avec son raisonnement.",
+  "landing.shots.2.caption":
+    "Chaque constat porte son identifiant de contrôle, l'article, la gravité et le verdict — filtrable et traçable jusqu'à son observation.",
+  "landing.shots.2.alt":
+    "La section des constats : une matrice de gravité par texte, des filtres de verdict et des lignes comme GDPR-A13 Non conforme.",
   "landing.limits.body":
     "Énoncé ici et dans chaque dossier, parce qu'un outil qui surestime sa couverture est pire qu'un outil qui énonce ses limites.",
   "landing.limits.evidence":

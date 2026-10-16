@@ -74,9 +74,21 @@ describe("dossierAttachment", () => {
     const { base64, filename } = await dossierAttachment(audit, "en");
     const bytes = Buffer.from(base64, "base64");
 
-    // The name is part of the spec now, not a by-product: domain, report,
-    // audit day — example.com, run 2026-10-15.
-    assert.equal(filename, "example.com_Sovereign_Audit_Result_2026-10-15.pdf");
+    // The name is part of the spec, not a by-product: domain, report, the
+    // UTC day the audit finished. Stated against the sample's own timestamp
+    // rather than a literal date, because a frozen day breaks the first time
+    // the sample is re-run — and asserted again as a shape, so a format
+    // change paired with a test edit still has to match the pattern.
+    const day = String(audit.finishedAt ?? "").slice(0, 10);
+    assert.equal(
+      filename,
+      `example.com_Sovereign_Audit_Result_${day}.pdf`,
+      "the dossier's file name no longer carries the domain, the product and the audit day in that order",
+    );
+    assert.match(
+      filename,
+      /^example\.com_Sovereign_Audit_Result_\d{4}-\d{2}-\d{2}\.pdf$/,
+    );
     assert.equal(
       bytes.subarray(0, 5).toString("latin1"),
       "%PDF-",

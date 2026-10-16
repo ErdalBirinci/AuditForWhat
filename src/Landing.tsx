@@ -6,7 +6,7 @@ import {
   type CSSProperties,
 } from "react";
 import { translate, type Locale, type T } from "./i18n";
-import { FRAMEWORK_COUNT, TOTAL_FRAMEWORKS } from "./landingCounts";
+import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
 import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker } from "./components/Chrome";
@@ -1460,6 +1460,63 @@ export function Landing() {
                 ))}
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* The dossier, photographed: three screens the engine produced for
+            example.com — the verdict, the territoriality reasoning, the
+            finding rows — because a page claiming what the report contains
+            should show the report rather than describe it. Colour follows
+            the miniature's rule and nothing more: verdict hues appear inside
+            an image of the report, nowhere in this page's own chrome. The
+            files differ in format on purpose — the hero is gradients over a
+            dark field, which PNG stores at a megabyte and JPEG at a third,
+            while the two text crops stay PNG where lossless edges are worth
+            the kilobytes. */}
+        <section aria-labelledby="shots-heading" style={SECTION}>
+          <h2 id="shots-heading" style={HEADING}>
+            {t("landing.shots.heading")}
+          </h2>
+          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
+            {t("landing.shots.body")}
+          </p>
+          <div
+            style={{
+              display: "grid",
+              gap: "clamp(30px, 4vw, 44px)",
+              marginTop: "clamp(24px, 3vw, 32px)",
+            }}
+          >
+            {SHOTS.map((shot) => (
+              <figure key={shot.file} style={{ margin: 0 }}>
+                <img
+                  src={`${BASE}shots/${shot.file}`}
+                  alt={t(shot.alt)}
+                  width={shot.width}
+                  height={shot.height}
+                  loading="lazy"
+                  decoding="async"
+                  style={{
+                    display: "block",
+                    boxSizing: "border-box",
+                    width: "100%",
+                    height: "auto",
+                    borderRadius: "var(--r-surface)",
+                    border: "1px solid var(--color-line-soft)",
+                  }}
+                />
+                <figcaption
+                  style={{
+                    fontSize: HINT,
+                    lineHeight: 1.5,
+                    color: "var(--color-ink-2)",
+                    marginTop: 10,
+                  }}
+                >
+                  {t(shot.caption)}
+                </figcaption>
+              </figure>
+            ))}
           </div>
         </section>
 
