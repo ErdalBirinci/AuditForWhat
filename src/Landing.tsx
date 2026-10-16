@@ -441,6 +441,243 @@ function ReportPreview({ t }: { t: T }) {
   );
 }
 
+/** The five measurement points' dot hues. Verdict colours are spent here
+    the way the report spends them — only inside a picture of it. */
+const ANAT_TONES = [
+  "var(--color-vivid-red)",
+  "var(--color-vivid-green)",
+  "var(--color-vivid-amber)",
+  "var(--color-vivid-red)",
+  "var(--color-vivid-red)",
+] as const;
+
+/**
+ * The inspection, drawn: the four minutes of step two, as a picture.
+ *
+ * The pipeline says the site is "examined"; this shows what that means —
+ * the response headers on the left, the page a visitor would see on the
+ * right, and the five places a measurement lands, numbered to the legend
+ * beneath. The picture itself is `aria-hidden` because every label in it
+ * is repeated as real text in the legend; the legend is what a screen
+ * reader gets, and it says the same five things.
+ */
+function InspectionPicture({ t }: { t: T }) {
+  return (
+    <figure style={{ margin: "clamp(20px, 3vw, 28px) 0 0" }}>
+      <div className="landing-anat" aria-hidden="true">
+        <div className="landing-anat-http">
+          <p className="landing-anat-kick">GET / → 200 OK</p>
+          <ul>
+            <li>
+              <b>content-security-policy</b>
+              default-src 'self' https: …
+            </li>
+            <li>
+              <b>x-frame-options</b>
+              DENY
+            </li>
+            <li>
+              <b>strict-transport-security</b>
+              <span className="landing-bad">{t("landing.anat.missing")}</span>
+            </li>
+            <li>
+              <b>set-cookie</b>
+              <span className="landing-ok">{t("landing.anat.cookies")}</span>
+            </li>
+          </ul>
+        </div>
+        <div className="landing-anat-page">
+          <div className="landing-anat-chrome">
+            <i />
+            <i />
+            <i />
+            <code>https://example.com/</code>
+          </div>
+          <div className="landing-anat-stage">
+            <span className="landing-sk landing-sk-nav" />
+            <span className="landing-sk landing-sk-hero" />
+            <div className="landing-anat-row">
+              <span className="landing-sk landing-sk-lines" />
+              <span className="landing-sk landing-sk-img" />
+            </div>
+            <span className="landing-sk landing-sk-line" />
+            <span className="landing-sk landing-sk-line landing-sk-line-short" />
+            {ANAT_TONES.map((tone, index) => (
+              <span
+                key={index}
+                className={`landing-tag landing-tag-${index}`}
+                style={{ "--dot": tone } as CSSProperties}
+              >
+                {String(index + 1).padStart(2, "0")} ·{" "}
+                {t(`landing.anat.tag.${index}`)}
+              </span>
+            ))}
+            <div className="landing-anat-cookie">
+              <span className="landing-sk landing-sk-line" />
+              <span className="landing-sk landing-sk-line landing-sk-line-short" />
+              <div className="landing-anat-btns">
+                <span className="landing-anat-btn landing-anat-btn-pri">
+                  {t("landing.anat.accept")}
+                </span>
+                <span className="landing-anat-btn">
+                  {t("landing.anat.reject")}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ul className="landing-legend">
+        {ANAT_TONES.map((_, index) => (
+          <li key={index}>
+            <span aria-hidden="true" className="landing-legend-no">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <span>
+              <b>{t(`landing.anat.lead.${index}`)}</b>{" "}
+              {t(`landing.anat.detail.${index}`)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+/**
+ * One finding, printed the way the report prints it — and annotated.
+ *
+ * The card is real text rather than a picture: a reader who reaches this
+ * section is deciding whether the product's output is serious, and the
+ * fastest way to answer that is to show one row of it, unabridged — the
+ * article it stands on, the sentence the engine saw, the line that says
+ * what to do, the addresses it saw them at. The four notes below name what
+ * each part is for, so the vocabulary of the dossier is settled before a
+ * reader meets it in a real report.
+ */
+function FindingCard({ t }: { t: T }) {
+  return (
+    <figure style={{ margin: 0 }}>
+      <div className="landing-finding">
+        <div className="landing-f-meta">
+          <code>GDPR-14</code>
+          <span className="landing-chip landing-chip-art">
+            {t("landing.finding.article")}
+          </span>
+          <span className="landing-chip landing-chip-sev">
+            {t("landing.finding.severity")}
+          </span>
+          <span className="landing-chip landing-chip-verdict">
+            {t("landing.finding.verdict")}
+          </span>
+        </div>
+        <div className="landing-f-body">
+          <h3>{t("landing.finding.title")}</h3>
+          <p>{t("landing.finding.detail")}</p>
+          <p className="landing-f-rem">
+            <b>{t("landing.finding.remedLabel")}:</b>
+            <span>{t("landing.finding.remed")}</span>
+          </p>
+          <ul className="landing-f-ev">
+            {[0, 1, 2].map((index) => (
+              <li key={index}>{t(`landing.finding.ev.${index}`)}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <ul className="landing-anno">
+        {[0, 1, 2, 3].map((index) => (
+          <li key={index}>
+            <span aria-hidden="true" className="landing-anno-no">
+              →
+            </span>
+            <span>
+              <b>{t(`landing.finding.noteLead.${index}`)}</b>{" "}
+              {t(`landing.finding.note.${index}`)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+/**
+ * The seal, drawn: why a delivered report cannot be edited afterwards.
+ *
+ * Four links — an observation, the finding it became, the report that
+ * collects them, the seal over the root — and beneath them the ledger the
+ * evidence section actually prints: each row bound to the one before it by
+ * a hash. The chain and ledger are `aria-hidden` as pictures; the foot
+ * line is the real sentence, and it tells the reader they can recompute
+ * the root themselves.
+ */
+function SealChain({ t }: { t: T }) {
+  return (
+    <figure style={{ margin: 0 }}>
+      <ol className="landing-chain" aria-hidden="true">
+        <li className="landing-node">
+          <span className="landing-node-kick">{t("landing.chain.k.0")}</span>
+          <span className="landing-node-mono">
+            GET /privacy
+            <br />
+            <b>200 OK</b> · 41 kB
+          </span>
+        </li>
+        <li className="landing-node">
+          <span className="landing-node-kick">{t("landing.chain.k.1")}</span>
+          <span className="landing-node-mono">
+            <b>GDPR-14</b>
+            <br />
+            fail · high
+          </span>
+        </li>
+        <li className="landing-node">
+          <span className="landing-node-kick">{t("landing.chain.k.2")}</span>
+          <span className="landing-node-mono">
+            {t("landing.chain.findings")}
+            <br />
+            root: <b>9f2c4a…</b>
+          </span>
+        </li>
+        <li className="landing-node landing-node-seal">
+          <span className="landing-node-kick">{t("landing.chain.k.3")}</span>
+          <span className="landing-node-mono">
+            ed25519
+            <br />
+            <b>{t("landing.chain.timestamped")}</b>
+          </span>
+        </li>
+      </ol>
+      <div className="landing-ledger" aria-hidden="true">
+        <div>
+          <span>#</span>
+          <span>{t("landing.chain.ledgerStep")}</span>
+          <span>{t("landing.chain.ledgerBond")}</span>
+        </div>
+        <div>
+          <span>0011</span>
+          <span>observation</span>
+          <span>sha256:3b71… → #0010</span>
+        </div>
+        <div>
+          <span>0012</span>
+          <span>finding GDPR-14</span>
+          <span>sha256:c05e… → #0011</span>
+        </div>
+        <div>
+          <span>0013</span>
+          <span>report sealed</span>
+          <span>
+            <b>sha256:9f2c… → #0012</b>
+          </span>
+        </div>
+      </div>
+      <p className="landing-chain-foot">{t("landing.chain.foot")}</p>
+    </figure>
+  );
+}
+
 /**
  * What Stripe redirects to after a successful payment.
  *
@@ -984,6 +1221,20 @@ export function Landing() {
           </ol>
         </section>
 
+        {/* The inspection, drawn: the second step's four minutes as a
+            picture — headers as sent, page as seen, five measurement
+            points numbered to the legend below. The pipeline claims the
+            site is examined; this is what examination means. */}
+        <section aria-labelledby="anat-heading" style={SECTION}>
+          <h2 id="anat-heading" style={HEADING}>
+            {t("landing.anat.heading")}
+          </h2>
+          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
+            {t("landing.anat.body")}
+          </p>
+          <InspectionPicture t={t} />
+        </section>
+
         <section aria-labelledby="instruments-heading" style={SECTION}>
           <h2 id="instruments-heading" style={HEADING}>
             {t("landing.examines.heading")}
@@ -1067,6 +1318,19 @@ export function Landing() {
               );
             })}
           </dl>
+        </section>
+
+        {/* One row of the report, before the bundle: what a finding is,
+            named part by part, so the delivery section below has a unit
+            the reader already knows. */}
+        <section aria-labelledby="finding-heading" style={SECTION}>
+          <h2 id="finding-heading" style={HEADING}>
+            {t("landing.finding.heading")}
+          </h2>
+          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
+            {t("landing.finding.body")}
+          </p>
+          <FindingCard t={t} />
         </section>
 
         {/* What arrives, drawn: the stack is a picture of the dossier the
@@ -1190,6 +1454,19 @@ export function Landing() {
               </div>
             </div>
           </div>
+        </section>
+
+        {/* The trust claim, drawn: the chain the evidence section prints —
+            four links plus the ledger — then the one sentence that hands
+            the verification to the reader. */}
+        <section aria-labelledby="chain-heading" style={SECTION}>
+          <h2 id="chain-heading" style={HEADING}>
+            {t("landing.chain.heading")}
+          </h2>
+          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
+            {t("landing.chain.body")}
+          </p>
+          <SealChain t={t} />
         </section>
 
         {/* No amber, no rail: the caution is the copy's job. Colour on this

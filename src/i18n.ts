@@ -418,6 +418,69 @@ const en: Dict = {
     "Solid lines bind. Dashed, struck lines are excluded — with the trigger written down, never assumed away.",
   "landing.juris.exclusion": "exclusion: hosted outside CCPA thresholds",
 
+  "landing.anat.heading": "What the engine actually does to your site",
+  "landing.anat.body":
+    "After the order, the site is walked like a real visitor for about four minutes: response headers are read, page sources are scanned, third-party requests are mapped, texts are read. The picture below shows what that walk leaves behind.",
+  "landing.anat.missing": "missing",
+  "landing.anat.cookies": "3 cookies · 2 third-party",
+  "landing.anat.accept": "Accept all",
+  "landing.anat.reject": "Reject",
+  "landing.anat.tag.0": "HSTS MISSING",
+  "landing.anat.tag.1": "CSP PRESENT",
+  "landing.anat.tag.2": "7 TRACKERS",
+  "landing.anat.tag.3": "NOTICE 5/8",
+  "landing.anat.tag.4": "NO REJECT",
+  "landing.anat.lead.0": "Headers",
+  "landing.anat.lead.1": "Response body",
+  "landing.anat.lead.2": "Request graph",
+  "landing.anat.lead.3": "Text",
+  "landing.anat.lead.4": "Components",
+  "landing.anat.detail.0": "12 headers read; HSTS absent",
+  "landing.anat.detail.1": "CSP matches the guidelines",
+  "landing.anat.detail.2": "7 trackers, 3 transfer outside the EU",
+  "landing.anat.detail.3": "Privacy notice covers 5 of the 8 required items",
+  "landing.anat.detail.4": "Cookie consent: a single unequal 'accept all'",
+  "landing.finding.heading": "What one finding looks like",
+  "landing.finding.body":
+    "Every line of the report carries the same record: which article it stands on, what was seen, what to do, and where it was seen. One finding, exactly as the report prints it:",
+  "landing.finding.article": "Article 30 · Records",
+  "landing.finding.severity": "HIGH",
+  "landing.finding.verdict": "NON-CONFORMING",
+  "landing.finding.title": "Records of processing not published",
+  "landing.finding.detail":
+    "The record listing the purposes, categories and recipients of processing was not found on any of the 57 pages crawled or at the known document paths. It is among the first things a regulator asks for.",
+  "landing.finding.remedLabel": "Remediation",
+  "landing.finding.remed":
+    "Compile the records and publish them; write assignments and retention periods line by line.",
+  "landing.finding.ev.0":
+    "GET /privacy — 200 · no mention of processing records",
+  "landing.finding.ev.1": "GET /.well-known/records.json — 404",
+  "landing.finding.ev.2": "sitemap.xml · 57 pages · none a records page",
+  "landing.finding.noteLead.0": "Identity + article",
+  "landing.finding.noteLead.1": "Observation",
+  "landing.finding.noteLead.2": "Remediation",
+  "landing.finding.noteLead.3": "Evidence",
+  "landing.finding.note.0":
+    "which article the finding stands on, callable by number",
+  "landing.finding.note.1":
+    "the sentence the engine saw; a sceptic can go to the source",
+  "landing.finding.note.2": "what to do, in one line, ready for an audit",
+  "landing.finding.note.3":
+    "which address, which status — every claim is traceable",
+  "landing.chain.heading": "The evidence chain — how the seal verifies",
+  "landing.chain.body":
+    "Every observation is bound to the previous step by a hash; findings are written on top of that chain; closing the report seals a single root hash. Rows cannot be inserted without breaking the chain — which is why a report cannot be altered after delivery.",
+  "landing.chain.k.0": "Observation",
+  "landing.chain.k.1": "Finding",
+  "landing.chain.k.2": "Report",
+  "landing.chain.k.3": "Seal",
+  "landing.chain.findings": "82 findings",
+  "landing.chain.timestamped": "timestamped",
+  "landing.chain.ledgerStep": "STEP",
+  "landing.chain.ledgerBond": "BOND",
+  "landing.chain.foot":
+    "You can compare the root yourself: the command in the report's Evidence section recomputes the same root.",
+
   "landing.deliver.kicker": "DELIVERY",
   "landing.deliver.heading": "One report. Five remediation plans.",
   "landing.deliver.body":
@@ -933,6 +996,70 @@ const tr: Dict = {
   "landing.juris.foot":
     "Düz çizgiler bağlar. Kesik ve üstü çizili çizgiler dışlanır — dışlamanın gerekçesi yazıyla belirtilir, asla varsayılmaz.",
   "landing.juris.exclusion": "dışlama: CCPA eşikleri dışında barındırılıyor",
+
+  "landing.anat.heading": "Motor siteye tam olarak ne yapar",
+  "landing.anat.body":
+    "Siparişten sonra siteniz yaklaşık dört dakika gerçek bir ziyaretçi gibi gezilir: yanıt başlıkları okunur, sayfaların kaynakları taranır, üçüncü taraf talepler haritalanır, metinler okunur. Aşağıdaki resim, o gezintinin ne bıraktığını gösteriyor.",
+  "landing.anat.missing": "yok",
+  "landing.anat.cookies": "3 çerez · 2'si üçüncü taraf",
+  "landing.anat.accept": "Kabul et",
+  "landing.anat.reject": "Reddet",
+  "landing.anat.tag.0": "HSTS YOK",
+  "landing.anat.tag.1": "CSP VAR",
+  "landing.anat.tag.2": "7 İZLEYİCİ",
+  "landing.anat.tag.3": "BİLDİRİM 5/8",
+  "landing.anat.tag.4": "REDDET YOK",
+  "landing.anat.lead.0": "Başlıklar",
+  "landing.anat.lead.1": "Yanıt gövdesi",
+  "landing.anat.lead.2": "Talep grafiği",
+  "landing.anat.lead.3": "Metin",
+  "landing.anat.lead.4": "Bileşenler",
+  "landing.anat.detail.0": "12 başlık okundu; HSTS eksik",
+  "landing.anat.detail.1": "CSP yönergelere uygun",
+  "landing.anat.detail.2": "7 izleyici, 3'ü AB dışına aktarılıyor",
+  "landing.anat.detail.3":
+    "Gizlilik bildirimi 8 zorunlu maddeden 5'ini kapsıyor",
+  "landing.anat.detail.4": "Çerez izni: eşitliksiz tek tuş 'kabul et' düğmesi",
+  "landing.finding.heading": "Bir bulgu neye benzer",
+  "landing.finding.body":
+    "Raporun her satırı aynı künyeyi taşır: hangi hükme dayandığı, ne görüldüğü, ne yapılacağı ve nerede görüldüğü. İşte tek bir bulgu, raporda göründüğü hâliyle:",
+  "landing.finding.article": "Madde 30 · Kayıt tutma",
+  "landing.finding.severity": "YÜKSEK",
+  "landing.finding.verdict": "UYGUN DEĞİL",
+  "landing.finding.title": "Kayıt tutma kaydı yayınlanmamış",
+  "landing.finding.detail":
+    "İşlemenin amaçlarını, kategorilerini ve alıcılarını listeleyen kayıt tutma kaydı taranan 57 sayfada ve bilinen belge yollarında bulunamadı. Denetimde istenecek ilk şeylerden biridir.",
+  "landing.finding.remedLabel": "Çözüm",
+  "landing.finding.remed":
+    "Kayıtları derleyip siteye yayınlayın; atamayı ve saklama sürelerini satır satır yazın.",
+  "landing.finding.ev.0":
+    "GET /privacy — 200 · 'işlem kayıtları' ifadesi geçmiyor",
+  "landing.finding.ev.1": "GET /.well-known/records.json — 404",
+  "landing.finding.ev.2":
+    "sitemap.xml · 57 sayfa · hiçbiri kayıt sayfası değil",
+  "landing.finding.noteLead.0": "Kimlik + madde",
+  "landing.finding.noteLead.1": "Gözlem",
+  "landing.finding.noteLead.2": "Çözüm",
+  "landing.finding.noteLead.3": "Kanıt",
+  "landing.finding.note.0": "bulgu hangi hükme dayanır, numarasıyla çağrılır",
+  "landing.finding.note.1":
+    "motorun gördüğü cümle; itiraz edilirse kaynağına gidilir",
+  "landing.finding.note.2": "ne yapılacağı tek satırda, denetime hazır",
+  "landing.finding.note.3":
+    "hangi adres, hangi durum kodu — her iddia izlenebilir",
+  "landing.chain.heading": "Kanıt zinciri — mühür nasıl doğrulanır",
+  "landing.chain.body":
+    "Her gözlem bir hash ile bir önceki adıma bağlanır; bulgular bu zincirin üstüne yazılır; rapor kapatılırken tek bir kök hash mühürlenir. Zinciri bozmadan satır eklemek mümkün değil — bu yüzden rapor, teslim edildiği andan sonra değiştirilemez.",
+  "landing.chain.k.0": "Gözlem",
+  "landing.chain.k.1": "Bulgu",
+  "landing.chain.k.2": "Rapor",
+  "landing.chain.k.3": "Mühür",
+  "landing.chain.findings": "82 bulgu",
+  "landing.chain.timestamped": "zaman damgalı",
+  "landing.chain.ledgerStep": "ADIM",
+  "landing.chain.ledgerBond": "BAĞ",
+  "landing.chain.foot":
+    "Kökü kendiniz karşılaştırabilirsiniz: raporun Kanıt bölümündeki komut aynı kökü yeniden hesaplar.",
 
   "landing.deliver.kicker": "TESLİMAT",
   "landing.deliver.heading": "Tek rapor. Beş düzeltme planı.",
@@ -1463,6 +1590,72 @@ const de: Dict = {
   "landing.juris.exclusion":
     "Ausschluss: außerhalb der CCPA-Schwellen gehostet",
 
+  "landing.anat.heading": "Was die Engine tatsächlich mit Ihrer Seite macht",
+  "landing.anat.body":
+    "Nach der Bestellung wird die Seite etwa vier Minuten wie ein echter Besucher begangen: Antwort-Header gelesen, Seitenquellen gescannt, Anfragen an Dritte kartiert, Texte gelesen. Das Bild unten zeigt, was dieser Gang hinterlässt.",
+  "landing.anat.missing": "fehlt",
+  "landing.anat.cookies": "3 Cookies · 2 von Dritten",
+  "landing.anat.accept": "Alle akzeptieren",
+  "landing.anat.reject": "Ablehnen",
+  "landing.anat.tag.0": "HSTS FEHLT",
+  "landing.anat.tag.1": "CSP VORHANDEN",
+  "landing.anat.tag.2": "7 TRACKER",
+  "landing.anat.tag.3": "HINWEIS 5/8",
+  "landing.anat.tag.4": "ABLEHNUNG FEHLT",
+  "landing.anat.lead.0": "Header",
+  "landing.anat.lead.1": "Antwortkörper",
+  "landing.anat.lead.2": "Anfragegraph",
+  "landing.anat.lead.3": "Text",
+  "landing.anat.lead.4": "Bausteine",
+  "landing.anat.detail.0": "12 Header gelesen; HSTS fehlt",
+  "landing.anat.detail.1": "CSP entspricht den Richtlinien",
+  "landing.anat.detail.2": "7 Tracker, 3 außerhalb der EU übertragen",
+  "landing.anat.detail.3":
+    "Datenschutzerklärung deckt 5 der 8 Pflichtpunkte ab",
+  "landing.anat.detail.4":
+    "Cookie-Zustimmung: ein ungleiches „Alle akzeptieren“",
+  "landing.finding.heading": "Wie ein einzelner Befund aussieht",
+  "landing.finding.body":
+    "Jede Zeile des Berichts trägt denselben Ausweis: auf welchem Artikel sie steht, was gesehen wurde, was zu tun ist und wo es gesehen wurde. Ein Befund, genau so wie der Bericht ihn druckt:",
+  "landing.finding.article": "Artikel 30 · Verzeichnis",
+  "landing.finding.severity": "HOCH",
+  "landing.finding.verdict": "NICHT KONFORM",
+  "landing.finding.title":
+    "Verzeichnis von Verarbeitungsvorgängen nicht veröffentlicht",
+  "landing.finding.detail":
+    "Das Verzeichnis mit Zwecken, Kategorien und Empfängern der Verarbeitung war auf keiner der 57 gescannten Seiten und unter den bekannten Dokumentpfaden zu finden. Es gehört zu den ersten Dingen, die eine Aufsichtsbehörde anfordert.",
+  "landing.finding.remedLabel": "Maßnahme",
+  "landing.finding.remed":
+    "Verzeichnis zusammenstellen und veröffentlichen; Zuständigkeiten und Aufbewahrungsfristen zeilenweise festhalten.",
+  "landing.finding.ev.0":
+    "GET /privacy — 200 · kein Hinweis auf das Verarbeitungsverzeichnis",
+  "landing.finding.ev.1": "GET /.well-known/records.json — 404",
+  "landing.finding.ev.2": "sitemap.xml · 57 Seiten · keine Verzeichnisseite",
+  "landing.finding.noteLead.0": "Kennung + Artikel",
+  "landing.finding.noteLead.1": "Beobachtung",
+  "landing.finding.noteLead.2": "Maßnahme",
+  "landing.finding.noteLead.3": "Beleg",
+  "landing.finding.note.0":
+    "auf welchem Artikel der Befund steht, per Nummer zitierbar",
+  "landing.finding.note.1":
+    "der Satz, den die Engine sah; ein Kritiker geht zum Quelltext",
+  "landing.finding.note.2": "was zu tun ist, in einer Zeile, prüfungsbereit",
+  "landing.finding.note.3":
+    "welche Adresse, welcher Status — jede Behauptung nachverfolgbar",
+  "landing.chain.heading": "Die Beweiskette — wie das Siegel geprüft wird",
+  "landing.chain.body":
+    "Jede Beobachtung wird per Hash an den vorherigen Schritt gebunden; Befunde werden oben auf die Kette geschrieben; beim Schließen wird ein einziger Wurzel-Hash versiegelt. Zeilen lassen sich nicht einfügen, ohne die Kette zu brechen — deshalb lässt sich ein Bericht nach der Übergabe nicht ändern.",
+  "landing.chain.k.0": "Beobachtung",
+  "landing.chain.k.1": "Befund",
+  "landing.chain.k.2": "Bericht",
+  "landing.chain.k.3": "Siegel",
+  "landing.chain.findings": "82 Befunde",
+  "landing.chain.timestamped": "zeitgestempelt",
+  "landing.chain.ledgerStep": "SCHRITT",
+  "landing.chain.ledgerBond": "BINDUNG",
+  "landing.chain.foot":
+    "Sie können die Wurzel selbst prüfen: der Befehl im „Beweis“-Abschnitt des Berichts rechnet dieselbe Wurzel neu.",
+
   "landing.deliver.kicker": "LIEFERUNG",
   "landing.deliver.heading": "Ein Bericht. Fünf Maßnahmenpläne.",
   "landing.deliver.body":
@@ -1988,6 +2181,70 @@ const fr: Dict = {
   "landing.juris.foot":
     "Les traits pleins engagent. Les traits pointillés ou barrés excluent — le motif est écrit, jamais supposé.",
   "landing.juris.exclusion": "exclusion : hébergé hors des seuils CCPA",
+
+  "landing.anat.heading": "Ce que le moteur fait réellement à votre site",
+  "landing.anat.body":
+    "Après la commande, le site est parcouru pendant environ quatre minutes comme le ferait un vrai visiteur : en-têtes de réponse lus, sources des pages analysées, requêtes tierces cartographiées, textes lus. L'image ci-dessous montre ce que cette visite laisse derrière elle.",
+  "landing.anat.missing": "absent",
+  "landing.anat.cookies": "3 cookies · 2 tiers",
+  "landing.anat.accept": "Tout accepter",
+  "landing.anat.reject": "Refuser",
+  "landing.anat.tag.0": "HSTS ABSENT",
+  "landing.anat.tag.1": "CSP PRÉSENT",
+  "landing.anat.tag.2": "7 TRACERS",
+  "landing.anat.tag.3": "AVIS 5/8",
+  "landing.anat.tag.4": "REFUS ABSENT",
+  "landing.anat.lead.0": "En-têtes",
+  "landing.anat.lead.1": "Corps de réponse",
+  "landing.anat.lead.2": "Graphe de requêtes",
+  "landing.anat.lead.3": "Texte",
+  "landing.anat.lead.4": "Composants",
+  "landing.anat.detail.0": "12 en-têtes lus ; HSTS absent",
+  "landing.anat.detail.1": "CSP conforme aux lignes directrices",
+  "landing.anat.detail.2": "7 traceurs, 3 transferts hors UE",
+  "landing.anat.detail.3":
+    "La politique de confidentialité couvre 5 des 8 mentions obligatoires",
+  "landing.anat.detail.4":
+    "Consentement cookies : un seul bouton « tout accepter »",
+  "landing.finding.heading": "À quoi ressemble un constat",
+  "landing.finding.body":
+    "Chaque ligne du rapport porte la même fiche : l'article sur lequel elle s'appuie, ce qui a été vu, quoi faire et où cela a été vu. Un constat, tel que le rapport l'imprime :",
+  "landing.finding.article": "Article 30 · Registres",
+  "landing.finding.severity": "ÉLEVÉ",
+  "landing.finding.verdict": "NON CONFORME",
+  "landing.finding.title": "Registre des traitements non publié",
+  "landing.finding.detail":
+    "Le registre indiquant les finalités, catégories et destinataires des traitements n'a été trouvé sur aucune des 57 pages explorées ni aux chemins de documents connus. C'est l'une des premières pièces qu'exige un régulateur.",
+  "landing.finding.remedLabel": "Mesure",
+  "landing.finding.remed":
+    "Compiler les registres et les publier ; écrire affectations et durées de conservation ligne à ligne.",
+  "landing.finding.ev.0": "GET /privacy — 200 · aucune mention du registre",
+  "landing.finding.ev.1": "GET /.well-known/records.json — 404",
+  "landing.finding.ev.2": "sitemap.xml · 57 pages · aucune page de registre",
+  "landing.finding.noteLead.0": "Identifiant + article",
+  "landing.finding.noteLead.1": "Observation",
+  "landing.finding.noteLead.2": "Mesure",
+  "landing.finding.noteLead.3": "Preuve",
+  "landing.finding.note.0":
+    "l'article sur lequel s'appuie le constat, citable par son numéro",
+  "landing.finding.note.1":
+    "la phrase vue par le moteur ; un sceptique va à la source",
+  "landing.finding.note.2": "quoi faire, en une ligne, prêt pour un audit",
+  "landing.finding.note.3":
+    "quelle adresse, quel statut — chaque affirmation est traçable",
+  "landing.chain.heading": "La chaîne de preuves — comment le sceau se vérifie",
+  "landing.chain.body":
+    "Chaque observation est liée à l'étape précédente par une empreinte ; les constats s'écrivent au-dessus de cette chaîne ; la clôture du rapport scelle une empreinte racine unique. Aucune ligne ne peut s'insérer sans rompre la chaîne — un rapport ne peut donc pas être modifié après sa remise.",
+  "landing.chain.k.0": "Observation",
+  "landing.chain.k.1": "Constat",
+  "landing.chain.k.2": "Rapport",
+  "landing.chain.k.3": "Sceau",
+  "landing.chain.findings": "82 constats",
+  "landing.chain.timestamped": "horodaté",
+  "landing.chain.ledgerStep": "ÉTAPE",
+  "landing.chain.ledgerBond": "LIAISON",
+  "landing.chain.foot":
+    "Vous pouvez comparer la racine vous-même : la commande de la section « Preuves » du rapport recalcule la même racine.",
 
   "landing.deliver.kicker": "LIVRAISON",
   "landing.deliver.heading": "Un rapport. Cinq plans de remédiation.",

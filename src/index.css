@@ -1318,6 +1318,488 @@
       0 0 0 1px rgb(255 255 255 / 0.1);
   }
 
+  /* ------------------------------------------------ inspection picture
+     What the engine does to a site, drawn. The headers as the server sent
+     them, the page as a visitor sees it, and the five measurement points
+     numbered to the legend below. Verdict hues appear only as the dots —
+     inside a picture of the report, which is where this page is allowed to
+     spend them. */
+  .landing-anat {
+    display: grid;
+    grid-template-columns: 232px 1fr;
+    gap: 18px;
+    align-items: start;
+    margin: clamp(20px, 3vw, 28px) 0 0;
+  }
+  .landing-anat-http {
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-control);
+    background: var(--color-surface-2);
+    overflow: hidden;
+  }
+  .landing-anat-kick {
+    margin: 0;
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.6;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .landing-anat-http ul {
+    list-style: none;
+    margin: 0;
+    padding: 10px 12px;
+    display: grid;
+    gap: 7px;
+  }
+  .landing-anat-http li {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--color-ink-2);
+    overflow-wrap: anywhere;
+  }
+  .landing-anat-http b {
+    display: block;
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+  .landing-anat-http .landing-bad {
+    color: var(--color-fail);
+    font-weight: 700;
+  }
+  .landing-anat-http .landing-ok {
+    color: var(--color-pass);
+    font-weight: 700;
+  }
+  .landing-anat-page {
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-control);
+    overflow: hidden;
+    background: var(--color-surface);
+  }
+  .landing-anat-chrome {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-surface-2);
+  }
+  .landing-anat-chrome i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-line);
+  }
+  .landing-anat-chrome code {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--color-ink-2);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    padding: 6px 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .landing-anat-stage {
+    position: relative;
+    padding: 18px 18px 14px;
+    min-height: 320px;
+    background-image: linear-gradient(
+      var(--color-line-soft) 1px,
+      transparent 1px
+    );
+    background-size: 100% 26px;
+  }
+  .landing-sk {
+    display: block;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-line-soft);
+    border-radius: 6px;
+  }
+  .landing-sk-nav {
+    height: 26px;
+    margin-bottom: 10px;
+  }
+  .landing-sk-hero {
+    height: 64px;
+    margin-bottom: 10px;
+  }
+  .landing-anat-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .landing-anat-row .landing-sk-lines {
+    height: 44px;
+  }
+  .landing-anat-row .landing-sk-img {
+    height: 74px;
+  }
+  .landing-sk-line {
+    height: 10px;
+    margin-bottom: 6px;
+  }
+  .landing-sk-line-short {
+    width: 68%;
+  }
+  .landing-anat-cookie {
+    position: absolute;
+    left: 18px;
+    bottom: 14px;
+    width: min(240px, 46%);
+    padding: 9px 10px;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-float);
+  }
+  .landing-anat-btns {
+    display: flex;
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .landing-anat-btn {
+    font-size: 10px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--color-line);
+    color: var(--color-ink-2);
+  }
+  .landing-anat-btn-pri {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-accent-on);
+  }
+  .landing-tag {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    padding: 5px 9px;
+    color: var(--color-ink-2);
+    box-shadow: 0 4px 12px rgb(18 22 31 / 6%);
+    white-space: nowrap;
+  }
+  .landing-tag::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--dot, var(--color-ink-3));
+  }
+  .landing-tag-0 {
+    top: 10px;
+    right: 12px;
+  }
+  .landing-tag-1 {
+    top: 92px;
+    right: 12px;
+  }
+  .landing-tag-2 {
+    top: 158px;
+    left: 40%;
+  }
+  .landing-tag-3 {
+    bottom: 84px;
+    right: 14px;
+  }
+  .landing-tag-4 {
+    bottom: 12px;
+    right: 14px;
+  }
+  .landing-legend {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 18px;
+  }
+  .landing-legend li {
+    display: flex;
+    gap: 9px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+  .landing-legend b {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+  .landing-legend-no {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.7;
+    color: var(--color-ink-3);
+  }
+
+  /* --------------------------------------------------- finding künyesi
+     One row of the report, unabridged, and then the four notes that say
+     what each part is for. Real text, not a picture: a reader deciding
+     whether the output is serious should be able to read it, not admire
+     it. */
+  .landing-finding {
+    margin: clamp(20px, 3vw, 28px) 0 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-surface);
+    overflow: hidden;
+    background: var(--color-surface);
+  }
+  .landing-f-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-line-soft);
+    background: var(--color-surface-2);
+  }
+  .landing-f-meta code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-ink-3);
+  }
+  .landing-chip {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .landing-chip-art {
+    background: var(--color-tint-blue);
+    color: var(--color-accent-ink);
+  }
+  .landing-chip-sev {
+    background: var(--color-fail-soft);
+    color: var(--color-fail);
+  }
+  .landing-chip-verdict {
+    background: var(--color-fail-soft);
+    color: var(--color-fail);
+    margin-left: auto;
+  }
+  .landing-f-body {
+    padding: 14px 16px;
+  }
+  .landing-f-body h3 {
+    margin: 0 0 6px;
+    font-size: 15.5px;
+    letter-spacing: -0.01em;
+  }
+  .landing-f-body p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--color-ink-2);
+  }
+  .landing-f-body p.landing-f-rem {
+    display: flex;
+    gap: 9px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--color-line);
+  }
+  .landing-f-rem b {
+    color: var(--color-ink);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .landing-f-ev {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-line-soft);
+    border-radius: 8px;
+    display: grid;
+    gap: 4px;
+  }
+  .landing-f-ev li {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--color-ink-2);
+    overflow-wrap: anywhere;
+  }
+  .landing-f-ev li::before {
+    content: "• ";
+    color: var(--color-ink-3);
+  }
+  .landing-anno {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 7px;
+  }
+  .landing-anno li {
+    display: flex;
+    gap: 9px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+  .landing-anno b {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+  .landing-anno-no {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.6;
+    color: var(--color-ink-3);
+  }
+
+  /* ------------------------------------------------------ kanıt zinciri
+     Four links and the ledger the evidence section prints. The seal node
+     is the one place on this page violet meets a surface — it carries no
+     verdict anywhere in the product, so it can stand for "sealed" without
+     a reader learning the wrong colour. */
+  .landing-chain {
+    list-style: none;
+    margin: clamp(20px, 3vw, 28px) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+  }
+  .landing-node {
+    position: relative;
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-control);
+    padding: 12px;
+    background: var(--color-surface);
+  }
+  .landing-node-seal {
+    border-color: var(--color-violet);
+    background: var(--color-tint-violet);
+  }
+  .landing-node::after {
+    content: "→";
+    position: absolute;
+    right: -16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-ink-3);
+    font-size: 15px;
+  }
+  .landing-node:last-child::after {
+    content: none;
+  }
+  .landing-node-kick {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+    margin-bottom: 7px;
+  }
+  .landing-node-mono {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--color-ink-2);
+    overflow-wrap: anywhere;
+  }
+  .landing-node-mono b {
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+  .landing-ledger {
+    margin: 16px 0 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-control);
+    overflow: hidden;
+  }
+  .landing-ledger div {
+    display: grid;
+    grid-template-columns: 54px minmax(120px, 1fr) minmax(150px, 1.4fr);
+    gap: 10px;
+    padding: 7px 12px;
+    border-top: 1px solid var(--color-line-soft);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--color-ink-2);
+  }
+  .landing-ledger div:first-child {
+    border-top: 0;
+    background: var(--color-surface-2);
+    color: var(--color-ink-3);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .landing-ledger b {
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+  .landing-chain-foot {
+    margin: 12px 0 0;
+    max-width: 65ch;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+  @media (max-width: 880px) {
+    .landing-anat {
+      grid-template-columns: 1fr;
+    }
+    .landing-legend {
+      grid-template-columns: 1fr;
+    }
+    .landing-chain {
+      grid-template-columns: 1fr;
+      gap: 22px;
+    }
+    .landing-node::after {
+      content: "↓";
+      right: auto;
+      left: 24px;
+      top: auto;
+      bottom: -19px;
+      transform: none;
+    }
+  }
+  @media (max-width: 560px) {
+    .landing-tag-2 {
+      left: auto;
+      right: 12px;
+      top: 148px;
+    }
+    .landing-anat-cookie {
+      width: 70%;
+    }
+    .landing-chip-verdict {
+      margin-left: 0;
+    }
+  }
+
   /* Hidden from sight, still in the accessibility tree and still announced.
      The screen-reader-only pattern has to survive `display: none` on the
      parent being wrong, so it is clipped rather than removed — and it carries
