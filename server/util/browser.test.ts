@@ -150,6 +150,16 @@ test("cookieParams", async (t) => {
     );
   });
 
+  await t.test("cuts a raw Set-Cookie string at its attributes", () => {
+    const params = cookieParams(
+      ["cf_clearance=abc==; path=/; expires=Wed, 21 Oct 2026 07:28:00 GMT"],
+      "https://example.com/",
+    );
+    assert.deepEqual(params, [
+      { name: "cf_clearance", value: "abc==", url: "https://example.com/" },
+    ]);
+  });
+
   await t.test("an empty list seeds nothing", () => {
     assert.deepEqual(cookieParams([], "https://example.com/"), []);
   });
