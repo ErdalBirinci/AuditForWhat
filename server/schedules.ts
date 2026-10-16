@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { Resend } from "resend";
 import type { Schedule } from "./types.js";
 import { runAudit } from "./engine/orchestrator.js";
-import { saveAudit } from "./store.js";
+import { getAudit, listAudits, saveAudit } from "./store.js";
+import { regressionSignals } from "./regression.js";
+import type { AuditResult } from "./types.js";
 
 /**
  * Scheduled re-audits.
@@ -36,7 +39,8 @@ export const MAX_INTERVAL_HOURS = 720;
 export const MAX_SCHEDULES = 50;
 
 const persisted = process.env.SA_PERSIST !== "0";
-const auditsDir = process.env.SA_PERSIST_DIR ?? join(process.cwd(), "data", "audits");
+const auditsDir =
+  process.env.SA_PERSIST_DIR ?? join(process.cwd(), "data", "audits");
 const file = join(dirname(auditsDir), "schedules.json");
 
 /** Only this shape is ever used to build a file path. */
@@ -72,7 +76,14 @@ function persist(): void {
   try {
     mkdirSync(dirname(file), { recursive: true });
     const temp = `${file}.tmp`;
-    writeFileSync(temp, JSON.stringify({ version: 1, schedules: [...schedules.values()] }, null, 2));
+    writeFileSync(
+      temp,
+      JSON.stringify(
+        { version: 1, schedules: [...schedules.values()] },
+        null,
+        2,
+      ),
+    );
     renameSync(temp, file); // a half-written obligation list loads as none
   } catch {
     // Disk trouble must not take the API down with it; the schedule still
@@ -110,8 +121,12 @@ function loadPersisted(): void {
       enabled: row.enabled !== false,
       nextRunAt: row.nextRunAt,
       lastRunAt: typeof row.lastRunAt === "string" ? row.lastRunAt : null,
-      lastResultId: typeof row.lastResultId === "string" ? row.lastResultId : null,
-      lastOutcome: row.lastOutcome === "ok" || row.lastOutcome === "failed" ? row.lastOutcome : null,
+      lastResultId:
+        typeof row.lastResultId === "string" ? row.lastResultId : null,
+      lastOutcome:
+        row.lastOutcome === "ok" || row.lastOutcome === "failed"
+          ? row.lastOutcome
+          : null,
       lastError: typeof row.lastError === "string" ? row.lastError : null,
     });
   }
@@ -120,7 +135,9 @@ function loadPersisted(): void {
 loadPersisted();
 
 export function listSchedules(): Schedule[] {
-  return [...schedules.values()].sort((a, b) => (a.nextRunAt < b.nextRunAt ? -1 : a.nextRunAt > b.nextRunAt ? 1 : 0));
+  return [...schedules.values()].sort((a, b) =>
+    a.nextRunAt < b.nextRunAt ? -1 : a.nextRunAt > b.nextRunAt ? 1 : 0,
+  );
 }
 
 export function getSchedule(id: string): Schedule | undefined {
@@ -159,7 +176,9 @@ export function createSchedule(input: {
   }
 
   if (schedules.size >= MAX_SCHEDULES) {
-    return { error: `At most ${MAX_SCHEDULES} schedules can be armed at once.` };
+    return {
+      error: `At most ${MAX_SCHEDULES} schedules can be armed at once.`,
+    };
   }
 
   const schedule: Schedule = {
@@ -222,7 +241,10 @@ export function nextDue(nowMs: number): Schedule | null {
 
 /** Record a run's outcome and arm the next one. Called for failures too —
  *  see the header: a failed run still advances. */
-export function recordRun(id: string, outcome: { resultId?: string | null; error?: string | null }): void {
+export function recordRun(
+  id: string,
+  outcome: { resultId?: string | null; error?: string | null },
+): void {
   const schedule = schedules.get(id);
   if (!schedule) return; // deleted while it was running
   const now = Date.now();
@@ -275,10 +297,106 @@ async function runSchedule(id: string): Promise<void> {
     });
     saveAudit(result);
     recordRun(id, { resultId: result.id });
-    console.log(`[scheduler] ${schedule.target} -> ${result.scorecard.overall}/100 (${result.id})`);
+    console.log(
+      `[scheduler] ${schedule.target} -> ${result.scorecard.overall}/100 (${result.id})`,
+    );
+    // A notification that fails must not fail the run: the audit is saved
+    // and the schedule advanced before this is attempted, and the mail is a
+    // courtesy on top of a record that already exists.
+    void notifyRegression(schedule, result).catch((error: unknown) => {
+      console.error(
+        `[scheduler] regression mail for ${schedule.target} failed:`,
+        error,
+      );
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     recordRun(id, { error: message });
     console.log(`[scheduler] ${schedule.target} failed: ${message}`);
+  }
+}
+
+/**
+ * The host as a human files it, for the subject line and the salutation.
+ */
+function hostnameOf(target: string): string {
+  try {
+    return new URL(target).hostname;
+  } catch {
+    return target;
+  }
+}
+
+/**
+ * Mail the operator when a scheduled run moved backwards.
+ *
+ * The previous audit is the latest one of the same target that finished
+ * before this one — not just any earlier record, because a schedule that
+ * retargeted is measuring a different site. Silently skipped when there is
+ * no mail key, no operator address, or no previous audit: a first run has
+ * nothing to regress from, and a notification nobody can receive is not a
+ * notification.
+ */
+async function notifyRegression(
+  schedule: Schedule,
+  current: AuditResult,
+): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const to = schedule.operator?.trim();
+  if (!apiKey || !to) return;
+
+  const previous = listAudits()
+    .filter(
+      (a) =>
+        a.target === current.target &&
+        a.id !== current.id &&
+        a.finishedAt < current.finishedAt,
+    )
+    .sort((a, b) => (a.finishedAt > b.finishedAt ? -1 : 1))[0];
+  if (!previous) return;
+  // The summary is enough to find the previous run; the findings are what
+  // the escalation check reads. An evicted record cannot be compared, and
+  // guessing at its contents would be worse than saying nothing.
+  const before = getAudit(previous.id);
+  if (!before) return;
+
+  const signals = regressionSignals(before, current);
+  if (!signals.regressed && !signals.escalated) return;
+
+  const hostname = hostnameOf(current.target);
+  const lines = [
+    `Sovereign Auditor - regression on ${hostname}`,
+    "",
+    `The scheduled re-audit of ${current.target} finished ${current.finishedAt}.`,
+    `Score: ${current.scorecard.overall}/100, down from ${previous.score}/100 on ${previous.finishedAt}.`,
+  ];
+  if (signals.regressed) {
+    lines.push(
+      `The score fell by ${signals.scoreDrop} point(s) since the previous run.`,
+    );
+  }
+  if (signals.escalated) {
+    lines.push("", "New critical finding(s):");
+    for (const f of signals.newCritical.slice(0, 10)) {
+      lines.push(`- ${f.id} ${f.title}`);
+    }
+  }
+  lines.push(
+    "",
+    "This is a scheduled notification, not a legal opinion. The dossier holds the evidence behind each finding.",
+  );
+
+  const outcome = await new Resend(apiKey).emails.send({
+    /* Same fallback as the delivery mail: reaches the account's own address
+       before a domain is verified. */
+    from: process.env.ORDER_FROM?.trim() || "onboarding@resend.dev",
+    to,
+    subject: `Regression on ${hostname} - ${current.scorecard.overall}/100 (was ${previous.score})`,
+    text: lines.join("\n"),
+  });
+  // Resend answers with `{ error }` rather than throwing, and a rejected
+  // message must not fail the run the way a delivered one does not.
+  if (outcome.error) {
+    console.error("[scheduler] regression mail rejected", outcome.error);
   }
 }
