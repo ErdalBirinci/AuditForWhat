@@ -46,6 +46,12 @@ import "@fontsource/sora/latin-700.css";
 const BASE = String(import.meta.env.BASE_URL);
 const API_BASE = String(import.meta.env.VITE_API_BASE ?? "");
 
+/** Where this page itself sits: the base path in production; `/landing` in
+ *  development, where `/` belongs to the auditor — a wordmark that led a
+ *  reader into the product instead of to the top of the page they are on
+ *  would be wrong in the one moment they are deciding whether to buy. */
+const SELF = import.meta.env.DEV ? `${BASE}landing` : BASE;
+
 /** The id `npm run sample` froze, taken from the record itself rather than
  *  retyped here: the second copy is what drifts when the sample is re-taken. */
 const DEMO_URL = `${BASE}demo/?audit=${summary.id}`;
@@ -474,7 +480,7 @@ function Confirmation({ t }: { t: T }) {
           fontSize: BODY,
         }}
       >
-        <a href={BASE} style={{ color: "var(--color-accent-ink)" }}>
+        <a href={SELF} style={{ color: "var(--color-accent-ink)" }}>
           {t("landing.confirm.again")}
         </a>
       </p>
@@ -784,7 +790,7 @@ export function Landing() {
             flexWrap: "wrap",
           }}
         >
-          <a href={BASE} className="landing-wordmark">
+          <a href={SELF} className="landing-wordmark">
             Codeforwhat<span aria-hidden="true">*</span>
           </a>
 
