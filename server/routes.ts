@@ -2,13 +2,28 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import { Resend } from "resend";
 import { MAX_URL_LENGTH, validEmail } from "../src/shared/url.js";
+import { dossierFilename } from "../src/shared/dossierName.js";
 import { config } from "./config.js";
 import { findBrowser } from "./util/browser.js";
 import { runAudit } from "./engine/orchestrator.js";
 import { EvidenceLedger } from "./engine/ledger.js";
 import { generate } from "./engine/remediation.js";
-import { clearAudits, getAudit, listAudits, persistenceEnabled, readScreenshot, saveAudit } from "./store.js";
-import { createSchedule, deleteSchedule, getSchedule, listSchedules, normalizeInterval, updateSchedule } from "./schedules.js";
+import {
+  clearAudits,
+  getAudit,
+  listAudits,
+  persistenceEnabled,
+  readScreenshot,
+  saveAudit,
+} from "./store.js";
+import {
+  createSchedule,
+  deleteSchedule,
+  getSchedule,
+  listSchedules,
+  normalizeInterval,
+  updateSchedule,
+} from "./schedules.js";
 import type { AuditEvent } from "./types.js";
 
 /** The label the mail is addressed to, and the only thing the subject needs
@@ -31,7 +46,11 @@ function hostnameOf(url: string): string {
  * full section in the attachment, which is where a customer will look when
  * they start to wonder what the number means.
  */
-function deliveryBody(hostname: string, score: number, verdict: string): string {
+function deliveryBody(
+  hostname: string,
+  score: number,
+  verdict: string,
+): string {
   return [
     "Your website audit is finished.",
     "",
@@ -144,7 +163,10 @@ export function buildApp(): express.Express {
    */
   app.post("/api/audits", async (req: Request, res: Response) => {
     const target = typeof req.body?.url === "string" ? req.body.url.trim() : "";
-    const operator = typeof req.body?.operator === "string" ? req.body.operator.trim().slice(0, 120) : null;
+    const operator =
+      typeof req.body?.operator === "string"
+        ? req.body.operator.trim().slice(0, 120)
+        : null;
 
     if (!target) {
       res.status(400).json({ error: "A target URL is required." });
@@ -157,8 +179,13 @@ export function buildApp(): express.Express {
     // Reject anything that is not obviously a host or an http(s) URL. The
     // crawler itself only speaks http and https, but failing here gives the
     // operator a readable message instead of a DNS error three phases later.
-    if (!/^[a-z0-9][a-z0-9.-]*(:\d+)?([/?#].*)?$/i.test(target) && !/^https?:\/\//i.test(target)) {
-      res.status(400).json({ error: `"${target}" is not a valid host or URL.` });
+    if (
+      !/^[a-z0-9][a-z0-9.-]*(:\d+)?([/?#].*)?$/i.test(target) &&
+      !/^https?:\/\//i.test(target)
+    ) {
+      res
+        .status(400)
+        .json({ error: `"${target}" is not a valid host or URL.` });
       return;
     }
 
@@ -191,7 +218,12 @@ export function buildApp(): express.Express {
     });
 
     try {
-      const result = await runAudit({ url: target, operator, emit: write, signal: controller.signal });
+      const result = await runAudit({
+        url: target,
+        operator,
+        emit: write,
+        signal: controller.signal,
+      });
       saveAudit(result);
       clearInterval(keepAlive);
       res.end();
@@ -200,7 +232,10 @@ export function buildApp(): express.Express {
       if (!res.writableEnded) {
         const message = err instanceof Error ? err.message : String(err);
         if (message !== "invalid-url" && message !== "no-response") {
-          write({ type: "failed", message: `The audit engine stopped: ${message}` });
+          write({
+            type: "failed",
+            message: `The audit engine stopped: ${message}`,
+          });
         }
         res.end();
       }
@@ -296,7 +331,9 @@ export function buildApp(): express.Express {
     }
 
     if (bytes === null) {
-      res.status(400).json({ error: "Expected the file bytes as the request body." });
+      res
+        .status(400)
+        .json({ error: "Expected the file bytes as the request body." });
       return;
     }
 
@@ -305,12 +342,13 @@ export function buildApp(): express.Express {
     // backslashes, control characters and path separators rather than trusted
     // to be well-formed.
     const requested = String(req.query.filename ?? "export");
-    const filename = requested
-      .replace(/[\\/\r\n\t]/g, "")
-      .replace(/["]/g, "")
-      .replace(/[\u0000-\u001f\u007f]/g, "")
-      .trim()
-      .slice(0, 120) || "export";
+    const filename =
+      requested
+        .replace(/[\\/\r\n\t]/g, "")
+        .replace(/["]/g, "")
+        .replace(/[\u0000-\u001f\u007f]/g, "")
+        .trim()
+        .slice(0, 120) || "export";
 
     // `attachment` rather than `inline` for both: the operator asked for a
     // file, and a browser that opens it in a viewer tab has still not given
@@ -324,10 +362,15 @@ export function buildApp(): express.Express {
   app.get("/api/audits/:id/dossier", (req, res) => {
     const audit = getAudit(req.params.id);
     if (!audit) {
-      res.status(404).json({ error: "That audit is not in this process's memory." });
+      res
+        .status(404)
+        .json({ error: "That audit is not in this process's memory." });
       return;
     }
-    res.setHeader("Content-Disposition", `attachment; filename="sovereign-auditor-${audit.id}.json"`);
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="sovereign-auditor-${audit.id}.json"`,
+    );
     res.json({
       exportedAt: new Date().toISOString(),
       generator: `Codeforwhat Sovereign Auditor ${config.version}`,
@@ -363,21 +406,31 @@ export function buildApp(): express.Express {
     const pdf = typeof body.pdf === "string" ? body.pdf : "";
 
     if (!auditId) {
-      res.status(400).json({ error: "The request must name the audit whose dossier is being sent." });
+      res
+        .status(400)
+        .json({
+          error: "The request must name the audit whose dossier is being sent.",
+        });
       return;
     }
     if (!validEmail(email)) {
-      res.status(400).json({ error: "That is not an address a dossier can be sent to." });
+      res
+        .status(400)
+        .json({ error: "That is not an address a dossier can be sent to." });
       return;
     }
     if (!pdf) {
-      res.status(400).json({ error: "The request arrived with no dossier attached." });
+      res
+        .status(400)
+        .json({ error: "The request arrived with no dossier attached." });
       return;
     }
 
     const audit = getAudit(auditId);
     if (!audit) {
-      res.status(404).json({ error: "That audit is not in this process's memory." });
+      res
+        .status(404)
+        .json({ error: "That audit is not in this process's memory." });
       return;
     }
 
@@ -391,7 +444,9 @@ export function buildApp(): express.Express {
     }
 
     const hostname = hostnameOf(audit.canonicalUrl);
-    const attachmentName = `sovereign-auditor-${audit.id}.pdf`;
+    /* Same name as the export the operator downloads — the shared helper,
+       not the audit id: a customer files the mail under the domain. */
+    const attachmentName = dossierFilename(audit.target, audit.finishedAt);
 
     try {
       const outcome = await new Resend(apiKey).emails.send({
@@ -400,8 +455,14 @@ export function buildApp(): express.Express {
         from: process.env.ORDER_FROM?.trim() || "onboarding@resend.dev",
         to: email,
         subject: `Your website audit — ${hostname} — ${audit.scorecard.overall}/100`,
-        text: deliveryBody(hostname, audit.scorecard.overall, audit.scorecard.verdict),
-        attachments: [{ filename: attachmentName, content: Buffer.from(pdf, "base64") }],
+        text: deliveryBody(
+          hostname,
+          audit.scorecard.overall,
+          audit.scorecard.verdict,
+        ),
+        attachments: [
+          { filename: attachmentName, content: Buffer.from(pdf, "base64") },
+        ],
       });
 
       // Resend answers with `{ error }` rather than throwing. Left unchecked a
@@ -409,16 +470,28 @@ export function buildApp(): express.Express {
       // the operator would be told the customer had been served.
       if (outcome.error) {
         console.error("[deliver] mail rejected", outcome.error);
-        res.status(502).json({ error: `The mail provider refused the message: ${outcome.error.message}` });
+        res
+          .status(502)
+          .json({
+            error: `The mail provider refused the message: ${outcome.error.message}`,
+          });
         return;
       }
 
-      console.log(`[deliver] ${hostname} dossier sent to ${email} as ${attachmentName}`);
-      res.json({ sent: true, to: email, attachment: attachmentName, auditId: audit.id });
+      console.log(
+        `[deliver] ${hostname} dossier sent to ${email} as ${attachmentName}`,
+      );
+      res.json({
+        sent: true,
+        to: email,
+        attachment: attachmentName,
+        auditId: audit.id,
+      });
     } catch (error) {
       console.error("[deliver] failed", error);
       res.status(502).json({
-        error: "The dossier could not be sent and has not gone out. Export it and attach it by hand.",
+        error:
+          "The dossier could not be sent and has not gone out. Export it and attach it by hand.",
       });
     }
   });
@@ -430,13 +503,16 @@ export function buildApp(): express.Express {
   app.get("/api/audits/:id/evidence/verify", (req, res) => {
     const audit = getAudit(req.params.id);
     if (!audit) {
-      res.status(404).json({ error: "That audit is not in this process's memory." });
+      res
+        .status(404)
+        .json({ error: "That audit is not in this process's memory." });
       return;
     }
     const chain = EvidenceLedger.verifyChain(audit.ledger);
-    const rootMatches = chain.ok && audit.ledger.length > 0
-      ? audit.ledger[audit.ledger.length - 1]?.chain === audit.seal.root
-      : audit.ledger.length === 0;
+    const rootMatches =
+      chain.ok && audit.ledger.length > 0
+        ? audit.ledger[audit.ledger.length - 1]?.chain === audit.seal.root
+        : audit.ledger.length === 0;
 
     res.json({
       auditId: audit.id,
@@ -458,18 +534,29 @@ export function buildApp(): express.Express {
 
   app.post("/api/remediation/:id", (req, res) => {
     const id = req.params.id;
-    const auditId = typeof req.body?.auditId === "string" ? req.body.auditId : null;
-    const audit = auditId ? getAudit(auditId) ?? null : null;
+    const auditId =
+      typeof req.body?.auditId === "string" ? req.body.auditId : null;
+    const audit = auditId ? (getAudit(auditId) ?? null) : null;
     const doc = generate(id, audit, (req.body ?? {}) as Record<string, string>);
 
     if (!doc) {
       res.status(404).json({
         error: `Unknown remediation document "${id}".`,
-        available: ["privacy-policy", "cookie-banner", "security-txt", "accessibility-statement", "ai-disclosure"],
+        available: [
+          "privacy-policy",
+          "cookie-banner",
+          "security-txt",
+          "accessibility-statement",
+          "ai-disclosure",
+        ],
       });
       return;
     }
-    res.json({ doc, sourceAudit: audit?.id ?? null, personalised: Boolean(audit) });
+    res.json({
+      doc,
+      sourceAudit: audit?.id ?? null,
+      personalised: Boolean(audit),
+    });
   });
 
   /**
@@ -486,7 +573,10 @@ export function buildApp(): express.Express {
 
   app.post("/api/schedules", (req: Request, res: Response) => {
     const target = typeof req.body?.url === "string" ? req.body.url.trim() : "";
-    const operator = typeof req.body?.operator === "string" ? req.body.operator.trim().slice(0, 120) : null;
+    const operator =
+      typeof req.body?.operator === "string"
+        ? req.body.operator.trim().slice(0, 120)
+        : null;
 
     if (!target) {
       res.status(400).json({ error: "A target URL is required." });
@@ -496,12 +586,21 @@ export function buildApp(): express.Express {
       res.status(400).json({ error: "The target URL is too long." });
       return;
     }
-    if (!/^[a-z0-9][a-z0-9.-]*(:\d+)?([/?#].*)?$/i.test(target) && !/^https?:\/\//i.test(target)) {
-      res.status(400).json({ error: `"${target}" is not a valid host or URL.` });
+    if (
+      !/^[a-z0-9][a-z0-9.-]*(:\d+)?([/?#].*)?$/i.test(target) &&
+      !/^https?:\/\//i.test(target)
+    ) {
+      res
+        .status(400)
+        .json({ error: `"${target}" is not a valid host or URL.` });
       return;
     }
 
-    const { schedule, error } = createSchedule({ url: target, intervalHours: req.body?.intervalHours ?? 24, operator });
+    const { schedule, error } = createSchedule({
+      url: target,
+      intervalHours: req.body?.intervalHours ?? 24,
+      operator,
+    });
     if (!schedule) {
       res.status(400).json({ error });
       return;
@@ -514,12 +613,21 @@ export function buildApp(): express.Express {
       res.status(404).json({ error: "No schedule with that id." });
       return;
     }
-    if (req.body?.intervalHours !== undefined && normalizeInterval(req.body.intervalHours) === null) {
-      res.status(400).json({ error: "The interval must be a whole number of hours between 1 and 720." });
+    if (
+      req.body?.intervalHours !== undefined &&
+      normalizeInterval(req.body.intervalHours) === null
+    ) {
+      res
+        .status(400)
+        .json({
+          error:
+            "The interval must be a whole number of hours between 1 and 720.",
+        });
       return;
     }
     const schedule = updateSchedule(req.params.id, {
-      enabled: typeof req.body?.enabled === "boolean" ? req.body.enabled : undefined,
+      enabled:
+        typeof req.body?.enabled === "boolean" ? req.body.enabled : undefined,
       intervalHours: req.body?.intervalHours,
     });
     res.json(schedule);
@@ -533,10 +641,17 @@ export function buildApp(): express.Express {
     res.json({ deleted: true });
   });
 
-  app.use((err: unknown, _req: Request, res: Response, _next: (e?: unknown) => void) => {
-    const message = err instanceof Error ? err.message : String(err);
-    res.status(500).json({ error: `Internal error: ${message}` });
-  });
+  app.use(
+    (
+      err: unknown,
+      _req: Request,
+      res: Response,
+      _next: (e?: unknown) => void,
+    ) => {
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: `Internal error: ${message}` });
+    },
+  );
 
   return app;
 }

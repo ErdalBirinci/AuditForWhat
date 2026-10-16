@@ -35,7 +35,10 @@ describe("isAbort", () => {
     // A real failure — permission denied, quota, an unmounted filesystem —
     // must fall through to the anchor path, or the operator loses the file
     // they asked for. Only the abort is silent.
-    assert.equal(isAbort(new Error("NotAllowedError: permission denied")), false);
+    assert.equal(
+      isAbort(new Error("NotAllowedError: permission denied")),
+      false,
+    );
     assert.equal(isAbort(new DOMException("denied", "NotAllowedError")), false);
     assert.equal(isAbort(new TypeError("undefined is not a function")), false);
   });
@@ -71,8 +74,14 @@ describe("dossierAttachment", () => {
     const { base64, filename } = await dossierAttachment(audit, "en");
     const bytes = Buffer.from(base64, "base64");
 
-    assert.match(filename, /^sovereign-auditor-.+\.pdf$/);
-    assert.equal(bytes.subarray(0, 5).toString("latin1"), "%PDF-", "not a PDF at all");
+    // The name is part of the spec now, not a by-product: domain, report,
+    // audit day — example.com, run 2026-10-15.
+    assert.equal(filename, "example.com_Sovereign_Audit_Result_2026-10-15.pdf");
+    assert.equal(
+      bytes.subarray(0, 5).toString("latin1"),
+      "%PDF-",
+      "not a PDF at all",
+    );
     // base64 inflates by a third, so the round trip must not silently lose
     // the file it was handed.
     assert.ok(base64.length > 5000, "the document came out empty");
@@ -86,9 +95,15 @@ describe("dossierAttachment", () => {
     // `/Type /Page` but not the `/Type /Pages` tree node that groups them.
     const pages = (text.match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 
-    assert.ok(pages >= 2, `expected the sample audit to span pages, PDF reports ${pages}`);
+    assert.ok(
+      pages >= 2,
+      `expected the sample audit to span pages, PDF reports ${pages}`,
+    );
     // A report this size fitting on one page means the content is missing
     // rather than that the layout got better.
-    assert.ok(pages <= 40, `PDF reports ${pages} pages, which points at a wrap that never stops`);
+    assert.ok(
+      pages <= 40,
+      `PDF reports ${pages} pages, which points at a wrap that never stops`,
+    );
   });
 });

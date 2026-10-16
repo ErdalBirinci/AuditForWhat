@@ -1,6 +1,13 @@
 import type { AuditResult } from "../types";
-import { FRAMEWORK_SHORT, severityLabel, translate, verdictLabel, type Locale } from "../i18n";
+import {
+  FRAMEWORK_SHORT,
+  severityLabel,
+  translate,
+  verdictLabel,
+  type Locale,
+} from "../i18n";
 import { endpoint, probeRuntime } from "../api";
+import { dossierFilename } from "../shared/dossierName";
 import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
 
 const PAGE = { width: 595.28, height: 841.89 }; // A4 at 72dpi
@@ -75,7 +82,10 @@ function hostnameOf(target: string): string {
 
 class Writer {
   y = MARGIN;
-  constructor(private doc: Doc, private locale: Locale = "en") {}
+  constructor(
+    private doc: Doc,
+    private locale: Locale = "en",
+  ) {}
 
   get limit() {
     return PAGE.height - BOTTOM;
@@ -101,7 +111,10 @@ class Writer {
     this.doc.setFont("Lato", "bold");
     this.doc.setFontSize(size);
     this.doc.setTextColor(29, 29, 31);
-    const lines = this.doc.splitTextToSize(text, PAGE.width - MARGIN * 2) as string[];
+    const lines = this.doc.splitTextToSize(
+      text,
+      PAGE.width - MARGIN * 2,
+    ) as string[];
     for (const line of lines) {
       this.pageBreakIfNeeded(size + 6);
       this.doc.text(line, MARGIN, this.y);
@@ -119,11 +132,18 @@ class Writer {
     this.y += 12;
   }
 
-  body(text: string, size = 10, colour: [number, number, number] = [48, 48, 52]) {
+  body(
+    text: string,
+    size = 10,
+    colour: [number, number, number] = [48, 48, 52],
+  ) {
     this.doc.setFont("Lato", "normal");
     this.doc.setFontSize(size);
     this.doc.setTextColor(...colour);
-    const lines = this.doc.splitTextToSize(text, PAGE.width - MARGIN * 2) as string[];
+    const lines = this.doc.splitTextToSize(
+      text,
+      PAGE.width - MARGIN * 2,
+    ) as string[];
     for (const line of lines) {
       this.pageBreakIfNeeded(size + 5);
       this.doc.text(line, MARGIN, this.y);
@@ -159,7 +179,10 @@ class Writer {
       this.doc.text(key, MARGIN, this.y);
       this.doc.setFont("Lato", "normal");
       this.doc.setTextColor(29, 29, 31);
-      const lines = this.doc.splitTextToSize(value, PAGE.width - MARGIN * 2 - 150) as string[];
+      const lines = this.doc.splitTextToSize(
+        value,
+        PAGE.width - MARGIN * 2 - 150,
+      ) as string[];
       for (const [index, line] of lines.entries()) {
         this.pageBreakIfNeeded(14);
         this.doc.text(line, MARGIN + 150, this.y);
@@ -186,14 +209,29 @@ class Writer {
     this.doc.roundedRect(x, y, size, size, 1.5, 1.5, "F");
   }
 
-  meter(x: number, y: number, width: number, fraction: number, colour: RGB, height = 7) {
+  meter(
+    x: number,
+    y: number,
+    width: number,
+    fraction: number,
+    colour: RGB,
+    height = 7,
+  ) {
     const doc = this.doc;
     doc.setFillColor(...TRACK);
     doc.roundedRect(x, y, width, height, height / 2, height / 2, "F");
     const clamped = Math.min(1, Math.max(0, fraction));
     if (clamped <= 0) return;
     doc.setFillColor(...colour);
-    doc.roundedRect(x, y, Math.max(height, width * clamped), height, height / 2, height / 2, "F");
+    doc.roundedRect(
+      x,
+      y,
+      Math.max(height, width * clamped),
+      height,
+      height / 2,
+      height / 2,
+      "F",
+    );
   }
 
   /**
@@ -202,7 +240,15 @@ class Writer {
    * jsPDF draws no arcs, so the curve is a run of short strokes with round
    * caps; at the radii used here the facets stay well under a hair's width.
    */
-  arc(cx: number, cy: number, radius: number, start: number, sweep: number, colour: RGB, width: number) {
+  arc(
+    cx: number,
+    cy: number,
+    radius: number,
+    start: number,
+    sweep: number,
+    colour: RGB,
+    width: number,
+  ) {
     if (sweep <= 0) return;
     const doc = this.doc;
     doc.setDrawColor(...colour);
@@ -229,15 +275,35 @@ class Writer {
   }
 
   /** A score ring: grey track, verdict-coloured sweep, number in the middle. */
-  ring(cx: number, cy: number, radius: number, fraction: number, colour: RGB, width = 10) {
+  ring(
+    cx: number,
+    cy: number,
+    radius: number,
+    fraction: number,
+    colour: RGB,
+    width = 10,
+  ) {
     const doc = this.doc;
     doc.setDrawColor(...TRACK);
     doc.setLineWidth(width);
     doc.circle(cx, cy, radius, "S");
-    this.arc(cx, cy, radius, 0, Math.PI * 2 * Math.min(1, Math.max(0, fraction)), colour, width);
+    this.arc(
+      cx,
+      cy,
+      radius,
+      0,
+      Math.PI * 2 * Math.min(1, Math.max(0, fraction)),
+      colour,
+      width,
+    );
   }
 
-  splitBar(segments: { value: number; colour: RGB }[], y: number, width: number, height = 9) {
+  splitBar(
+    segments: { value: number; colour: RGB }[],
+    y: number,
+    width: number,
+    height = 9,
+  ) {
     const total = segments.reduce((sum, segment) => sum + segment.value, 0);
     const doc = this.doc;
     doc.setFillColor(...TRACK);
@@ -249,13 +315,28 @@ class Writer {
       if (segment.value <= 0) continue;
       const segmentWidth = (segment.value / total) * width;
       doc.setFillColor(...segment.colour);
-      doc.roundedRect(x, y, Math.max(1.5, segmentWidth - GAP), height, height / 2, height / 2, "F");
+      doc.roundedRect(
+        x,
+        y,
+        Math.max(1.5, segmentWidth - GAP),
+        height,
+        height / 2,
+        height / 2,
+        "F",
+      );
       x += segmentWidth;
     }
   }
 
   /** A wash-background chip; returns its width so text can flow after it. */
-  chip(x: number, baselineY: number, text: string, fg: RGB, bg: RGB, size = 8): number {
+  chip(
+    x: number,
+    baselineY: number,
+    text: string,
+    fg: RGB,
+    bg: RGB,
+    size = 8,
+  ): number {
     const doc = this.doc;
     doc.setFont("Lato", "bold");
     doc.setFontSize(size);
@@ -327,7 +408,9 @@ async function buildDossier(
   const LOCALES: readonly string[] = ["en", "tr", "de", "fr"];
   // An unknown label (an old link, a hand-edited query) falls back to English
   // rather than producing a file whose every lookup is `undefined`.
-  const locale: Locale = LOCALES.includes(localeLabel) ? (localeLabel as Locale) : "en";
+  const locale: Locale = LOCALES.includes(localeLabel)
+    ? (localeLabel as Locale)
+    : "en";
   const t = (key: string) => translate(locale, key);
   const w = new Writer(doc, locale);
 
@@ -352,7 +435,15 @@ async function buildDossier(
   doc.setFont("Lato", "bold");
   doc.setFontSize(18);
   doc.setTextColor(...vivid);
-  doc.text(host.replace(/^www\./, "").charAt(0).toUpperCase(), MARGIN + 20, w.y + 12, { align: "center" });
+  doc.text(
+    host
+      .replace(/^www\./, "")
+      .charAt(0)
+      .toUpperCase(),
+    MARGIN + 20,
+    w.y + 12,
+    { align: "center" },
+  );
 
   doc.setFontSize(15);
   doc.setTextColor(...INK);
@@ -367,8 +458,14 @@ async function buildDossier(
   const right = PAGE.width - MARGIN;
   const meta: [string, string][] = [
     [t("masthead.auditId").toLocaleUpperCase(locale), result.id],
-    [t("masthead.finished").toLocaleUpperCase(locale), new Date(result.finishedAt).toLocaleString(locale)],
-    [t("masthead.duration").toLocaleUpperCase(locale), `${(result.durationMs / 1000).toFixed(1)} s`],
+    [
+      t("masthead.finished").toLocaleUpperCase(locale),
+      new Date(result.finishedAt).toLocaleString(locale),
+    ],
+    [
+      t("masthead.duration").toLocaleUpperCase(locale),
+      `${(result.durationMs / 1000).toFixed(1)} s`,
+    ],
   ];
   let metaY = w.y - 15;
   for (const [key, value] of meta) {
@@ -393,17 +490,30 @@ async function buildDossier(
   doc.setFont("Lato", "bold");
   doc.setFontSize(28);
   doc.setTextColor(...INK);
-  doc.text(String(result.scorecard.overall), ringCx, ringCy + 3, { align: "center" });
+  doc.text(String(result.scorecard.overall), ringCx, ringCy + 3, {
+    align: "center",
+  });
   doc.setFont("Lato", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(...LABEL);
   doc.text(t("score.outOf"), ringCx, ringCy + 17, { align: "center" });
-  const verdictText = verdictLabel(locale, result.scorecard.verdict).toLocaleUpperCase(locale);
+  const verdictText = verdictLabel(
+    locale,
+    result.scorecard.verdict,
+  ).toLocaleUpperCase(locale);
   doc.setFont("Lato", "bold");
   doc.setFontSize(8);
   const verdictChipWidth = doc.getTextWidth(verdictText) + 16;
   doc.setFillColor(...tint(result.scorecard.verdict));
-  doc.roundedRect(ringCx - verdictChipWidth / 2, ringCy + 30, verdictChipWidth, 16, 8, 8, "F");
+  doc.roundedRect(
+    ringCx - verdictChipWidth / 2,
+    ringCy + 30,
+    verdictChipWidth,
+    16,
+    8,
+    8,
+    "F",
+  );
   doc.setTextColor(...verdictColour);
   doc.text(verdictText, ringCx, ringCy + 41, { align: "center" });
 
@@ -413,7 +523,10 @@ async function buildDossier(
   doc.setFontSize(9);
   doc.setTextColor(70, 70, 74);
   let textY = w.y + 2;
-  for (const line of doc.splitTextToSize(result.territoriality.principle, PAGE.width - MARGIN - rightX) as string[]) {
+  for (const line of doc.splitTextToSize(
+    result.territoriality.principle,
+    PAGE.width - MARGIN - rightX,
+  ) as string[]) {
     doc.text(line, rightX, textY);
     textY += 12;
   }
@@ -424,8 +537,16 @@ async function buildDossier(
     .flatMap((f) => f.findings)
     .filter((f) => f.verdict === "fail").length;
   const cards: { value: number; caption: string; accent: RGB }[] = [
-    { value: result.territoriality.binding.length, caption: t("score.binding"), accent: [64, 99, 222] },
-    { value: blockingCount, caption: t("score.blocking"), accent: [179, 38, 30] },
+    {
+      value: result.territoriality.binding.length,
+      caption: t("score.binding"),
+      accent: [64, 99, 222],
+    },
+    {
+      value: blockingCount,
+      caption: t("score.blocking"),
+      accent: [179, 38, 30],
+    },
     {
       value: bindingFrameworks.reduce((sum, f) => sum + f.needsManualReview, 0),
       caption: t("score.manual"),
@@ -449,7 +570,10 @@ async function buildDossier(
     doc.setFontSize(7.5);
     doc.setTextColor(110, 110, 116);
     let captionY = w.y + 34;
-    for (const line of doc.splitTextToSize(card.caption, cardWidth - 20) as string[]) {
+    for (const line of doc.splitTextToSize(
+      card.caption,
+      cardWidth - 20,
+    ) as string[]) {
       doc.text(line, x + 12, captionY);
       captionY += 9;
     }
@@ -473,7 +597,9 @@ async function buildDossier(
     );
     doc.setFont("Lato", "bold");
     doc.setTextColor(...INK);
-    doc.text(String(framework.score), PAGE.width - MARGIN, w.y + 7, { align: "right" });
+    doc.text(String(framework.score), PAGE.width - MARGIN, w.y + 7, {
+      align: "right",
+    });
     w.y += 16;
   }
   w.y += 4;
@@ -487,7 +613,11 @@ async function buildDossier(
     warn: allFindings.filter((f) => f.verdict === "warn").length,
     fail: allFindings.filter((f) => f.verdict === "fail").length,
   };
-  const manualCount = allFindings.length - verdictCounts.pass - verdictCounts.warn - verdictCounts.fail;
+  const manualCount =
+    allFindings.length -
+    verdictCounts.pass -
+    verdictCounts.warn -
+    verdictCounts.fail;
   w.splitBar(
     [
       { value: verdictCounts.pass, colour: VERDICT_FILL.pass },
@@ -500,9 +630,18 @@ async function buildDossier(
   );
   w.y += 19;
   const legend: [RGB, string][] = [
-    [VERDICT_FILL.pass, `${verdictCounts.pass} ${verdictLabel(locale, "pass")}`],
-    [VERDICT_FILL.warn, `${verdictCounts.warn} ${verdictLabel(locale, "warn")}`],
-    [VERDICT_FILL.fail, `${verdictCounts.fail} ${verdictLabel(locale, "fail")}`],
+    [
+      VERDICT_FILL.pass,
+      `${verdictCounts.pass} ${verdictLabel(locale, "pass")}`,
+    ],
+    [
+      VERDICT_FILL.warn,
+      `${verdictCounts.warn} ${verdictLabel(locale, "warn")}`,
+    ],
+    [
+      VERDICT_FILL.fail,
+      `${verdictCounts.fail} ${verdictLabel(locale, "fail")}`,
+    ],
     [VERDICT_FILL.neutral, `${manualCount} ${t("findings.manual")}`],
   ];
   doc.setFont("Lato", "normal");
@@ -524,8 +663,12 @@ async function buildDossier(
   // from twelve o'clock, counts in the legend beside it.
   w.rule();
   w.label(t("overview.bySeverity"));
-  const open = allFindings.filter((f) => f.verdict === "warn" || f.verdict === "fail");
-  const severityRows = (["critical", "high", "medium", "low", "info"] as const).map((severity) => ({
+  const open = allFindings.filter(
+    (f) => f.verdict === "warn" || f.verdict === "fail",
+  );
+  const severityRows = (
+    ["critical", "high", "medium", "low", "info"] as const
+  ).map((severity) => ({
     label: severityLabel(locale, severity),
     value: open.filter((f) => f.severity === severity).length,
     colour: SEVERITY_FILL[severity],
@@ -541,7 +684,8 @@ async function buildDossier(
     const sweep = openTotal ? (row.value / openTotal) * Math.PI * 2 : 0;
     // Two hundredths of a radian of gap keeps neighbouring bands from
     // reading as one continuous run — the same gap the screen ring draws.
-    if (sweep > 0.04) w.arc(donutCx, donutCy, 35, angle, sweep - 0.04, row.colour, 13);
+    if (sweep > 0.04)
+      w.arc(donutCx, donutCy, 35, angle, sweep - 0.04, row.colour, 13);
     angle += sweep;
   }
   doc.setFont("Lato", "bold");
@@ -562,17 +706,32 @@ async function buildDossier(
   w.y += 100;
 
   w.kv([
-    [t("pdf.conducted"), `${new Date(result.startedAt).toLocaleString(locale)} - ${new Date(result.finishedAt).toLocaleString(locale)}`],
-    [t("pdf.hosting"), `${result.infrastructure.country ?? t("pdf.unknown")} (${result.infrastructure.countryCode ?? "--"}), ${result.infrastructure.hostingRegion}`],
-    [t("infra.asn"), `${result.infrastructure.asn ?? t("pdf.unknown")} - ${result.infrastructure.organization ?? t("pdf.unknown")}`],
+    [
+      t("pdf.conducted"),
+      `${new Date(result.startedAt).toLocaleString(locale)} - ${new Date(result.finishedAt).toLocaleString(locale)}`,
+    ],
+    [
+      t("pdf.hosting"),
+      `${result.infrastructure.country ?? t("pdf.unknown")} (${result.infrastructure.countryCode ?? "--"}), ${result.infrastructure.hostingRegion}`,
+    ],
+    [
+      t("infra.asn"),
+      `${result.infrastructure.asn ?? t("pdf.unknown")} - ${result.infrastructure.organization ?? t("pdf.unknown")}`,
+    ],
     [t("pdf.engine"), t("pdf.engineValue")],
-    [t("pdf.bindingInstruments"), result.territoriality.binding.map((id) => FRAMEWORK_SHORT[id]).join(", ") || t("common.none")],
+    [
+      t("pdf.bindingInstruments"),
+      result.territoriality.binding
+        .map((id) => FRAMEWORK_SHORT[id])
+        .join(", ") || t("common.none"),
+    ],
   ]);
 
   w.rule();
   w.heading(t("territoriality.heading"), 13);
   w.body(result.territoriality.principle);
-  for (const reason of result.territoriality.reasoning.slice(0, 8)) w.bullet(reason, 9.5);
+  for (const reason of result.territoriality.reasoning.slice(0, 8))
+    w.bullet(reason, 9.5);
   if (result.territoriality.excluded.length) {
     w.y += 4;
     w.label(t("territoriality.excluded"));
@@ -615,7 +774,11 @@ async function buildDossier(
       doc.setTextColor(120, 120, 126);
       doc.setFont("Lato", "normal");
       doc.setFontSize(8.5);
-      doc.text(`${FRAMEWORK_SHORT[finding.framework]} - ${finding.article}`, MARGIN, w.y);
+      doc.text(
+        `${FRAMEWORK_SHORT[finding.framework]} - ${finding.article}`,
+        MARGIN,
+        w.y,
+      );
       w.y += 14;
       w.body(finding.detail, 9.5);
       doc.setFont("Lato", "bold");
@@ -647,7 +810,13 @@ async function buildDossier(
     doc.setFontSize(9);
     doc.setTextColor(...FAINT);
     doc.text("/ 100", MARGIN + scoreWidth + 6, w.y + 2);
-    w.meter(MARGIN + 76, w.y - 6, PAGE.width - MARGIN * 2 - 76, framework.score / 100, frameworkColour);
+    w.meter(
+      MARGIN + 76,
+      w.y - 6,
+      PAGE.width - MARGIN * 2 - 76,
+      framework.score / 100,
+      frameworkColour,
+    );
     w.y += 16;
 
     const composition = {
@@ -683,7 +852,10 @@ async function buildDossier(
       [t("pdf.applicability"), framework.applicability],
       [t("pdf.regulator"), framework.regulator],
       [t("pdf.maxExposure"), framework.maxPenalty],
-      [t("pdf.manualReview"), `${framework.needsManualReview} ${t("pdf.controls")}`],
+      [
+        t("pdf.manualReview"),
+        `${framework.needsManualReview} ${t("pdf.controls")}`,
+      ],
     ]);
 
     for (const finding of framework.findings) {
@@ -700,7 +872,11 @@ async function buildDossier(
       doc.setFont("Lato", "bold");
       doc.setFontSize(10);
       doc.setTextColor(...tone(finding.verdict));
-      doc.text(`${verdictLabel(locale, finding.verdict)} - ${finding.title}`, MARGIN, w.y);
+      doc.text(
+        `${verdictLabel(locale, finding.verdict)} - ${finding.title}`,
+        MARGIN,
+        w.y,
+      );
       w.y += 14;
       if (finding.verdict !== "pass") {
         w.body(finding.detail, 9);
@@ -717,7 +893,10 @@ async function buildDossier(
   w.body(
     t("pdf.trackersIntro")
       .replace("{n}", String(result.trackers.length))
-      .replace("{m}", String(result.trackers.filter((trk) => trk.transfersOutsideEu).length)),
+      .replace(
+        "{m}",
+        String(result.trackers.filter((trk) => trk.transfersOutsideEu).length),
+      ),
   );
   for (const tracker of result.trackers.slice(0, 25)) {
     w.bullet(
@@ -731,15 +910,33 @@ async function buildDossier(
   w.rule();
   w.heading(t("section.consent"), 13);
   w.kv([
-    [t("consent.banner"), result.consent.bannerDetected ? `${t("headers.present")} (${result.consent.bannerLibrary ?? t("pdf.custom")})` : t("headers.absent")],
+    [
+      t("consent.banner"),
+      result.consent.bannerDetected
+        ? `${t("headers.present")} (${result.consent.bannerLibrary ?? t("pdf.custom")})`
+        : t("headers.absent"),
+    ],
     [t("consent.accept"), result.consent.acceptAllLabel ?? t("pdf.notFound")],
     [t("consent.reject"), result.consent.rejectAllLabel ?? t("pdf.notFound")],
-    [t("consent.parity"), result.consent.rejectParity ? t("common.yes") : t("common.no")],
-    [t("consent.granular"), result.consent.granularCategories ? t("common.yes") : t("common.no")],
-    [t("consent.withdrawal"), result.consent.withdrawalMechanism ? t("common.yes") : t("common.no")],
-    [t("consent.preconsent"), result.consent.priorConsent ? t("pdf.noPreconsent") : t("pdf.detected")],
+    [
+      t("consent.parity"),
+      result.consent.rejectParity ? t("common.yes") : t("common.no"),
+    ],
+    [
+      t("consent.granular"),
+      result.consent.granularCategories ? t("common.yes") : t("common.no"),
+    ],
+    [
+      t("consent.withdrawal"),
+      result.consent.withdrawalMechanism ? t("common.yes") : t("common.no"),
+    ],
+    [
+      t("consent.preconsent"),
+      result.consent.priorConsent ? t("pdf.noPreconsent") : t("pdf.detected"),
+    ],
   ]);
-  for (const pattern of result.consent.suspiciousPatterns) w.bullet(pattern, 9.5);
+  for (const pattern of result.consent.suspiciousPatterns)
+    w.bullet(pattern, 9.5);
 
   w.rule();
   w.heading(t("section.limitations"), 13);
@@ -750,8 +947,14 @@ async function buildDossier(
   w.kv([
     [t("evidence.chainEntries"), `${result.ledger.length}`],
     [t("evidence.root"), result.seal.root],
-    [t("pdf.signature"), `${result.seal.signatureAlgorithm} (${t("evidence.key")}: ${result.seal.keyId})`],
-    [t("evidence.sealedAt"), new Date(result.seal.sealedAt).toLocaleString(locale)],
+    [
+      t("pdf.signature"),
+      `${result.seal.signatureAlgorithm} (${t("evidence.key")}: ${result.seal.keyId})`,
+    ],
+    [
+      t("evidence.sealedAt"),
+      new Date(result.seal.sealedAt).toLocaleString(locale),
+    ],
   ]);
   w.body(result.seal.verificationInstructions, 9);
 
@@ -764,7 +967,9 @@ async function buildDossier(
     doc.setFontSize(7.5);
     doc.setTextColor(150, 150, 155);
     doc.text(
-      footerTemplate.replace("{page}", String(page)).replace("{pages}", String(pages)),
+      footerTemplate
+        .replace("{page}", String(page))
+        .replace("{pages}", String(pages)),
       MARGIN,
       PAGE.height - 28,
     );
@@ -774,7 +979,7 @@ async function buildDossier(
   // silently loses the user gesture and never delivers the file.
   return {
     blob: doc.output("blob") as Blob,
-    filename: `sovereign-auditor-${result.id}-${localeLabel}.pdf`,
+    filename: dossierFilename(result.target, result.finishedAt),
   };
 }
 
@@ -785,7 +990,10 @@ async function buildDossier(
  * page learns whether the file actually reached disk — comes along. That
  * reasoning is what makes the *outcome* the return value; see SaveOutcome.
  */
-export async function exportDossier(result: AuditResult, localeLabel = "en"): Promise<SaveOutcome> {
+export async function exportDossier(
+  result: AuditResult,
+  localeLabel = "en",
+): Promise<SaveOutcome> {
   const { blob, filename } = await buildDossier(result, localeLabel);
   return saveBlob(blob, filename);
 }
@@ -859,7 +1067,10 @@ async function saveBlob(blob: Blob, filename: string): Promise<SaveOutcome> {
   // already been burned by. A deployment with no process behind it answers the
   // same way to the picker and the anchor, both of which are local, so the
   // branch costs nothing.
-  if ((await probeRuntime()) === "live" && (await downloadViaNavigation(blob, filename))) {
+  if (
+    (await probeRuntime()) === "live" &&
+    (await downloadViaNavigation(blob, filename))
+  ) {
     return { kind: "saved", filename };
   }
 
@@ -876,7 +1087,13 @@ async function saveBlob(blob: Blob, filename: string): Promise<SaveOutcome> {
     try {
       const handle = await picker.call(window, {
         suggestedName: filename,
-        types: [{ accept: { [blob.type || "application/octet-stream"]: [extension(filename)] } }],
+        types: [
+          {
+            accept: {
+              [blob.type || "application/octet-stream"]: [extension(filename)],
+            },
+          },
+        ],
       });
       const writable = await handle.createWritable();
       await writable.write(blob);
@@ -932,7 +1149,8 @@ function downloadViaNavigation(blob: Blob, filename: string): Promise<boolean> {
       frame.name = frameName;
       frame.setAttribute("aria-hidden", "true");
       frame.tabIndex = -1;
-      frame.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;border:0;opacity:0";
+      frame.style.cssText =
+        "position:fixed;left:-9999px;top:0;width:1px;height:1px;border:0;opacity:0";
       document.body.appendChild(frame);
 
       const form = document.createElement("form");
@@ -954,7 +1172,9 @@ function downloadViaNavigation(blob: Blob, filename: string): Promise<boolean> {
       reader.onload = () => {
         // A `data:` URL is `data:[<mediatype>][;base64],<data>`, so the payload
         // is everything after the first comma.
-        payload.value = String(reader.result ?? "").slice(String(reader.result ?? "").indexOf(",") + 1);
+        payload.value = String(reader.result ?? "").slice(
+          String(reader.result ?? "").indexOf(",") + 1,
+        );
 
         // `form.submit()`, into the frame — the endpoint is POST-only, so an
         // anchor cannot reach it: an anchor only ever issues a GET, and a GET
@@ -1025,7 +1245,10 @@ export function isAbort(err: unknown): boolean {
  * caller may still be offering it as a link. Revoking in the same tick as the
  * click cancels the transfer in Firefox, so it must never be immediate.
  */
-function downloadBlob(blob: Blob, filename: string): { url: string; filename: string } {
+function downloadBlob(
+  blob: Blob,
+  filename: string,
+): { url: string; filename: string } {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -1039,9 +1262,18 @@ function downloadBlob(blob: Blob, filename: string): { url: string; filename: st
 }
 
 export function exportJson(result: AuditResult): Promise<SaveOutcome> {
-  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), audit: result }, null, 2)], {
-    type: "application/json",
-  });
+  const blob = new Blob(
+    [
+      JSON.stringify(
+        { exportedAt: new Date().toISOString(), audit: result },
+        null,
+        2,
+      ),
+    ],
+    {
+      type: "application/json",
+    },
+  );
   // Same save path as the dossier. One behaviour for two buttons, so neither
   // can regress into the other's bug.
   return saveBlob(blob, `sovereign-audit-${result.id}.json`);
