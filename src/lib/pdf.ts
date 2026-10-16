@@ -12,7 +12,7 @@ import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
 
 const PAGE = { width: 595.28, height: 841.89 }; // A4 at 72dpi
 const MARGIN = 48;
-const BOTTOM = 56;
+const BOTTOM = 48;
 
 type Doc = import("jspdf").jsPDF;
 
@@ -99,11 +99,11 @@ class Writer {
   }
 
   rule() {
-    this.pageBreakIfNeeded(14);
+    this.pageBreakIfNeeded(12);
     this.doc.setDrawColor(222, 222, 226);
     this.doc.setLineWidth(0.5);
     this.doc.line(MARGIN, this.y, PAGE.width - MARGIN, this.y);
-    this.y += 14;
+    this.y += 12;
   }
 
   heading(text: string, size = 15) {
@@ -120,7 +120,7 @@ class Writer {
       this.doc.text(line, MARGIN, this.y);
       this.y += size + 3;
     }
-    this.y += 6;
+    this.y += 5;
   }
 
   label(text: string) {
@@ -149,7 +149,7 @@ class Writer {
       this.doc.text(line, MARGIN, this.y);
       this.y += size + 3.4;
     }
-    this.y += 4;
+    this.y += 3;
   }
 
   bullet(text: string, size = 10) {
@@ -167,7 +167,7 @@ class Writer {
       this.doc.text(line, MARGIN + 12, this.y);
       this.y += size + 3.4;
     }
-    this.y += 3;
+    this.y += 2.5;
   }
 
   kv(rows: [string, string][]) {
@@ -188,7 +188,7 @@ class Writer {
         this.doc.text(line, MARGIN + 150, this.y);
         if (index < lines.length - 1) this.y += 12;
       }
-      this.y += 15;
+      this.y += 13;
     }
     this.y += 2;
   }
@@ -479,7 +479,7 @@ async function buildDossier(
     doc.text(value, right, metaY + 10, { align: "right" });
     metaY += 26;
   }
-  w.y += 60;
+  w.y += 54;
   w.rule();
 
   // Verdict ring: the first number a reader wants, drawn rather than stated.
@@ -578,7 +578,7 @@ async function buildDossier(
       captionY += 9;
     }
   }
-  w.y += 70;
+  w.y += 62;
 
   // Score by instrument — the same bars the hero panel draws.
   w.rule();
@@ -628,7 +628,7 @@ async function buildDossier(
     w.y,
     PAGE.width - MARGIN * 2,
   );
-  w.y += 19;
+  w.y += 17;
   const legend: [RGB, string][] = [
     [
       VERDICT_FILL.pass,
@@ -653,11 +653,11 @@ async function buildDossier(
     doc.text(text, legendX + 10, w.y);
     legendX += 10 + doc.getTextWidth(text) + 16;
   }
-  w.y += 16;
+  w.y += 14;
   doc.setFontSize(9);
   doc.setTextColor(...LABEL);
   doc.text(`${allFindings.length} ${t("pdf.findings")}`, MARGIN, w.y);
-  w.y += 10;
+  w.y += 8;
 
   // Open findings by severity — the ring from At a glance, arcs sweeping
   // from twelve o'clock, counts in the legend beside it.
@@ -703,7 +703,7 @@ async function buildDossier(
     doc.text(row.label, MARGIN + 138, severityY);
     severityY += 13;
   }
-  w.y += 100;
+  w.y += 92;
 
   w.kv([
     [
@@ -770,7 +770,7 @@ async function buildDossier(
       doc.setFontSize(10.5);
       doc.setTextColor(...tone("fail"));
       doc.text(`${finding.id} - ${finding.title}`, MARGIN + chipWidth + 8, w.y);
-      w.y += 15;
+      w.y += 14;
       doc.setTextColor(120, 120, 126);
       doc.setFont("Lato", "normal");
       doc.setFontSize(8.5);
@@ -779,7 +779,7 @@ async function buildDossier(
         MARGIN,
         w.y,
       );
-      w.y += 14;
+      w.y += 13;
       w.body(finding.detail, 9.5);
       doc.setFont("Lato", "bold");
       doc.setTextColor(70, 70, 74);
@@ -787,14 +787,19 @@ async function buildDossier(
       doc.text(`${t("findings.remediation")}:`, MARGIN, w.y);
       w.y += 12;
       w.body(finding.remediation, 9.5, [70, 70, 74]);
-      w.y += 4;
+      w.y += 3;
     }
   }
 
   // Framework by framework
   for (const framework of bindingFrameworks) {
-    doc.addPage();
-    w.y = MARGIN;
+    /* A framework used to claim a sheet of its own; the ones with few
+       findings left most of it blank — the report ran seven pages longer
+       than its text needed. The header block (rule, name, score, meter,
+       composition) travels together, and the findings flow into whatever
+       space the sheet has left. */
+    w.pageBreakIfNeeded(96);
+    w.rule();
     w.heading(`${framework.name} (${framework.citation})`, 13);
 
     // The tile header the screen draws, minus the card: score, meter, and
@@ -877,7 +882,7 @@ async function buildDossier(
         MARGIN,
         w.y,
       );
-      w.y += 14;
+      w.y += 13;
       if (finding.verdict !== "pass") {
         w.body(finding.detail, 9);
         w.bullet(finding.remediation, 9);
@@ -886,9 +891,10 @@ async function buildDossier(
     }
   }
 
-  // Telemetry and consent
-  doc.addPage();
-  w.y = MARGIN;
+  // Telemetry and consent — flows on; the sheet after the last framework
+  // still has room, and a forced break here was a mostly blank page.
+  w.pageBreakIfNeeded(60);
+  w.rule();
   w.heading(t("section.trackers"), 13);
   w.body(
     t("pdf.trackersIntro")
