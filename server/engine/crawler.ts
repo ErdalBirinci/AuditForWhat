@@ -2,8 +2,20 @@ import * as cheerio from "cheerio";
 import type { CrawlPage, RobotsReport } from "../types.js";
 import { saveScreenshot } from "../store.js";
 import { config } from "../config.js";
-import { mapLimit, request, type ChallengeReport, type Observer } from "../util/http.js";
-import { browserEnabled, browserHasCleared, browserIsBeingRefused, browserRefusedRecently, renderPage, resetBrowser } from "../util/browser.js";
+import {
+  mapLimit,
+  request,
+  type ChallengeReport,
+  type Observer,
+} from "../util/http.js";
+import {
+  browserEnabled,
+  browserHasCleared,
+  browserIsBeingRefused,
+  browserRefusedRecently,
+  renderPage,
+  resetBrowser,
+} from "../util/browser.js";
 
 export interface PageArtifact {
   url: string;
@@ -57,14 +69,24 @@ export interface RobotsRules {
 }
 
 export function parseRobots(text: string, agentToken: string): RobotsRules {
-  const rules: RobotsRules = { sitemaps: [], crawlDelay: null, disallow: [], matchedAgent: null, raw: text };
+  const rules: RobotsRules = {
+    sitemaps: [],
+    crawlDelay: null,
+    disallow: [],
+    matchedAgent: null,
+    raw: text,
+  };
   const lines = text.split(/\r?\n/);
   let currentAgents: string[] = [];
   let currentDirectives: { key: string; value: string }[] = [];
-  const blocks: { agents: string[]; directives: { key: string; value: string }[] }[] = [];
+  const blocks: {
+    agents: string[];
+    directives: { key: string; value: string }[];
+  }[] = [];
 
   const flush = () => {
-    if (currentAgents.length) blocks.push({ agents: currentAgents, directives: currentDirectives });
+    if (currentAgents.length)
+      blocks.push({ agents: currentAgents, directives: currentDirectives });
     currentAgents = [];
     currentDirectives = [];
   };
@@ -110,7 +132,10 @@ export function parseRobots(text: string, agentToken: string): RobotsRules {
   return rules;
 }
 
-export function isDisallowed(pathname: string, rules: RobotsRules): string | null {
+export function isDisallowed(
+  pathname: string,
+  rules: RobotsRules,
+): string | null {
   for (const prefix of rules.disallow) {
     if (prefix === "/") return prefix;
     if (pathname === prefix || pathname.startsWith(prefix)) return prefix;
@@ -130,13 +155,26 @@ const HTML = /text\/html|application\/xhtml/i;
  */
 function legalRank(pathname: string): number {
   // Privacy and cookie notices: GDPR/EU-style disclosure, ePrivacy consent.
-  if (/privacy|datenschutz|gizlilik|confidentialit|cookie|consent|kvkk/i.test(pathname)) return 0;
+  if (
+    /privacy|datenschutz|gizlilik|confidentialit|cookie|consent|kvkk/i.test(
+      pathname,
+    )
+  )
+    return 0;
   // Terms of service and imprints: contract terms and the DDG §5 identity duty.
-  if (/terms|agb|conditions|kullanim|impressum|imprint|mentions-legales|legal-notice|cookie-notice/i.test(pathname)) return 1;
+  if (
+    /terms|agb|conditions|kullanim|impressum|imprint|mentions-legales|legal-notice|cookie-notice/i.test(
+      pathname,
+    )
+  )
+    return 1;
   // Accessibility statement: EAA Art. 14 disclosure.
   if (/accessib|barriere|engelsiz/i.test(pathname)) return 2;
   // Substantive pages that establish what the service actually does.
-  if (/^(\/|$)|about|product|service|feature|pricing|faq|contact/i.test(pathname)) return 3;
+  if (
+    /^(\/|$)|about|product|service|feature|pricing|faq|contact/i.test(pathname)
+  )
+    return 3;
   return 4;
 }
 
@@ -181,7 +219,10 @@ export interface CrawlOptions {
  *    return nothing;
  *  - a blocked or challenge response is recorded, not retried forever.
  */
-export async function crawl(startUrl: string, opts: CrawlOptions): Promise<CrawlOutcome> {
+export async function crawl(
+  startUrl: string,
+  opts: CrawlOptions,
+): Promise<CrawlOutcome> {
   const observer = opts.observer;
   const onLog = opts.onLog ?? (() => undefined);
   const start = new URL(startUrl);
@@ -198,16 +239,26 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
    */
   const sessionCookies = [...(opts.cookies ?? [])];
 
-  let robots: RobotsRules = { sitemaps: [], crawlDelay: null, disallow: [], matchedAgent: null, raw: "" };
+  let robots: RobotsRules = {
+    sitemaps: [],
+    crawlDelay: null,
+    disallow: [],
+    matchedAgent: null,
+    raw: "",
+  };
   const robotsRes = await request(new URL("/robots.txt", origin).toString(), {
     timeoutMs: Math.min(opts.timeoutMs, 8000),
     observer,
-    headers: sessionCookies.length > 0 ? { cookie: sessionCookies.join("; ") } : {},
+    headers:
+      sessionCookies.length > 0 ? { cookie: sessionCookies.join("; ") } : {},
   });
   if (robotsRes.ok && robotsRes.body.trim()) {
     robots = parseRobots(robotsRes.body, config.crawl.userAgent);
     if (robots.disallow.length || robots.sitemaps.length) {
-      onLog("info", `robots.txt parsed: ${robots.disallow.length} disallow rule(s), ${robots.sitemaps.length} sitemap(s).`);
+      onLog(
+        "info",
+        `robots.txt parsed: ${robots.disallow.length} disallow rule(s), ${robots.sitemaps.length} sitemap(s).`,
+      );
     }
   }
 
@@ -226,7 +277,9 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
   };
 
   const seen = new Set<string>();
-  const queue: { url: string; depth: number }[] = [{ url: start.toString(), depth: 0 }];
+  const queue: { url: string; depth: number }[] = [
+    { url: start.toString(), depth: 0 },
+  ];
   const artifacts: PageArtifact[] = [];
   const records: CrawlPage[] = [];
   let requested = 0;
@@ -243,9 +296,24 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
       if (!/^https?:$/.test(u.protocol)) return null;
       u.hash = "";
       const host = u.hostname.toLowerCase();
-      if (host !== start.hostname.toLowerCase() && !host.endsWith(`.${registrable}`)) return null;
+      if (
+        host !== start.hostname.toLowerCase() &&
+        !host.endsWith(`.${registrable}`)
+      )
+        return null;
       // Sort query parameters so tracking variants do not multiply the crawl.
-      if (u.search) u.search = [...u.searchParams.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&") ? `?${[...u.searchParams.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&")}` : "";
+      if (u.search)
+        u.search = [...u.searchParams.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+          .join("&")
+          ? `?${[...u.searchParams.entries()]
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(
+                ([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`,
+              )
+              .join("&")}`
+          : "";
       return u.toString();
     } catch {
       return null;
@@ -254,7 +322,11 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
 
   while (queue.length && artifacts.length < opts.maxPages) {
     const batch: { url: string; depth: number }[] = [];
-    while (queue.length && batch.length < opts.concurrency && artifacts.length + batch.length < opts.maxPages) {
+    while (
+      queue.length &&
+      batch.length < opts.concurrency &&
+      artifacts.length + batch.length < opts.maxPages
+    ) {
       const next = queue.shift();
       if (!next) break;
       if (seen.has(next.url)) continue;
@@ -282,7 +354,10 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
         timeoutMs: opts.timeoutMs,
         observer,
         signal: opts.signal,
-        headers: sessionCookies.length > 0 ? { cookie: sessionCookies.join("; ") } : {},
+        headers:
+          sessionCookies.length > 0
+            ? { cookie: sessionCookies.join("; ") }
+            : {},
       });
       if (res.waf) waf = res.waf;
       // Absorb whatever the edge set, so a cookie issued mid-crawl goes back
@@ -296,7 +371,9 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
       // the thing that was refused, this is the whole diagnosis.
       if (res.challenge && !landingChallenge) landingChallenge = res.challenge;
 
-      const httpLooksHtml = HTML.test(res.headers["content-type"] ?? "text/html");
+      const httpLooksHtml = HTML.test(
+        res.headers["content-type"] ?? "text/html",
+      );
       let html = res.ok && httpLooksHtml ? res.body : "";
       let headers = res.headers;
       let status = res.status ?? 0;
@@ -310,7 +387,9 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
       // every page the plain fetch served: no one observed, which is not the
       // same as nothing having been asked for.
       let requests: string[] | undefined;
-      let cookies = (res.headers["set-cookie"] ?? "").split(/,(?=\s*[a-zA-Z0-9_-]+=)/).filter(Boolean);
+      let cookies = (res.headers["set-cookie"] ?? "")
+        .split(/,(?=\s*[a-zA-Z0-9_-]+=)/)
+        .filter(Boolean);
       let browserTried = false;
 
       // The fetch transport was refused. A real browser runs the page's own
@@ -323,14 +402,28 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
       // the refusal guard below and leaves every page after it on the transport
       // that was already refused - so the crawl fails from its third URL
       // onwards for no reason that has anything to do with the target.
-      if (!html && !res.clearedByBrowser && browserEnabled() && !opts.signal?.aborted && !browserIsBeingRefused()) {
+      if (
+        !html &&
+        !res.clearedByBrowser &&
+        browserEnabled() &&
+        !opts.signal?.aborted &&
+        !browserIsBeingRefused()
+      ) {
         browserTried = true;
         // Once the edge has refused twice in a row it is rate limiting, not
         // gating. A short pause is cheaper than another full challenge timeout,
         // and it is what a human clicking through the same pages would do.
-        if (browserRefusedRecently()) await new Promise((r) => setTimeout(r, 2500));
-        onLog("info", `Fetch transport refused ${item.url}; retrying with the browser transport.`);
-        let rendered = await renderPage(item.url, { observer, signal: opts.signal });
+        if (browserRefusedRecently())
+          await new Promise((r) => setTimeout(r, 2500));
+        onLog(
+          "info",
+          `Fetch transport refused ${item.url}; retrying with the browser transport.`,
+        );
+        let rendered = await renderPage(item.url, {
+          observer,
+          signal: opts.signal,
+          cookies: sessionCookies,
+        });
 
         // If the challenge did not clear AND nothing has cleared yet, the
         // profile is holding a clearance the target has stopped accepting.
@@ -340,14 +433,24 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
         // and throwing away the clearance the rest of the crawl depends on
         // would be trading a known-good state for nothing.
         if (!rendered?.ok && !opts.signal?.aborted && !browserHasCleared()) {
-          onLog("info", `Browser transport was itself challenged on ${item.url}; discarding the profile and retrying once.`);
+          onLog(
+            "info",
+            `Browser transport was itself challenged on ${item.url}; discarding the profile and retrying once.`,
+          );
           await resetBrowser();
-          rendered = await renderPage(item.url, { observer, signal: opts.signal });
+          rendered = await renderPage(item.url, {
+            observer,
+            signal: opts.signal,
+            cookies: sessionCookies,
+          });
         }
 
         if (rendered?.ok) {
           html = rendered.html;
-          headers = { ...rendered.headers, "content-type": "text/html; charset=utf-8" };
+          headers = {
+            ...rendered.headers,
+            "content-type": "text/html; charset=utf-8",
+          };
           status = rendered.status || 200;
           ms = rendered.ms;
           bytes = Buffer.byteLength(html, "utf8");
@@ -400,7 +503,10 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
 
       const $ = cheerio.load(html);
       const title = $("title").first().text().trim() || null;
-      const lang = $("html").attr("lang")?.trim() || $("html").attr("xml:lang")?.trim() || null;
+      const lang =
+        $("html").attr("lang")?.trim() ||
+        $("html").attr("xml:lang")?.trim() ||
+        null;
 
       opts.onProgress?.(artifacts.length + 1, opts.maxPages, item.url);
       return {
@@ -428,7 +534,7 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
     for (const artifact of fetched) {
       if (!artifact) continue;
       artifacts.push(artifact);
-      const head = artifact.$ ? artifact.$("head").html() ?? "" : "";
+      const head = artifact.$ ? (artifact.$("head").html() ?? "") : "";
       records.push({
         url: artifact.url,
         depth: artifact.depth,
@@ -444,7 +550,11 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
         // Filed under the audit it belongs to, and skipped entirely when the
         // operator turned persistence off — a capture is client evidence too.
         screenshot: artifact.screenshot
-          ? saveScreenshot(opts.auditId ?? "", records.length, artifact.screenshot)
+          ? saveScreenshot(
+              opts.auditId ?? "",
+              records.length,
+              artifact.screenshot,
+            )
           : null,
         signature: head.replace(/\s+/g, " ").slice(0, 2400),
       });
@@ -459,7 +569,12 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
         if (!normalized || seen.has(normalized)) return;
         const path = new URL(normalized).pathname;
         // Keep the crawl near substantive pages rather than assets and calendars.
-        if (/\.(pdf|zip|png|jpe?g|gif|svg|webp|mp4|mp3|css|js|woff2?|xml|json)$/i.test(path)) return;
+        if (
+          /\.(pdf|zip|png|jpe?g|gif|svg|webp|mp4|mp3|css|js|woff2?|xml|json)$/i.test(
+            path,
+          )
+        )
+          return;
         queue.push({ url: normalized, depth: artifact.depth + 1 });
       });
     }
@@ -470,11 +585,15 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
   // produces an audit that is confident about the wrong things, so a link
   // naming a statutory obligation is fetched before one that does not.
   queue.sort(
-    (a, b) => legalRank(new URL(a.url).pathname) - legalRank(new URL(b.url).pathname),
+    (a, b) =>
+      legalRank(new URL(a.url).pathname) - legalRank(new URL(b.url).pathname),
   );
 
   if (queue.length) {
-    onLog("info", `${queue.length} candidate page(s) left uncrawled at the page limit; coverage is bounded by design.`);
+    onLog(
+      "info",
+      `${queue.length} candidate page(s) left uncrawled at the page limit; coverage is bounded by design.`,
+    );
   }
 
   // The reader must not be told "no header set clears this" while believing
@@ -498,7 +617,10 @@ export async function crawl(startUrl: string, opts: CrawlOptions): Promise<Crawl
  * parameter instead of a variable the compiler has tracked to `null` through
  * the crawl callbacks.
  */
-function withBrowserNote(challenge: ChallengeReport | null, browserTried: boolean): ChallengeReport | null {
+function withBrowserNote(
+  challenge: ChallengeReport | null,
+  browserTried: boolean,
+): ChallengeReport | null {
   if (!challenge || !browserTried) return challenge;
   return {
     ...challenge,
@@ -507,7 +629,10 @@ function withBrowserNote(challenge: ChallengeReport | null, browserTried: boolea
 }
 
 /** Convenience: every `src`, `href`, `data-*` resource on a page, resolved. */
-export function collectResources($: cheerio.CheerioAPI, pageUrl: string): string[] {
+export function collectResources(
+  $: cheerio.CheerioAPI,
+  pageUrl: string,
+): string[] {
   const out = new Set<string>();
   const push = (value?: string) => {
     if (!value) return;
@@ -522,7 +647,8 @@ export function collectResources($: cheerio.CheerioAPI, pageUrl: string): string
   $("img[src],img[srcset]").each((_, el) => {
     push($(el).attr("src"));
     const srcset = $(el).attr("srcset");
-    if (srcset) for (const part of srcset.split(",")) push(part.trim().split(/\s+/)[0]);
+    if (srcset)
+      for (const part of srcset.split(",")) push(part.trim().split(/\s+/)[0]);
   });
   $("iframe[src]").each((_, el) => push($(el).attr("src")));
   $("link[href]").each((_, el) => push($(el).attr("href")));

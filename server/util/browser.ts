@@ -30,7 +30,8 @@ export interface BrowserPageResult {
   screenshot: Uint8Array | null;
 }
 
-const CHALLENGE = /just a moment|challenge-platform|cf-chl|checking your browser|enable javascript and cookies|_incap_ses|px-captcha|please wait while we verify/i;
+const CHALLENGE =
+  /just a moment|challenge-platform|cf-chl|checking your browser|enable javascript and cookies|_incap_ses|px-captcha|please wait while we verify/i;
 
 const CANDIDATE_PATHS = [
   process.env.BROWSER_PATH ?? "",
@@ -123,6 +124,158 @@ export function browserRefusedRecently(): boolean {
   return refusedInARow > 0;
 }
 
+/**
+ * The launch flags, pinned by test because one of them is load-bearing.
+ *
+ * The blink feature flag is the load-bearing one: with AutomationControlled
+ * enabled — the default — the browser reports `navigator.webdriver === true`
+ * on every API surface, and an edge that scores bots reads that as the answer
+ * to the question it is asking. Disabling the feature makes webdriver read
+ * `false`, the value a real browser has. The previous mitigation overrode the
+ * getter to return `undefined`, which was worse than the disease it treated:
+ * no browser in the world reports undefined there, so the fix was itself the
+ * tell.
+ *
+ * The sandbox stays ON, and that is deliberate rather than an oversight: this
+ * browser's job is to load hostile pages, and disabling the sandbox to get
+ * past a gate would trade the operator's machine for a page view.
+ */
+export function launchArgs(width: number, height: number): string[] {
+  return [
+    `--window-size=${width},${height}`,
+    "--disable-blink-features=AutomationControlled",
+  ];
+}
+
+/**
+ * Client hints that agree with the user agent they accompany.
+ *
+ * A user agent override without matching client hints is the loudest
+ * automation tell there is: the UA string claims one Chrome version while the
+ * `sec-ch-ua` headers keep reporting the real browser's, and the edge reads a
+ * client that cannot keep its own story straight. This rebuilds the hint set
+ * from the UA it is paired with so the two always agree.
+ *
+ * Reached only when an operator has set an explicit user agent; the default
+ * path leaves the browser's own consistent pair untouched.
+ */
+export interface ClientHints {
+  brands: { brand: string; version: string }[];
+  fullVersion: string;
+  platform: string;
+  platformVersion: string;
+  architecture: string;
+  model: string;
+  mobile: boolean;
+}
+
+export function clientHintsFor(userAgent: string): ClientHints {
+  const version = /(?:Chrome|Chromium)\/(\d+)\.(\d+)\.(\d+)\.(\d+)/.exec(
+    userAgent,
+  );
+  const major = version?.[1] ?? "131";
+  const fullVersion = version
+    ? `${version[1]}.${version[2]}.${version[3]}.${version[4]}`
+    : `${major}.0.0.0`;
+  const edge = /Edg\//.test(userAgent);
+  const mobile = /Mobile|Android|iPhone|iPad/.test(userAgent);
+  const platform = /Windows/.test(userAgent)
+    ? "Windows"
+    : /Macintosh|Mac OS X/.test(userAgent)
+      ? "macOS"
+      : /Android/.test(userAgent)
+        ? "Android"
+        : "Linux";
+  // The marketing versions current Chrome reports for each platform. A
+  // mismatch here is a second-order tell next to the UA/CH agreement, so the
+  // mapping is fixed rather than probed.
+  const platformVersion =
+    platform === "Windows"
+      ? "15.0.0"
+      : platform === "macOS"
+        ? "13.6.0"
+        : platform === "Android"
+          ? "10.0.0"
+          : "6.2.0";
+  return {
+    brands: [
+      { brand: "Chromium", version: major },
+      { brand: edge ? "Microsoft Edge" : "Google Chrome", version: major },
+    ],
+    fullVersion,
+    platform,
+    platformVersion,
+    architecture: "x86",
+    model: "",
+    mobile,
+  };
+}
+
+/**
+ * Turn `name=value` pairs into cookies a browser tab can be seeded with.
+ *
+ * The pairs arrive the way an operator writes them in `CRAWL_EXTRA_COOKIES`
+ * or the way a crawl session accumulated them: no domain, no attributes. The
+ * url binding is what makes them legal to set, and the value is everything
+ * after the FIRST equals sign — `cf_clearance` values carry their own `=`
+ * padding, and splitting on the last one truncates the very cookie this
+ * mechanism exists to carry.
+ */
+export function cookieParams(
+  pairs: string[],
+  url: string,
+): { name: string; value: string; url: string }[] {
+  const out: { name: string; value: string; url: string }[] = [];
+  for (const pair of pairs) {
+    const eq = pair.indexOf("=");
+    if (eq <= 0) continue;
+    const name = pair.slice(0, eq).trim();
+    if (!name) continue;
+    out.push({ name, value: pair.slice(eq + 1).trim(), url });
+  }
+  return out;
+}
+
+/**
+ * Strip the one token no real visitor's browser carries.
+ *
+ * Chrome's new headless mode reports `HeadlessChrome/<version>` in
+ * navigator.userAgent. Measured against a managed-challenge host
+ * (algoritma.az), that single token was decisive: the challenge minted its
+ * clearance cookie and then sat on its interactive Turnstile indefinitely —
+ * `cf_chl_rc_ni` recorded "interaction required" — while the same page with
+ * a de-headed user agent clears on its own. Replacing the token and nothing
+ * else keeps the version, platform and client hints exactly as the real
+ * browser reports them, so the user agent and the sec-ch-ua headers stay in
+ * agreement; that agreement is the score.
+ */
+export function realUserAgent(raw: string): string {
+  return raw.replace("HeadlessChrome/", "Chrome/");
+}
+
+/**
+ * Give a tab the de-headed identity of the browser it runs in.
+ *
+ * Shared by the crawl render and the isolated contexts: a measurement taken
+ * through a tab still carrying the HeadlessChrome token measures nothing on
+ * a gated host, because the gate never opens.
+ */
+async function applyRealUserAgent(tab: Page, override?: string): Promise<void> {
+  let raw = "";
+  try {
+    raw = await tab.evaluate(() => navigator.userAgent);
+  } catch {
+    /* no navigator on this document — leave the browser's own default */
+  }
+  const ua = override ?? (raw ? realUserAgent(raw) : "");
+  if (!ua) return;
+  // Client-hints metadata is rebuilt ONLY for an operator's explicit override,
+  // where the browser's own hints no longer describe the stated agent. On the
+  // default path the metadata is deliberately left untouched: it already
+  // reports the real version, which the de-headed user agent also reports.
+  await tab.setUserAgent(ua, override ? clientHintsFor(ua) : undefined);
+}
+
 async function launch(): Promise<Browser> {
   const executablePath = findBrowser();
   if (!executablePath) throw new Error("no browser installed on this host");
@@ -137,7 +290,10 @@ async function launch(): Promise<Browser> {
   // share cookies, so a clearance minted for the landing page gets the
   // subpages through without a second challenge. What is deliberately not
   // carried is state across runs, because there it can only rot.
-  profileDir = path.join(os.tmpdir(), `cwsa-browser-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  profileDir = path.join(
+    os.tmpdir(),
+    `cwsa-browser-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  );
 
   browserPromise = puppeteer.launch({
     executablePath,
@@ -145,8 +301,9 @@ async function launch(): Promise<Browser> {
     userDataDir: profileDir,
     // A realistic viewport matters: some challenges refuse a default headless
     // size, and a rendered page measured at 800x600 gives a misleading
-    // reflow reading anyway.
-    args: [`--window-size=${config.crawl.viewportWidth},${config.crawl.viewportHeight}`],
+    // reflow reading anyway. The blink feature flag is load-bearing — see
+    // launchArgs.
+    args: launchArgs(config.crawl.viewportWidth, config.crawl.viewportHeight),
     defaultViewport: {
       width: config.crawl.viewportWidth,
       height: config.crawl.viewportHeight,
@@ -183,7 +340,9 @@ export async function resetBrowser(): Promise<void> {
     }
   }
   if (dir) {
-    await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    await fs.promises
+      .rm(dir, { recursive: true, force: true })
+      .catch(() => undefined);
   }
 }
 
@@ -246,7 +405,12 @@ const MAX_OBSERVED_REQUESTS = 400;
 
 export async function renderPage(
   url: string,
-  opts: { observer?: Observer; signal?: AbortSignal; userAgent?: string } = {},
+  opts: {
+    observer?: Observer;
+    signal?: AbortSignal;
+    userAgent?: string;
+    cookies?: string[];
+  } = {},
 ): Promise<BrowserPageResult | null> {
   if (!browserEnabled()) return null;
   const run = renderQueue.then(
@@ -262,7 +426,12 @@ export async function renderPage(
 
 async function renderLocked(
   url: string,
-  opts: { observer?: Observer; signal?: AbortSignal; userAgent?: string },
+  opts: {
+    observer?: Observer;
+    signal?: AbortSignal;
+    userAgent?: string;
+    cookies?: string[];
+  },
 ): Promise<BrowserPageResult | null> {
   const started = performance.now();
   let tab: Awaited<ReturnType<Browser["newPage"]>> | null = null;
@@ -271,32 +440,57 @@ async function renderLocked(
     const instance = await browser();
     tab = await instance.newPage();
 
-    await tab.setUserAgent(
-      opts.userAgent ??
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    );
     await tab.setExtraHTTPHeaders(config.crawl.extraHeaders);
 
-    // Do not advertise the automation flags. This is not evasion of the gate -
-    // the gate is passed by executing its own JavaScript - but a page that
-    // reports navigator.webdriver=true will refuse to finish initialising for
-    // reasons that have nothing to do with consent.
-    await tab.evaluateOnNewDocument(() => {
-      Object.defineProperty(navigator, "webdriver", { get: () => undefined });
-    });
+    // The de-headed identity of this browser, or the operator's explicit
+    // override — see applyRealUserAgent for why the HeadlessChrome token has
+    // to go and the client-hints metadata has to stay.
+    await applyRealUserAgent(tab, opts.userAgent);
+
+    // The session, carried in: the operator's own credentials — and whatever
+    // clearance the crawl has already earned — seeded before the first
+    // navigation. A browser starting cold on a gated host meets the gate
+    // again on every render, which is how CRAWL_EXTRA_COOKIES reached the
+    // fetch path while the one transport that could clear the gate never
+    // saw it. Last pair wins per name, so an operator's explicit value
+    // overrides anything the session accumulated.
+    const seeded = new Map<
+      string,
+      { name: string; value: string; url: string }
+    >();
+    for (const param of [
+      ...cookieParams(opts.cookies ?? [], url),
+      ...cookieParams(config.crawl.extraCookies, url),
+    ]) {
+      seeded.set(param.name, param);
+    }
+    if (seeded.size > 0)
+      await tab.setCookie(...seeded.values()).catch(() => undefined);
 
     const controller = new AbortController();
     const onAbort = () => controller.abort();
     opts.signal?.addEventListener("abort", onAbort, { once: true });
 
-    let response = await tab.goto(url, { waitUntil: "domcontentloaded", timeout: config.crawl.browserTimeoutMs });
+    let response = await tab.goto(url, {
+      waitUntil: "domcontentloaded",
+      timeout: config.crawl.browserTimeoutMs,
+    });
     let attempts = 1;
     let challengeCleared = false;
 
     const stillChallenged = async (): Promise<boolean> => {
       const title = await tab?.title().catch(() => "");
-      if (/^just a moment|^attention required|^checking your browser/i.test(title ?? "")) return true;
-      const head = (await tab?.content().catch(() => "").then((c) => (c ?? "").slice(0, 40_000))) ?? "";
+      if (
+        /^just a moment|^attention required|^checking your browser/i.test(
+          title ?? "",
+        )
+      )
+        return true;
+      const head =
+        (await tab
+          ?.content()
+          .catch(() => "")
+          .then((c) => (c ?? "").slice(0, 40_000))) ?? "";
       return CHALLENGE.test(head);
     };
 
@@ -309,7 +503,8 @@ async function renderLocked(
       // seconds - measured here, every page that cleared did so inside three.
       // One still stuck after this is not going to clear, and letting it run
       // to a long timeout is what made a rate-limited crawl cost minutes.
-      const budget = Date.now() + Math.min(config.crawl.browserTimeoutMs, 8_000);
+      const budget =
+        Date.now() + Math.min(config.crawl.browserTimeoutMs, 8_000);
       while (Date.now() < budget && !controller.signal.aborted) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         if (!(await stillChallenged())) {
@@ -322,7 +517,13 @@ async function renderLocked(
       // deployments issue the clearance on the second hit.
       if (!challengeCleared && !controller.signal.aborted) {
         attempts = 2;
-        response = (await tab.goto(url, { waitUntil: "domcontentloaded", timeout: config.crawl.browserTimeoutMs }).catch(() => null)) ?? response;
+        response =
+          (await tab
+            .goto(url, {
+              waitUntil: "domcontentloaded",
+              timeout: config.crawl.browserTimeoutMs,
+            })
+            .catch(() => null)) ?? response;
         const budget2 = Date.now() + 5_000;
         while (Date.now() < budget2 && !controller.signal.aborted) {
           await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -333,6 +534,12 @@ async function renderLocked(
         }
       }
     }
+
+    // A cleared challenge navigates to the requested page on its own; give
+    // that navigation its moment, or the content read below can catch the
+    // interstitial mid-flight and report the gate as still standing.
+    if (challengeCleared)
+      await new Promise((resolve) => setTimeout(resolve, 600));
 
     opts.signal?.removeEventListener("abort", onAbort);
 
@@ -355,7 +562,9 @@ async function renderLocked(
     // full-height image of a long page is a file nobody opens. Taken after the
     // settle above, so it is the rendered page and not an empty shell.
     const screenshot = passed
-      ? await tab.screenshot({ type: "png", encoding: "binary" }).catch(() => null)
+      ? await tab
+          .screenshot({ type: "png", encoding: "binary" })
+          .catch(() => null)
       : null;
 
     const result: BrowserPageResult = {
@@ -366,10 +575,17 @@ async function renderLocked(
       headers: rawHeaders,
       html,
       ms,
-      cookies: cookies.map((c) => ({ name: c.name, value: c.value, domain: c.domain, path: c.path })),
+      cookies: cookies.map((c) => ({
+        name: c.name,
+        value: c.value,
+        domain: c.domain,
+        path: c.path,
+      })),
       challengeCleared,
       attempts,
-      error: passed ? null : "the browser was re-challenged and did not clear it within the polling budget",
+      error: passed
+        ? null
+        : "the browser was re-challenged and did not clear it within the polling budget",
       requests,
       screenshot,
     };
@@ -430,11 +646,27 @@ async function renderLocked(
  * behind a challenge will hand back its challenge rather than the page, and the
  * caller must treat that as "not measured" rather than as the site's behaviour.
  */
-export async function withIsolatedPage<T>(fn: (tab: Page) => Promise<T>): Promise<T> {
+export async function withIsolatedPage<T>(
+  fn: (tab: Page) => Promise<T>,
+  opts: { cookies?: string[]; url?: string } = {},
+): Promise<T> {
   const instance = await browser();
   const context = await instance.createBrowserContext();
   const page = await context.newPage();
   try {
+    // Edge clearance only, and only when the caller passes it: a context with
+    // no clearance measures the challenge page instead of the site, which is
+    // what happened to the consent probe on every gated host. The cookies are
+    // session machinery, never a consent choice, so the visitor the probe
+    // measures is still one who has made no decision.
+    if (opts.cookies?.length && opts.url) {
+      await page
+        .setCookie(...cookieParams(opts.cookies, opts.url))
+        .catch(() => undefined);
+    }
+    // Same identity as the crawl renders: an isolated tab that still carries
+    // the HeadlessChrome token meets the gate the clearance cannot open.
+    await applyRealUserAgent(page);
     return await fn(page);
   } finally {
     await page.close().catch(() => undefined);

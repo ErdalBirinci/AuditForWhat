@@ -1,13 +1,25 @@
 import crypto from "node:crypto";
 import type {
-  AuditEvent, AuditResult, EngineInfo, FrameworkId, Infrastructure, PhaseId, PhaseRecord,
-  Territoriality, TimelineEntry,
+  AuditEvent,
+  AuditResult,
+  EngineInfo,
+  FrameworkId,
+  Infrastructure,
+  PhaseId,
+  PhaseRecord,
+  Territoriality,
+  TimelineEntry,
 } from "../types.js";
 import { config } from "../config.js";
 import { request, isLoopbackHost } from "../util/http.js";
 import { resetBrowser } from "../util/browser.js";
 import { crawl, collectResources, type PageArtifact } from "./crawler.js";
-import { resolveInfrastructure, applicability, regionLabel, EU_EEA } from "./jurisdiction.js";
+import {
+  resolveInfrastructure,
+  applicability,
+  regionLabel,
+  EU_EEA,
+} from "./jurisdiction.js";
 import { analyseSecurityHeaders, analyseSecurityTxt } from "./headers.js";
 import { buildTrackerInventory, parseSetCookie } from "./trackers.js";
 import { analyseConsent } from "./consent.js";
@@ -20,8 +32,18 @@ import { analyseAiAct } from "./aiAct.js";
 import { analyseImpressum, IMPRESSUM_LINK } from "./impressum.js";
 import { analyseTransparency, PRIVACY_LINK } from "./transparency.js";
 import {
-  evalSecurity, evalConsent, evalTrackers, evalTransparency, evalA11y, evalDarkPatterns,
-  evalAiAct, evalImpressum, evalDsaExtras, evalInternational, manualControls, type EvalMap,
+  evalSecurity,
+  evalConsent,
+  evalTrackers,
+  evalTransparency,
+  evalA11y,
+  evalDarkPatterns,
+  evalAiAct,
+  evalImpressum,
+  evalDsaExtras,
+  evalInternational,
+  manualControls,
+  type EvalMap,
 } from "./evaluators.js";
 import { assessFramework, buildScorecard, buildDossier } from "./scoring.js";
 import { heuristicNarrative } from "./intelligence.js";
@@ -29,8 +51,16 @@ import { EvidenceLedger } from "./ledger.js";
 import { FRAMEWORKS, CONTROLS_BY_ID } from "./frameworks.js";
 
 const PHASE_ORDER: PhaseId[] = [
-  "resolve", "robots", "headers", "crawl", "scripts", "consent",
-  "accessibility", "regulatory", "intelligence", "seal",
+  "resolve",
+  "robots",
+  "headers",
+  "crawl",
+  "scripts",
+  "consent",
+  "accessibility",
+  "regulatory",
+  "intelligence",
+  "seal",
 ];
 
 export interface AuditOptions {
@@ -48,12 +78,15 @@ export interface AuditOptions {
  * defects, and one that found none has not found nothing.
  */
 function describeSurface(s: ServiceSurface): string {
-  if (s.unavailableReason) return `Well-known surface not measured: ${s.unavailableReason}`;
-  if (s.reachableCount === 0) return "No well-known machine-facing path was published";
+  if (s.unavailableReason)
+    return `Well-known surface not measured: ${s.unavailableReason}`;
+  if (s.reachableCount === 0)
+    return "No well-known machine-facing path was published";
   const parts = [`${s.reachableCount} well-known path(s)`];
   if (s.oidc) parts.push("OIDC discovery published");
   if (!s.securityTxtPresent) parts.push("no security.txt");
-  if (s.redirectUriValidation === "accepted") parts.push("redirect_uri not validated");
+  if (s.redirectUriValidation === "accepted")
+    parts.push("redirect_uri not validated");
   return parts.join(", ");
 }
 
@@ -69,24 +102,62 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const timeline: TimelineEntry[] = [];
   let seq = 0;
 
-  const phases: PhaseRecord[] = PHASE_ORDER.map((id) => ({ id, status: "pending", progress: 0 }));
+  const phases: PhaseRecord[] = PHASE_ORDER.map((id) => ({
+    id,
+    status: "pending",
+    progress: 0,
+  }));
   const emitPhase = (id: PhaseId, patch: Partial<PhaseRecord>) => {
     const phase = phases.find((p) => p.id === id);
     if (!phase) return;
     Object.assign(phase, patch);
     emit({ type: "phase", phase: { ...phase } });
   };
-  const startPhase = (id: PhaseId) => emitPhase(id, { status: "running", startedAt: new Date().toISOString(), progress: 0.02 });
+  const startPhase = (id: PhaseId) =>
+    emitPhase(id, {
+      status: "running",
+      startedAt: new Date().toISOString(),
+      progress: 0.02,
+    });
   const finishPhase = (id: PhaseId, note?: string) =>
-    emitPhase(id, { status: "done", finishedAt: new Date().toISOString(), progress: 1, ...(note ? { note } : {}) });
+    emitPhase(id, {
+      status: "done",
+      finishedAt: new Date().toISOString(),
+      progress: 1,
+      ...(note ? { note } : {}),
+    });
   const progress = (id: PhaseId, value: number, note?: string) =>
-    emitPhase(id, { progress: Math.min(0.99, Math.max(0.02, value)), ...(note ? { note } : {}) });
+    emitPhase(id, {
+      progress: Math.min(0.99, Math.max(0.02, value)),
+      ...(note ? { note } : {}),
+    });
   const log = (level: "info" | "warn" | "error", message: string) =>
     emit({ type: "log", level, message, at: new Date().toISOString() });
 
-  const observer = (o: { url: string; method: string; status: number | null; ms: number; bytes: number; outcome: TimelineEntry["outcome"]; detail?: string }) => {
-    timeline.push({ at: new Date().toISOString(), seq: seq++, method: o.method, url: o.url, status: o.status, ms: o.ms, bytes: o.bytes, outcome: o.outcome, detail: o.detail });
-    emit({ type: "timeline", entry: timeline[timeline.length - 1] as TimelineEntry });
+  const observer = (o: {
+    url: string;
+    method: string;
+    status: number | null;
+    ms: number;
+    bytes: number;
+    outcome: TimelineEntry["outcome"];
+    detail?: string;
+  }) => {
+    timeline.push({
+      at: new Date().toISOString(),
+      seq: seq++,
+      method: o.method,
+      url: o.url,
+      status: o.status,
+      ms: o.ms,
+      bytes: o.bytes,
+      outcome: o.outcome,
+      detail: o.detail,
+    });
+    emit({
+      type: "timeline",
+      entry: timeline[timeline.length - 1] as TimelineEntry,
+    });
   };
 
   const limitations: string[] = [
@@ -106,25 +177,47 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   startPhase("resolve");
   let target: URL;
   try {
-    target = new URL(/^https?:\/\//i.test(options.url) ? options.url : `https://${options.url}`);
+    target = new URL(
+      /^https?:\/\//i.test(options.url)
+        ? options.url
+        : `https://${options.url}`,
+    );
     if (!target.hostname) throw new Error("no hostname");
   } catch {
     finishPhase("resolve", "Target could not be parsed as a URL.");
-    emit({ type: "failed", message: `"${options.url}" is not a valid URL. Enter a host such as example.eu or a full https:// address.` });
+    emit({
+      type: "failed",
+      message: `"${options.url}" is not a valid URL. Enter a host such as example.eu or a full https:// address.`,
+    });
     throw new Error("invalid-url");
   }
   progress("resolve", 0.2, `Resolving ${target.hostname}`);
   log("info", `Audit started against ${target.toString()}`);
 
   const infra = await resolveInfrastructure(target.hostname);
-  progress("resolve", 0.8, `${infra.hostingRegion} jurisdiction, ${infra.confidence} confidence`);
+  progress(
+    "resolve",
+    0.8,
+    `${infra.hostingRegion} jurisdiction, ${infra.confidence} confidence`,
+  );
 
   // TLS posture: whether plain HTTP upgrades, which is the only transport
   // question a passive audit can answer without breaking anything.
-  let tls = { https: target.protocol === "https:", redirectFromHttp: false, hstsPreloadListed: null as boolean | null };
+  let tls = {
+    https: target.protocol === "https:",
+    redirectFromHttp: false,
+    hstsPreloadListed: null as boolean | null,
+  };
   if (target.protocol === "http:") {
-    const probe = await request(target.toString(), { timeoutMs: 8000, observer, signal, redirects: 1 });
-    tls.redirectFromHttp = probe.finalUrl.startsWith("https://") || Boolean(probe.headers["location"]?.startsWith("https://"));
+    const probe = await request(target.toString(), {
+      timeoutMs: 8000,
+      observer,
+      signal,
+      redirects: 1,
+    });
+    tls.redirectFromHttp =
+      probe.finalUrl.startsWith("https://") ||
+      Boolean(probe.headers["location"]?.startsWith("https://"));
   }
   const infrastructure: Infrastructure = {
     hostname: target.hostname,
@@ -148,7 +241,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     notes: infra.notes,
   };
   ledger.add("infrastructure", target.hostname, infrastructure);
-  finishPhase("resolve", `${regionLabel(infra.hostingRegion)}, ${infra.confidence} confidence via ${infra.resolverSource}`);
+  finishPhase(
+    "resolve",
+    `${regionLabel(infra.hostingRegion)}, ${infra.confidence} confidence via ${infra.resolverSource}`,
+  );
 
   // ------------------------------------------------------- territoriality
   const hosting = infra.hostingRegion;
@@ -172,7 +268,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
 
   // ----------------------------------------------------------------- crawl
   startPhase("crawl");
-  finishPhase("robots", "Policy recorded; the landing page is always inspected.");
+  finishPhase(
+    "robots",
+    "Policy recorded; the landing page is always inspected.",
+  );
 
   const crawlOutcome = await crawl(target.toString(), {
     maxPages: config.crawl.maxPages,
@@ -181,7 +280,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     timeoutMs: config.crawl.timeoutMs,
     auditId,
     observer,
-    onProgress: (done, total, url) => progress("crawl", 0.1 + (done / Math.max(1, total)) * 0.8, url),
+    onProgress: (done, total, url) =>
+      progress("crawl", 0.1 + (done / Math.max(1, total)) * 0.8, url),
     onLog: (level, message) => log(level, message),
   });
 
@@ -210,27 +310,51 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     emit({ type: "failed", message: `${headline} ${detail}` });
     throw new Error("no-response");
   }
-  for (const record of crawlOutcome.records) emit({ type: "page", page: record });
+  for (const record of crawlOutcome.records)
+    emit({ type: "page", page: record });
   ledger.add("crawl", target.hostname, {
-    pages: crawlOutcome.records.map((p) => ({ url: p.url, status: p.status, bytes: p.bytes })),
+    pages: crawlOutcome.records.map((p) => ({
+      url: p.url,
+      status: p.status,
+      bytes: p.bytes,
+    })),
     waf: crawlOutcome.waf,
     robots: crawlOutcome.robots,
   });
-  finishPhase("crawl", `${pages.length} page(s) retrieved${crawlOutcome.waf ? ` behind ${crawlOutcome.waf}` : ""}`);
+  finishPhase(
+    "crawl",
+    `${pages.length} page(s) retrieved${crawlOutcome.waf ? ` behind ${crawlOutcome.waf}` : ""}`,
+  );
 
   // ------------------------------------------------- headers + security.txt
   startPhase("headers");
   progress("headers", 0.3, "Parsing response headers");
   const securityHeaders = analyseSecurityHeaders(landing);
-  const origin = isLoopbackHost(target.hostname) ? `${target.protocol}//${target.host}` : canonicalOrigin;
-  securityHeaders.securityTxt = await analyseSecurityTxt(origin, async (url) => {
-    const res = await request(url, { timeoutMs: 8000, userAgent: config.crawl.userAgent, observer, signal });
-    return { status: res.status, body: res.body, ok: res.ok };
-  });
-  securityHeaders.score = Math.min(100, securityHeaders.score + (securityHeaders.securityTxt.valid ? 8 : 0));
+  const origin = isLoopbackHost(target.hostname)
+    ? `${target.protocol}//${target.host}`
+    : canonicalOrigin;
+  securityHeaders.securityTxt = await analyseSecurityTxt(
+    origin,
+    async (url) => {
+      const res = await request(url, {
+        timeoutMs: 8000,
+        userAgent: config.crawl.userAgent,
+        observer,
+        signal,
+      });
+      return { status: res.status, body: res.body, ok: res.ok };
+    },
+  );
+  securityHeaders.score = Math.min(
+    100,
+    securityHeaders.score + (securityHeaders.securityTxt.valid ? 8 : 0),
+  );
   infrastructure.tls.https = securityHeaders.https || tls.https;
   ledger.add("headers", landing.url, securityHeaders);
-  finishPhase("headers", `Security header score ${securityHeaders.score}/100${securityHeaders.securityTxt.valid ? "; security.txt valid" : "; no security.txt"}`);
+  finishPhase(
+    "headers",
+    `Security header score ${securityHeaders.score}/100${securityHeaders.securityTxt.valid ? "; security.txt valid" : "; no security.txt"}`,
+  );
 
   // ------------------------------------------ legal and policy page fetches
   progress("headers", 0.9, "Locating legal pages");
@@ -242,11 +366,18 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     $landing("a[href]").each((_, el) => {
       const href = $landing(el).attr("href") ?? "";
       const text = $landing(el).text();
-      if (PRIVACY_LINK.test(href) || PRIVACY_LINK.test(text) || IMPRESSUM_LINK.test(href) || IMPRESSUM_LINK.test(text)) {
+      if (
+        PRIVACY_LINK.test(href) ||
+        PRIVACY_LINK.test(text) ||
+        IMPRESSUM_LINK.test(href) ||
+        IMPRESSUM_LINK.test(text)
+      ) {
         try {
           const resolved = new URL(href, landing.url).toString();
           if (!seenLegal.has(resolved)) candidates.push(resolved);
-        } catch { /* unresolvable href */ }
+        } catch {
+          /* unresolvable href */
+        }
       }
     });
     // The session the landing page earned. A target that gatekeeps behind a
@@ -264,17 +395,30 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
         signal,
         headers: sessionHeaders,
       });
-      if (!res.ok || !/html/i.test(res.headers["content-type"] ?? "html")) continue;
+      if (!res.ok || !/html/i.test(res.headers["content-type"] ?? "html"))
+        continue;
       const $ = res.body ? (await import("cheerio")).load(res.body) : null;
       if (!$) continue;
       seenLegal.add(candidate);
       legalPages.push({
-        url: candidate, finalUrl: res.finalUrl, depth: 1, status: res.status ?? 0,
-        headers: res.headers, body: res.body, $, title: $("title").first().text().trim() || null,
-        lang: $("html").attr("lang") ?? null, bytes: res.bytes, ms: res.ms, waf: res.waf,
-        transport: "http", challengeCleared: false,
+        url: candidate,
+        finalUrl: res.finalUrl,
+        depth: 1,
+        status: res.status ?? 0,
+        headers: res.headers,
+        body: res.body,
+        $,
+        title: $("title").first().text().trim() || null,
+        lang: $("html").attr("lang") ?? null,
+        bytes: res.bytes,
+        ms: res.ms,
+        waf: res.waf,
+        transport: "http",
+        challengeCleared: false,
         contentType: res.headers["content-type"] ?? null,
-        cookies: (res.headers["set-cookie"] ?? "").split(/,(?=\s*[a-zA-Z0-9_-]+=)/).filter(Boolean),
+        cookies: (res.headers["set-cookie"] ?? "")
+          .split(/,(?=\s*[a-zA-Z0-9_-]+=)/)
+          .filter(Boolean),
       });
     }
   }
@@ -282,7 +426,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // ---------------------------------------------------------------- scripts
   startPhase("scripts");
   progress("scripts", 0.3, "Tracing DOM resources");
-  const ownHostnames = new Set<string>([target.hostname.toLowerCase(), ...crawlOutcome.records.map((p) => new URL(p.url).hostname.toLowerCase())]);
+  const ownHostnames = new Set<string>([
+    target.hostname.toLowerCase(),
+    ...crawlOutcome.records.map((p) => new URL(p.url).hostname.toLowerCase()),
+  ]);
   // The declarative list and the observed list are deliberately kept apart here.
   // The markup tells the audit what a page *declares*; the browser's resource
   // buffer tells it what the page *asked for*. A vendor in the second and not
@@ -295,12 +442,23 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     requests: page.requests,
   }));
   const euEstablished = territory.euish;
-  const trackers = buildTrackerInventory(pageResources, ownHostnames, euEstablished);
+  const trackers = buildTrackerInventory(
+    pageResources,
+    ownHostnames,
+    euEstablished,
+  );
   const allCookies = parseSetCookie([
     ...landing.cookies,
     ...legalPages.flatMap((p) => p.cookies),
   ]);
-  ledger.add("trackers", target.hostname, { trackers: trackers.map((t) => ({ name: t.name, domain: t.domain, count: t.count, category: t.category })) });
+  ledger.add("trackers", target.hostname, {
+    trackers: trackers.map((t) => ({
+      name: t.name,
+      domain: t.domain,
+      count: t.count,
+      category: t.category,
+    })),
+  });
   finishPhase("scripts", `${trackers.length} third-party resource(s) traced`);
 
   // --------------------------------------------------------------- consent
@@ -316,11 +474,23 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // anything to press.
   let consentProbe: ConsentProbeResult | null = null;
   if (browserEnabled()) {
-    progress("consent", 0.7, "Recording pre-consent and post-consent behaviour");
-    consentProbe = await probeConsent(landing.url);
+    progress(
+      "consent",
+      0.7,
+      "Recording pre-consent and post-consent behaviour",
+    );
+    consentProbe = await probeConsent(landing.url, {
+      cookies: landing.cookies,
+    });
     ledger.add("consent-probe", landing.url, consentProbe);
   }
-  const consent = analyseConsent({ pages, cookiesFromHeaders: allCookies, resourcesByPage: pageResources, ownHostnames, probe: consentProbe });
+  const consent = analyseConsent({
+    pages,
+    cookiesFromHeaders: allCookies,
+    resourcesByPage: pageResources,
+    ownHostnames,
+    probe: consentProbe,
+  });
   ledger.add("consent", landing.url, consent);
   finishPhase(
     "consent",
@@ -337,7 +507,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const darkPatterns = analyseDarkPatterns(pages);
   const aiAct = analyseAiAct(pages, trackers);
   const impressum = analyseImpressum({ pages: [...pages, ...legalPages] });
-  const transparency = analyseTransparency({ pages, fetchedLegalPages: legalPages });
+  const transparency = analyseTransparency({
+    pages,
+    fetchedLegalPages: legalPages,
+  });
 
   // ------------------------------------------------------- service surface
   // The machine-facing half of the service. Everything above reads what a
@@ -354,8 +527,17 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const surface = await probeServiceSurface(origin);
   ledger.add("service-surface", origin, {
     reachable: surface.reachableCount,
-    oidc: surface.oidc ? { issuer: surface.oidc.issuer, pkce: surface.oidc.advertisesPkceS256, riskyGrants: surface.oidc.riskyGrantTypes } : null,
-    securityTxt: { present: surface.securityTxtPresent, expired: surface.securityTxtExpired },
+    oidc: surface.oidc
+      ? {
+          issuer: surface.oidc.issuer,
+          pkce: surface.oidc.advertisesPkceS256,
+          riskyGrants: surface.oidc.riskyGrantTypes,
+        }
+      : null,
+    securityTxt: {
+      present: surface.securityTxtPresent,
+      expired: surface.securityTxtExpired,
+    },
     redirectUriValidation: surface.redirectUriValidation,
     errorLeakage: surface.errorLeakage.map((e) => e.path),
     unavailable: surface.unavailableReason,
@@ -366,22 +548,61 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   startPhase("regulatory");
   progress("regulatory", 0.2, "Applying the territoriality matrix");
 
-  const euLanguageSignals = /(\b(und|der|die|das|datenschutz|impressum|agb)\b)|(\b(le|la|les|confidentialit|mentions légales|conditions générales)\b)|(\b(ve|ile|bir|ve|gizlilik|çerez|kvkk)\b)/i;
-  observationsForScope.hasEuLanguageHint = euLanguageSignals.test(landing.body.slice(0, 200_000)) || Boolean(landing.lang && /^(de|fr|nl|it|es|pl|pt|sv|da|fi|el|cs|ro|hu|sk|sl|hr|et|lv|lt|mt|cy)$/i.test(landing.lang));
-  observationsForScope.tracksEuUsers = trackers.some((t) => t.countryHint && EU_EEA.has(t.countryHint));
+  const euLanguageSignals =
+    /(\b(und|der|die|das|datenschutz|impressum|agb)\b)|(\b(le|la|les|confidentialit|mentions légales|conditions générales)\b)|(\b(ve|ile|bir|ve|gizlilik|çerez|kvkk)\b)/i;
+  observationsForScope.hasEuLanguageHint =
+    euLanguageSignals.test(landing.body.slice(0, 200_000)) ||
+    Boolean(
+      landing.lang &&
+      /^(de|fr|nl|it|es|pl|pt|sv|da|fi|el|cs|ro|hu|sk|sl|hr|et|lv|lt|mt|cy)$/i.test(
+        landing.lang,
+      ),
+    );
+  observationsForScope.tracksEuUsers = trackers.some(
+    (t) => t.countryHint && EU_EEA.has(t.countryHint),
+  );
   // A children's surface is what brings an operator inside COPPA (16 C.F.R. /
   // 15 U.S.C. § 6501(1)), and PRC-language signals bring a site inside PIPL's
   // Art. 3 hooks. Both are read from the crawl here, before the territoriality
   // loop runs, so the decision sees them.
-  const childSurfaceSignals = /(^|\/)kids?(\/|[-_])|children'?s\s*(privacy|policy|zone|club|section|game)|directed\s*to\s*children|for\s*children|under\s*(the\s*age\s*of\s*)?(13|fourteen)/i;
-  observationsForScope.childDirected = pages.some((p) => childSurfaceSignals.test(p.body.slice(0, 100_000)));
-  observationsForScope.zhHint = /^zh\b|^(zh|yue)-/i.test(landing.lang ?? "") || tld === "cn";
+  const childSurfaceSignals =
+    /(^|\/)kids?(\/|[-_])|children'?s\s*(privacy|policy|zone|club|section|game)|directed\s*to\s*children|for\s*children|under\s*(the\s*age\s*of\s*)?(13|fourteen)/i;
+  observationsForScope.childDirected = pages.some((p) =>
+    childSurfaceSignals.test(p.body.slice(0, 100_000)),
+  );
+  observationsForScope.zhHint =
+    /^zh\b|^(zh|yue)-/i.test(landing.lang ?? "") || tld === "cn";
 
   const allIds: FrameworkId[] = [
-    "gdpr", "eprivacy", "eaa", "dsa", "aiact", "nis2", "ddg", "ccpa", "ada", "ftc", "ukgdpr", "pecr", "lgpd", "apac",
-    "cra", "ucpd", "pipeda", "fadp", "auapp", "popia", "pipl", "usstate", "coppa", "vppa",
+    "gdpr",
+    "eprivacy",
+    "eaa",
+    "dsa",
+    "aiact",
+    "nis2",
+    "ddg",
+    "ccpa",
+    "ada",
+    "ftc",
+    "ukgdpr",
+    "pecr",
+    "lgpd",
+    "apac",
+    "cra",
+    "ucpd",
+    "pipeda",
+    "fadp",
+    "auapp",
+    "popia",
+    "pipl",
+    "usstate",
+    "coppa",
+    "vppa",
   ];
-  const decisions = new Map<FrameworkId, { binding: boolean; reason: string }>();
+  const decisions = new Map<
+    FrameworkId,
+    { binding: boolean; reason: string }
+  >();
   // No early exit here. This loop is pure in-memory computation, so there is
   // nothing to abandon - and a break would silently produce a territoriality
   // matrix covering only part of the instruments, which reads as a complete
@@ -394,7 +615,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // Fail loudly rather than report a matrix with holes in it. An instrument
     // with no decision is indistinguishable from one that was excluded, and
     // the two mean opposite things to the reader.
-    throw new Error(`Territoriality matrix is incomplete for: ${undecided.join(", ")}`);
+    throw new Error(
+      `Territoriality matrix is incomplete for: ${undecided.join(", ")}`,
+    );
   }
   progress("regulatory", 0.4, "Scoring controls");
 
@@ -416,23 +639,40 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // the pages inside every evaluator.
     ...evalInternational(transparency, consent, securityHeaders, darkPatterns, {
       childDirected: observationsForScope.childDirected,
-      videoEmbeds: pages.filter((p) => /youtube(-nocookie)?\.com\/embed\/|player\.vimeo\.com|vimeo\.com\/video|brightcove\.com|wistia|vidyard|jwplatform/i.test(p.body)).length,
-      supportDisclosure: pages.some((p) => /end[-\s]of[-\s](support|life)|support\s*(period|until|ends|ending)|sunset\s*(date|notice)|maintained\s*until/i.test(p.body.slice(0, 120_000))),
+      videoEmbeds: pages.filter((p) =>
+        /youtube(-nocookie)?\.com\/embed\/|player\.vimeo\.com|vimeo\.com\/video|brightcove\.com|wistia|vidyard|jwplatform/i.test(
+          p.body,
+        ),
+      ).length,
+      supportDisclosure: pages.some((p) =>
+        /end[-\s]of[-\s](support|life)|support\s*(period|until|ends|ending)|sunset\s*(date|notice)|maintained\s*until/i.test(
+          p.body.slice(0, 120_000),
+        ),
+      ),
       trackerCount: trackers.length,
     }),
     ...manualControls({
-      "EAA-CONTRAST": "Contrast ratios depend on computed styles in a rendered document.",
-      "EAA-TARGET": "Target size depends on the rendered box, including padding that a static fetch does not expose.",
-      "EAA-MARK": "Whether the service falls within EAA scope, and any disproportionate-burden assessment, is a controller-side determination.",
+      "EAA-CONTRAST":
+        "Contrast ratios depend on computed styles in a rendered document.",
+      "EAA-TARGET":
+        "Target size depends on the rendered box, including padding that a static fetch does not expose.",
+      "EAA-MARK":
+        "Whether the service falls within EAA scope, and any disproportionate-burden assessment, is a controller-side determination.",
       "AI-A14": "Human oversight arrangements exist inside the organisation.",
       "AI-A13": "Deployer instructions are contractual documents.",
-      "NIS-21A": "Risk management and governance policies are internal documents.",
-      "DDG-5-REPR": "Whether a Union representative is required depends on the provider's establishment.",
-      "PECR-22": "Direct marketing consent records are held in the controller's systems.",
-      "FTC-ENDORSE": "Material connections depend on commercial relationships that the page does not disclose.",
+      "NIS-21A":
+        "Risk management and governance policies are internal documents.",
+      "DDG-5-REPR":
+        "Whether a Union representative is required depends on the provider's establishment.",
+      "PECR-22":
+        "Direct marketing consent records are held in the controller's systems.",
+      "FTC-ENDORSE":
+        "Material connections depend on commercial relationships that the page does not disclose.",
       "DSA-A17": "The complaint flow must be exercised to be evaluated.",
-      "DSA-A30": "Trader information depends on the platform's commercial model.",
-      "DSA-A39": "The advertisement repository obligation attaches only on VLOP designation.",
+      "DSA-A30":
+        "Trader information depends on the platform's commercial model.",
+      "DSA-A39":
+        "The advertisement repository obligation attaches only on VLOP designation.",
     }),
   };
   progress("regulatory", 0.8, "Assembling framework assessments");
@@ -444,7 +684,13 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // by severity. Deriving the framework from the control id's prefix would
   // misattribute NIS 2 and DDG findings to GDPR, which is exactly the kind of
   // error that makes a dossier unusable in front of a regulator.
-  const SEVERITY_RANK: Record<string, number> = { critical: 5, high: 4, medium: 3, low: 2, info: 1 };
+  const SEVERITY_RANK: Record<string, number> = {
+    critical: 5,
+    high: 4,
+    medium: 3,
+    low: 2,
+    info: 1,
+  };
   const failures = Object.entries(evals)
     .filter(([, e]) => e.verdict === "fail")
     .map(([id, e]) => {
@@ -457,7 +703,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
         detail: e.detail,
       };
     })
-    .sort((a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0));
+    .sort(
+      (a, b) =>
+        (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0),
+    );
 
   const intelligenceStarted = performance.now();
   const intelligence = heuristicNarrative({
@@ -468,9 +717,17 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     bindingFrameworks: allIds.filter((id) => decisions.get(id)?.binding),
     excluded: allIds
       .filter((id) => !decisions.get(id)?.binding)
-      .map((id) => ({ short: FRAMEWORKS[id].short, reason: decisions.get(id)?.reason ?? "" })),
-    trackers: trackers.slice(0, 25).map((t) => ({ name: t.name, countryHint: t.countryHint })),
-    consent: { bannerDetected: consent.bannerDetected, priorConsent: consent.priorConsent },
+      .map((id) => ({
+        short: FRAMEWORKS[id].short,
+        reason: decisions.get(id)?.reason ?? "",
+      })),
+    trackers: trackers
+      .slice(0, 25)
+      .map((t) => ({ name: t.name, countryHint: t.countryHint })),
+    consent: {
+      bannerDetected: consent.bannerDetected,
+      priorConsent: consent.priorConsent,
+    },
     headers: {
       https: securityHeaders.https,
       hsts: securityHeaders.hsts.present,
@@ -480,15 +737,31 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     accessibility: {
       score: accessibility.score,
       worstMarkers: ([] as string[]).concat(
-        accessibility.markers.zoomDisabled ? ["viewport zoom disabled (1.4.4)"] : [],
-        accessibility.markers.unlabelledControls ? [`${accessibility.markers.unlabelledControls} unlabelled form controls (1.3.1, 3.3.2)`] : [],
-        accessibility.markers.imagesWithoutAlt ? [`${accessibility.markers.imagesWithoutAlt} images without alt text (1.1.1)`] : [],
-        accessibility.markers.focusOutlineRemoved ? ["focus indicator removed (2.4.7)"] : [],
+        accessibility.markers.zoomDisabled
+          ? ["viewport zoom disabled (1.4.4)"]
+          : [],
+        accessibility.markers.unlabelledControls
+          ? [
+              `${accessibility.markers.unlabelledControls} unlabelled form controls (1.3.1, 3.3.2)`,
+            ]
+          : [],
+        accessibility.markers.imagesWithoutAlt
+          ? [
+              `${accessibility.markers.imagesWithoutAlt} images without alt text (1.1.1)`,
+            ]
+          : [],
+        accessibility.markers.focusOutlineRemoved
+          ? ["focus indicator removed (2.4.7)"]
+          : [],
         accessibility.markers.hasSkipLink ? [] : ["no skip link (2.4.1)"],
       ),
     },
     darkPatterns: {
-      examples: [...darkPatterns.confirmshaming, ...darkPatterns.preselection, ...darkPatterns.misleadingHierarchy].slice(0, 6),
+      examples: [
+        ...darkPatterns.confirmshaming,
+        ...darkPatterns.preselection,
+        ...darkPatterns.misleadingHierarchy,
+      ].slice(0, 6),
     },
     aiSurfaces: aiAct.aiSurfaces.map((s) => `${s.kind}: ${s.evidence}`),
     failures,
@@ -500,7 +773,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     latencyMs: Math.round(performance.now() - intelligenceStarted),
     intelligence,
   };
-  finishPhase("intelligence", `Local heuristic engine, ${engine.latencyMs}ms, ${intelligence.priorityActions.length} prioritised action(s)`);
+  finishPhase(
+    "intelligence",
+    `Local heuristic engine, ${engine.latencyMs}ms, ${intelligence.priorityActions.length} prioritised action(s)`,
+  );
 
   // ------------------------------------------------------------------ seal
   startPhase("seal");
@@ -511,12 +787,27 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     binding: allIds.filter((id) => decisions.get(id)?.binding),
     excluded: allIds
       .filter((id) => !decisions.get(id)?.binding)
-      .map((id) => ({ id, name: FRAMEWORKS[id].name, reason: decisions.get(id)?.reason ?? "" })),
-    reasoning: allIds.filter((id) => decisions.get(id)?.binding).map((id) => `${FRAMEWORKS[id].short}: ${decisions.get(id)?.reason ?? ""}`),
+      .map((id) => ({
+        id,
+        name: FRAMEWORKS[id].name,
+        reason: decisions.get(id)?.reason ?? "",
+      })),
+    reasoning: allIds
+      .filter((id) => decisions.get(id)?.binding)
+      .map(
+        (id) => `${FRAMEWORKS[id].short}: ${decisions.get(id)?.reason ?? ""}`,
+      ),
   };
 
   progress("seal", 0.4, "Assembling framework assessments");
-  const frameworks = allIds.map((id) => assessFramework(id, evals, territoriality.binding.includes(id), decisions.get(id)?.reason ?? ""));
+  const frameworks = allIds.map((id) =>
+    assessFramework(
+      id,
+      evals,
+      territoriality.binding.includes(id),
+      decisions.get(id)?.reason ?? "",
+    ),
+  );
   const scorecard = buildScorecard(frameworks);
 
   const finishedAt = new Date();
@@ -532,7 +823,14 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     engine,
     infrastructure,
     territoriality,
-    crawl: { pages: crawlOutcome.records, robots: crawlOutcome.robots, blocked: crawlOutcome.blocked, waf: crawlOutcome.waf, requested: crawlOutcome.requested, fetched: crawlOutcome.fetched },
+    crawl: {
+      pages: crawlOutcome.records,
+      robots: crawlOutcome.robots,
+      blocked: crawlOutcome.blocked,
+      waf: crawlOutcome.waf,
+      requested: crawlOutcome.requested,
+      fetched: crawlOutcome.fetched,
+    },
     headers: securityHeaders,
     trackers,
     cookies: allCookies,
@@ -557,12 +855,18 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
 
   progress("seal", 0.9, "Recording evidence chain");
   ledger.add("scorecard", landing.url, scorecard);
-  finishPhase("seal", `${result.ledger.length + 1} evidence entries, root ${result.seal.root.slice(0, 16)}...`);
+  finishPhase(
+    "seal",
+    `${result.ledger.length + 1} evidence entries, root ${result.seal.root.slice(0, 16)}...`,
+  );
 
   result.ledger = ledger.list;
   result.seal = ledger.seal();
 
-  log("info", `Audit complete in ${result.durationMs}ms. Overall ${scorecard.overall}/100, verdict ${scorecard.verdict.toUpperCase()}.`);
+  log(
+    "info",
+    `Audit complete in ${result.durationMs}ms. Overall ${scorecard.overall}/100, verdict ${scorecard.verdict.toUpperCase()}.`,
+  );
 
   // Hand the next audit a clean browser. A profile carried across audits grows
   // without bound and, measured here, each successive audit against the same

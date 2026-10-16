@@ -26,10 +26,16 @@ const CHALLENGE_MARKERS: { pattern: RegExp; name: string }[] = [
   { pattern: /sucuri|access denied - suct/i, name: "Sucuri" },
   { pattern: /awselb|elb\.amazonaws/i, name: "AWS ELB" },
   { pattern: /fastly|fastly-debug/i, name: "Fastly" },
-  { pattern: /distil|datadome|shape-security|hcaptcha|recaptcha.*challenge/i, name: "Bot challenge" },
+  {
+    pattern: /distil|datadome|shape-security|hcaptcha|recaptcha.*challenge/i,
+    name: "Bot challenge",
+  },
 ];
 
-export function detectWaf(headers: Record<string, string>, body: string): string | null {
+export function detectWaf(
+  headers: Record<string, string>,
+  body: string,
+): string | null {
   const haystack = `${JSON.stringify(headers)}\n${body.slice(0, 20_000)}`;
   for (const marker of CHALLENGE_MARKERS) {
     if (marker.pattern.test(haystack)) return marker.name;
@@ -93,7 +99,11 @@ export function classifyChallenge(
     };
   }
 
-  if (/enable javascript and cookies|checking your browser|please wait while we verify|_incap_ses|px-captcha/i.test(head)) {
+  if (
+    /enable javascript and cookies|checking your browser|please wait while we verify|_incap_ses|px-captcha/i.test(
+      head,
+    )
+  ) {
     return {
       vendor,
       kind: "javascript-challenge",
@@ -110,11 +120,16 @@ export function classifyChallenge(
       kind: "captcha",
       status,
       passableByHeaders: false,
-      advice: "A CAPTCHA is presented to the audit request. Supply an allow-listed cookie or an allow-listed source address.",
+      advice:
+        "A CAPTCHA is presented to the audit request. Supply an allow-listed cookie or an allow-listed source address.",
     };
   }
 
-  if (/access denied|you have been blocked|sorry, you have been blocked|request blocked|forbidden by administrator/i.test(head)) {
+  if (
+    /access denied|you have been blocked|sorry, you have been blocked|request blocked|forbidden by administrator/i.test(
+      head,
+    )
+  ) {
     return {
       vendor,
       kind: "access-denied",
@@ -209,7 +224,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  *    "ordinary" and refuse one they consider a bot - that difference is itself
  *    audit evidence.
  */
-export async function request(url: string, opts: RequestOptions = {}): Promise<HttpResult> {
+export async function request(
+  url: string,
+  opts: RequestOptions = {},
+): Promise<HttpResult> {
   const timeoutMs = opts.timeoutMs ?? 12_000;
   const maxBytes = opts.maxBytes ?? 1_500_000;
   const redirectsLeft = opts.redirects ?? 6;
@@ -222,7 +240,8 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
     // Never `opts.userAgent` on the opening request — see the note above.
     "user-agent":
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+    accept:
+      "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
     "accept-language": "en-US,en;q=0.9",
     "sec-ch-ua": '"Chromium";v="131", "Not_A Brand";v="24"',
     "sec-ch-ua-mobile": "?0",
@@ -234,7 +253,7 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
     "upgrade-insecure-requests": "1",
     "cache-control": "no-cache",
     pragma: "no-cache",
-    ...(config.crawl.extraHeaders),
+    ...config.crawl.extraHeaders,
     ...(opts.headers ?? {}),
   };
   const operatorCookies = config.crawl.extraCookies;
@@ -303,7 +322,10 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
             challenge: null,
             setCookies,
             cookiesSent: allCookies.map((c) => c.split("=")[0]?.trim() ?? ""),
-            error: redirectsLeft <= 0 ? "too many redirects" : "redirect without location",
+            error:
+              redirectsLeft <= 0
+                ? "too many redirects"
+                : "redirect without location",
             redirected: true,
             observation,
           };
@@ -334,16 +356,24 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
       }
       const buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)));
       const contentType = hdrs["content-type"] ?? "";
-      const textual = /text|json|xml|html|javascript|css/i.test(contentType) || contentType === "";
+      const textual =
+        /text|json|xml|html|javascript|css/i.test(contentType) ||
+        contentType === "";
       const body = textual ? buffer.toString("utf8") : "";
 
-      const blocked = res.status === 403 || res.status === 429 || res.status === 503 || res.status === 999;
+      const blocked =
+        res.status === 403 ||
+        res.status === 429 ||
+        res.status === 503 ||
+        res.status === 999;
       // An edge vendor's presence on a successful response is not evidence of
       // a challenge. Reporting Cloudflare because a `cf-ray` header exists
       // would make every Cloudflare-fronted site read as blocked, which is the
       // single most common false positive in this class of tool.
       const waf = blocked ? detectWaf(hdrs, body) : null;
-      const challenge = blocked ? classifyChallenge(res.status, hdrs, body) : null;
+      const challenge = blocked
+        ? classifyChallenge(res.status, hdrs, body)
+        : null;
       const observation: FetchObservation = {
         url,
         method: opts.method ?? "GET",
@@ -351,7 +381,9 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
         ms,
         bytes,
         outcome: blocked ? "blocked" : "ok",
-        detail: challenge ? `${challenge.vendor} ${challenge.kind.replace(/-/g, " ")}` : undefined,
+        detail: challenge
+          ? `${challenge.vendor} ${challenge.kind.replace(/-/g, " ")}`
+          : undefined,
         finalUrl: url,
       };
       opts.observer?.(observation);
@@ -377,7 +409,11 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
     } catch (err) {
       const ms = Math.round(performance.now() - started);
       const aborted = err instanceof Error && err.name === "AbortError";
-      const message = aborted ? "request timed out" : err instanceof Error ? err.message : String(err);
+      const message = aborted
+        ? "request timed out"
+        : err instanceof Error
+          ? err.message
+          : String(err);
       const observation: FetchObservation = {
         url,
         method: opts.method ?? "GET",
@@ -415,9 +451,26 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
 
   let result = await attempt(browserish);
 
+  // Every cookie every attempt in this ladder has seen, by name. An edge
+  // mints part of a session on one response and the rest on the next, so the
+  // browser transport below is handed the whole of it rather than only the
+  // last reply's share.
+  const jar = new Map<string, string>();
+  const eat = (pairs: string[]): void => {
+    for (const pair of pairs) {
+      const eq = pair.indexOf("=");
+      if (eq > 0) jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+    }
+  };
+  eat(result.setCookies);
+
   // Escalation ladder for a refused request. Each rung is something a real
   // browser does, and the asymmetry between rungs is itself audit evidence.
-  const retryable = result.status === 403 || result.status === 429 || result.status === 503 || result.status === 999;
+  const retryable =
+    result.status === 403 ||
+    result.status === 429 ||
+    result.status === 503 ||
+    result.status === 999;
   if (retryable && !opts.signal?.aborted) {
     // Rung 1: cookie round-trip. The challenge response may have minted a
     // session cookie (__cf_bm and friends). A browser sends it back on the
@@ -427,8 +480,10 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
     if (result.setCookies.length > 0) {
       await sleep(800);
       const withCookies = await attempt(browserish, result.setCookies);
+      eat(withCookies.setCookies);
       if (withCookies.ok) {
-        withCookies.observation.detail = `${withCookies.observation.detail ?? ""} cleared-after-cookie-roundtrip`.trim();
+        withCookies.observation.detail =
+          `${withCookies.observation.detail ?? ""} cleared-after-cookie-roundtrip`.trim();
         return withCookies;
       }
       result = withCookies;
@@ -440,11 +495,15 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
     if (!opts.signal?.aborted) {
       await sleep(600);
       const plain = await attempt({
-        "user-agent": opts.userAgent ?? "CodeforwhatSovereignAuditor/1.0 (compliance-audit)",
+        "user-agent":
+          opts.userAgent ??
+          "CodeforwhatSovereignAuditor/1.0 (compliance-audit)",
         accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
       });
+      eat(plain.setCookies);
       if (plain.ok) {
-        plain.observation.detail = `${plain.observation.detail ?? ""} cleared-with-identifying-ua`.trim();
+        plain.observation.detail =
+          `${plain.observation.detail ?? ""} cleared-with-identifying-ua`.trim();
         return plain;
       }
       // Neither rung cleared it. Keep whichever response carried a
@@ -478,10 +537,20 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
       // rate-limit guard turns the browser off for the whole crawl. One
       // unlucky page used to end every page after it.
       result.clearedByBrowser = true;
+      // No user agent override: the browser's own pair of UA + client hints
+      // is mutually consistent and consistent with its TLS stack, and that
+      // consistency is what the gate scores — see the note in renderLocked.
+      // The session every rung above accumulated goes with it, so the browser
+      // presents the same cookies the fetch attempts held: an operator's
+      // CRAWL_EXTRA_COOKIES included, which previously reached only the fetch
+      // path and left the one transport that could clear the gate starting
+      // cold on every single render.
       const rendered = await renderPage(url, {
         observer: opts.observer,
         signal: opts.signal,
-        userAgent: browserish["user-agent"],
+        cookies: [...jar.keys()].map(
+          (name) => `${name}=${jar.get(name) ?? ""}`,
+        ),
       });
 
       if (rendered && (rendered.status === 200 || rendered.challengeCleared)) {
@@ -497,7 +566,9 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<H
           body: html,
           bytes: Buffer.byteLength(html),
           ms: rendered.ms,
-          waf: classifyChallenge(rendered.status ?? 403, rendered.headers, html)?.vendor ?? null,
+          waf:
+            classifyChallenge(rendered.status ?? 403, rendered.headers, html)
+              ?.vendor ?? null,
           // Not a challenge any more: the browser already executed it.
           challenge: null,
           setCookies: rendered.cookies.map((c) => `${c.name}=${c.value}`),
@@ -530,7 +601,13 @@ export function isPrivateIp(ip: string): boolean {
     const lower = ip.toLowerCase();
     if (lower === "::1" || lower === "::") return true;
     if (lower.startsWith("fc") || lower.startsWith("fd")) return true;
-    if (lower.startsWith("fe8") || lower.startsWith("fe9") || lower.startsWith("fea") || lower.startsWith("feb")) return true;
+    if (
+      lower.startsWith("fe8") ||
+      lower.startsWith("fe9") ||
+      lower.startsWith("fea") ||
+      lower.startsWith("feb")
+    )
+      return true;
     if (lower.startsWith("::ffff:")) return isPrivateIp(lower.slice(7));
     return false;
   }
@@ -561,28 +638,59 @@ export interface DnsSummary {
 
 /** Full DNS profile used by both the infrastructure resolver and NIS 2 checks. */
 export async function resolveDns(hostname: string): Promise<DnsSummary> {
-  const summary: DnsSummary = { addresses: [], nameservers: [], mx: [], txt: [], caa: [], errors: [] };
+  const summary: DnsSummary = {
+    addresses: [],
+    nameservers: [],
+    mx: [],
+    txt: [],
+    caa: [],
+    errors: [],
+  };
 
   try {
     const records = await dns.lookup(hostname, { all: true, verbatim: true });
     summary.addresses = records.map((r) => r.address);
   } catch (err) {
-    summary.errors.push(`A/AAAA: ${err instanceof Error ? err.message : String(err)}`);
+    summary.errors.push(
+      `A/AAAA: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 
-  const safe = async <T>(fn: () => Promise<T>, push: (v: T) => void, label: string) => {
+  const safe = async <T>(
+    fn: () => Promise<T>,
+    push: (v: T) => void,
+    label: string,
+  ) => {
     try {
       const value = await fn();
       if (value) push(value);
     } catch (err) {
-      summary.errors.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+      summary.errors.push(
+        `${label}: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   };
 
-  await safe(async () => await dns.resolveNs(hostname), (v) => (summary.nameservers = v), "NS");
-  await safe(async () => (await dns.resolveMx(hostname)).map((r) => r.exchange), (v) => (summary.mx = v), "MX");
-  await safe(async () => (await dns.resolveTxt(hostname)).map((r) => r.join("")), (v) => (summary.txt = v), "TXT");
-  await safe(async () => (await dns.resolveCaa(hostname)).map((r) => `${r.issue ?? ""}`), (v) => (summary.caa = v), "CAA");
+  await safe(
+    async () => await dns.resolveNs(hostname),
+    (v) => (summary.nameservers = v),
+    "NS",
+  );
+  await safe(
+    async () => (await dns.resolveMx(hostname)).map((r) => r.exchange),
+    (v) => (summary.mx = v),
+    "MX",
+  );
+  await safe(
+    async () => (await dns.resolveTxt(hostname)).map((r) => r.join("")),
+    (v) => (summary.txt = v),
+    "TXT",
+  );
+  await safe(
+    async () => (await dns.resolveCaa(hostname)).map((r) => `${r.issue ?? ""}`),
+    (v) => (summary.caa = v),
+    "CAA",
+  );
 
   return summary;
 }
@@ -611,13 +719,16 @@ export async function mapLimit<T, R>(
 ): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let cursor = 0;
-  const runners = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
-    for (;;) {
-      const index = cursor++;
-      if (index >= items.length) return;
-      results[index] = await worker(items[index] as T, index);
-    }
-  });
+  const runners = Array.from(
+    { length: Math.max(1, Math.min(limit, items.length)) },
+    async () => {
+      for (;;) {
+        const index = cursor++;
+        if (index >= items.length) return;
+        results[index] = await worker(items[index] as T, index);
+      }
+    },
+  );
   await Promise.all(runners);
   return results;
 }
