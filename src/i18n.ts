@@ -245,9 +245,11 @@ const en: Dict = {
   "headers.securityTxt": "security.txt (RFC 9116)",
   "headers.absent": "absent",
   "headers.present": "present",
+  "headers.valid": "valid",
   "common.yes": "Yes",
   "common.no": "No",
   "common.none": "None",
+  "common.more": "+{n} more",
   "accessibility.explainer":
     "Computed from the markers a static read can actually see: language, title, alt text, labels, zoom, focus and whether a statement exists. Read against every page fetched and reduced to one set, so a defect on any single page counts against the service. It is not a conformance claim.",
 
@@ -300,6 +302,8 @@ const en: Dict = {
   "findings.article": "Article",
   "findings.evidence": "Evidence",
   "findings.remediation": "Remediation",
+  "findings.spamOmitted":
+    "{n} unparsable lines — kept in the record, omitted here.",
   "findings.manualOnly": "Manual verification required",
   "findings.byVerdict": "Filter by verdict",
   "findings.bySeverity": "Filter by severity",
@@ -758,9 +762,11 @@ const tr: Dict = {
   "headers.securityTxt": "security.txt (RFC 9116)",
   "headers.absent": "yok",
   "headers.present": "var",
+  "headers.valid": "geçerli",
   "common.yes": "Evet",
   "common.no": "Hayır",
   "common.none": "Hiç",
+  "common.more": "+{n} tane daha",
   "accessibility.explainer":
     "Statik okumayla gerçekten görülebilen işaretlerden hesaplanır: dil, başlık, alternatif metin, etiket, yakınlaştırma, odak ve açıklama sayfasının varlığı. Çekilen her sayfada okunup tek bir kümede birleştirilir; bu nedenle tek bir sayfadaki kusur hizmete karşı sayılır. Bir uygunluk beyanı değildir.",
 
@@ -813,6 +819,8 @@ const tr: Dict = {
   "findings.article": "Madde",
   "findings.evidence": "Kanıt",
   "findings.remediation": "İyileştirme",
+  "findings.spamOmitted":
+    "{n} çözülemeyen satır — kayıtta duruyor, burada atlandı.",
   "findings.manualOnly": "Manuel doğrulama gerekli",
   "findings.byVerdict": "Sonuca göre filtrele",
   "findings.bySeverity": "Ciddiyete göre filtrele",
@@ -1279,9 +1287,11 @@ const de: Dict = {
   "headers.securityTxt": "security.txt (RFC 9116)",
   "headers.absent": "fehlt",
   "headers.present": "vorhanden",
+  "headers.valid": "gültig",
   "common.yes": "Ja",
   "common.no": "Nein",
   "common.none": "Keine",
+  "common.more": "+{n} weitere",
   "accessibility.explainer":
     "Berechnet aus den Merkmalen, die ein statisches Lesen tatsächlich sehen kann: Sprache, Titel, Alternativtexte, Beschriftungen, Zoom, Fokus und das Vorhandensein einer Erklärung. Gelesen auf jeder abgerufenen Seite und auf eine Menge reduziert, damit ein Mangel auf einer einzelnen Seite gegen den Dienst zählt. Keine Konformitätsaussage.",
 
@@ -1335,6 +1345,8 @@ const de: Dict = {
   "findings.article": "Artikel",
   "findings.evidence": "Beweis",
   "findings.remediation": "Maßnahme",
+  "findings.spamOmitted":
+    "{n} nicht parsebare Zeilen — bleiben im Datensatz, hier weggelassen.",
   "findings.manualOnly": "Manuelle Prüfung erforderlich",
   "findings.byVerdict": "Nach Ergebnis filtern",
   "findings.bySeverity": "Nach Schwere filtern",
@@ -1804,9 +1816,11 @@ const fr: Dict = {
   "headers.securityTxt": "security.txt (RFC 9116)",
   "headers.absent": "absent",
   "headers.present": "présent",
+  "headers.valid": "valide",
   "common.yes": "Oui",
   "common.no": "Non",
   "common.none": "Aucun",
+  "common.more": "+{n} de plus",
   "accessibility.explainer":
     "Calculé à partir des indicateurs réellement visibles par une lecture statique : langue, titre, textes alternatifs, étiquettes, zoom, focus et existence d'une déclaration. Lu sur chaque page récupérée puis réduit à un seul ensemble, si bien qu'un défaut sur une page compte contre le service. Ce n'est pas une déclaration de conformité.",
 
@@ -1859,6 +1873,8 @@ const fr: Dict = {
   "findings.article": "Article",
   "findings.evidence": "Preuve",
   "findings.remediation": "Remédiation",
+  "findings.spamOmitted":
+    "{n} lignes non analysables — conservées dans l'enregistrement, omises ici.",
   "findings.manualOnly": "Vérification manuelle requise",
   "findings.byVerdict": "Filtrer par résultat",
   "findings.bySeverity": "Filtrer par gravité",

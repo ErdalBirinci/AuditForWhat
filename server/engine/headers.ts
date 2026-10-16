@@ -16,7 +16,13 @@ function parseCsp(value: string): {
     directives[name] = [...(directives[name] ?? []), ...tokens];
   }
   const blob = JSON.stringify(directives);
-  const origins = [...new Set(Object.values(directives).flat().filter((v) => /^https?:\/\//.test(v)))];
+  const origins = [
+    ...new Set(
+      Object.values(directives)
+        .flat()
+        .filter((v) => /^https?:\/\//.test(v)),
+    ),
+  ];
   return {
     directives,
     unsafeInline: /'unsafe-inline'/i.test(blob),
@@ -28,7 +34,9 @@ function parseCsp(value: string): {
 
 const HSTS = /^max-age=(\d+)(\s*;\s*includeSubDomains)?(\s*;\s*preload)?$/i;
 
-export function analyseSecurityHeaders(page: PageArtifact): SecurityHeadersReport {
+export function analyseSecurityHeaders(
+  page: PageArtifact,
+): SecurityHeadersReport {
   const h = page.headers;
   const get = (name: string) => h[name.toLowerCase()] ?? null;
 
@@ -55,10 +63,13 @@ export function analyseSecurityHeaders(page: PageArtifact): SecurityHeadersRepor
     .map((c) => c.split("=")[0]?.trim())
     .filter((n): n is string => Boolean(n));
 
-  const allCookiesSecure = cookieNames.length > 0 && !cookieHeaders.toLowerCase().includes("samesite=unspecified")
-    ? !/(?<!secure)\s*$/i.test("")
-    : cookieNames.length > 0;
-  const secureFlagPresent = /;\s*secure/i.test(cookieHeaders) && cookieNames.length > 0;
+  const allCookiesSecure =
+    cookieNames.length > 0 &&
+    !cookieHeaders.toLowerCase().includes("samesite=unspecified")
+      ? !/(?<!secure)\s*$/i.test("")
+      : cookieNames.length > 0;
+  const secureFlagPresent =
+    /;\s*secure/i.test(cookieHeaders) && cookieNames.length > 0;
   const httpOnlyPresent = /;\s*httponly/i.test(cookieHeaders);
   const sameSiteMatch = cookieHeaders.match(/samesite=([^;,]+)/i);
 
@@ -71,14 +82,19 @@ export function analyseSecurityHeaders(page: PageArtifact): SecurityHeadersRepor
 
   const serverDisclosure: string[] = [];
   if (get("server")) serverDisclosure.push(`Server: ${get("server")}`);
-  if (get("x-powered-by")) serverDisclosure.push(`X-Powered-By: ${get("x-powered-by")}`);
-  if (get("x-aspnet-version")) serverDisclosure.push(`X-AspNet-Version: ${get("x-aspnet-version")}`);
+  if (get("x-powered-by"))
+    serverDisclosure.push(`X-Powered-By: ${get("x-powered-by")}`);
+  if (get("x-aspnet-version"))
+    serverDisclosure.push(`X-AspNet-Version: ${get("x-aspnet-version")}`);
 
   // A weighted score over the controls that actually reduce exploitability.
   let score = 0;
-  const https = page.url.startsWith("https://") || Boolean(get("strict-transport-security"));
+  const https =
+    page.url.startsWith("https://") ||
+    Boolean(get("strict-transport-security"));
   if (https) score += 12;
-  if (maxAge !== null) score += maxAge >= 15_552_000 ? 14 : maxAge >= 3_153_600 ? 10 : 5;
+  if (maxAge !== null)
+    score += maxAge >= 15_552_000 ? 14 : maxAge >= 3_153_600 ? 10 : 5;
   if (includeSubDomains) score += 3;
   if (preload) score += 3;
   if (csp) {
@@ -105,8 +121,15 @@ export function analyseSecurityHeaders(page: PageArtifact): SecurityHeadersRepor
 
   return {
     https,
-    redirectFromHttp: page.finalUrl.startsWith("https://") && page.url.startsWith("http://"),
-    hsts: { present: Boolean(hstsRaw), value: hstsRaw, maxAge, includeSubDomains, preload },
+    redirectFromHttp:
+      page.finalUrl.startsWith("https://") && page.url.startsWith("http://"),
+    hsts: {
+      present: Boolean(hstsRaw),
+      value: hstsRaw,
+      maxAge,
+      includeSubDomains,
+      preload,
+    },
     csp: {
       present: Boolean(cspRaw),
       value: cspRaw,
@@ -119,7 +142,10 @@ export function analyseSecurityHeaders(page: PageArtifact): SecurityHeadersRepor
     referrerPolicy: { present: Boolean(referrerRaw), value: referrerRaw },
     xContentTypeOptions: { present: Boolean(xctoRaw), value: xctoRaw },
     permissionsPolicy: { present: Boolean(ppRaw), value: ppRaw },
-    crossOriginPolicy: { present: Boolean(coopRaw || corpRaw), value: coopRaw ?? corpRaw },
+    crossOriginPolicy: {
+      present: Boolean(coopRaw || corpRaw),
+      value: coopRaw ?? corpRaw,
+    },
     setCookie: {
       count: cookieNames.length,
       secure,
@@ -127,8 +153,22 @@ export function analyseSecurityHeaders(page: PageArtifact): SecurityHeadersRepor
       sameSite: sameSiteMatch ? (sameSiteMatch[1] as string) : null,
       names: cookieNames.slice(0, 40),
     },
-    serverInfo: { disclosure: serverDisclosure, poweredBy: get("x-powered-by") },
-    securityTxt: { foundAt: null, status: null, contact: [], expires: null, policy: [], ack: [], hiring: null, canonical: null, valid: false, issues: [] },
+    serverInfo: {
+      disclosure: serverDisclosure,
+      poweredBy: get("x-powered-by"),
+    },
+    securityTxt: {
+      foundAt: null,
+      status: null,
+      contact: [],
+      expires: null,
+      policy: [],
+      ack: [],
+      hiring: null,
+      canonical: null,
+      valid: false,
+      issues: [],
+    },
     score: Math.min(100, score),
   };
 }
@@ -142,7 +182,9 @@ export function analyseSecurityHeaders(page: PageArtifact): SecurityHeadersRepor
  */
 export async function analyseSecurityTxt(
   origin: string,
-  fetcher: (url: string) => Promise<{ status: number | null; body: string; ok: boolean }>,
+  fetcher: (
+    url: string,
+  ) => Promise<{ status: number | null; body: string; ok: boolean }>,
 ): Promise<SecurityHeadersReport["securityTxt"]> {
   const candidates = [
     `${origin}/.well-known/security.txt`,
@@ -156,13 +198,22 @@ export async function analyseSecurityTxt(
     const fields: Record<string, string[]> = {};
     let issues: string[] = [];
     let canonical: string | null = null;
+    // One issue per separator-less line is right for a file that has one and
+    // catastrophic for an endpoint that answers with markup: an HTML page
+    // has thousands, and every consumer — the report row, the assessment
+    // prose, the evidence list — inherits the whole document as one string.
+    // Count them, keep the first three as samples, say the rest by number.
+    let unparsable = 0;
+    const unparsableSamples: string[] = [];
 
     for (const rawLine of res.body.split(/\r?\n/)) {
       const line = rawLine.trim();
       if (!line || line.startsWith("#")) continue;
       const idx = line.indexOf(":");
       if (idx === -1) {
-        issues.push(`Unparsable line: ${line.slice(0, 60)}`);
+        unparsable += 1;
+        if (unparsableSamples.length < 3)
+          unparsableSamples.push(line.slice(0, 60));
         continue;
       }
       const key = line.slice(0, idx).trim().toLowerCase();
@@ -171,19 +222,44 @@ export async function analyseSecurityTxt(
       if (key === "canonical") canonical = value;
     }
 
+    if (unparsable > 0) {
+      if (unparsable <= 3) {
+        for (const sample of unparsableSamples)
+          issues.push(`Unparsable line: ${sample}`);
+      } else {
+        issues.push(
+          `${unparsable} lines carry no "field:" separator, so the file did not parse as plain text. First three: ${unparsableSamples.join(" | ")}`,
+        );
+      }
+    }
+
     const contact = fields["contact"] ?? [];
     const expires = fields["expires"]?.[0] ?? null;
-    const validContact = contact.some((c) => /^mailto:/i.test(c) || /^https:\/\//i.test(c));
+    const validContact = contact.some(
+      (c) => /^mailto:/i.test(c) || /^https:\/\//i.test(c),
+    );
 
-    if (!contact.length) issues.push("No Contact field. RFC 9116 section 2.3 requires at least one.");
-    else if (!validContact) issues.push("Contact field is neither a mailto: nor an https: URI.");
-    if (!expires) issues.push("No Expires field. RFC 9116 section 2.3 requires it, and consumers treat an undated file as invalid.");
+    if (!contact.length)
+      issues.push(
+        "No Contact field. RFC 9116 section 2.3 requires at least one.",
+      );
+    else if (!validContact)
+      issues.push("Contact field is neither a mailto: nor an https: URI.");
+    if (!expires)
+      issues.push(
+        "No Expires field. RFC 9116 section 2.3 requires it, and consumers treat an undated file as invalid.",
+      );
     else {
       const expiry = Date.parse(expires);
-      if (!Number.isFinite(expiry)) issues.push("Expires field is not a valid RFC 3339 timestamp.");
-      else if (expiry < Date.now()) issues.push(`Expires ${expires} is in the past, so the file is void.`);
+      if (!Number.isFinite(expiry))
+        issues.push("Expires field is not a valid RFC 3339 timestamp.");
+      else if (expiry < Date.now())
+        issues.push(`Expires ${expires} is in the past, so the file is void.`);
     }
-    if (!canonical) issues.push("No Canonical field, so the file's authoritative location is not declared.");
+    if (!canonical)
+      issues.push(
+        "No Canonical field, so the file's authoritative location is not declared.",
+      );
 
     return {
       foundAt: candidate,

@@ -4,7 +4,12 @@ import * as cheerio from "cheerio";
 
 import { parseRobots, isDisallowed } from "./crawler.js";
 import { applicability, regionOf, EU_EEA } from "./jurisdiction.js";
-import { classifyCookie, identifyVendor, parseSetCookie, buildTrackerInventory } from "./trackers.js";
+import {
+  classifyCookie,
+  identifyVendor,
+  parseSetCookie,
+  buildTrackerInventory,
+} from "./trackers.js";
 import { analyseSecurityTxt } from "./headers.js";
 import { EvidenceLedger, canonical, sha256, GENESIS } from "./ledger.js";
 import { heuristicNarrative, type IntelligenceInput } from "./intelligence.js";
@@ -41,7 +46,12 @@ describe("robots.txt parsing", () => {
 
   test("falls back to the wildcard block and strips comments", () => {
     const rules = parseRobots(
-      ["User-agent: *", "Disallow: /a # trailing comment", "# a full-line comment", "Disallow: /b"].join("\n"),
+      [
+        "User-agent: *",
+        "Disallow: /a # trailing comment",
+        "# a full-line comment",
+        "Disallow: /b",
+      ].join("\n"),
       "SomethingElse/1.0",
     );
     assert.deepEqual(rules.disallow, ["/a", "/b"]);
@@ -62,8 +72,16 @@ describe("robots.txt parsing", () => {
     // behaviour every major crawler implements, and diverging from it would
     // make this audit fetch paths the operator asked it not to.
     assert.equal(isDisallowed("/administrator", rules), "/admin");
-    assert.equal(isDisallowed("/marketing", rules), null, "a different first segment must not match");
-    assert.equal(isDisallowed("/Admin", rules), null, "paths are case sensitive");
+    assert.equal(
+      isDisallowed("/marketing", rules),
+      null,
+      "a different first segment must not match",
+    );
+    assert.equal(
+      isDisallowed("/Admin", rules),
+      null,
+      "paths are case sensitive",
+    );
   });
 });
 
@@ -87,17 +105,35 @@ describe("territoriality matrix", () => {
   test("excludes US instruments when hosted in the EU, and records why", () => {
     for (const id of ["ccpa", "ada", "ftc"] as const) {
       const decision = applicability(id, "EU", "eu", eu);
-      assert.equal(decision.binding, false, `${id} should not bind an EU-hosted service`);
+      assert.equal(
+        decision.binding,
+        false,
+        `${id} should not bind an EU-hosted service`,
+      );
       assert.ok(decision.reason.length > 60, `${id} must carry a reason`);
     }
     // The exclusion note must still name the instrument's own trigger, so the
     // reader is not left thinking the question was simply never asked.
-    assert.match(applicability("ccpa", "EU", "eu", eu).reason, /1798\.140\(i\)|threshold/i);
+    assert.match(
+      applicability("ccpa", "EU", "eu", eu).reason,
+      /1798\.140\(i\)|threshold/i,
+    );
   });
 
   test("binds the EU instruments when hosted in the EU", () => {
-    for (const id of ["gdpr", "eprivacy", "eaa", "dsa", "aiact", "nis2"] as const) {
-      assert.equal(applicability(id, "EU", "eu", eu).binding, true, `${id} should bind an EU-hosted service`);
+    for (const id of [
+      "gdpr",
+      "eprivacy",
+      "eaa",
+      "dsa",
+      "aiact",
+      "nis2",
+    ] as const) {
+      assert.equal(
+        applicability(id, "EU", "eu", eu).binding,
+        true,
+        `${id} should bind an EU-hosted service`,
+      );
     }
     assert.equal(applicability("ddg", "DE", "de", eu).binding, true);
   });
@@ -136,19 +172,36 @@ describe("cookie and vendor classification", () => {
   });
 
   test("identifies vendors by host and prefers the specific vendor over a CDN", () => {
-    assert.equal(identifyVendor("https://www.google-analytics.com/analytics.js")?.name, "Google Analytics");
-    assert.equal(identifyVendor("https://connect.facebook.net/en_US/fbevents.js")?.name, "Meta Pixel");
-    assert.equal(identifyVendor("https://static.hotjar.com/c/hotjar-1.js")?.name, "Hotjar");
+    assert.equal(
+      identifyVendor("https://www.google-analytics.com/analytics.js")?.name,
+      "Google Analytics",
+    );
+    assert.equal(
+      identifyVendor("https://connect.facebook.net/en_US/fbevents.js")?.name,
+      "Meta Pixel",
+    );
+    assert.equal(
+      identifyVendor("https://static.hotjar.com/c/hotjar-1.js")?.name,
+      "Hotjar",
+    );
     // A vendor's own CDN still reads as the vendor.
-    assert.equal(identifyVendor("https://cdn.matomo.cloud/matomo.js")?.name, "Matomo");
+    assert.equal(
+      identifyVendor("https://cdn.matomo.cloud/matomo.js")?.name,
+      "Matomo",
+    );
     // A generic CDN is reported as the CDN. Attributing a jsDelivr path to
     // Matomo would put a name in the transfer register that the URL does not
     // support, which is worse than naming the host.
-    assert.equal(identifyVendor("https://cdn.jsdelivr.net/npm/matomo.js")?.name, "Script CDN");
+    assert.equal(
+      identifyVendor("https://cdn.jsdelivr.net/npm/matomo.js")?.name,
+      "Script CDN",
+    );
   });
 
   test("parses Set-Cookie attributes", () => {
-    const cookies = parseSetCookie(["sid=abc123; Path=/; HttpOnly; Secure; SameSite=Lax"]);
+    const cookies = parseSetCookie([
+      "sid=abc123; Path=/; HttpOnly; Secure; SameSite=Lax",
+    ]);
     assert.equal(cookies.length, 1);
     assert.equal(cookies[0]?.name, "sid");
     assert.equal(cookies[0]?.secure, true);
@@ -159,31 +212,57 @@ describe("cookie and vendor classification", () => {
 
   test("excludes first-party resources from the third-party inventory", () => {
     const inventory = buildTrackerInventory(
-      [{ url: "https://example.eu/", resources: ["https://example.eu/app.js", "https://www.google-analytics.com/analytics.js"] }],
+      [
+        {
+          url: "https://example.eu/",
+          resources: [
+            "https://example.eu/app.js",
+            "https://www.google-analytics.com/analytics.js",
+          ],
+        },
+      ],
       new Set(["example.eu"]),
       true,
     );
     assert.equal(inventory.length, 1);
     assert.equal(inventory[0]?.name, "Google Analytics");
-    assert.equal(inventory[0]?.transfersOutsideEu, true, "a US vendor on an EU service is a transfer surface");
+    assert.equal(
+      inventory[0]?.transfersOutsideEu,
+      true,
+      "a US vendor on an EU service is a transfer surface",
+    );
   });
 });
 
 describe("security.txt (RFC 9116)", () => {
-  const fetcher = (body: string, ok = true) => async () => ({ status: ok ? 200 : 404, body, ok });
+  const fetcher =
+    (body: string, ok = true) =>
+    async () => ({ status: ok ? 200 : 404, body, ok });
 
   test("accepts a compliant file", async () => {
     const future = new Date(Date.now() + 86_400_000 * 30).toISOString();
     const result = await analyseSecurityTxt(
       "https://example.com",
-      fetcher(`Contact: mailto:security@example.com\nExpires: ${future}\nCanonical: https://example.com/.well-known/security.txt\n`),
+      fetcher(
+        `Contact: mailto:security@example.com\nExpires: ${future}\nCanonical: https://example.com/.well-known/security.txt\n`,
+      ),
     );
-    assert.equal(result.valid, true, `expected valid, got: ${result.issues.join(" | ")}`);
-    assert.equal(result.foundAt, "https://example.com/.well-known/security.txt");
+    assert.equal(
+      result.valid,
+      true,
+      `expected valid, got: ${result.issues.join(" | ")}`,
+    );
+    assert.equal(
+      result.foundAt,
+      "https://example.com/.well-known/security.txt",
+    );
   });
 
   test("rejects a file with no Expires field", async () => {
-    const result = await analyseSecurityTxt("https://example.com", fetcher("Contact: mailto:a@b.c\n"));
+    const result = await analyseSecurityTxt(
+      "https://example.com",
+      fetcher("Contact: mailto:a@b.c\n"),
+    );
     assert.equal(result.valid, false);
     assert.ok(result.issues.some((i) => /Expires/i.test(i)));
   });
@@ -199,20 +278,69 @@ describe("security.txt (RFC 9116)", () => {
 
   test("rejects a non-URI Contact", async () => {
     const future = new Date(Date.now() + 86_400_000 * 30).toISOString();
-    const result = await analyseSecurityTxt("https://example.com", fetcher(`Contact: the security team\nExpires: ${future}\n`));
+    const result = await analyseSecurityTxt(
+      "https://example.com",
+      fetcher(`Contact: the security team\nExpires: ${future}\n`),
+    );
     assert.equal(result.valid, false);
     assert.ok(result.issues.some((i) => /mailto/i.test(i)));
   });
 
+  test("collapses a flood of separator-less lines into one counted issue", async () => {
+    const flood = Array.from(
+      { length: 400 },
+      (_, i) => `<script id="s${i}">`,
+    ).join("\n");
+    const result = await analyseSecurityTxt(
+      "https://example.com",
+      fetcher(
+        `Contact: mailto:a@b.c\nExpires: 2099-01-01T00:00:00.000Z\n${flood}`,
+      ),
+    );
+    // One issue per line put the whole endpoint into the report, the
+    // assessment prose and the evidence list; the count carries it instead.
+    assert.equal(
+      result.issues.filter((i) => i.startsWith("Unparsable line:")).length,
+      0,
+    );
+    assert.ok(
+      result.issues.some((i) => i.startsWith("400 lines carry no")),
+      JSON.stringify(result.issues),
+    );
+    assert.ok(
+      result.issues.length <= 3,
+      `issues must stay bounded, got ${result.issues.length}`,
+    );
+  });
+
+  test("keeps each separator-less line when there are only a few", async () => {
+    const result = await analyseSecurityTxt(
+      "https://example.com",
+      fetcher(
+        "Contact: mailto:a@b.c\nExpires: 2099-01-01T00:00:00.000Z\njunk one\njunk two",
+      ),
+    );
+    assert.equal(
+      result.issues.filter((i) => i.startsWith("Unparsable line:")).length,
+      2,
+    );
+  });
+
   test("reports absence with both candidate paths checked", async () => {
     const calls: string[] = [];
-    const result = await analyseSecurityTxt("https://example.com", async (url) => {
-      calls.push(url);
-      return { status: 404, body: "", ok: false };
-    });
+    const result = await analyseSecurityTxt(
+      "https://example.com",
+      async (url) => {
+        calls.push(url);
+        return { status: 404, body: "", ok: false };
+      },
+    );
     assert.equal(result.foundAt, null);
     assert.equal(result.valid, false);
-    assert.deepEqual(calls, ["https://example.com/.well-known/security.txt", "https://example.com/security.txt"]);
+    assert.deepEqual(calls, [
+      "https://example.com/.well-known/security.txt",
+      "https://example.com/security.txt",
+    ]);
   });
 });
 
@@ -261,7 +389,10 @@ describe("evidence ledger", () => {
     ledger.add("a", "one", { value: 1 });
     ledger.add("b", "two", { value: 2 });
 
-    const entries = ledger.list.map((e) => ({ ...e })).reverse().map((e, i) => ({ ...e, seq: i }));
+    const entries = ledger.list
+      .map((e) => ({ ...e }))
+      .reverse()
+      .map((e, i) => ({ ...e, seq: i }));
     const verification = EvidenceLedger.verifyChain(entries);
     assert.equal(verification.ok, false);
   });
@@ -271,10 +402,24 @@ describe("evidence ledger", () => {
     ledger.add("a", "one", { value: 1 });
     const seal = ledger.seal();
 
-    assert.equal(EvidenceLedger.verifySignature(seal.root, seal.signature, "operator-secret"), true);
-    assert.equal(EvidenceLedger.verifySignature(seal.root, seal.signature, "wrong-key"), false);
     assert.equal(
-      EvidenceLedger.verifySignature(seal.root, "00".repeat(32), "operator-secret"),
+      EvidenceLedger.verifySignature(
+        seal.root,
+        seal.signature,
+        "operator-secret",
+      ),
+      true,
+    );
+    assert.equal(
+      EvidenceLedger.verifySignature(seal.root, seal.signature, "wrong-key"),
+      false,
+    );
+    assert.equal(
+      EvidenceLedger.verifySignature(
+        seal.root,
+        "00".repeat(32),
+        "operator-secret",
+      ),
       false,
       "a forged signature must not verify",
     );
@@ -314,7 +459,8 @@ describe("accessibility markers across the crawl", () => {
     };
   }
 
-  const clean = '<html lang="en"><head><title>Home</title></head><body><main><h1>Home</h1></main></body></html>';
+  const clean =
+    '<html lang="en"><head><title>Home</title></head><body><main><h1>Home</h1></main></body></html>';
 
   test("reads the marker set from every page, not the landing page alone", () => {
     const result = analyseAccessibility([
@@ -344,14 +490,30 @@ describe("accessibility markers across the crawl", () => {
       // across the crawl would bury under a well-built landing page.
       page(
         "https://example.eu/terms",
-        '<html><head><title>Terms</title></head><body><h1>Terms</h1></body></html>',
+        "<html><head><title>Terms</title></head><body><h1>Terms</h1></body></html>",
       ),
     ]);
 
-    assert.equal(result.markers.hasLang, false, "a page without lang falsifies the site");
-    assert.equal(result.markers.hasMainLandmark, false, "a page without a main landmark falsifies the site");
-    assert.equal(result.markers.hasTitle, true, "both pages had a title, so the site does");
-    assert.ok(result.pages?.some((p) => p.url === "https://example.eu/terms" && p.score < 100));
+    assert.equal(
+      result.markers.hasLang,
+      false,
+      "a page without lang falsifies the site",
+    );
+    assert.equal(
+      result.markers.hasMainLandmark,
+      false,
+      "a page without a main landmark falsifies the site",
+    );
+    assert.equal(
+      result.markers.hasTitle,
+      true,
+      "both pages had a title, so the site does",
+    );
+    assert.ok(
+      result.pages?.some(
+        (p) => p.url === "https://example.eu/terms" && p.score < 100,
+      ),
+    );
   });
 
   test("a page row is not marked down for a site-wide disclosure it cannot carry", () => {
@@ -364,9 +526,16 @@ describe("accessibility markers across the crawl", () => {
     // weight and the page rows do not. Both measure the same pages, so the gap
     // is the statement and nothing else — which is the check.
     assert.equal(result.accessibilityStatement.present, false);
-    assert.ok(result.score < 100, "the site score must answer for the missing statement");
+    assert.ok(
+      result.score < 100,
+      "the site score must answer for the missing statement",
+    );
     for (const row of result.pages ?? []) {
-      assert.equal(row.score > result.score, true, `${row.url} must not be charged for the site's statement`);
+      assert.equal(
+        row.score > result.score,
+        true,
+        `${row.url} must not be charged for the site's statement`,
+      );
     }
   });
 
@@ -402,18 +571,35 @@ describe("tracker inventory", () => {
     // The injected pixel was never in the markup, so it is only in the
     // inventory because the request log was read.
     assert.ok(gtm, "the declared vendor is inventoried");
-    assert.ok(ga, "the runtime-only vendor is inventoried from the request log");
-    assert.equal(gtm?.runtime, false, "a vendor only in the markup was not observed");
-    assert.equal(ga?.runtime, true, "a vendor only in the request log was observed");
+    assert.ok(
+      ga,
+      "the runtime-only vendor is inventoried from the request log",
+    );
+    assert.equal(
+      gtm?.runtime,
+      false,
+      "a vendor only in the markup was not observed",
+    );
+    assert.equal(
+      ga?.runtime,
+      true,
+      "a vendor only in the request log was observed",
+    );
   });
 
   test("counts distinct pages, not references, and leaves runtime false when nothing was observed", () => {
     const own = new Set<string>();
     const inventory = buildTrackerInventory(
       [
-        { url: "https://example.eu/", resources: ["https://fonts.example.com/a.css"] },
+        {
+          url: "https://example.eu/",
+          resources: ["https://fonts.example.com/a.css"],
+        },
         // Same vendor on a second page: one reference each, two pages.
-        { url: "https://example.eu/about", resources: ["https://fonts.example.com/b.css"] },
+        {
+          url: "https://example.eu/about",
+          resources: ["https://fonts.example.com/b.css"],
+        },
         // Fetch-only page: requests absent, not empty.
         { url: "https://example.eu/privacy", resources: [] },
       ],
@@ -423,7 +609,11 @@ describe("tracker inventory", () => {
 
     assert.equal(inventory[0]?.count, 2, "both references are counted");
     assert.equal(inventory[0]?.pages, 2, "but across two distinct pages");
-    assert.equal(inventory[0]?.runtime, false, "nothing was observed, so nothing is marked as seen live");
+    assert.equal(
+      inventory[0]?.runtime,
+      false,
+      "nothing was observed, so nothing is marked as seen live",
+    );
   });
 });
 
@@ -484,10 +674,16 @@ describe("consent timing evidence", () => {
     // This is the finding the probe exists to produce, and it has to reach the
     // reader as a measurement rather than as a possibility.
     assert.ok(
-      result.suspiciousPatterns.some((p) => /non-essential third-party request/i.test(p) && /measured/i.test(p)),
+      result.suspiciousPatterns.some(
+        (p) =>
+          /non-essential third-party request/i.test(p) && /measured/i.test(p),
+      ),
       "the pattern must say the pre-consent request was measured",
     );
-    assert.ok(result.score < 100, "a measured pre-consent transfer moves the score");
+    assert.ok(
+      result.score < 100,
+      "a measured pre-consent transfer moves the score",
+    );
   });
 
   test("the timing block is carried through so the report can show the URLs", () => {
@@ -509,11 +705,17 @@ describe("consent timing evidence", () => {
     });
 
     assert.equal(result.timing?.ran, true);
-    assert.deepEqual(result.timing?.firedBeforeConsent, ["https://example-analytics.test/pixel.gif"]);
-    assert.deepEqual(result.timing?.releasedAfterConsent, ["https://example-social.test/widget.js"]);
+    assert.deepEqual(result.timing?.firedBeforeConsent, [
+      "https://example-analytics.test/pixel.gif",
+    ]);
+    assert.deepEqual(result.timing?.releasedAfterConsent, [
+      "https://example-social.test/widget.js",
+    ]);
     // The gate working is recorded as a pattern too: it is the other half of the
     // answer, and leaving it out would read as "nothing functioned".
-    assert.ok(result.suspiciousPatterns.some((p) => /working as intended/i.test(p)));
+    assert.ok(
+      result.suspiciousPatterns.some((p) => /working as intended/i.test(p)),
+    );
   });
 
   test("no probe leaves the timing unverified, and says so instead of passing it", () => {
@@ -525,13 +727,24 @@ describe("consent timing evidence", () => {
       probe: null,
     });
 
-    assert.equal(result.timing, undefined, "nothing is asserted about a probe that did not run");
-    assert.ok(!result.suspiciousPatterns.some((p) => /non-essential third-party request/i.test(p)));
+    assert.equal(
+      result.timing,
+      undefined,
+      "nothing is asserted about a probe that did not run",
+    );
+    assert.ok(
+      !result.suspiciousPatterns.some((p) =>
+        /non-essential third-party request/i.test(p),
+      ),
+    );
   });
 });
 
 describe("Art. 13 / 14 notice contents", () => {
-  function noticePage(body: string): { pages: PageArtifact[]; legal: PageArtifact[] } {
+  function noticePage(body: string): {
+    pages: PageArtifact[];
+    legal: PageArtifact[];
+  } {
     const $ = cheerio.load(body);
     const page: PageArtifact = {
       url: "https://example.eu/privacy",
@@ -566,27 +779,54 @@ describe("Art. 13 / 14 notice contents", () => {
       </body></html>`);
 
     const result = analyseTransparency({ pages, fetchedLegalPages: legal });
-    const byArticle = new Map(result.noticeDisclosures.map((d) => [d.article, d]));
+    const byArticle = new Map(
+      result.noticeDisclosures.map((d) => [d.article, d]),
+    );
 
-    assert.equal(byArticle.get("13(1)(a)")?.present, true, "controller identity");
-    assert.equal(byArticle.get("13(1)(b)")?.present, true, "data protection officer");
+    assert.equal(
+      byArticle.get("13(1)(a)")?.present,
+      true,
+      "controller identity",
+    );
+    assert.equal(
+      byArticle.get("13(1)(b)")?.present,
+      true,
+      "data protection officer",
+    );
     assert.equal(byArticle.get("13(1)(c)")?.present, true, "legal bases");
-    assert.equal(byArticle.get("13(1)(d)")?.present, true, "legitimate interests");
+    assert.equal(
+      byArticle.get("13(1)(d)")?.present,
+      true,
+      "legitimate interests",
+    );
     assert.equal(byArticle.get("13(1)(e)")?.present, true, "recipients");
     assert.equal(byArticle.get("13(2)(a)")?.present, true, "retention");
     assert.equal(byArticle.get("13(2)(c)")?.present, true, "withdrawal");
     assert.equal(byArticle.get("13(2)(d)")?.present, true, "complaint");
     // Not disclosed anywhere in the text above.
-    assert.equal(byArticle.get("13(1)(f)")?.present, false, "third-country transfers");
-    assert.equal(byArticle.get("13(2)(f)")?.present, false, "automated decision-making");
+    assert.equal(
+      byArticle.get("13(1)(f)")?.present,
+      false,
+      "third-country transfers",
+    );
+    assert.equal(
+      byArticle.get("13(2)(f)")?.present,
+      false,
+      "automated decision-making",
+    );
 
     // The evidence is the sentence, not a boolean, so a reader can check it.
     const retention = byArticle.get("13(2)(a)");
-    assert.ok(retention?.evidence?.includes("90 days"), "the matched sentence is carried out");
+    assert.ok(
+      retention?.evidence?.includes("90 days"),
+      "the matched sentence is carried out",
+    );
   });
 
   test("no reachable notice leaves the record empty and says so", () => {
-    const landing = cheerio.load('<html lang="en"><head><title>Home</title></head><body><a href="/privacy">Privacy</a></body></html>');
+    const landing = cheerio.load(
+      '<html lang="en"><head><title>Home</title></head><body><a href="/privacy">Privacy</a></body></html>',
+    );
     const page: PageArtifact = {
       url: "https://example.eu/",
       finalUrl: "https://example.eu/",
@@ -605,10 +845,17 @@ describe("Art. 13 / 14 notice contents", () => {
       transport: "http",
       challengeCleared: false,
     };
-    const result = analyseTransparency({ pages: [page], fetchedLegalPages: [] });
+    const result = analyseTransparency({
+      pages: [page],
+      fetchedLegalPages: [],
+    });
 
     assert.equal(result.noticeCheckedUrl, null, "no notice was read");
-    assert.equal(result.noticeDisclosures.length, 0, "nothing is claimed as checked");
+    assert.equal(
+      result.noticeDisclosures.length,
+      0,
+      "nothing is claimed as checked",
+    );
   });
 });
 
@@ -640,13 +887,20 @@ describe("service surface", () => {
         "the origin is not routable, so no well-known path can be described",
         `${origin} must be refused`,
       );
-      assert.equal(surface.reachableCount, 0, `${origin} must report nothing scanned`);
+      assert.equal(
+        surface.reachableCount,
+        0,
+        `${origin} must report nothing scanned`,
+      );
     }
   });
 
   test("an unroutable origin is reported rather than thrown", async () => {
     const surface = await probeServiceSurface("not-a-url");
-    assert.equal(surface.unavailableReason, "the origin is not routable, so no well-known path can be described");
+    assert.equal(
+      surface.unavailableReason,
+      "the origin is not routable, so no well-known path can be described",
+    );
   });
 
   test("a discovery document is read for what it advertises", () => {
@@ -666,15 +920,31 @@ describe("service surface", () => {
     assert.ok(oidc);
     assert.equal(oidc.issuer, "https://example.eu");
     assert.equal(oidc.authorizationEndpoint, "https://example.eu/authorize");
-    assert.equal(oidc.endSessionEndpoint, "https://example.eu/logout", "a logout endpoint is what makes withdrawability testable");
+    assert.equal(
+      oidc.endSessionEndpoint,
+      "https://example.eu/logout",
+      "a logout endpoint is what makes withdrawability testable",
+    );
     assert.equal(oidc.advertisesPkceS256, false, "plain is not S256");
-    assert.deepEqual(oidc.riskyGrantTypes, ["implicit"], "the implicit flow was removed from OAuth 2.1 for leaking in the URL fragment");
+    assert.deepEqual(
+      oidc.riskyGrantTypes,
+      ["implicit"],
+      "the implicit flow was removed from OAuth 2.1 for leaking in the URL fragment",
+    );
     assert.deepEqual(oidc.scopesRequestable, ["openid", "profile", "email"]);
   });
 
   test("the password grant is flagged where it is advertised", () => {
-    const oidc = parseOidc(JSON.stringify({ grant_types_supported: ["password", "authorization_code"] }));
-    assert.deepEqual(oidc?.riskyGrantTypes, ["password"], "the resource-owner grant cannot present the authorization screen");
+    const oidc = parseOidc(
+      JSON.stringify({
+        grant_types_supported: ["password", "authorization_code"],
+      }),
+    );
+    assert.deepEqual(
+      oidc?.riskyGrantTypes,
+      ["password"],
+      "the resource-owner grant cannot present the authorization screen",
+    );
   });
 
   test("a discovery document that is not JSON is a null, never a crash", () => {
@@ -689,7 +959,12 @@ describe("service surface", () => {
     // The default is "not advertised", not "S256 present". A missing field
     // means the server never said, which is a different finding from a
     // server that published it.
-    const oidc = parseOidc(JSON.stringify({ issuer: "https://example.eu", grant_types_supported: [] }));
+    const oidc = parseOidc(
+      JSON.stringify({
+        issuer: "https://example.eu",
+        grant_types_supported: [],
+      }),
+    );
     assert.equal(oidc?.advertisesPkceS256, false);
   });
 });
@@ -700,8 +975,18 @@ describe("intelligence layer", () => {
     hostingRegion: "European Union / EEA",
     countryCode: "DE",
     organization: "Hetzner",
-    bindingFrameworks: ["gdpr", "eprivacy", "eaa", "dsa", "aiact", "nis2", "ddg"],
-    excluded: [{ short: "CCPA/CPRA", reason: "Not established in the United States." }],
+    bindingFrameworks: [
+      "gdpr",
+      "eprivacy",
+      "eaa",
+      "dsa",
+      "aiact",
+      "nis2",
+      "ddg",
+    ],
+    excluded: [
+      { short: "CCPA/CPRA", reason: "Not established in the United States." },
+    ],
     trackers: [{ name: "Google Analytics", countryHint: "US" }],
     consent: { bannerDetected: true, priorConsent: true },
     headers: { https: true, hsts: false, csp: false, securityTxt: false },
@@ -714,14 +999,19 @@ describe("intelligence layer", () => {
   test("the narrative is substantive, not a placeholder", () => {
     const narrative = heuristicNarrative(input);
     assert.ok(narrative.summary.length > 200);
-    assert.ok(narrative.priorityActions.length >= 4, "it must still produce an actionable plan");
+    assert.ok(
+      narrative.priorityActions.length >= 4,
+      "it must still produce an actionable plan",
+    );
     assert.ok(narrative.residualRisk.length > 100);
     assert.ok(narrative.jurisdictionReasoning.length > 100);
   });
 
   test("it does not recommend instruments that do not bind the controller", () => {
     const narrative = heuristicNarrative(input);
-    const frameworks = new Set(narrative.priorityActions.map((a) => a.framework));
+    const frameworks = new Set(
+      narrative.priorityActions.map((a) => a.framework),
+    );
     assert.equal(frameworks.has("ccpa"), false);
     assert.equal(frameworks.has("ada"), false);
     assert.equal(frameworks.has("nis2"), true);
@@ -732,24 +1022,52 @@ describe("intelligence layer", () => {
     const narrative = heuristicNarrative({
       ...input,
       failures: [
-        { id: "DDG-5-IDENT", framework: "ddg", severity: "critical", title: "Name and postal address of the provider", detail: "No postal address was found." },
-        { id: "NIS-21F", framework: "nis2", severity: "high", title: "Network and information system security", detail: "No Content-Security-Policy." },
+        {
+          id: "DDG-5-IDENT",
+          framework: "ddg",
+          severity: "critical",
+          title: "Name and postal address of the provider",
+          detail: "No postal address was found.",
+        },
+        {
+          id: "NIS-21F",
+          framework: "nis2",
+          severity: "high",
+          title: "Network and information system security",
+          detail: "No Content-Security-Policy.",
+        },
       ],
     });
     assert.match(narrative.summary, /DDG-5-IDENT/);
-    assert.match(narrative.summary, /DDG § 5/, "the framework must be named correctly, not inferred from the id prefix");
+    assert.match(
+      narrative.summary,
+      /DDG § 5/,
+      "the framework must be named correctly, not inferred from the id prefix",
+    );
     assert.match(narrative.summary, /name and postal address/);
   });
 
   test("it recommends the consent gate when pre-consent storage is detected", () => {
-    const narrative = heuristicNarrative({ ...input, consent: { bannerDetected: false, priorConsent: false } });
-    const consentAction = narrative.priorityActions.find((a) => a.framework === "eprivacy");
-    assert.ok(consentAction, "a pre-consent finding must produce the consent action");
+    const narrative = heuristicNarrative({
+      ...input,
+      consent: { bannerDetected: false, priorConsent: false },
+    });
+    const consentAction = narrative.priorityActions.find(
+      (a) => a.framework === "eprivacy",
+    );
+    assert.ok(
+      consentAction,
+      "a pre-consent finding must produce the consent action",
+    );
     assert.match(consentAction?.rationale ?? "", /Planet49|Article 5\(3\)/);
   });
 
   test("it warns that the territoriality determination is provisional when the region is unknown", () => {
-    const narrative = heuristicNarrative({ ...input, hostingRegion: "Undetermined", countryCode: null });
+    const narrative = heuristicNarrative({
+      ...input,
+      hostingRegion: "Undetermined",
+      countryCode: null,
+    });
     assert.match(narrative.residualRisk, /provisional/);
   });
 
@@ -762,9 +1080,27 @@ describe("intelligence layer", () => {
 
 describe("scoring", () => {
   const evals: EvalMap = {
-    "GDPR-A32": { verdict: "fail", evidence: [], detail: "", remediation: "", confidence: "high" },
-    "GDPR-A13": { verdict: "pass", evidence: [], detail: "", remediation: "", confidence: "high" },
-    "GDPR-A30": { verdict: "unknown", evidence: [], detail: "", remediation: "", confidence: "low" },
+    "GDPR-A32": {
+      verdict: "fail",
+      evidence: [],
+      detail: "",
+      remediation: "",
+      confidence: "high",
+    },
+    "GDPR-A13": {
+      verdict: "pass",
+      evidence: [],
+      detail: "",
+      remediation: "",
+      confidence: "high",
+    },
+    "GDPR-A30": {
+      verdict: "unknown",
+      evidence: [],
+      detail: "",
+      remediation: "",
+      confidence: "low",
+    },
   };
 
   test("excludes untestable controls from the denominator rather than scoring them as failures", () => {
@@ -773,7 +1109,11 @@ describe("scoring", () => {
     // Art. 30 is a document obligation and must not drag the score. The other
     // nine GDPR controls have no evaluation here and default to unknown, so
     // they are counted for manual review but contribute nothing to the score.
-    assert.equal(assessment.score, 50, "an unknown control must not count as a failure");
+    assert.equal(
+      assessment.score,
+      50,
+      "an unknown control must not count as a failure",
+    );
     assert.equal(assessment.findings.length, 12);
     assert.equal(assessment.needsManualReview, 10);
     assert.equal(assessment.verdict, "fail");
@@ -788,12 +1128,24 @@ describe("scoring", () => {
   test("a framework with no determinable control defaults to full marks rather than zero", () => {
     const assessment = assessFramework(
       "dsa",
-      { "DSA-A17": { verdict: "unknown", evidence: [], detail: "", remediation: "", confidence: "low" } },
+      {
+        "DSA-A17": {
+          verdict: "unknown",
+          evidence: [],
+          detail: "",
+          remediation: "",
+          confidence: "low",
+        },
+      },
       true,
       "binding",
     );
     assert.equal(assessment.score, 100);
-    assert.equal(assessment.needsManualReview, 7, "all seven DSA controls are untested here");
+    assert.equal(
+      assessment.needsManualReview,
+      7,
+      "all seven DSA controls are untested here",
+    );
   });
 
   test("the scorecard blocks on a high-severity failure", () => {
@@ -804,6 +1156,8 @@ describe("scoring", () => {
     const scorecard = buildScorecard(assessments);
     assert.equal(scorecard.verdict, "fail");
     assert.equal(scorecard.blockingFindings, 1);
-    assert.ok(scorecard.byFamily.some((f) => f.family === "EU" || f.family === "DE"));
+    assert.ok(
+      scorecard.byFamily.some((f) => f.family === "EU" || f.family === "DE"),
+    );
   });
 });

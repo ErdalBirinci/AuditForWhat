@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, FileWarning, Wrench } from "lucide-react";
 import type { Finding, FrameworkAssessment, Severity } from "../types";
-import { FRAMEWORK_SHORT, severityLabel, verdictLabel, type Locale, type T } from "../i18n";
+import {
+  FRAMEWORK_SHORT,
+  severityLabel,
+  verdictLabel,
+  type Locale,
+  type T,
+} from "../i18n";
+import { dropUnparsableSpam, isUnparsableSpam } from "../shared/unparsable";
 import { SeverityMark, VERDICT_GLYPH } from "./ui";
 
 type Filter = "all" | "fail" | "warn" | "manual";
@@ -26,14 +33,18 @@ function readFilter(key: string, allowed: string[], fallback: string): string {
 
 function matches(finding: Finding, filter: Filter): boolean {
   if (filter === "all") return true;
-  if (filter === "manual") return Boolean(finding.manualOnly) || finding.verdict === "unknown";
+  if (filter === "manual")
+    return Boolean(finding.manualOnly) || finding.verdict === "unknown";
   return finding.verdict === filter;
 }
 
 /** A Cupertino-style segmented control implemented as a radiogroup, so the
  *  arrow keys move between options and each button reports its checked state. */
 function Segmented({
-  options, value, onChange, label,
+  options,
+  value,
+  onChange,
+  label,
 }: {
   options: { id: string; label: string }[];
   value: string;
@@ -58,7 +69,10 @@ function Segmented({
             }
             if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
               event.preventDefault();
-              onChange(options[(index - 1 + options.length) % options.length]?.id ?? option.id);
+              onChange(
+                options[(index - 1 + options.length) % options.length]?.id ??
+                  option.id,
+              );
             }
           }}
         >
@@ -69,8 +83,31 @@ function Segmented({
   );
 }
 
-function FindingRow({ finding, locale, t }: { finding: Finding; locale: Locale; t: T }) {
-  const [open, setOpen] = useState(finding.verdict === "fail" && finding.severity === "critical");
+function FindingRow({
+  finding,
+  locale,
+  t,
+}: {
+  finding: Finding;
+  locale: Locale;
+  t: T;
+}) {
+  const [open, setOpen] = useState(
+    finding.verdict === "fail" && finding.severity === "critical",
+  );
+
+  /* Bounded at the render: records made before the engine capped the flood
+     carry an assessment and an evidence list poisoned with one entry per
+     separator-less line — the prose is cut at the first flood entry with an
+     exact count beside it, evidence shows eight real lines at a time. The
+     flood stays in the record itself; only the display drops it. */
+  const detail = dropUnparsableSpam(finding.detail);
+  const evidenceReal = finding.evidence.filter(
+    (item) => !isUnparsableSpam(item),
+  );
+  const evidenceSpam = finding.evidence.length - evidenceReal.length;
+  const evidenceShown = evidenceReal.slice(0, 8);
+  const evidenceOverflow = evidenceReal.length - evidenceShown.length;
 
   return (
     <li className="border-t border-line-soft first:border-t-0">
@@ -87,7 +124,9 @@ function FindingRow({ finding, locale, t }: { finding: Finding; locale: Locale; 
         />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <span className="font-mono text-[11.5px] text-ink-3">{finding.id}</span>
+            <span className="font-mono text-[11.5px] text-ink-3">
+              {finding.id}
+            </span>
             <span className="text-[14px] font-medium">{finding.title}</span>
           </span>
           <span className="mt-0.5 block text-[12.5px] text-ink-2">
@@ -96,7 +135,10 @@ function FindingRow({ finding, locale, t }: { finding: Finding; locale: Locale; 
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2">
-          <SeverityMark severity={finding.severity} label={severityLabel(locale, finding.severity)} />
+          <SeverityMark
+            severity={finding.severity}
+            label={severityLabel(locale, finding.severity)}
+          />
           <span className={`badge badge-${finding.verdict}`}>
             {VERDICT_GLYPH[finding.verdict]}
             {verdictLabel(locale, finding.verdict)}
@@ -108,27 +150,56 @@ function FindingRow({ finding, locale, t }: { finding: Finding; locale: Locale; 
         <div className="grid gap-5 bg-surface-2 px-6 pb-5 pl-[52px] sm:grid-cols-2">
           <div className="min-w-0">
             <p className="label mb-1.5">{t("evidence.assessment")}</p>
-            <p className="text-[13px] leading-relaxed text-ink">{finding.detail}</p>
-            <p className="mt-2 text-[12px] text-ink-3">{t("evidence.confidence")}: {finding.confidence}</p>
+            {detail.text.trim() ? (
+              <p className="text-[13px] leading-relaxed text-ink">
+                {detail.text}
+              </p>
+            ) : null}
+            {detail.dropped > 0 ? (
+              <p className="mt-1.5 text-[12px] leading-relaxed text-ink-3">
+                {t("findings.spamOmitted").replace(
+                  "{n}",
+                  String(detail.dropped),
+                )}
+              </p>
+            ) : null}
+            <p className="mt-2 text-[12px] text-ink-3">
+              {t("evidence.confidence")}: {finding.confidence}
+            </p>
           </div>
           <div className="min-w-0">
             <p className="label mb-1.5 flex items-center gap-1.5">
               <Wrench size={12} aria-hidden />
               {t("findings.remediation")}
             </p>
-            <p className="text-[13px] leading-relaxed text-ink">{finding.remediation}</p>
+            <p className="text-[13px] leading-relaxed text-ink">
+              {finding.remediation}
+            </p>
             <p className="label mt-3 mb-1.5 flex items-center gap-1.5">
               <FileWarning size={12} aria-hidden />
               {t("findings.evidence")}
             </p>
             <ul className="space-y-1">
-              {finding.evidence.map((item, index) => (
+              {evidenceShown.map((item, index) => (
                 <li key={index} className="flex gap-2 text-[12.5px] text-ink-2">
-                  <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-3" aria-hidden />
+                  <span
+                    className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-3"
+                    aria-hidden
+                  />
                   <span className="min-w-0 break-words">{item}</span>
                 </li>
               ))}
             </ul>
+            {evidenceOverflow > 0 ? (
+              <p className="mt-1.5 text-[12px] text-ink-3">
+                {t("common.more").replace("{n}", String(evidenceOverflow))}
+              </p>
+            ) : null}
+            {evidenceSpam > 0 ? (
+              <p className="mt-1.5 text-[12px] text-ink-3">
+                {t("findings.spamOmitted").replace("{n}", String(evidenceSpam))}
+              </p>
+            ) : null}
           </div>
         </div>
       )}
@@ -137,18 +208,30 @@ function FindingRow({ finding, locale, t }: { finding: Finding; locale: Locale; 
 }
 
 export function Findings({
-  frameworks, locale, t,
+  frameworks,
+  locale,
+  t,
 }: {
   frameworks: FrameworkAssessment[];
   locale: Locale;
   t: T;
 }) {
-  const [filter, setFilter] = useState<Filter>(() => readFilter("verdict", ["all", "fail", "warn", "manual"], "all") as Filter);
+  const [filter, setFilter] = useState<Filter>(
+    () =>
+      readFilter("verdict", ["all", "fail", "warn", "manual"], "all") as Filter,
+  );
   // A second axis. 82 findings narrowed by verdict alone still leaves a list
   // too long to read; severity is the other question a reviewer asks first
   // ("show me only what is blocking"), and it is a different question from
   // verdict, so it gets its own control rather than being folded in.
-  const [severity, setSeverity] = useState<Severity | "all">(() => readFilter("severity", ["all", "critical", "high", "medium", "low", "info"], "all") as Severity | "all");
+  const [severity, setSeverity] = useState<Severity | "all">(
+    () =>
+      readFilter(
+        "severity",
+        ["all", "critical", "high", "medium", "low", "info"],
+        "all",
+      ) as Severity | "all",
+  );
 
   // The filters live in the URL so a reviewer can send someone the exact view
   // they are looking at — "the three critical GDPR failures" as a link, not as
@@ -200,7 +283,13 @@ export function Findings({
     .filter((f) => matches(f, filter))
     .filter((f) => severity === "all" || f.severity === severity)
     .sort((a, b) => {
-      const rank = { critical: 5, high: 4, medium: 3, low: 2, info: 1 } as const;
+      const rank = {
+        critical: 5,
+        high: 4,
+        medium: 3,
+        low: 2,
+        info: 1,
+      } as const;
       if (a.verdict === "fail" && b.verdict !== "fail") return -1;
       if (b.verdict === "fail" && a.verdict !== "fail") return 1;
       return rank[b.severity] - rank[a.severity];
@@ -210,19 +299,32 @@ export function Findings({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="label hidden self-center sm:block">{t("findings.byVerdict")}</span>
+          <span className="label hidden self-center sm:block">
+            {t("findings.byVerdict")}
+          </span>
           <Segmented
             label={t("section.findings")}
-            options={FILTERS.map((f) => ({ id: f.id, label: `${t(f.labelKey)} (${counts[f.id]})` }))}
+            options={FILTERS.map((f) => ({
+              id: f.id,
+              label: `${t(f.labelKey)} (${counts[f.id]})`,
+            }))}
             value={filter}
             onChange={(id) => setFilter(id as Filter)}
           />
-          <span className="label hidden self-center sm:block">{t("findings.bySeverity")}</span>
+          <span className="label hidden self-center sm:block">
+            {t("findings.bySeverity")}
+          </span>
           <Segmented
             label={t("findings.bySeverity")}
             options={[
-              { id: "all", label: `${t("findings.all")} (${severityCounts.all})` },
-              ...SEVERITIES.map((s) => ({ id: s, label: `${t(`severity.${s}`)} (${severityCounts[s]})` })),
+              {
+                id: "all",
+                label: `${t("findings.all")} (${severityCounts.all})`,
+              },
+              ...SEVERITIES.map((s) => ({
+                id: s,
+                label: `${t(`severity.${s}`)} (${severityCounts[s]})`,
+              })),
             ]}
             value={severity}
             onChange={(id) => setSeverity(id as Severity | "all")}
@@ -235,9 +337,18 @@ export function Findings({
 
       <ul className="mt-4 rounded-[var(--r-control)] border border-line-soft">
         {shown.length === 0 ? (
-          <li className="px-6 py-8 text-center text-[13px] text-ink-2">{t("findings.empty")}</li>
+          <li className="px-6 py-8 text-center text-[13px] text-ink-2">
+            {t("findings.empty")}
+          </li>
         ) : (
-          shown.map((finding) => <FindingRow key={finding.id} finding={finding} locale={locale} t={t} />)
+          shown.map((finding) => (
+            <FindingRow
+              key={finding.id}
+              finding={finding}
+              locale={locale}
+              t={t}
+            />
+          ))
         )}
       </ul>
     </div>
