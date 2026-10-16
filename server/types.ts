@@ -382,6 +382,25 @@ export interface ConsentObservation {
     releasedAfterConsent: string[];
     /** Whether the probe found a control to dismiss the banner with. */
     dismissedWith: "accept" | null;
+    /**
+     * The second pass: a click on the decline control, applied and
+     * re-measured on a fresh load.
+     *
+     * Null when the probe did not run, or when the site showed no consent
+     * interface to decline. When it ran, firedAfterReject is the list of
+     * non-essential third-party requests still made after the refusal — the
+     * fact that decides whether a banner's promise to refuse is real or
+     * merely recorded.
+     */
+    reject?: {
+      clicked: boolean;
+      /** The label as the page itself words it, verbatim. */
+      label: string | null;
+      /** Non-essential third-party requests still made after the rejection. */
+      firedAfterReject: string[];
+      /** Why the decline pass could not run, when it could not. */
+      reason: string | null;
+    };
   };
   score: number;
 }

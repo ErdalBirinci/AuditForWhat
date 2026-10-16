@@ -2,7 +2,11 @@ import type * as cheerio from "cheerio";
 import type { Element } from "domhandler";
 import type { ConsentObservation, ObservedCookie } from "../types.js";
 import type { PageArtifact } from "./crawler.js";
-import { classifyCookie, identifyVendor, isConsentManagerCookie } from "./trackers.js";
+import {
+  classifyCookie,
+  identifyVendor,
+  isConsentManagerCookie,
+} from "./trackers.js";
 import type { ConsentProbeResult } from "./consentProbe.js";
 
 const CMP_SIGNATURES: { id: RegExp; name: string }[] = [
@@ -34,13 +38,25 @@ const CMP_SIGNATURES: { id: RegExp; name: string }[] = [
  * second copy of this list is a second opinion about what "accept" means, and
  * the two would drift.
  */
-export const ACCEPT_LABEL = /\b(accept|akzeptieren|accepter|kabul|alle akzeptieren|accept all|accepter tout|tümünü kabul|alle\s*akzeptieren|got it|agree|zustimmen|onayla|continuer|continue|allow all|yes)\b/i;
-const REJECT = /\b(reject|decline|refuse|ablehnen|refuser|reddet|red det|reject all|decline all|refuser tout|tümünü reddet|alles ablehnen|deny|only necessary|nur notwendige|sadece gerekli|essential only|necessary only)\b/i;
-const WITHDRAW = /\b(withdraw|revok|widerruf|révoquer|geri çek|withdraw consent|consent widerrufen)\b/i;
+export const ACCEPT_LABEL =
+  /\b(accept|akzeptieren|accepter|kabul|alle akzeptieren|accept all|accepter tout|tümünü kabul|alle\s*akzeptieren|got it|agree|zustimmen|onayla|continuer|continue|allow all|yes)\b/i;
+/**
+ * Labels that dismiss a banner in the refusing direction.
+ *
+ * Exported for the same reason as ACCEPT_LABEL: the live decline pass drives
+ * the same control the markup reading finds, and a second copy of what
+ * "decline" means is a second opinion that would drift.
+ */
+export const REJECT =
+  /\b(reject|decline|refuse|ablehnen|refuser|reddet|red det|reject all|decline all|refuser tout|tümünü reddet|alles ablehnen|deny|only necessary|nur notwendige|sadece gerekli|essential only|necessary only)\b/i;
+const WITHDRAW =
+  /\b(withdraw|revok|widerruf|révoquer|geri çek|withdraw consent|consent widerrufen)\b/i;
 const GPC = /\bglobal privacy control\b|\bgpc\b|\bdo not sell or share\b/i;
-const COOKIE_POLICY = /\b(cookie[- ]richtlinie|politique de cookies|çerez politikası|cookie policy|cookies policy)\b/i;
+const COOKIE_POLICY =
+  /\b(cookie[- ]richtlinie|politique de cookies|çerez politikası|cookie policy|cookies policy)\b/i;
 
-const ESSENTIAL_PATTERNS = /(session|sess|csrf|xsrf|token|auth|load.?balanc|ab_test|cookie.?consent|optanon|cookiebot|cookieyes|consent|__cf_bm|cf_clearance|_Secure-|__Host-)/i;
+const ESSENTIAL_PATTERNS =
+  /(session|sess|csrf|xsrf|token|auth|load.?balanc|ab_test|cookie.?consent|optanon|cookiebot|cookieyes|consent|__cf_bm|cf_clearance|_Secure-|__Host-)/i;
 
 const ADVERTISING_PURPOSES = new Set(["advertising", "social-pixel"]);
 
@@ -49,7 +65,8 @@ function prominence(el: cheerio.Cheerio<any>): number {
   let score = 1;
   const cls = `${el.attr("class") ?? ""} ${el.attr("id") ?? ""}`;
   if (/primary|cta|main|hero|btn-solid|filled|accent/i.test(cls)) score += 2;
-  if (/secondary|ghost|text-only|link|outline|subtle|minor/i.test(cls)) score -= 2;
+  if (/secondary|ghost|text-only|link|outline|subtle|minor/i.test(cls))
+    score -= 2;
   if (el.attr("type") === "submit") score += 1;
   const style = el.attr("style") ?? "";
   if (/background(-color)?\s*:\s*[^;]*(#|rgb)/i.test(style)) score += 1;
@@ -95,22 +112,45 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
       if (bannerDetected) return;
       const node = $root(el);
       const style = `${node.attr("style") ?? ""} ${node.attr("class") ?? ""} ${node.attr("id") ?? ""}`;
-      if (!/fixed|cookie.?bar|cookie.?banner|cookie.?notice|consent.?banner|cookie.?wall/i.test(style)) return;
+      if (
+        !/fixed|cookie.?bar|cookie.?banner|cookie.?notice|consent.?banner|cookie.?wall/i.test(
+          style,
+        )
+      )
+        return;
       const text = node.text().replace(/\s+/g, " ");
       if (text.length < 40 || text.length > 4000) return;
       if (!/cookie|consent|einwilligung|tracking/i.test(text)) return;
-      if (!node.find("button,a,input[type=button],[role=button]").length) return;
+      if (!node.find("button,a,input[type=button],[role=button]").length)
+        return;
       bannerDetected = true;
     });
   }
 
-  const buttons = $root ? $root("button, a[role=button], input[type=button], input[type=submit], [role=button]") : null;
-  const labelOf = (el: Element): string => ($root ? $root(el).text().replace(/\s+/g, " ") : "");
-  const acceptEl = buttons ? buttons.filter((_: number, el: Element) => ACCEPT_LABEL.test(labelOf(el))).first() : null;
-  const rejectEl = buttons ? buttons.filter((_: number, el: Element) => REJECT.test(labelOf(el))).first() : null;
+  const buttons = $root
+    ? $root(
+        "button, a[role=button], input[type=button], input[type=submit], [role=button]",
+      )
+    : null;
+  const labelOf = (el: Element): string =>
+    $root ? $root(el).text().replace(/\s+/g, " ") : "";
+  const acceptEl = buttons
+    ? buttons
+        .filter((_: number, el: Element) => ACCEPT_LABEL.test(labelOf(el)))
+        .first()
+    : null;
+  const rejectEl = buttons
+    ? buttons
+        .filter((_: number, el: Element) => REJECT.test(labelOf(el)))
+        .first()
+    : null;
 
-  const acceptAllLabel = acceptEl?.length ? acceptEl.text().replace(/\s+/g, " ").trim().slice(0, 60) || null : null;
-  const rejectAllLabel = rejectEl?.length ? rejectEl.text().replace(/\s+/g, " ").trim().slice(0, 60) || null : null;
+  const acceptAllLabel = acceptEl?.length
+    ? acceptEl.text().replace(/\s+/g, " ").trim().slice(0, 60) || null
+    : null;
+  const rejectAllLabel = rejectEl?.length
+    ? rejectEl.text().replace(/\s+/g, " ").trim().slice(0, 60) || null
+    : null;
 
   let rejectParity = false;
   if (rejectEl?.length && acceptEl?.length) {
@@ -120,26 +160,41 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
   }
 
   const granularCategories = $root
-    ? $("input[type=checkbox], input[type=radio], [role=switch], .cmp__toggle, .cookie-category, [data-cookiecategory]").length > 0 ||
-      /analytics|statistik|marketing|werbung|functional|necessary only/i.test(fullText)
+    ? $(
+        "input[type=checkbox], input[type=radio], [role=switch], .cmp__toggle, .cookie-category, [data-cookiecategory]",
+      ).length > 0 ||
+      /analytics|statistik|marketing|werbung|functional|necessary only/i.test(
+        fullText,
+      )
     : false;
 
   const withdrawalMechanism =
     WITHDRAW.test(fullText) ||
-    ($root ? $("a[href*='cookie'], a[href*='privacy'], button[class*='cookie'], [data-cc=show-preferences], #onetrust-banner-sdk, .cc-revoke").length > 0 : false) ||
+    ($root
+      ? $(
+          "a[href*='cookie'], a[href*='privacy'], button[class*='cookie'], [data-cc=show-preferences], #onetrust-banner-sdk, .cc-revoke",
+        ).length > 0
+      : false) ||
     bannerLibrary !== null;
 
   const cookiePolicyLink = $root
-    ? $("a").toArray().some((el) => {
-        const t = $root(el).text().replace(/\s+/g, " ").trim();
-        const href = $root(el).attr("href") ?? "";
-        return COOKIE_POLICY.test(t) || /cookie/i.test(href);
-      })
+    ? $("a")
+        .toArray()
+        .some((el) => {
+          const t = $root(el).text().replace(/\s+/g, " ").trim();
+          const href = $root(el).attr("href") ?? "";
+          return COOKIE_POLICY.test(t) || /cookie/i.test(href);
+        })
     : false;
 
   // --- Pre-consent storage analysis (Planet49, C-673/17) -------------------
-  const consentManaged = html.includes("__tcfapi") || html.includes("googlefc") || html.includes("consent-default") ||
-    html.includes("data-cookiecategory") || html.includes("data-cookieblock") || html.includes("cookieyes") ||
+  const consentManaged =
+    html.includes("__tcfapi") ||
+    html.includes("googlefc") ||
+    html.includes("consent-default") ||
+    html.includes("data-cookiecategory") ||
+    html.includes("data-cookieblock") ||
+    html.includes("cookieyes") ||
     /type\s*=\s*["']text\/plain["'][^>]*data-|data-cmp-src|__tcfid/i.test(html);
 
   const preConsentCookies: ObservedCookie[] = [];
@@ -153,7 +208,9 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
    * cookie list from an untouched load is the ordering, measured.
    */
   const probeRan = input.probe?.ran === true;
-  const provedPreConsentTrackers = probeRan ? input.probe?.firedBeforeConsent ?? [] : [];
+  const provedPreConsentTrackers = probeRan
+    ? (input.probe?.firedBeforeConsent ?? [])
+    : [];
 
   for (const cookie of input.cookiesFromHeaders) {
     if (isConsentManagerCookie(cookie.name)) continue;
@@ -181,8 +238,12 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
       const src = $root(el).attr("src") ?? "";
       const vendor = identifyVendor(src);
       if (!vendor) return;
-      if (vendor.purpose === "consent-management" || vendor.purpose === "cdn") return;
-      const isBlocking = $root(el).attr("type") === "text/plain" || $root(el).attr("data-cookiecategory") || $root(el).attr("data-cmp-src");
+      if (vendor.purpose === "consent-management" || vendor.purpose === "cdn")
+        return;
+      const isBlocking =
+        $root(el).attr("type") === "text/plain" ||
+        $root(el).attr("data-cookiecategory") ||
+        $root(el).attr("data-cmp-src");
       if (isBlocking) return;
       preConsentScripts.push(src);
       preConsentTrackers.push(vendor.name);
@@ -205,8 +266,12 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
       "No per-purpose granularity was found in the consent interface. Bundled consent for materially different processing purposes is generally invalid.",
     );
   }
-  const rejectIndex = rejectEl?.length ? html.toLowerCase().indexOf((rejectEl.text().trim().toLowerCase() || "~")) : -1;
-  const acceptIndex = acceptEl?.length ? html.toLowerCase().indexOf((acceptEl.text().trim().toLowerCase() || "~")) : -1;
+  const rejectIndex = rejectEl?.length
+    ? html.toLowerCase().indexOf(rejectEl.text().trim().toLowerCase() || "~")
+    : -1;
+  const acceptIndex = acceptEl?.length
+    ? html.toLowerCase().indexOf(acceptEl.text().trim().toLowerCase() || "~")
+    : -1;
   if (rejectIndex > acceptIndex && acceptIndex !== -1) {
     suspiciousPatterns.push(
       "The accept control precedes the reject control in the source order, which is a recognised visual-interference pattern under DSA Art. 25(1)(b).",
@@ -241,8 +306,37 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
     );
   }
 
+  /* The refusal pass. The acceptance above says nothing about what a visitor
+     who says no gets. The probe clicks decline on a fresh visit and counts
+     what still fires — the same question CIPA asks about interception, asked
+     of the other button. */
+  const decline = input.probe?.reject ?? null;
+  const cosmeticDecline =
+    decline?.clicked === true && decline.firedAfterReject.length > 0;
+
+  if (cosmeticDecline) {
+    suspiciousPatterns.push(
+      `The decline control was clicked in a fresh browser visit, labelled "${decline.label}", and after the page reloaded ${decline.firedAfterReject.length} non-essential third-party request(s) still ran: ${decline.firedAfterReject.join(", ")}. A refusal that is recorded and not honoured is not consent — it is consent theatre, and CIPA's interception question turns on the same fact.`,
+    );
+  } else if (decline?.clicked) {
+    suspiciousPatterns.push(
+      `After the decline control ("${decline.label}") was clicked and the page reloaded, no non-essential third-party request ran — the gate honours a refusal the way it honours an acceptance. Measured in an isolated browser context, so the list is the site's behaviour rather than the audit's.`,
+    );
+  }
+  if (bannerDetected && decline && !decline.clicked) {
+    suspiciousPatterns.push(
+      "The live decline pass found no clickable control on the rendered page — the interface's parity could not be exercised by an actual visitor.",
+    );
+  }
+
   let score = 100;
-  if (!bannerDetected && (preConsentCookies.length || preConsentScripts.length || provedPreConsentTrackers.length)) score -= 55;
+  if (
+    !bannerDetected &&
+    (preConsentCookies.length ||
+      preConsentScripts.length ||
+      provedPreConsentTrackers.length)
+  )
+    score -= 55;
   else if (!bannerDetected) score -= 10;
   if (bannerDetected && !rejectAllLabel) score -= 25;
   if (bannerDetected && rejectAllLabel && !rejectParity) score -= 15;
@@ -253,13 +347,34 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
   // in the interface, and the score has to move for it independently of how
   // the banner itself is labelled and styled.
   if (probeRan && provedPreConsentTrackers.length > 0) score -= 20;
+  // A decline that is recorded and ignored costs what a missing decline costs:
+  // the visitor is given a control whose promise the site does not keep. Not
+  // more — the absence is its own harm; a theatre is the same harm with
+  // better costumes.
+  if (cosmeticDecline) score -= 25;
 
-  const gpcSupported = GPC.test(fullText) || html.includes("GlobalPrivacyControl") || html.includes("sec-gpc");
-  if (!gpcSupported && input.cookiesFromHeaders.some((c) => ADVERTISING_PURPOSES.has(c.purposeHint))) score -= 5;
+  const gpcSupported =
+    GPC.test(fullText) ||
+    html.includes("GlobalPrivacyControl") ||
+    html.includes("sec-gpc");
+  if (
+    !gpcSupported &&
+    input.cookiesFromHeaders.some((c) =>
+      ADVERTISING_PURPOSES.has(c.purposeHint),
+    )
+  )
+    score -= 5;
 
   const consentRecordedProof =
-    /consent.*(record|log|timestamp|speicherung|enregistrement|kayıt)|__tcfapi\(['"]getConsentData/i.test(html) ||
-    Boolean(bannerLibrary && ["OneTrust", "Cookiebot", "Usercentrics", "Didomi", "CookieYes"].includes(bannerLibrary));
+    /consent.*(record|log|timestamp|speicherung|enregistrement|kayıt)|__tcfapi\(['"]getConsentData/i.test(
+      html,
+    ) ||
+    Boolean(
+      bannerLibrary &&
+      ["OneTrust", "Cookiebot", "Usercentrics", "Didomi", "CookieYes"].includes(
+        bannerLibrary,
+      ),
+    );
 
   return {
     bannerDetected,
@@ -267,7 +382,8 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
     acceptAllLabel,
     rejectAllLabel,
     rejectParity,
-    priorConsent: preConsentCookies.length === 0 && preConsentScripts.length === 0,
+    priorConsent:
+      preConsentCookies.length === 0 && preConsentScripts.length === 0,
     preConsentCookies,
     preConsentScripts: preConsentScripts.slice(0, 20),
     preConsentTrackers: [...new Set(preConsentTrackers)].slice(0, 20),
@@ -284,6 +400,7 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
           firedBeforeConsent: input.probe.firedBeforeConsent,
           releasedAfterConsent: input.probe.releasedAfterConsent,
           dismissedWith: input.probe.dismissedWith,
+          reject: decline ?? undefined,
         }
       : undefined,
     score: Math.max(0, Math.min(100, score)),

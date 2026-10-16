@@ -929,6 +929,19 @@ async function buildDossier(
       result.consent.rejectParity ? t("common.yes") : t("common.no"),
     ],
     [
+      t("consent.rejectProbe"),
+      result.consent.timing?.reject
+        ? result.consent.timing.reject.clicked
+          ? result.consent.timing.reject.firedAfterReject.length > 0
+            ? t("consent.rejectIgnored").replace(
+                "{count}",
+                String(result.consent.timing.reject.firedAfterReject.length),
+              )
+            : t("consent.rejectHonoured")
+          : t("consent.rejectNotExercised")
+        : t("consent.rejectNotRun"),
+    ],
+    [
       t("consent.granular"),
       result.consent.granularCategories ? t("common.yes") : t("common.no"),
     ],

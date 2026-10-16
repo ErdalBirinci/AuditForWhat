@@ -467,6 +467,67 @@ export const CONSENT_CASES: TruthCase[] = [
     expect: { "EP-CONSENT": "pass", "EP-REJECT": "pass" },
   },
   {
+    id: "decline-clicked-and-honoured",
+    because:
+      "The live refusal pass is the behaviour behind the parity: a decline control that is clicked on a fresh visit and after which no non-essential third-party request runs is a gate that honours a refusal the way it honours an acceptance. The static reading alone cannot say this — the markup can promise parity and the site can ignore it.",
+    observation: [
+      emptyConsent({
+        bannerDetected: true,
+        acceptAllLabel: "Accept all",
+        rejectAllLabel: "Reject all",
+        rejectParity: true,
+        timing: {
+          ran: true,
+          reason: null,
+          firedBeforeConsent: [],
+          releasedAfterConsent: ["https://doubleclick.net/gtag/js?id=AW-1"],
+          dismissedWith: "accept",
+          reject: {
+            clicked: true,
+            label: "Reject all",
+            firedAfterReject: [],
+            reason: null,
+          },
+        },
+        score: 100,
+      }),
+      "EU",
+    ],
+    expect: { "EP-REJECT": "pass" },
+  },
+  {
+    id: "decline-clicked-but-ignored",
+    because:
+      "A decline that is recorded and not honoured is consent theatre: the visitor is given a control whose promise the site does not keep, and the non-essential requests that still fire after the refusal are the evidence. This fails EP-REJECT even where the two controls look identical in the markup.",
+    observation: [
+      emptyConsent({
+        bannerDetected: true,
+        acceptAllLabel: "Accept all",
+        rejectAllLabel: "Reject all",
+        rejectParity: true,
+        timing: {
+          ran: true,
+          reason: null,
+          firedBeforeConsent: [],
+          releasedAfterConsent: [],
+          dismissedWith: "accept",
+          reject: {
+            clicked: true,
+            label: "Reject all",
+            firedAfterReject: [
+              "https://doubleclick.net/gtag/js?id=AW-1",
+              "https://analytics.tiktok.com/i18n/pixel/events.js",
+            ],
+            reason: null,
+          },
+        },
+        score: 75,
+      }),
+      "EU",
+    ],
+    expect: { "EP-REJECT": "fail" },
+  },
+  {
     id: "measured-pre-consent-transfer",
     because:
       "A non-essential request observed on an untouched load is storage before consent, which is a breach of the prohibition rather than a defect in the interface.",

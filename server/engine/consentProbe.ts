@@ -39,7 +39,7 @@ type Clickable = { textContent: string | null; click(): void };
 declare const document: {
   querySelectorAll<E>(selector: string): ArrayLike<E> & Iterable<E>;
 };
-import { ACCEPT_LABEL } from "./consent.js";
+import { ACCEPT_LABEL, REJECT } from "./consent.js";
 
 /** A vendor that exists to serve ads, measure behaviour, or embed a social widget.
  *  Consent-management, CDN and essential assets are excluded: they are the
@@ -71,6 +71,23 @@ export interface ConsentProbeResult {
   releasedAfterConsent: string[];
   /** Non-essential cookies present before any interaction. */
   cookiesBeforeConsent: string[];
+  /**
+   * The refusal pass: a click on the decline control, applied and re-measured
+   * on a fresh load. Null when the probe did not run or the site showed no
+   * consent interface to refuse.
+   */
+  reject: RejectProbeResult | null;
+}
+
+export interface RejectProbeResult {
+  /** Whether a decline control was found and clicked on a fresh visit. */
+  clicked: boolean;
+  /** The label as the page itself words it, verbatim. */
+  label: string | null;
+  /** Non-essential third-party requests still made after the refusal. */
+  firedAfterReject: string[];
+  /** Why the decline pass could not run, when it could not. */
+  reason: string | null;
 }
 
 /**
@@ -149,6 +166,7 @@ export async function probeConsent(
     firedBeforeConsent: [],
     releasedAfterConsent: [],
     cookiesBeforeConsent: [],
+    reject: null,
   });
 
   if (!browserEnabled())
@@ -157,7 +175,7 @@ export async function probeConsent(
   try {
     // The isolated context: a first-time visitor, every time. Anything the
     // crawl profile already learned about this host is deliberately excluded.
-    return await withIsolatedPage(
+    const first = await withIsolatedPage(
       async (tab) => {
         tab.setDefaultTimeout(config.crawl.browserTimeoutMs);
 
@@ -218,7 +236,7 @@ export async function probeConsent(
           after = await readState(tab);
         }
 
-        return {
+        const result: ConsentProbeResult = {
           ...empty(),
           ran: true,
           before,
@@ -226,12 +244,120 @@ export async function probeConsent(
           dismissedWith: clicked ? "accept" : null,
           ...diff(before, after),
         };
+        return result;
       },
       // The landing page's clearance, so a gated host is measured rather than
       // refused: without it the isolated context meets the challenge page and
       // the probe reports "no banner" for a site whose banner it never saw.
       { cookies: opts.cookies, url },
     );
+
+    /* The refusal pass. The acceptance above says nothing about what a
+       visitor who says no gets: a second, separate visit clicks the decline
+       control, reloads, and counts what still fires. A second context because
+       the first just applied an acceptance, which the second must not
+       inherit. Skipped entirely when the first pass could not run — a host
+       that produced no document has no interface to refuse either. */
+    let reject: RejectProbeResult | null = null;
+    if (first.ran) {
+      reject = await withIsolatedPage(
+        async (tab) => {
+          tab.setDefaultTimeout(config.crawl.browserTimeoutMs);
+          await tab
+            .goto(url, {
+              waitUntil: "domcontentloaded",
+              timeout: config.crawl.browserTimeoutMs,
+            })
+            .catch(() => null);
+          const html = await tab.content().catch(() => "");
+          if (html.length === 0)
+            return {
+              clicked: false,
+              label: null,
+              firedAfterReject: [],
+              reason: "the page produced no document in the isolated context",
+            };
+          await settle(tab);
+
+          // Only a site with a consent interface has something to refuse. A
+          // page with no banner at all is not a decline that failed to run,
+          // and reporting one would be noise on the majority of the web.
+          const hasInterface = await tab
+            .evaluate((pattern: string) => {
+              const accept = new RegExp(pattern, "i");
+              return [
+                ...document.querySelectorAll<Clickable>(
+                  "button, a[role=button], input[type=button], [role=button], .cc-btn, .cmp__button",
+                ),
+              ].some((el) =>
+                accept.test((el.textContent ?? "").replace(/\s+/g, " ").trim()),
+              );
+            }, ACCEPT_LABEL.source)
+            .catch(() => false);
+          if (!hasInterface)
+            return {
+              clicked: false,
+              label: null,
+              firedAfterReject: [],
+              reason: "no consent interface present",
+            };
+
+          const label = await tab
+            .evaluate((pattern: string) => {
+              const decline = new RegExp(pattern, "i");
+              const candidates = [
+                ...document.querySelectorAll<Clickable>(
+                  "button, a[role=button], input[type=button], [role=button], .cc-btn, .cmp__button",
+                ),
+              ];
+              const target = candidates.find((el) =>
+                decline.test(
+                  (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+                ),
+              );
+              if (!target) return null;
+              const text = (target.textContent ?? "")
+                .replace(/\s+/g, " ")
+                .trim();
+              target.click();
+              return text;
+            }, REJECT.source)
+            .catch(() => null);
+          if (label === null)
+            return {
+              clicked: false,
+              label: null,
+              firedAfterReject: [],
+              reason: "no clickable decline control on the rendered page",
+            };
+
+          // A reload, for the same reason as the acceptance pass: the question
+          // is what a fresh visit loads once the refusal is recorded.
+          await tab
+            .goto(url, {
+              waitUntil: "domcontentloaded",
+              timeout: config.crawl.browserTimeoutMs,
+            })
+            .catch(() => null);
+          await settle(tab);
+          const after = await readState(tab);
+          return {
+            clicked: true,
+            label,
+            firedAfterReject: nonEssentialRequests(after.requests),
+            reason: null,
+          };
+        },
+        { cookies: opts.cookies, url },
+      ).catch((err: Error) => ({
+        clicked: false,
+        label: null,
+        firedAfterReject: [],
+        reason: err.message,
+      }));
+    }
+
+    return { ...first, reject };
   } catch (err) {
     // A probe that half-ran is the same as one that did not. Saying so plainly
     // beats a report that quietly assumes a clean result.
@@ -250,14 +376,17 @@ export async function probeConsent(
  * neither is the consent manager's own post-consent script, which would
  * otherwise appear in `releasedAfterConsent` on every banner that works.
  */
-function diff(
-  before: ConsentProbeState,
-  after: ConsentProbeState | null,
-): {
-  firedBeforeConsent: string[];
-  releasedAfterConsent: string[];
-  cookiesBeforeConsent: string[];
-} {
+/**
+ * The requests a reader would call non-essential: vendors that exist to serve
+ * ads, measure behaviour, or embed a social widget, plus the names that say so
+ * themselves. Consent-management, CDN and essential assets are excluded: they
+ * are the machinery of the notice itself.
+ *
+ * Shared by both passes. The refusal pass asks the same question as the
+ * acceptance pass — what a visitor gets — of the opposite button, and a
+ * predicate with two opinions would measure two different things.
+ */
+function nonEssentialRequests(urls: string[]): string[] {
   const isNonEssential = (u: string): boolean => {
     const vendor = identifyVendor(u);
     if (vendor && NON_ESSENTIAL.has(vendor.purpose)) return true;
@@ -267,15 +396,25 @@ function diff(
       u,
     );
   };
+  return [...new Set(urls)].filter(isNonEssential);
+}
 
+function diff(
+  before: ConsentProbeState,
+  after: ConsentProbeState | null,
+): {
+  firedBeforeConsent: string[];
+  releasedAfterConsent: string[];
+  cookiesBeforeConsent: string[];
+} {
   // The essential list is a superset test: a request the gate holds back is
   // still a real request, so `after` minus `before` is the honest direction.
   const beforeSet = new Set(before.requests);
   const afterSet = new Set(after?.requests ?? []);
-  const released = [...afterSet].filter(
-    (u) => !beforeSet.has(u) && isNonEssential(u),
+  const released = nonEssentialRequests([...afterSet]).filter(
+    (u) => !beforeSet.has(u),
   );
-  const fired = before.requests.filter((u) => isNonEssential(u));
+  const fired = nonEssentialRequests(before.requests);
 
   const cookies = before.cookies
     .filter((c) => !isConsentManagerCookie(c.split("=")[0] ?? ""))

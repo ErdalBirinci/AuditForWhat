@@ -295,13 +295,22 @@ export function evalConsent(c: ConsentObservation, region: string): EvalMap {
     [c.bannerDetected ? "Consent interface present" : "No consent interface"],
   );
 
+  // The refusal pass, measured separately from the static reading: parity in
+  // the markup says what the interface promises; the click says what it
+  // honours. A banner whose decline is recorded and ignored fails here even
+  // where the two controls look identical.
+  const decline = c.timing?.reject;
+  const cosmeticDecline =
+    decline?.clicked === true && decline.firedAfterReject.length > 0;
   const rejectVerdict: Verdict = !c.bannerDetected
     ? "unknown"
-    : c.rejectAllLabel
-      ? c.rejectParity
-        ? "pass"
-        : "warn"
-      : "fail";
+    : cosmeticDecline
+      ? "fail"
+      : c.rejectAllLabel
+        ? c.rejectParity
+          ? "pass"
+          : "warn"
+        : "fail";
   out["EP-REJECT"] = ev(
     rejectVerdict,
     `EDPB Guidelines 05/2020 require that declining be as easy as accepting. ${c.bannerDetected ? `Accept control: "${c.acceptAllLabel ?? "not found"}". Reject control: "${c.rejectAllLabel ?? "not found"}". ${c.rejectParity ? "The two carry comparable prominence." : "The reject control is presented with lower prominence than the accept control."}` : "No consent interface was detected, so the parity test does not apply."}`,
@@ -315,6 +324,13 @@ export function evalConsent(c: ConsentObservation, region: string): EvalMap {
       c.rejectAllLabel
         ? `Reject: ${c.rejectAllLabel}`
         : "Reject control not found",
+      ...(decline?.clicked && decline.firedAfterReject.length > 0
+        ? [
+            `Declined in the browser: ${decline.firedAfterReject.length} non-essential request(s) still ran`,
+          ]
+        : decline?.clicked
+          ? ["Declined in the browser: no non-essential request ran"]
+          : []),
     ],
   );
 

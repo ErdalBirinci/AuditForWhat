@@ -267,6 +267,13 @@ const en: Dict = {
   "consent.library": "Platform",
   "consent.accept": "Accept control",
   "consent.reject": "Reject control",
+  "consent.rejectProbe": "Declined, re-measured",
+  "consent.rejectHonoured":
+    "Declined — no non-essential third-party request ran",
+  "consent.rejectIgnored":
+    "Declined — {count} non-essential third-party request(s) still ran",
+  "consent.rejectNotExercised": "The decline pass found no clickable control",
+  "consent.rejectNotRun": "The decline pass did not run",
   "consent.parity": "Reject parity",
   "consent.granular": "Granular purposes",
   "consent.withdrawal": "Withdrawal route",
@@ -868,6 +875,14 @@ const tr: Dict = {
   "consent.library": "Platform",
   "consent.accept": "Kabul denetimi",
   "consent.reject": "Reddetme denetimi",
+  "consent.rejectProbe": "Reddedildi, yeniden ölçüldü",
+  "consent.rejectHonoured":
+    "Reddedildi — gerekli olmayan üçüncü taraf isteği çalışmadı",
+  "consent.rejectIgnored":
+    "Reddedildi — {count} gerekli olmayan üçüncü taraf isteği yine de çalıştı",
+  "consent.rejectNotExercised":
+    "Reddetme pasifi tıklanabilir bir düğme bulamadı",
+  "consent.rejectNotRun": "Reddetme pasifi çalışmadı",
   "consent.parity": "Reddetme dengesi",
   "consent.granular": "Amaç bazlı seçim",
   "consent.withdrawal": "Geri çekme yolu",
@@ -1478,6 +1493,14 @@ const de: Dict = {
   "consent.library": "Plattform",
   "consent.accept": "Annehmen-Steuerung",
   "consent.reject": "Ablehnen-Steuerung",
+  "consent.rejectProbe": "Abgelehnt, neu gemessen",
+  "consent.rejectHonoured":
+    "Abgelehnt — keine nicht wesentliche Drittanbieter-Anfrage wurde gestartet",
+  "consent.rejectIgnored":
+    "Abgelehnt — {count} nicht wesentliche Drittanbieter-Anfrage(n) wurden trotzdem gestartet",
+  "consent.rejectNotExercised":
+    "Der Abweisungs-Durchgang fand keine klickbare Schaltfläche",
+  "consent.rejectNotRun": "Der Abweisungs-Durchgang wurde nicht ausgeführt",
   "consent.parity": "Ablehnungs-Parität",
   "consent.granular": "Granulare Zwecke",
   "consent.withdrawal": "Widerrufsweg",
@@ -2094,6 +2117,14 @@ const fr: Dict = {
   "consent.library": "Plateforme",
   "consent.accept": "Contrôle d'acceptation",
   "consent.reject": "Contrôle de refus",
+  "consent.rejectProbe": "Refusé, mesuré à nouveau",
+  "consent.rejectHonoured":
+    "Refusé — aucune requête tiers non essentielle n'a été émise",
+  "consent.rejectIgnored":
+    "Refusé — {count} requête(s) tiers non essentielle(s) ont quand même été émise(s)",
+  "consent.rejectNotExercised":
+    "Le passage de refus n'a trouvé aucun contrôle cliquable",
+  "consent.rejectNotRun": "Le passage de refus n'a pas été exécuté",
   "consent.parity": "Parité du refus",
   "consent.granular": "Fins granulaires",
   "consent.withdrawal": "Voie de retrait",

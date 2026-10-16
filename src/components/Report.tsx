@@ -1227,6 +1227,19 @@ export function Report({
                 ),
               },
               {
+                key: t("consent.rejectProbe"),
+                value: consent.timing?.reject
+                  ? consent.timing.reject.clicked
+                    ? consent.timing.reject.firedAfterReject.length > 0
+                      ? t("consent.rejectIgnored").replace(
+                          "{count}",
+                          String(consent.timing.reject.firedAfterReject.length),
+                        )
+                      : t("consent.rejectHonoured")
+                    : t("consent.rejectNotExercised")
+                  : t("consent.rejectNotRun"),
+              },
+              {
                 key: t("consent.granular"),
                 value: (
                   <StatusChip

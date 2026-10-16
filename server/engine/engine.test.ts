@@ -743,6 +743,7 @@ describe("consent timing evidence", () => {
         firedBeforeConsent: ["https://www.google-analytics.com/collect?v=1"],
         releasedAfterConsent: [],
         cookiesBeforeConsent: [],
+        reject: null,
       },
     });
 
@@ -776,6 +777,7 @@ describe("consent timing evidence", () => {
         firedBeforeConsent: ["https://example-analytics.test/pixel.gif"],
         releasedAfterConsent: ["https://example-social.test/widget.js"],
         cookiesBeforeConsent: [],
+        reject: null,
       },
     });
 
