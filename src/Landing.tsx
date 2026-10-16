@@ -1,6 +1,8 @@
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type FormEvent,
   type CSSProperties,
@@ -9,9 +11,9 @@ import { translate, type Locale, type T } from "./i18n";
 import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
 import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
-import { LocalePicker } from "./components/Chrome";
+import { LocalePicker, ThemeToggle } from "./components/Chrome";
 import { normalizeSite, validEmail } from "./shared/url";
-import { CreditCard, FileDown, FileText, Globe, Scale } from "lucide-react";
+import { CreditCard, FileDown, FileText, Globe, Scale, X } from "lucide-react";
 
 /* The sales page's typeface pair, self-hosted through @fontsource: the page
    that sells a local-first auditor must not fetch its own fonts from someone
@@ -230,6 +232,130 @@ function useT(): { locale: Locale; t: T; setLocale: (next: Locale) => void } {
 }
 
 /**
+ * A screenshot, enlarged.
+ *
+ * The strip shows the report's screens at the width of the column; the text
+ * inside them is real but small. This is how that text becomes readable
+ * without the page carrying a second, larger copy of every image: one
+ * dialog, the same cached files, no carousel to trap a reader inside.
+ *
+ * Focus lands on the close button and the Tab key keeps it there — a
+ * single-control dialog has nowhere else for focus to go, and letting it
+ * wander behind the scrim is how a keyboard reader ends up typing into a
+ * form they cannot see.
+ */
+function Lightbox({
+  index,
+  onClose,
+  t,
+}: {
+  index: number;
+  onClose: () => void;
+  t: T;
+}) {
+  const shot = SHOTS[index];
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+      else if (event.key === "Tab") {
+        event.preventDefault();
+        closeRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    // The page behind a modal is not somewhere a reader can go; locking the
+    // scroll is what stops a wheel they cannot see from moving it.
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
+
+  if (!shot) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lightbox-caption"
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 60,
+        background: "rgb(6 9 15 / 0.92)",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 12,
+        padding: "clamp(12px, 3vw, 28px)",
+        cursor: "zoom-out",
+      }}
+    >
+      <button
+        ref={closeRef}
+        type="button"
+        onClick={onClose}
+        aria-label={t("landing.lightbox.close")}
+        title={t("landing.lightbox.close")}
+        style={{
+          position: "absolute",
+          top: 12,
+          right: 12,
+          width: TARGET,
+          height: TARGET,
+          display: "grid",
+          placeItems: "center",
+          borderRadius: "var(--r-control)",
+          border: "1px solid var(--color-line)",
+          background: "var(--color-surface)",
+          color: "var(--color-ink)",
+          cursor: "pointer",
+        }}
+      >
+        <X size={18} aria-hidden="true" />
+      </button>
+      {/* `alt=""`: the dialog is already named by its caption below, and an
+          image announcement on top of that would say the same thing twice. */}
+      <img
+        src={`${BASE}shots/${shot.file}`}
+        alt=""
+        style={{
+          maxWidth: "min(96vw, 1280px)",
+          maxHeight: "80vh",
+          width: "auto",
+          height: "auto",
+          borderRadius: "var(--r-inner)",
+          border: "1px solid var(--color-line)",
+          boxShadow: "var(--shadow-modal)",
+          cursor: "auto",
+        }}
+      />
+      <p
+        id="lightbox-caption"
+        style={{
+          fontSize: HINT,
+          lineHeight: 1.5,
+          color: "var(--color-ink-2)",
+          maxWidth: "70ch",
+          textAlign: "center",
+          margin: 0,
+          cursor: "auto",
+        }}
+      >
+        {t(shot.caption)}
+      </p>
+    </div>
+  );
+}
+
+/**
  * A miniature of the thing being sold.
  *
  * It is drawn, not screenshotted, so it stays sharp and stays in the current
@@ -254,8 +380,60 @@ function ReportPreview({ t }: { t: T }) {
         ? "var(--color-vivid-amber)"
         : "var(--color-vivid-red)";
 
+  const figureRef = useRef<HTMLElement>(null);
+  const arcRef = useRef<SVGCircleElement>(null);
+  const scoreRef = useRef<SVGTextElement>(null);
+
+  /* The ring draws itself once, when the miniature first comes into view,
+     and the number counts with it. Laid out before paint at zero so the
+     final frame never flashes first; the reduced-motion reader keeps the
+     finished ring, which is what the markup already shows — the animation
+     is decoration on top of a complete static state, never the state
+     itself. */
+  useLayoutEffect(() => {
+    const arc = arcRef.current;
+    const score = scoreRef.current;
+    if (!arc || !score) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (typeof IntersectionObserver === "undefined") return;
+    const shown = (overall / 100) * circumference;
+    arc.setAttribute("stroke-dasharray", `0 ${circumference}`);
+    let frame = 0;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        const start = performance.now();
+        const DURATION = 900;
+        const tick = (now: number) => {
+          const raw = Math.min((now - start) / DURATION, 1);
+          const eased = 1 - (1 - raw) ** 3;
+          arc.setAttribute(
+            "stroke-dasharray",
+            `${(shown * eased).toFixed(2)} ${circumference}`,
+          );
+          score.textContent = String(Math.round(overall * eased));
+          if (raw < 1) frame = requestAnimationFrame(tick);
+          else {
+            arc.setAttribute("stroke-dasharray", `${shown} ${circumference}`);
+            score.textContent = String(overall);
+          }
+        };
+        frame = requestAnimationFrame(tick);
+      },
+      { threshold: 0.35 },
+    );
+    const figure = figureRef.current;
+    if (figure) observer.observe(figure);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [overall, circumference]);
+
   return (
     <figure
+      ref={figureRef}
       className="panel landing-preview"
       style={{
         margin: 0,
@@ -334,6 +512,7 @@ function ReportPreview({ t }: { t: T }) {
               strokeWidth="11"
             />
             <circle
+              ref={arcRef}
               cx="60"
               cy="60"
               r={radius}
@@ -345,6 +524,7 @@ function ReportPreview({ t }: { t: T }) {
               transform="rotate(-90 60 60)"
             />
             <text
+              ref={scoreRef}
               x="60"
               y="60"
               textAnchor="middle"
@@ -970,19 +1150,13 @@ export function Landing() {
   );
   const { locale, t, setLocale } = useT();
 
-  /* Always light. This is a sales page and its palette is designed on white;
-     following the system preference here would put the one page a prospective
-     customer sees into whichever scheme they happen to have set. The attribute
-     is removed again on unmount so the auditor keeps its own behaviour. */
-  useEffect(() => {
-    const root = document.documentElement;
-    const previous = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "light");
-    return () => {
-      if (previous === null) root.removeAttribute("data-theme");
-      else root.setAttribute("data-theme", previous);
-    };
-  }, []);
+  /* The sales page wears the same appearance as the auditor: the reader's
+     stored choice, or the system's when they have made none. It used to pin
+     itself light here — "the palette is designed on white" — but the palette
+     is written in the same tokens as the product, and a page that snapped
+     back to white while the report beside it stayed dark read as two
+     products stitched together rather than one. */
+  const [lightbox, setLightbox] = useState<number | null>(null);
 
   /* Built at render, not at module load: the three claims are language
      dependent, and a module-level constant would be evaluated once — in
@@ -1047,6 +1221,7 @@ export function Landing() {
               flexWrap: "wrap",
             }}
           >
+            <ThemeToggle t={t} tone="page" />
             <LocalePicker
               locale={locale}
               onChange={setLocale}
@@ -1487,24 +1662,40 @@ export function Landing() {
               marginTop: "clamp(24px, 3vw, 32px)",
             }}
           >
-            {SHOTS.map((shot) => (
+            {SHOTS.map((shot, index) => (
               <figure key={shot.file} style={{ margin: 0 }}>
-                <img
-                  src={`${BASE}shots/${shot.file}`}
-                  alt={t(shot.alt)}
-                  width={shot.width}
-                  height={shot.height}
-                  loading="lazy"
-                  decoding="async"
+                <button
+                  type="button"
+                  onClick={() => setLightbox(index)}
+                  aria-label={t("landing.lightbox.expand")}
+                  title={t("landing.lightbox.expand")}
                   style={{
                     display: "block",
-                    boxSizing: "border-box",
                     width: "100%",
-                    height: "auto",
+                    padding: 0,
+                    border: 0,
+                    background: "none",
                     borderRadius: "var(--r-surface)",
-                    border: "1px solid var(--color-line-soft)",
+                    cursor: "zoom-in",
                   }}
-                />
+                >
+                  <img
+                    src={`${BASE}shots/${shot.file}`}
+                    alt={t(shot.alt)}
+                    width={shot.width}
+                    height={shot.height}
+                    loading="lazy"
+                    decoding="async"
+                    style={{
+                      display: "block",
+                      boxSizing: "border-box",
+                      width: "100%",
+                      height: "auto",
+                      borderRadius: "var(--r-surface)",
+                      border: "1px solid var(--color-line-soft)",
+                    }}
+                  />
+                </button>
                 <figcaption
                   style={{
                     fontSize: HINT,
@@ -1519,6 +1710,10 @@ export function Landing() {
             ))}
           </div>
         </section>
+
+        {lightbox !== null && (
+          <Lightbox index={lightbox} onClose={() => setLightbox(null)} t={t} />
+        )}
 
         {/* The trust claim, drawn: the chain the evidence section prints —
             four links plus the ledger — then the one sentence that hands

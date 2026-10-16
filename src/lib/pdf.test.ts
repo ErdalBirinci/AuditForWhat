@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { dossierAttachment, isAbort } from "./pdf";
+import { LOCALES, translate } from "../i18n";
 import type { AuditResult } from "../types";
 
 /**
@@ -117,5 +118,43 @@ describe("dossierAttachment", () => {
       pages <= 40,
       `PDF reports ${pages} pages, which points at a wrap that never stops`,
     );
+  });
+});
+
+/**
+ * The dossier draws its copy from the same dictionary the app does, and a key
+ * the dictionary does not hold comes back as itself — which once printed the
+ * literal string "territoriality.heading" onto page one of a customer's PDF.
+ *
+ * The keys are read out of the generator's own source rather than restated
+ * here, so a new `t()` call in pdf.ts is covered by this test the day it is
+ * written, and a renamed dictionary key cannot slip past either. Both failure
+ * modes land in front of a paying reader, which is why the scan is worth its
+ * small brittleness.
+ */
+describe("dossier copy", () => {
+  const source = readFileSync(new URL("./pdf.ts", import.meta.url), "utf8");
+  const keys = [
+    ...new Set(
+      [...source.matchAll(/\bt\("([^"]+)"\)/g)]
+        .map((match) => match[1])
+        .filter((key): key is string => key !== undefined),
+    ),
+  ];
+
+  it("asks only for keys the dictionary holds, in every locale", () => {
+    assert.ok(
+      keys.length > 20,
+      `the scan found ${keys.length} keys — the extractor regex no longer matches how pdf.ts calls translate`,
+    );
+    for (const locale of LOCALES) {
+      for (const key of keys) {
+        assert.notEqual(
+          translate(locale.id, key),
+          key,
+          `${locale.id}: pdf.ts asks for "${key}", which the dictionary does not hold — the dossier would print the raw key on the page`,
+        );
+      }
+    }
   });
 });

@@ -10,11 +10,18 @@ import { SectionRail } from "./SectionRail";
  * Appearance control, Cupertino-style segmented, exposed as a radiogroup so
  * arrow keys move between options.
  *
- * It always renders on the navigation pane, so it carries that pane's own
- * surface values rather than the document's — a light pill dropped onto navy
- * is what happens if this is reused on a content surface without a decision.
+ * `tone` makes the surface decision explicit rather than inherited: the
+ * auditor mounts this on its dark navigation pane, the sales page on the page
+ * surface — a light pill dropped onto navy, or a pane-coloured one dropped
+ * onto paper, is what happens when this is reused without a decision.
  */
-function ThemeToggle({ t }: { t: T }) {
+export function ThemeToggle({
+  t,
+  tone = "nav",
+}: {
+  t: T;
+  tone?: "nav" | "page";
+}) {
   const [mode, setMode] = useTheme();
   const options: { id: ThemeMode; label: string; icon: ReactNode }[] = [
     { id: "system", label: t("theme.system"), icon: <Monitor size={14} /> },
@@ -30,7 +37,7 @@ function ThemeToggle({ t }: { t: T }) {
 
   return (
     <div
-      className="seg seg-on-nav"
+      className={tone === "nav" ? "seg seg-on-nav" : "seg"}
       role="radiogroup"
       aria-label={t("theme.label")}
     >

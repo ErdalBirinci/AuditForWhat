@@ -63,4 +63,11 @@ export const SHOTS: readonly {
     caption: "landing.shots.2.caption",
     alt: "landing.shots.2.alt",
   },
+  {
+    file: "report-page1.jpg",
+    width: 1400,
+    height: 1982,
+    caption: "landing.shots.3.caption",
+    alt: "landing.shots.3.alt",
+  },
 ];

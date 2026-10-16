@@ -421,6 +421,12 @@ const en: Dict = {
     "Findings carry the control id, the article, the severity and the verdict — filterable, and each one traceable down to its observation.",
   "landing.shots.2.alt":
     "The findings section: a severity matrix per instrument, verdict filters, and rows such as GDPR-A13 Non-conforming.",
+  "landing.shots.3.caption":
+    "The same dossier as PDF: eleven pages in print layout — the exact document the customer receives by email.",
+  "landing.shots.3.alt":
+    "The first page of the PDF dossier: letterhead, the 47 out of 100 verdict, score bars by instrument and the territoriality section.",
+  "landing.lightbox.expand": "Open full size",
+  "landing.lightbox.close": "Close",
   "landing.limits.body":
     "Stated here and in every dossier, because a tool that overstates its coverage is worse than one that states its limits.",
   "landing.limits.evidence":
@@ -1014,6 +1020,12 @@ const tr: Dict = {
     "Her bulgu kontrol kimliğini, maddeyi, önceliği ve kararıyla gelir — süzülebilir, her biri kanıtına kadar izlenebilir.",
   "landing.shots.2.alt":
     "Bulgu bölümü: mevzuata göre önem matrisi, karar süzgeçleri ve GDPR-A13 Uygun değil gibi satırlar.",
+  "landing.shots.3.caption":
+    "Aynı dosyanın PDF hâli: on bir sayfa, baskı düzeni — müşterinin e-postayla aldığı belgenin ta kendisi.",
+  "landing.shots.3.alt":
+    "PDF dosyasının ilk sayfası: başlık bloğu, 100 üzerinden 47 kararı, mevzuat bazlı puan çubukları ve egemen toprak ilkesi bölümü.",
+  "landing.lightbox.expand": "Tam boyut aç",
+  "landing.lightbox.close": "Kapat",
   "landing.limits.body":
     "Hem burada hem her dosyada belirtilir: kapsamını abartan bir araç, sınırlarını açıkça söyleyen bir araçtan daha kötüdür.",
   "landing.limits.evidence":
@@ -1621,6 +1633,12 @@ const de: Dict = {
     "Jeder Befund trägt Kontrollkennung, Artikel, Schwere und Ergebnis — filterbar und bis zur Beobachtung nachverfolgbar.",
   "landing.shots.2.alt":
     "Der Befundabschnitt: eine Schwerematrix je Rechtsakt, Ergebnisfilter und Zeilen wie GDPR-A13 Nicht konform.",
+  "landing.shots.3.caption":
+    "Dieselbe Akte als PDF: elf Seiten im Drucklayout — genau das Dokument, das der Kunde per E-Mail erhält.",
+  "landing.shots.3.alt":
+    "Die erste Seite des PDF-Dossiers: Briefkopf, das Ergebnis 47 von 100, Score-Balken je Rechtsakt und der Territorialitätsabschnitt.",
+  "landing.lightbox.expand": "In voller Größe öffnen",
+  "landing.lightbox.close": "Schließen",
   "landing.limits.body":
     "Hier und in jeder Akte genannt, denn ein Werkzeug, das seinen Prüfumfang übertreibt, ist schlechter als eines, das seine Grenzen benennt.",
   "landing.limits.evidence":
@@ -2229,6 +2247,12 @@ const fr: Dict = {
     "Chaque constat porte son identifiant de contrôle, l'article, la gravité et le verdict — filtrable et traçable jusqu'à son observation.",
   "landing.shots.2.alt":
     "La section des constats : une matrice de gravité par texte, des filtres de verdict et des lignes comme GDPR-A13 Non conforme.",
+  "landing.shots.3.caption":
+    "Le même dossier en PDF : onze pages en mise en page imprimée — le document exact que le client reçoit par e-mail.",
+  "landing.shots.3.alt":
+    "La première page du dossier PDF : en-tête, le verdict 47 sur 100, des barres de score par texte et la section territorialité.",
+  "landing.lightbox.expand": "Ouvrir en taille réelle",
+  "landing.lightbox.close": "Fermer",
   "landing.limits.body":
     "Énoncé ici et dans chaque dossier, parce qu'un outil qui surestime sa couverture est pire qu'un outil qui énonce ses limites.",
   "landing.limits.evidence":

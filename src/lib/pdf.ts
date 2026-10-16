@@ -728,7 +728,7 @@ async function buildDossier(
   ]);
 
   w.rule();
-  w.heading(t("territoriality.heading"), 13);
+  w.heading(t("section.territoriality"), 13);
   w.body(result.territoriality.principle);
   for (const reason of result.territoriality.reasoning.slice(0, 8))
     w.bullet(reason, 9.5);
