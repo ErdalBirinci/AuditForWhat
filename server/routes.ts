@@ -406,11 +406,9 @@ export function buildApp(): express.Express {
     const pdf = typeof body.pdf === "string" ? body.pdf : "";
 
     if (!auditId) {
-      res
-        .status(400)
-        .json({
-          error: "The request must name the audit whose dossier is being sent.",
-        });
+      res.status(400).json({
+        error: "The request must name the audit whose dossier is being sent.",
+      });
       return;
     }
     if (!validEmail(email)) {
@@ -470,11 +468,9 @@ export function buildApp(): express.Express {
       // the operator would be told the customer had been served.
       if (outcome.error) {
         console.error("[deliver] mail rejected", outcome.error);
-        res
-          .status(502)
-          .json({
-            error: `The mail provider refused the message: ${outcome.error.message}`,
-          });
+        res.status(502).json({
+          error: `The mail provider refused the message: ${outcome.error.message}`,
+        });
         return;
       }
 
@@ -617,12 +613,10 @@ export function buildApp(): express.Express {
       req.body?.intervalHours !== undefined &&
       normalizeInterval(req.body.intervalHours) === null
     ) {
-      res
-        .status(400)
-        .json({
-          error:
-            "The interval must be a whole number of hours between 1 and 720.",
-        });
+      res.status(400).json({
+        error:
+          "The interval must be a whole number of hours between 1 and 720.",
+      });
       return;
     }
     const schedule = updateSchedule(req.params.id, {
