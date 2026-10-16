@@ -405,7 +405,7 @@ const en: Dict = {
   "landing.limits.heading": "What this audit cannot see",
 
   "landing.examines.body":
-    "Ten frameworks, applied only where the target’s own hosting makes them binding. A service hosted in Germany is measured against the EU instruments and excludes CCPA — with the exclusion’s trigger written down, because a framework nobody tested cannot be reported as inapplicable.",
+    "{count} frameworks, applied only where the target’s own hosting makes them binding. A service hosted in Germany is measured against the EU instruments and excludes CCPA — with the exclusion’s trigger written down, because a framework nobody tested cannot be reported as inapplicable.",
   "landing.limits.body":
     "Stated here and in every dossier, because a tool that overstates its coverage is worse than one that states its limits.",
   "landing.limits.evidence":
@@ -983,7 +983,7 @@ const tr: Dict = {
   "landing.limits.heading": "Bu denetim neyi göremez",
 
   "landing.examines.body":
-    "On çerçeve; yalnızca hedefin kendi barındırması onları bağlayıcı kılıyorsa uygulanır. Almanya'da barındırılan bir hizmet AB araçlarına göre ölçülür ve CCPA dışlanır — dışlamanın gerekçesi yazıyla belirtilir; kimse test etmediği bir çerçeve uygulanamaz rapor edilemez.",
+    "{count} çerçeve; yalnızca hedefin kendi barındırması onları bağlayıcı kılıyorsa uygulanır. Almanya'da barındırılan bir hizmet AB araçlarına göre ölçülür ve CCPA dışlanır — dışlamanın gerekçesi yazıyla belirtilir; kimse test etmediği bir çerçeve uygulanamaz rapor edilemez.",
   "landing.limits.body":
     "Hem burada hem her dosyada belirtilir: kapsamını abartan bir araç, sınırlarını açıkça söyleyen bir araçtan daha kötüdür.",
   "landing.limits.evidence":
@@ -1575,7 +1575,7 @@ const de: Dict = {
   "landing.limits.heading": "Was dieses Audit nicht sehen kann",
 
   "landing.examines.body":
-    "Zehn Richtlinien, angewendet nur dort, wo das eigene Hosting des Ziels sie verbindlich macht. Ein in Deutschland gehosteter Dienst wird an den EU-Instrumenten gemessen und schließt CCPA aus — mit festgehaltener Begründung, weil eine Richtlinie, die niemand geprüft hat, nicht als unanwendbar gemeldet werden kann.",
+    "{count} Richtlinien, angewendet nur dort, wo das eigene Hosting des Ziels sie verbindlich macht. Ein in Deutschland gehosteter Dienst wird an den EU-Instrumenten gemessen und schließt CCPA aus — mit festgehaltener Begründung, weil eine Richtlinie, die niemand geprüft hat, nicht als unanwendbar gemeldet werden kann.",
   "landing.limits.body":
     "Hier und in jeder Akte genannt, denn ein Werkzeug, das seinen Prüfumfang übertreibt, ist schlechter als eines, das seine Grenzen benennt.",
   "landing.limits.evidence":
@@ -2168,7 +2168,7 @@ const fr: Dict = {
   "landing.limits.heading": "Ce que cet audit ne peut pas voir",
 
   "landing.examines.body":
-    "Dix cadres, appliqués uniquement là où l'hébergement de la cible elle-même les rend contraignants. Un service hébergé en Allemagne est mesuré selon les instruments de l'UE et exclut la CCPA — avec la raison de l'exclusion écrite noir sur blanc, car un cadre que personne n'a testé ne peut être déclaré inapplicable.",
+    "{count} cadres, appliqués uniquement là où l'hébergement de la cible elle-même les rend contraignants. Un service hébergé en Allemagne est mesuré selon les instruments de l'UE et exclut la CCPA — avec la raison de l'exclusion écrite noir sur blanc, car un cadre que personne n'a testé ne peut être déclaré inapplicable.",
   "landing.limits.body":
     "Énoncé ici et dans chaque dossier, parce qu'un outil qui surestime sa couverture est pire qu'un outil qui énonce ses limites.",
   "landing.limits.evidence":

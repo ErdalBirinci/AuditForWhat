@@ -6,6 +6,7 @@ import {
   type CSSProperties,
 } from "react";
 import { translate, type Locale, type T } from "./i18n";
+import { FRAMEWORK_COUNT, TOTAL_FRAMEWORKS } from "./landingCounts";
 import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker } from "./components/Chrome";
@@ -62,8 +63,11 @@ const PRICE = "29,99 €";
 /* Counts of the things that are enumerated in the dictionary rather than
    held here. The strings moved to i18n.ts, so these lists no longer exist
    as data — a framework's name and its note are two keys looked up at render
-   time, which is also the only way the list can follow a language change. */
-const FRAMEWORK_COUNT = 11;
+   time, which is also the only way the list can follow a language change.
+
+   The two framework counts sit in landingCounts.ts rather than here: the
+   suite reads them there to fail when the engine gains an instrument and
+   this page does not. */
 const STEP_COUNT = 4;
 
 /** One icon per step, so the ring can say what happens before the sentence
@@ -992,7 +996,7 @@ export function Landing() {
     },
     { value: PRICE, label: t("landing.proof.1.label"), hue: 0 },
     {
-      value: String(FRAMEWORK_COUNT),
+      value: String(TOTAL_FRAMEWORKS),
       label: t("landing.proof.2.label"),
       hue: 3,
     },
@@ -1240,7 +1244,10 @@ export function Landing() {
             {t("landing.examines.heading")}
           </h2>
           <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
-            {t("landing.examines.body")}
+            {t("landing.examines.body").replace(
+              "{count}",
+              String(TOTAL_FRAMEWORKS),
+            )}
           </p>
 
           {/* The gating, drawn: the paragraph above, as a line. Target →
