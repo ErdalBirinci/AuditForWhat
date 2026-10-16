@@ -38,9 +38,34 @@ export type FrameworkId =
   | "pipl"
   | "usstate"
   | "coppa"
-  | "vppa";
+  | "vppa"
+  | "kvkk"
+  | "dpdp"
+  | "appi"
+  | "pipa"
+  | "ispl"
+  | "gccpdpl"
+  | "ndpa"
+  | "mx"
+  | "ar"
+  | "co"
+  | "cipa";
 
-export type LegalFamily = "EU" | "DE" | "US" | "UK" | "BR" | "APAC" | "CA" | "CH" | "AU" | "ZA" | "CN";
+export type LegalFamily =
+  | "EU"
+  | "DE"
+  | "US"
+  | "UK"
+  | "BR"
+  | "APAC"
+  | "CA"
+  | "CH"
+  | "AU"
+  | "ZA"
+  | "CN"
+  | "TR"
+  | "MEA"
+  | "LATAM";
 
 export type Region =
   | "EU"
@@ -54,6 +79,9 @@ export type Region =
   | "AU"
   | "ZA"
   | "CN"
+  | "TR"
+  | "MEA"
+  | "LATAM"
   | "GLOBAL"
   | "UNKNOWN";
 
@@ -168,8 +196,16 @@ export interface Infrastructure {
   confidence: Confidence;
   resolverSource: string;
   nameservers: NameserverRecord[];
-  mailPolicy: { spf: string | null; dmarc: string | null; mtasts: string | null };
-  tls: { https: boolean; redirectFromHttp: boolean; hstsPreloadListed: boolean | null };
+  mailPolicy: {
+    spf: string | null;
+    dmarc: string | null;
+    mtasts: string | null;
+  };
+  tls: {
+    https: boolean;
+    redirectFromHttp: boolean;
+    hstsPreloadListed: boolean | null;
+  };
   notes: string[];
 }
 
@@ -216,14 +252,34 @@ export interface RobotsReport {
 export interface SecurityHeadersReport {
   https: boolean;
   redirectFromHttp: boolean;
-  hsts: { present: boolean; value: string | null; maxAge: number | null; includeSubDomains: boolean; preload: boolean };
-  csp: { present: boolean; value: string | null; unsafeInline: boolean; unsafeEval: boolean; reportOnly: boolean; thirdPartyOrigins: string[] };
+  hsts: {
+    present: boolean;
+    value: string | null;
+    maxAge: number | null;
+    includeSubDomains: boolean;
+    preload: boolean;
+  };
+  csp: {
+    present: boolean;
+    value: string | null;
+    unsafeInline: boolean;
+    unsafeEval: boolean;
+    reportOnly: boolean;
+    thirdPartyOrigins: string[];
+  };
   xFrameOptions: { present: boolean; value: string | null };
   referrerPolicy: { present: boolean; value: string | null };
   xContentTypeOptions: { present: boolean; value: string | null };
   permissionsPolicy: { present: boolean; value: string | null };
   crossOriginPolicy: { present: boolean; value: string | null };
-  setCookie: { count: number; secure: boolean; httpOnly: boolean; sameSite: string | null; names: string[] };
+  setCookie: {
+    count: number;
+    secure: boolean;
+    httpOnly: boolean;
+    sameSite: string | null;
+    names: string[];
+    lifetimes?: { name: string; days: number }[];
+  };
   securityTxt: {
     foundAt: string | null;
     status: number | null;
@@ -378,7 +434,11 @@ export interface A11yObservation {
     targetSizeRisky: number;
   };
   wcagClaims: string[];
-  accessibilityStatement: { present: boolean; url: string | null; mentionsWcag: boolean };
+  accessibilityStatement: {
+    present: boolean;
+    url: string | null;
+    mentionsWcag: boolean;
+  };
   score: number;
   /**
    * One row per page read, worst first. Absent on records written before the
@@ -473,6 +533,14 @@ export interface TransparencyObservation {
   mentionsInfoOfficer: boolean;
   mentionsTargetedAds: boolean;
   mentionsMarketingOptout: boolean;
+  /**
+   * The notice names a transfer tool - SCCs, adequacy, BCRs - rather than only
+   * admitting that transfers happen. Optional because observations written
+   * before this check existed answer a shorter question, not this one.
+   */
+  mentionsSafeguards?: boolean;
+  /** Year the notice states it was last updated, where the notice declares one. */
+  noticeYear?: number | null;
 }
 
 /**
@@ -503,7 +571,11 @@ export interface EngineInfo {
 export interface IntelligenceNarrative {
   summary: string;
   jurisdictionReasoning: string;
-  priorityActions: { action: string; rationale: string; framework: FrameworkId | "general" }[];
+  priorityActions: {
+    action: string;
+    rationale: string;
+    framework: FrameworkId | "general";
+  }[];
   residualRisk: string;
 }
 
@@ -549,7 +621,14 @@ export interface AuditResult {
   engine: EngineInfo;
   infrastructure: Infrastructure;
   territoriality: Territoriality;
-  crawl: { pages: CrawlPage[]; robots: RobotsReport; blocked: boolean; waf: string | null; requested: number; fetched: number };
+  crawl: {
+    pages: CrawlPage[];
+    robots: RobotsReport;
+    blocked: boolean;
+    waf: string | null;
+    requested: number;
+    fetched: number;
+  };
   headers: SecurityHeadersReport;
   trackers: Tracker[];
   cookies: ObservedCookie[];
@@ -610,7 +689,12 @@ export type AuditEvent =
   | { type: "phase"; phase: PhaseRecord }
   | { type: "timeline"; entry: TimelineEntry }
   | { type: "page"; page: CrawlPage }
-  | { type: "log"; level: "info" | "warn" | "error"; message: string; at: string }
+  | {
+      type: "log";
+      level: "info" | "warn" | "error";
+      message: string;
+      at: string;
+    }
   | { type: "progress"; phase: PhaseId; progress: number; note?: string }
   | { type: "done"; result: AuditResult }
   | { type: "failed"; message: string };

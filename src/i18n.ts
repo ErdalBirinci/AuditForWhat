@@ -2402,6 +2402,17 @@ export const FRAMEWORK_SHORT: Record<FrameworkId, string> = {
   usstate: "US State",
   coppa: "COPPA",
   vppa: "VPPA",
+  cipa: "CIPA",
+  kvkk: "KVKK",
+  dpdp: "DPDP",
+  appi: "APPI",
+  pipa: "PIPA",
+  ispl: "PPL (IL)",
+  gccpdpl: "GCC PDPL",
+  ndpa: "NDPA",
+  mx: "LFPDPPP",
+  ar: "Ley 25.326",
+  co: "Ley 1581",
 };
 
 export type T = (key: string) => string;

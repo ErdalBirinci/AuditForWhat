@@ -264,6 +264,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     hostingCountry: infrastructure.countryCode ?? null,
     childDirected: false,
     zhHint: false,
+    trHint: false,
+    jaHint: false,
+    koHint: false,
+    heHint: false,
+    arHint: false,
+    indicHint: false,
   };
   const territory = {
     hosting,
@@ -574,8 +580,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
 
   const euLanguageSignals =
     /(\b(und|der|die|das|datenschutz|impressum|agb)\b)|(\b(le|la|les|confidentialit|mentions légales|conditions générales)\b)|(\b(ve|ile|bir|ve|gizlilik|çerez|kvkk)\b)/i;
+  const landingSample = landing.body.slice(0, 200_000);
   observationsForScope.hasEuLanguageHint =
-    euLanguageSignals.test(landing.body.slice(0, 200_000)) ||
+    euLanguageSignals.test(landingSample) ||
     Boolean(
       landing.lang &&
       /^(de|fr|nl|it|es|pl|pt|sv|da|fi|el|cs|ro|hu|sk|sl|hr|et|lv|lt|mt|cy)$/i.test(
@@ -596,6 +603,21 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   );
   observationsForScope.zhHint =
     /^zh\b|^(zh|yue)-/i.test(landing.lang ?? "") || tld === "cn";
+  // Script and vocabulary signals for the national statutes whose territorial
+  // hook is offering services to residents of the country. A script range is
+  // used rather than a word list where the script is unambiguous, because a
+  // word list in a language the page uses only in its footer would bind a law
+  // to a site that merely quotes it; where the script is shared (Han), the
+  // unambiguous unit is used instead - kana for Japanese, Hangul for Korean.
+  observationsForScope.trHint =
+    /gizlilik|çerez|aydınlatma|kişisel\s*veri|verilerinizin|kvkk/i.test(
+      landingSample,
+    ) || /[çğıöşüÇĞİÖŞÜ]/.test(landingSample);
+  observationsForScope.jaHint = /[\u3040-\u30FF]/.test(landingSample);
+  observationsForScope.koHint = /[\uAC00-\uD7AF]/.test(landingSample);
+  observationsForScope.heHint = /[\u0590-\u05FF]/.test(landingSample);
+  observationsForScope.arHint = /[\u0600-\u06FF]/.test(landingSample);
+  observationsForScope.indicHint = /[\u0900-\u097F]/.test(landingSample);
 
   const allIds: FrameworkId[] = [
     "gdpr",
@@ -622,6 +644,17 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     "usstate",
     "coppa",
     "vppa",
+    "cipa",
+    "kvkk",
+    "dpdp",
+    "appi",
+    "pipa",
+    "ispl",
+    "gccpdpl",
+    "ndpa",
+    "mx",
+    "ar",
+    "co",
   ];
   const decisions = new Map<
     FrameworkId,
@@ -697,6 +730,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
         "Trader information depends on the platform's commercial model.",
       "DSA-A39":
         "The advertisement repository obligation attaches only on VLOP designation.",
+      "CA-QC-LANG":
+        "The French-language duty of the Charte de la langue française turns on serving Quebec; whether a French notice exists must be read by a person in both language versions.",
+      "US-SP-MINORS":
+        "Whether the audience includes consumers aged 13 to 17 is a fact about the audience, not about the markup.",
+      "NG-AUDIT":
+        "The GAID 2025 audit cycle is an internal compliance obligation whose evidence sits with the auditor engaged, not on the website.",
     }),
   };
   progress("regulatory", 0.8, "Assembling framework assessments");
@@ -751,6 +790,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     consent: {
       bannerDetected: consent.bannerDetected,
       priorConsent: consent.priorConsent,
+      timing: consent.timing
+        ? { firedBeforeConsent: consent.timing.firedBeforeConsent }
+        : undefined,
     },
     headers: {
       https: securityHeaders.https,

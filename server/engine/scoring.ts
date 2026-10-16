@@ -1,14 +1,36 @@
 import type {
-  AuditResult, ControlDef, DossierSection, FrameworkAssessment, FrameworkId, Finding,
-  Scorecard, Severity, Verdict,
+  AuditResult,
+  ControlDef,
+  DossierSection,
+  FrameworkAssessment,
+  FrameworkId,
+  Finding,
+  Scorecard,
+  Severity,
+  Verdict,
 } from "../types.js";
 import { FRAMEWORKS, controlsFor } from "./frameworks.js";
 import type { EvalMap } from "./evaluators.js";
 
-const SEVERITY_WEIGHT: Record<Severity, number> = { critical: 10, high: 6, medium: 3, low: 1.5, info: 0.5 };
-const VERDICT_VALUE: Record<Verdict, number> = { pass: 1, warn: 0.5, fail: 0, unknown: 0.5, na: -1 };
+const SEVERITY_WEIGHT: Record<Severity, number> = {
+  critical: 10,
+  high: 6,
+  medium: 3,
+  low: 1.5,
+  info: 0.5,
+};
+const VERDICT_VALUE: Record<Verdict, number> = {
+  pass: 1,
+  warn: 0.5,
+  fail: 0,
+  unknown: 0.5,
+  na: -1,
+};
 
-function controlVerdict(control: ControlDef, evals: EvalMap): { verdict: Verdict; finding: Finding } {
+function controlVerdict(
+  control: ControlDef,
+  evals: EvalMap,
+): { verdict: Verdict; finding: Finding } {
   const result = evals[control.id];
   const verdict: Verdict = result?.verdict ?? "unknown";
   return {
@@ -21,8 +43,12 @@ function controlVerdict(control: ControlDef, evals: EvalMap): { verdict: Verdict
       verdict,
       severity: control.severity,
       confidence: result?.confidence ?? "low",
-      evidence: result?.evidence ?? ["No automatic evaluation was produced for this control."],
-      detail: result?.detail ?? "This control was not evaluated by the automatic engine.",
+      evidence: result?.evidence ?? [
+        "No automatic evaluation was produced for this control.",
+      ],
+      detail:
+        result?.detail ??
+        "This control was not evaluated by the automatic engine.",
       remediation:
         result?.remediation ??
         "Evaluate manually and record the method, sample and result in the audit trail.",
@@ -71,7 +97,10 @@ export function assessFramework(
 
   let verdict: Verdict = "pass";
   if (!binding) verdict = "na";
-  else if (failures.some((f) => f.severity === "critical" || f.severity === "high")) verdict = "fail";
+  else if (
+    failures.some((f) => f.severity === "critical" || f.severity === "high")
+  )
+    verdict = "fail";
   else if (failures.length > 0) verdict = "fail";
   else if (warnings.length > 0 || needsManualReview > 0) verdict = "warn";
 
@@ -98,40 +127,83 @@ export function buildScorecard(assessments: FrameworkAssessment[]): Scorecard {
   let earned = 0;
   for (const a of binding) {
     const controlWeights = a.findings
-      .filter((f) => f.verdict !== "unknown" && f.verdict !== "na" && !f.manualOnly)
+      .filter(
+        (f) => f.verdict !== "unknown" && f.verdict !== "na" && !f.manualOnly,
+      )
       .reduce((sum, f) => sum + SEVERITY_WEIGHT[f.severity], 0);
     weight += controlWeights;
     earned += controlWeights * (a.score / 100);
   }
 
-  const families = ["EU", "DE", "US", "UK", "BR", "APAC", "CA", "CH", "AU", "ZA", "CN"] as const;
+  const families = [
+    "EU",
+    "DE",
+    "US",
+    "UK",
+    "BR",
+    "APAC",
+    "CA",
+    "CH",
+    "AU",
+    "ZA",
+    "CN",
+    "TR",
+    "MEA",
+    "LATAM",
+  ] as const;
   const byFamily = families
     .map((family) => {
       const inFamily = binding.filter((a) => a.family === family);
       return {
         family,
-        score: inFamily.length ? Math.round(inFamily.reduce((s, a) => s + a.score, 0) / inFamily.length) : 0,
+        score: inFamily.length
+          ? Math.round(
+              inFamily.reduce((s, a) => s + a.score, 0) / inFamily.length,
+            )
+          : 0,
         binding: inFamily.length,
       };
     })
     .filter((f) => f.binding > 0);
 
-  const blocking = binding.flatMap((a) => a.findings).filter((f) => f.verdict === "fail" && (f.severity === "critical" || f.severity === "high"));
+  const blocking = binding
+    .flatMap((a) => a.findings)
+    .filter(
+      (f) =>
+        f.verdict === "fail" &&
+        (f.severity === "critical" || f.severity === "high"),
+    );
   const manual = binding.reduce((sum, a) => sum + a.needsManualReview, 0);
 
   const overall = weight > 0 ? Math.round((earned / weight) * 100) : 0;
   const verdict: Verdict =
-    blocking.length > 0 ? "fail" : overall >= 80 && manual === 0 ? "pass" : overall >= 60 ? "warn" : "fail";
+    blocking.length > 0
+      ? "fail"
+      : overall >= 80 && manual === 0
+        ? "pass"
+        : overall >= 60
+          ? "warn"
+          : "fail";
 
-  return { overall, verdict, byFamily, blockingFindings: blocking.length, manualReview: manual };
+  return {
+    overall,
+    verdict,
+    byFamily,
+    blockingFindings: blocking.length,
+    manualReview: manual,
+  };
 }
 
-export function buildDossier(result: Omit<AuditResult, "dossier">): DossierSection[] {
+export function buildDossier(
+  result: Omit<AuditResult, "dossier">,
+): DossierSection[] {
   const sections: DossierSection[] = [];
   const binding = result.frameworks.filter((f) => f.binding);
   const excluded = result.frameworks.filter((f) => !f.binding);
 
-  const browserPages = result.crawl.pages.filter((p) => p.transport === "browser");
+  const browserPages = result.crawl.pages.filter(
+    (p) => p.transport === "browser",
+  );
   const cleared = result.crawl.pages.filter((p) => p.challengeCleared);
   sections.push({
     heading: "Scope and method",
@@ -169,12 +241,25 @@ export function buildDossier(result: Omit<AuditResult, "dossier">): DossierSecti
         ["Resolved address", result.infrastructure.primaryIp ?? "none"],
         ["Autonomous system", result.infrastructure.asn ?? "unknown"],
         ["Operator", result.infrastructure.organization ?? "unknown"],
-        ["Country", `${result.infrastructure.country ?? "unknown"} (${result.infrastructure.countryCode ?? "--"})`],
+        [
+          "Country",
+          `${result.infrastructure.country ?? "unknown"} (${result.infrastructure.countryCode ?? "--"})`,
+        ],
         ["Hosting region", result.territoriality.hostingRegion],
         ["Confidence", result.infrastructure.confidence],
         ["Resolver", result.infrastructure.resolverSource],
-        ["TLS", result.infrastructure.tls.https ? "HTTPS in use" : "No TLS detected"],
-        ["HSTS preloaded", result.infrastructure.tls.hstsPreloadListed === null ? "not checked" : result.infrastructure.tls.hstsPreloadListed ? "yes" : "no"],
+        [
+          "TLS",
+          result.infrastructure.tls.https ? "HTTPS in use" : "No TLS detected",
+        ],
+        [
+          "HSTS preloaded",
+          result.infrastructure.tls.hstsPreloadListed === null
+            ? "not checked"
+            : result.infrastructure.tls.hstsPreloadListed
+              ? "yes"
+              : "no",
+        ],
       ],
     },
     body: result.infrastructure.notes.map((n) => `Note: ${n}`),
@@ -189,9 +274,15 @@ export function buildDossier(result: Omit<AuditResult, "dossier">): DossierSecti
     ],
     table: {
       columns: ["Vendor", "Host", "Category", "Establishment", "Transfer risk"],
-      rows: result.trackers.slice(0, 30).map((t) => [
-        t.name, t.domain, t.category, t.countryHint ?? "unknown", t.transfersOutsideEu ? "yes" : "no",
-      ]),
+      rows: result.trackers
+        .slice(0, 30)
+        .map((t) => [
+          t.name,
+          t.domain,
+          t.category,
+          t.countryHint ?? "unknown",
+          t.transfersOutsideEu ? "yes" : "no",
+        ]),
     },
   });
 
@@ -205,12 +296,24 @@ export function buildDossier(result: Omit<AuditResult, "dossier">): DossierSecti
         `Applicability: ${framework.applicability}`,
         `Regulator: ${framework.regulator}. Maximum exposure: ${framework.maxPenalty}.`,
         `Score ${framework.score}/100 across ${passes.length} pass, ${warns.length} warning and ${fails.length} failing control(s). ${framework.needsManualReview} control(s) require manual verification.`,
-        ...fails.map((f) => `FAIL [${f.severity}] ${f.id} ${f.article} - ${f.title}. ${f.detail}`),
-        ...warns.map((f) => `WARN [${f.severity}] ${f.id} ${f.article} - ${f.title}. ${f.detail}`),
+        ...fails.map(
+          (f) =>
+            `FAIL [${f.severity}] ${f.id} ${f.article} - ${f.title}. ${f.detail}`,
+        ),
+        ...warns.map(
+          (f) =>
+            `WARN [${f.severity}] ${f.id} ${f.article} - ${f.title}. ${f.detail}`,
+        ),
       ],
       table: {
         columns: ["Control", "Article", "Finding", "Severity", "Status"],
-        rows: framework.findings.map((f) => [f.id, f.article, f.title, f.severity, f.verdict]),
+        rows: framework.findings.map((f) => [
+          f.id,
+          f.article,
+          f.title,
+          f.severity,
+          f.verdict,
+        ]),
       },
     });
   }
@@ -218,7 +321,9 @@ export function buildDossier(result: Omit<AuditResult, "dossier">): DossierSecti
   if (excluded.length) {
     sections.push({
       heading: "Frameworks outside the binding set",
-      body: excluded.flatMap((f) => [`${f.name} (${f.citation}). ${f.applicability}`]),
+      body: excluded.flatMap((f) => [
+        `${f.name} (${f.citation}). ${f.applicability}`,
+      ]),
     });
   }
 
@@ -231,8 +336,13 @@ export function buildDossier(result: Omit<AuditResult, "dossier">): DossierSecti
   sections.push({
     heading: "Remediation plan, in order of exposure",
     body: priority.length
-      ? priority.map((f, i) => `${i + 1}. [${f.severity}] ${f.id} - ${f.title}. ${f.remediation}`)
-      : ["No failing or warning control was detected within the binding frameworks."],
+      ? priority.map(
+          (f, i) =>
+            `${i + 1}. [${f.severity}] ${f.id} - ${f.title}. ${f.remediation}`,
+        )
+      : [
+          "No failing or warning control was detected within the binding frameworks.",
+        ],
   });
 
   sections.push({

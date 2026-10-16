@@ -20,20 +20,52 @@ export interface IntelligenceInput {
   bindingFrameworks: FrameworkId[];
   excluded: { short: string; reason: string }[];
   trackers: { name: string; countryHint: string | null }[];
-  consent: { bannerDetected: boolean; priorConsent: boolean };
-  headers: { https: boolean; hsts: boolean; csp: boolean; securityTxt: boolean };
+  consent: {
+    bannerDetected: boolean;
+    priorConsent: boolean;
+    /** The measured pre-consent traffic, where the probe ran. */
+    timing?: { firedBeforeConsent: string[] };
+  };
+  headers: {
+    https: boolean;
+    hsts: boolean;
+    csp: boolean;
+    securityTxt: boolean;
+  };
   accessibility: { score: number; worstMarkers: string[] };
   darkPatterns: { examples: string[] };
   aiSurfaces: string[];
-  failures: { id: string; framework: FrameworkId; severity: Severity; title: string; detail: string }[];
+  failures: {
+    id: string;
+    framework: FrameworkId;
+    severity: Severity;
+    title: string;
+    detail: string;
+  }[];
 }
 
 /** Member states, used only to decide whether a vendor sits outside the Union. */
 const NON_EU_HOME = new Set([
-  "US", "CN", "RU", "IN", "JP", "KR", "SG", "AU", "CA", "BR", "IL", "AE", "TR", "GB", "CH",
+  "US",
+  "CN",
+  "RU",
+  "IN",
+  "JP",
+  "KR",
+  "SG",
+  "AU",
+  "CA",
+  "BR",
+  "IL",
+  "AE",
+  "TR",
+  "GB",
+  "CH",
 ]);
 
-export function heuristicNarrative(input: IntelligenceInput): IntelligenceNarrative {
+export function heuristicNarrative(
+  input: IntelligenceInput,
+): IntelligenceNarrative {
   const parts: string[] = [];
   const top = input.failures[0];
 
@@ -45,7 +77,9 @@ export function heuristicNarrative(input: IntelligenceInput): IntelligenceNarrat
       `The most consequential issue detected is ${top.id}, ${top.title.toLowerCase()}, which the engine scored as ${top.severity} severity under ${FRAMEWORK_LABEL[top.framework]}. ${top.detail}`,
     );
   } else {
-    parts.push("No failing control was detected within the binding frameworks on the evidence collected.");
+    parts.push(
+      "No failing control was detected within the binding frameworks on the evidence collected.",
+    );
   }
   if (!input.consent.priorConsent) {
     parts.push(
@@ -59,12 +93,16 @@ export function heuristicNarrative(input: IntelligenceInput): IntelligenceNarrat
   }
 
   const priorityActions: IntelligenceNarrative["priorityActions"] = [];
-  const push = (action: string, rationale: string, framework: FrameworkId | "general") =>
-    priorityActions.push({ action, rationale, framework });
+  const push = (
+    action: string,
+    rationale: string,
+    framework: FrameworkId | "general",
+  ) => priorityActions.push({ action, rationale, framework });
   // An instrument outside the territorial scope still carries useful advice,
   // but recommending it as a priority to a controller it does not bind is how
   // an audit loses the trust of the person reading it.
-  const bound = (framework: FrameworkId) => input.bindingFrameworks.includes(framework);
+  const bound = (framework: FrameworkId) =>
+    input.bindingFrameworks.includes(framework);
 
   if (!input.consent.priorConsent) {
     push(
@@ -95,7 +133,9 @@ export function heuristicNarrative(input: IntelligenceInput): IntelligenceNarrat
     );
   }
 
-  const transfers = input.trackers.filter((t) => t.countryHint && NON_EU_HOME.has(t.countryHint));
+  const transfers = input.trackers.filter(
+    (t) => t.countryHint && NON_EU_HOME.has(t.countryHint),
+  );
   if (transfers.length && (bound("gdpr") || bound("lgpd"))) {
     push(
       `Execute Standard Contractual Clauses and a documented transfer impact assessment with ${[...new Set(transfers.map((t) => t.name))].slice(0, 4).join(", ")}.`,
@@ -119,7 +159,41 @@ export function heuristicNarrative(input: IntelligenceInput): IntelligenceNarrat
       bound("dsa") ? "dsa" : "ftc",
     );
   }
-  if (input.accessibility.worstMarkers.length && (bound("eaa") || bound("ada"))) {
+  if (
+    bound("cipa") &&
+    (input.consent.timing?.firedBeforeConsent.length ?? 0) > 0
+  ) {
+    push(
+      `Withhold every third-party request until a consent record exists: ${input.consent.timing?.firedBeforeConsent.slice(0, 3).join(", ")} were measured firing with no interaction at all.`,
+      "Section 631 CIPA is enforced by private plaintiffs at USD 5 000 per interception under § 637.2, and each request transmits the visitor's IP address, referrer and path to a third party. On a per-violation basis this is the largest exposure in this audit.",
+      "cipa",
+    );
+  }
+  if (
+    bound("kvkk") &&
+    input.consent.bannerDetected &&
+    !input.consent.priorConsent
+  ) {
+    push(
+      "Keep açık rıza as a separate, timestamped record, and keep the consent text out of the aydınlatma metni.",
+      "The KVKK Board's Decision 2026/347 requires the consent text to stand separate from the notice instead of closing it with 'okudum ve kabul ediyorum', and both the Board and the courts answer the question with the consent record rather than the banner copy.",
+      "kvkk",
+    );
+  }
+  if (
+    transfers.length &&
+    (bound("appi") || bound("pipa") || bound("gccpdpl"))
+  ) {
+    push(
+      `Name the destination country, the recipient and the transfer tool in the notice for ${[...new Set(transfers.map((t) => t.name))].slice(0, 3).join(", ")}.`,
+      "APPI Art. 28(3), PIPA Art. 28-8 and Saudi PDPL Art. 29 each require the notice itself to carry the destination and the transfer basis - not merely the fact that data leaves the country - and the PPC's surcharge practice shows the item list is enforced as written.",
+      bound("appi") ? "appi" : bound("pipa") ? "pipa" : "gccpdpl",
+    );
+  }
+  if (
+    input.accessibility.worstMarkers.length &&
+    (bound("eaa") || bound("ada"))
+  ) {
     push(
       `Remediate in this order: ${input.accessibility.worstMarkers.slice(0, 4).join(", ")}.`,
       bound("eaa")
@@ -149,10 +223,9 @@ export function heuristicNarrative(input: IntelligenceInput): IntelligenceNarrat
 
   return {
     summary: parts.join(" "),
-    jurisdictionReasoning:
-      input.excluded.length
-        ? `${input.hostingRegion} hosting produced a presumption that ${input.excluded.map((e) => e.short).join(", ")} sit outside the binding set. That presumption is a starting point, not a conclusion: the instruments carry their own territorial triggers - CCPA turns on the business's revenue and data volumes under § 1798.140(d), LGPD Art. 3 turns on offering goods or services to individuals located in Brazil, and GDPR Art. 3(2) turns on targeting the Union. ${input.excluded.map((e) => `${e.short}: ${e.reason}`).join(" ")}`
-        : `${input.hostingRegion} hosting places the service inside the territorial scope of ${input.bindingFrameworks.map((f) => FRAMEWORK_LABEL[f]).join(", ")}. The exclusion of the remaining instruments rests on sovereign territoriality, which is the correct default but is not a substitute for the controller's own establishment and targeting analysis.`,
+    jurisdictionReasoning: input.excluded.length
+      ? `${input.hostingRegion} hosting produced a presumption that ${input.excluded.map((e) => e.short).join(", ")} sit outside the binding set. That presumption is a starting point, not a conclusion: the instruments carry their own territorial triggers - CCPA turns on the business's revenue and data volumes under § 1798.140(d), LGPD Art. 3 turns on offering goods or services to individuals located in Brazil, and GDPR Art. 3(2) turns on targeting the Union. ${input.excluded.map((e) => `${e.short}: ${e.reason}`).join(" ")}`
+      : `${input.hostingRegion} hosting places the service inside the territorial scope of ${input.bindingFrameworks.map((f) => FRAMEWORK_LABEL[f]).join(", ")}. The exclusion of the remaining instruments rests on sovereign territoriality, which is the correct default but is not a substitute for the controller's own establishment and targeting analysis.`,
     priorityActions,
     residualRisk: residual.join(" "),
   };
@@ -183,4 +256,15 @@ const FRAMEWORK_LABEL: Record<FrameworkId, string> = {
   usstate: "US state privacy acts",
   coppa: "COPPA",
   vppa: "VPPA",
+  cipa: "CIPA § 631",
+  kvkk: "KVKK",
+  dpdp: "DPDP Act",
+  appi: "APPI",
+  pipa: "PIPA (KR)",
+  ispl: "Privacy Law (IL)",
+  gccpdpl: "GCC PDPL",
+  ndpa: "NDPA",
+  mx: "LFPDPPP",
+  ar: "Ley 25.326",
+  co: "Ley 1581",
 };

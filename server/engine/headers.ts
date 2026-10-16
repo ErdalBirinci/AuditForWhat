@@ -58,10 +58,36 @@ export function analyseSecurityHeaders(
   const reportOnly = get("content-security-policy-report-only") !== null;
 
   const cookieHeaders = h["set-cookie"] ?? "";
-  const cookieNames = cookieHeaders
-    .split(/,(?=\s*[a-zA-Z0-9_-]+=)/)
+  const cookieStrings = cookieHeaders.split(/,(?=\s*[a-zA-Z0-9_-]+=)/);
+  const cookieNames = cookieStrings
     .map((c) => c.split("=")[0]?.trim())
     .filter((n): n is string => Boolean(n));
+
+  // Per-cookie lifetime, from Max-Age or Expires. Only persistent cookies
+  // appear: a cookie with neither attribute dies with the session, and a
+  // negative Max-Age deletes the cookie rather than storing it. The CNIL
+  // guidance the ePrivacy lifetime control is judged against caps consent-based
+  // storage at 13 months, so the parsed days are kept per name rather than
+  // reduced to a boolean here.
+  const lifetimes: { name: string; days: number }[] = [];
+  for (const cookie of cookieStrings) {
+    const name = cookie.split("=")[0]?.trim();
+    if (!name) continue;
+    const maxAgeMatch = cookie.match(/max-age=(\d+)/i);
+    let days: number | null = null;
+    if (maxAgeMatch) {
+      days = Math.round(Number.parseInt(maxAgeMatch[1] as string, 10) / 86_400);
+    } else {
+      const expiresMatch = cookie.match(/expires=([^;]+)/i);
+      if (expiresMatch) {
+        const expiry = Date.parse((expiresMatch[1] as string).trim());
+        if (!Number.isNaN(expiry)) {
+          days = Math.round((expiry - Date.now()) / 86_400);
+        }
+      }
+    }
+    if (days !== null && days > 0) lifetimes.push({ name, days });
+  }
 
   const allCookiesSecure =
     cookieNames.length > 0 &&
@@ -152,6 +178,7 @@ export function analyseSecurityHeaders(
       httpOnly: httpOnlyPresent,
       sameSite: sameSiteMatch ? (sameSiteMatch[1] as string) : null,
       names: cookieNames.slice(0, 40),
+      lifetimes: lifetimes.slice(0, 40),
     },
     serverInfo: {
       disclosure: serverDisclosure,

@@ -1,27 +1,128 @@
 import type { Confidence, Region } from "../types.js";
 import { config } from "../config.js";
-import { isPrivateIp, request, resolveDns, resolveTxt, reverseDns } from "../util/http.js";
+import {
+  isPrivateIp,
+  request,
+  resolveDns,
+  resolveTxt,
+  reverseDns,
+} from "../util/http.js";
 
 /** EEA member states, including the three EFTA members covered by the EEA Agreement. */
 export const EU_EEA = new Set([
-  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU",
-  "IS", "IE", "IT", "LV", "LI", "LT", "LU", "MT", "NL", "NO", "PL", "PT", "RO",
-  "SK", "SI", "ES", "SE",
+  "AT",
+  "BE",
+  "BG",
+  "HR",
+  "CY",
+  "CZ",
+  "DK",
+  "EE",
+  "FI",
+  "FR",
+  "DE",
+  "GR",
+  "HU",
+  "IS",
+  "IE",
+  "IT",
+  "LV",
+  "LI",
+  "LT",
+  "LU",
+  "MT",
+  "NL",
+  "NO",
+  "PL",
+  "PT",
+  "RO",
+  "SK",
+  "SI",
+  "ES",
+  "SE",
 ]);
 
 /** Member state of the European Union only - DDG is national German law. */
 export const EU_ONLY = new Set([
-  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU",
-  "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+  "AT",
+  "BE",
+  "BG",
+  "HR",
+  "CY",
+  "CZ",
+  "DK",
+  "EE",
+  "FI",
+  "FR",
+  "DE",
+  "GR",
+  "HU",
+  "IE",
+  "IT",
+  "LV",
+  "LT",
+  "LU",
+  "MT",
+  "NL",
+  "PL",
+  "PT",
+  "RO",
+  "SK",
+  "SI",
+  "ES",
+  "SE",
 ]);
 
 const UK = new Set(["GB", "JE", "GG", "IM"]);
 const US = new Set(["US"]);
 const BR = new Set(["BR"]);
 const APAC = new Set([
-  "SG", "MY", "TH", "VN", "ID", "PH", "JP", "KR", "AU", "NZ", "IN", "CN", "HK", "TW",
-  "KH", "LA", "MM", "BN", "MO", "PK", "BD", "LK", "MN", "TL", "PG", "FJ", "NC", "VU",
+  "SG",
+  "MY",
+  "TH",
+  "VN",
+  "ID",
+  "PH",
+  "JP",
+  "KR",
+  "AU",
+  "NZ",
+  "IN",
+  "CN",
+  "HK",
+  "TW",
+  "KH",
+  "LA",
+  "MM",
+  "BN",
+  "MO",
+  "PK",
+  "BD",
+  "LK",
+  "MN",
+  "TL",
+  "PG",
+  "FJ",
+  "NC",
+  "VU",
 ]);
+const TR = new Set(["TR"]);
+/** The wider Middle East and Africa, where national PDPLs are the operative instrument. */
+const MEA = new Set([
+  "IL",
+  "SA",
+  "AE",
+  "QA",
+  "BH",
+  "KW",
+  "OM",
+  "EG",
+  "JO",
+  "LB",
+  "NG",
+]);
+/** Latin American privacy statutes outside Brazil, which keeps its own region. */
+const LATAM = new Set(["MX", "AR", "CO"]);
 
 export function regionOf(countryCode: string | null | undefined): Region {
   if (!countryCode) return "UNKNOWN";
@@ -31,25 +132,47 @@ export function regionOf(countryCode: string | null | undefined): Region {
   if (UK.has(cc)) return "UK";
   if (US.has(cc)) return "US";
   if (BR.has(cc)) return "BR";
+  if (TR.has(cc)) return "TR";
+  if (MEA.has(cc)) return "MEA";
+  if (LATAM.has(cc)) return "LATAM";
   if (APAC.has(cc)) return "APAC";
   return "UNKNOWN";
 }
 
 export function regionLabel(region: Region): string {
   switch (region) {
-    case "EU": return "European Union / EEA";
-    case "DE": return "Germany";
-    case "UK": return "United Kingdom";
-    case "US": return "United States";
-    case "BR": return "Brazil";
-    case "APAC": return "Asia-Pacific";
-    case "CA": return "Canada";
-    case "CH": return "Switzerland";
-    case "AU": return "Australia";
-    case "ZA": return "South Africa";
-    case "CN": return "China";
-    case "GLOBAL": return "Global";
-    default: return "Undetermined";
+    case "EU":
+      return "European Union / EEA";
+    case "DE":
+      return "Germany";
+    case "UK":
+      return "United Kingdom";
+    case "US":
+      return "United States";
+    case "BR":
+      return "Brazil";
+    case "APAC":
+      return "Asia-Pacific";
+    case "CA":
+      return "Canada";
+    case "CH":
+      return "Switzerland";
+    case "AU":
+      return "Australia";
+    case "ZA":
+      return "South Africa";
+    case "CN":
+      return "China";
+    case "TR":
+      return "Türkiye";
+    case "MEA":
+      return "Middle East & Africa";
+    case "LATAM":
+      return "Latin America";
+    case "GLOBAL":
+      return "Global";
+    default:
+      return "Undetermined";
   }
 }
 
@@ -58,14 +181,69 @@ export function regionLabel(region: Region): string {
  * geolocation provider fails, and always reported with low confidence.
  */
 const TLD_COUNTRY: Record<string, string> = {
-  de: "DE", fr: "FR", it: "IT", es: "ES", nl: "NL", be: "BE", at: "AT", pl: "PL",
-  pt: "PT", ie: "IE", se: "SE", dk: "DK", fi: "FI", cz: "CZ", ro: "RO", gr: "GR",
-  hu: "HU", bg: "BG", hr: "HR", sk: "SK", si: "SI", lt: "LT", lv: "LV", ee: "EE",
-  lu: "LU", mt: "MT", cy: "CY", is: "IS", no: "NO", li: "LI",
-  uk: "GB", gb: "GB",
-  us: "US", ca: "US",
+  de: "DE",
+  fr: "FR",
+  it: "IT",
+  es: "ES",
+  nl: "NL",
+  be: "BE",
+  at: "AT",
+  pl: "PL",
+  pt: "PT",
+  ie: "IE",
+  se: "SE",
+  dk: "DK",
+  fi: "FI",
+  cz: "CZ",
+  ro: "RO",
+  gr: "GR",
+  hu: "HU",
+  bg: "BG",
+  hr: "HR",
+  sk: "SK",
+  si: "SI",
+  lt: "LT",
+  lv: "LV",
+  ee: "EE",
+  lu: "LU",
+  mt: "MT",
+  cy: "CY",
+  is: "IS",
+  no: "NO",
+  li: "LI",
+  uk: "GB",
+  gb: "GB",
+  us: "US",
+  ca: "US",
   br: "BR",
-  sg: "SG", jp: "JP", kr: "KR", au: "AU", nz: "NZ", in: "IN", hk: "HK", tw: "TW", my: "MY", th: "TH", id: "ID", ph: "PH", vn: "VN", cn: "CN",
+  tr: "TR",
+  il: "IL",
+  sa: "SA",
+  ae: "AE",
+  qa: "QA",
+  bh: "BH",
+  kw: "KW",
+  om: "OM",
+  eg: "EG",
+  jo: "JO",
+  ng: "NG",
+  mx: "MX",
+  ar: "AR",
+  co: "CO",
+  sg: "SG",
+  jp: "JP",
+  kr: "KR",
+  au: "AU",
+  nz: "NZ",
+  in: "IN",
+  hk: "HK",
+  tw: "TW",
+  my: "MY",
+  th: "TH",
+  id: "ID",
+  ph: "PH",
+  vn: "VN",
+  cn: "CN",
 };
 
 /**
@@ -76,7 +254,12 @@ const TLD_COUNTRY: Record<string, string> = {
  * `CDN_EDGE` or absent, because reporting a CDN point-of-presence as the
  * controller's country of establishment would be a fabricated legal finding.
  */
-interface AsnEntry { asn: string; org: string; cc: string | null; edge?: boolean }
+interface AsnEntry {
+  asn: string;
+  org: string;
+  cc: string | null;
+  edge?: boolean;
+}
 const ASN_TABLE: AsnEntry[] = [
   { asn: "AS15169", org: "Google LLC", cc: "US" },
   { asn: "AS396982", org: "Google Cloud", cc: "US" },
@@ -195,7 +378,9 @@ const PROVIDERS: ProviderShape[] = [
 
 function lookupAsn(asn: string | null): AsnEntry | null {
   if (!asn) return null;
-  const normalized = asn.toUpperCase().startsWith("AS") ? asn.toUpperCase() : `AS${asn}`;
+  const normalized = asn.toUpperCase().startsWith("AS")
+    ? asn.toUpperCase()
+    : `AS${asn}`;
   return ASN_TABLE.find((e) => e.asn === normalized) ?? null;
 }
 
@@ -222,7 +407,11 @@ export async function resolveInfrastructure(hostname: string): Promise<{
   hostingRegion: Region;
   confidence: Confidence;
   resolverSource: string;
-  mailPolicy: { spf: string | null; dmarc: string | null; mtasts: string | null };
+  mailPolicy: {
+    spf: string | null;
+    dmarc: string | null;
+    mtasts: string | null;
+  };
   notes: string[];
 }> {
   const dns = await resolveDns(hostname);
@@ -234,8 +423,12 @@ export async function resolveInfrastructure(hostname: string): Promise<{
   const spf = txt.find((t) => t.toLowerCase().startsWith("v=spf1")) ?? null;
   const dmarcName = `_dmarc.${hostname}`;
   const dmarcRecords = await resolveTxt(dmarcName);
-  const dmarc = dmarcRecords.find((t) => t.toLowerCase().startsWith("v=dmarc1")) ?? null;
-  const mtasts = (await resolveTxt(`_mta-sts.${hostname}`)).find((t) => t.toLowerCase().startsWith("v=sts")) ?? null;
+  const dmarc =
+    dmarcRecords.find((t) => t.toLowerCase().startsWith("v=dmarc1")) ?? null;
+  const mtasts =
+    (await resolveTxt(`_mta-sts.${hostname}`)).find((t) =>
+      t.toLowerCase().startsWith("v=sts"),
+    ) ?? null;
 
   const base = {
     addresses: dns.addresses,
@@ -248,19 +441,39 @@ export async function resolveInfrastructure(hostname: string): Promise<{
   };
 
   if (!primaryIp) {
-    notes.push("DNS resolution returned no A or AAAA record; jurisdiction could not be established.");
+    notes.push(
+      "DNS resolution returned no A or AAAA record; jurisdiction could not be established.",
+    );
     return {
-      ...base, asn: null, organization: null, isp: null, country: null, countryCode: null,
-      region: null, city: null, hostingRegion: "UNKNOWN", confidence: "low",
+      ...base,
+      asn: null,
+      organization: null,
+      isp: null,
+      country: null,
+      countryCode: null,
+      region: null,
+      city: null,
+      hostingRegion: "UNKNOWN",
+      confidence: "low",
       resolverSource: "none",
     };
   }
 
   if (isPrivate) {
-    notes.push(`${primaryIp} is a non-routable address. The target resolves locally, so no sovereign territory can be attributed to it.`);
+    notes.push(
+      `${primaryIp} is a non-routable address. The target resolves locally, so no sovereign territory can be attributed to it.`,
+    );
     return {
-      ...base, asn: null, organization: null, isp: null, country: null, countryCode: null,
-      region: null, city: null, hostingRegion: "UNKNOWN", confidence: "high",
+      ...base,
+      asn: null,
+      organization: null,
+      isp: null,
+      country: null,
+      countryCode: null,
+      region: null,
+      city: null,
+      hostingRegion: "UNKNOWN",
+      confidence: "high",
       resolverSource: "rfc1918/loopback classifier",
     };
   }
@@ -344,7 +557,9 @@ export async function resolveInfrastructure(hostname: string): Promise<{
   }
 
   if (geo.countryCode && regionOf(geo.countryCode) === "UNKNOWN") {
-    notes.push(`Country ${geo.countryCode} is outside every framework family this auditor assesses; only universal baselines were applied.`);
+    notes.push(
+      `Country ${geo.countryCode} is outside every framework family this auditor assesses; only universal baselines were applied.`,
+    );
   }
 
   return {
@@ -390,6 +605,18 @@ export function applicability(
     childDirected?: boolean;
     /** Landing language or TLD suggests the People's Republic of China. */
     zhHint?: boolean;
+    /** Landing text carries Turkish language signals (KVKK targeting). */
+    trHint?: boolean;
+    /** Landing text carries Japanese kana (APPI). */
+    jaHint?: boolean;
+    /** Landing text carries Hangul (PIPA). */
+    koHint?: boolean;
+    /** Landing text carries Hebrew (Israeli PPL). */
+    heHint?: boolean;
+    /** Landing text carries Arabic (GCC PDPL). */
+    arHint?: boolean;
+    /** Landing text carries an Indic script (DPDP Act). */
+    indicHint?: boolean;
   },
 ): ApplicabilityDecision {
   const euish = hosting === "EU" || hosting === "DE";
@@ -455,11 +682,12 @@ export function applicability(
     case "ddg":
       return {
         binding: hosting === "DE" || tldIs("de"),
-        reason: hosting === "DE"
-          ? `Section 5 DDG (Digitale-Dienste-Gesetz, in force since 14 May 2024 and superseding TMG § 5) imposes an unconditional disclosure duty on commercial digital service providers accessible from Germany. Hosted in Germany, it is treated as binding.`
-          : tldIs("de")
-            ? `A .de domain is operated under German jurisdiction and the provider is reachable in Germany, so § 5 DDG disclosure duties are treated as binding even though the infrastructure sits elsewhere.`
-            : `§ 5 DDG reaches services offered to German recipients. Hosted elsewhere with a non-German domain, it is reported as a reference obligation for any German-facing activity.`,
+        reason:
+          hosting === "DE"
+            ? `Section 5 DDG (Digitale-Dienste-Gesetz, in force since 14 May 2024 and superseding TMG § 5) imposes an unconditional disclosure duty on commercial digital service providers accessible from Germany. Hosted in Germany, it is treated as binding.`
+            : tldIs("de")
+              ? `A .de domain is operated under German jurisdiction and the provider is reachable in Germany, so § 5 DDG disclosure duties are treated as binding even though the infrastructure sits elsewhere.`
+              : `§ 5 DDG reaches services offered to German recipients. Hosted elsewhere with a non-German domain, it is reported as a reference obligation for any German-facing activity.`,
       };
 
     case "ccpa":
@@ -477,41 +705,46 @@ export function applicability(
     case "ada":
       return {
         binding: hosting === "US",
-        reason: hosting === "US"
-          ? `Title III of the ADA reaches places of public accommodation in the United States; US-hosted consumer-facing sites are routinely assessed against WCAG 2.1 AA under prevailing case law.`
-          : `Title III is territorial to US places of public accommodation. Excluded from the binding set under sovereign territoriality and reported as a conformance benchmark.`,
+        reason:
+          hosting === "US"
+            ? `Title III of the ADA reaches places of public accommodation in the United States; US-hosted consumer-facing sites are routinely assessed against WCAG 2.1 AA under prevailing case law.`
+            : `Title III is territorial to US places of public accommodation. Excluded from the binding set under sovereign territoriality and reported as a conformance benchmark.`,
       };
 
     case "ftc":
       return {
         binding: hosting === "US",
-        reason: hosting === "US"
-          ? `Section 5 of the FTC Act prohibits unfair or deceptive acts. Cookie banners that claim one thing and behave another are the classic deception theory and are assessed directly.`
-          : `FTC Act Section 5 is US territorial law. Excluded from the binding set; the same conduct is assessed under the applicable local consumer protection regime.`,
+        reason:
+          hosting === "US"
+            ? `Section 5 of the FTC Act prohibits unfair or deceptive acts. Cookie banners that claim one thing and behave another are the classic deception theory and are assessed directly.`
+            : `FTC Act Section 5 is US territorial law. Excluded from the binding set; the same conduct is assessed under the applicable local consumer protection regime.`,
       };
 
     case "ukgdpr":
       return {
         binding: hosting === "UK",
-        reason: hosting === "UK"
-          ? `UK GDPR and the Data Protection Act 2018 apply to controllers established in the United Kingdom.`
-          : `UK GDPR applies to UK establishments and, under s.3, to certain processors outside the UK offering services to UK data subjects. Excluded from the binding set on this evidence.`,
+        reason:
+          hosting === "UK"
+            ? `UK GDPR and the Data Protection Act 2018 apply to controllers established in the United Kingdom.`
+            : `UK GDPR applies to UK establishments and, under s.3, to certain processors outside the UK offering services to UK data subjects. Excluded from the binding set on this evidence.`,
       };
 
     case "pecr":
       return {
         binding: hosting === "UK",
-        reason: hosting === "UK"
-          ? `The Privacy and Electronic Communications Regulations 2003, Reg. 6, require consent for storing or accessing information on terminal equipment, and the ICO applies the same prior-consent standard as the CJEU.`
-          : `PECR is territorial to the United Kingdom. Excluded from the binding set and reported as a cross-reference to the ePrivacy analysis.`,
+        reason:
+          hosting === "UK"
+            ? `The Privacy and Electronic Communications Regulations 2003, Reg. 6, require consent for storing or accessing information on terminal equipment, and the ICO applies the same prior-consent standard as the CJEU.`
+            : `PECR is territorial to the United Kingdom. Excluded from the binding set and reported as a cross-reference to the ePrivacy analysis.`,
       };
 
     case "lgpd":
       return {
         binding: hosting === "BR",
-        reason: hosting === "BR"
-          ? `Lei nº 13.709/2018 applies to processing carried out in Brazil and to offering goods or services to individuals located in Brazil. Art. 33 transfers and Art. 41 DPO duties are assessed.`
-          : `LGPD Art. 3 extraterritorial reach covers offering goods or services to individuals located in Brazil. Absent evidence of a Brazilian customer base, it is excluded from the binding set and reported as a cross-reference.`,
+        reason:
+          hosting === "BR"
+            ? `Lei nº 13.709/2018 applies to processing carried out in Brazil and to offering goods or services to individuals located in Brazil. Art. 33 transfers and Art. 41 DPO duties are assessed.`
+            : `LGPD Art. 3 extraterritorial reach covers offering goods or services to individuals located in Brazil. Absent evidence of a Brazilian customer base, it is excluded from the binding set and reported as a cross-reference.`,
       };
 
     case "apac": {
@@ -525,7 +758,8 @@ export function applicability(
     }
 
     case "cra": {
-      const inMarket = euish || regionOf(observations.hostingCountry ?? null) === "EU";
+      const inMarket =
+        euish || regionOf(observations.hostingCountry ?? null) === "EU";
       return {
         binding: inMarket,
         reason: inMarket
@@ -535,7 +769,10 @@ export function applicability(
     }
 
     case "ucpd": {
-      const inMarket = euish || regionOf(observations.hostingCountry ?? null) === "EU" || observations.hasEuLanguageHint;
+      const inMarket =
+        euish ||
+        regionOf(observations.hostingCountry ?? null) === "EU" ||
+        observations.hasEuLanguageHint;
       return {
         binding: inMarket,
         reason: inMarket
@@ -545,7 +782,9 @@ export function applicability(
     }
 
     case "pipeda": {
-      const inCanada = tldIs("ca") || (observations.hostingCountry ?? "").toUpperCase() === "CA";
+      const inCanada =
+        tldIs("ca") ||
+        (observations.hostingCountry ?? "").toUpperCase() === "CA";
       return {
         binding: inCanada,
         reason: inCanada
@@ -555,7 +794,9 @@ export function applicability(
     }
 
     case "fadp": {
-      const inSwiss = tldIs("ch") || (observations.hostingCountry ?? "").toUpperCase() === "CH";
+      const inSwiss =
+        tldIs("ch") ||
+        (observations.hostingCountry ?? "").toUpperCase() === "CH";
       return {
         binding: inSwiss,
         reason: inSwiss
@@ -565,7 +806,9 @@ export function applicability(
     }
 
     case "auapp": {
-      const inAustralia = tldIs("au") || (observations.hostingCountry ?? "").toUpperCase() === "AU";
+      const inAustralia =
+        tldIs("au") ||
+        (observations.hostingCountry ?? "").toUpperCase() === "AU";
       return {
         binding: inAustralia,
         reason: inAustralia
@@ -575,7 +818,9 @@ export function applicability(
     }
 
     case "popia": {
-      const inSouthAfrica = tldIs("za") || (observations.hostingCountry ?? "").toUpperCase() === "ZA";
+      const inSouthAfrica =
+        tldIs("za") ||
+        (observations.hostingCountry ?? "").toUpperCase() === "ZA";
       return {
         binding: inSouthAfrica,
         reason: inSouthAfrica
@@ -585,7 +830,10 @@ export function applicability(
     }
 
     case "pipl": {
-      const inPRC = tldIs("cn") || (observations.hostingCountry ?? "").toUpperCase() === "CN" || Boolean(observations.zhHint);
+      const inPRC =
+        tldIs("cn") ||
+        (observations.hostingCountry ?? "").toUpperCase() === "CN" ||
+        Boolean(observations.zhHint);
       return {
         binding: inPRC,
         reason: inPRC
@@ -595,7 +843,9 @@ export function applicability(
     }
 
     case "usstate": {
-      const usish = hosting === "US" || (observations.hostingCountry ?? "").toUpperCase() === "US";
+      const usish =
+        hosting === "US" ||
+        (observations.hostingCountry ?? "").toUpperCase() === "US";
       return {
         binding: usish,
         reason: usish
@@ -605,7 +855,9 @@ export function applicability(
     }
 
     case "coppa": {
-      const usish = hosting === "US" || (observations.hostingCountry ?? "").toUpperCase() === "US";
+      const usish =
+        hosting === "US" ||
+        (observations.hostingCountry ?? "").toUpperCase() === "US";
       const childish = Boolean(observations.childDirected);
       if (usish && childish) {
         return {
@@ -626,7 +878,9 @@ export function applicability(
     }
 
     case "vppa": {
-      const usish = hosting === "US" || (observations.hostingCountry ?? "").toUpperCase() === "US";
+      const usish =
+        hosting === "US" ||
+        (observations.hostingCountry ?? "").toUpperCase() === "US";
       return {
         binding: usish,
         reason: usish
@@ -635,7 +889,151 @@ export function applicability(
       };
     }
 
+    case "cipa": {
+      const usish =
+        hosting === "US" ||
+        (observations.hostingCountry ?? "").toUpperCase() === "US";
+      return {
+        binding: usish,
+        reason: usish
+          ? `Section 631 CIPA forbids recording or otherwise intercepting a communication transmitted without the consent of all parties, and § 637.2 gives a private plaintiff statutory damages of USD 5 000 per violation. A pre-consent request to a third party is the interception theory plaintiffs are using, so the measured pre-consent traffic is assessed as binding.`
+          : `CIPA is a California statute reaching communications with a California party. Without US signals on this evidence it is reported as a cross-reference; note that the statute turns on the parties, not on the host, and extraterritorial application is a counsel analysis.`,
+      };
+    }
+
+    case "kvkk": {
+      const inTurkey =
+        hosting === "TR" ||
+        tldIs("tr") ||
+        (observations.hostingCountry ?? "").toUpperCase() === "TR" ||
+        Boolean(observations.trHint);
+      return {
+        binding: inTurkey,
+        reason: inTurkey
+          ? `Law No. 6698 applies to processing carried out in Türkiye by real or legal persons established in the country, and by Article 3 to processing conducted outside Türkiye through wholly or partly automated means for offering goods or services to individuals in Türkiye or monitoring their behaviour. Turkish signals found, so the Law is applied as binding law with the KVKK Board as regulator.`
+          : `KVKK's territorial hooks are establishment in Türkiye or offering goods and services to individuals located there. Without Turkish signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "dpdp": {
+      const inIndia =
+        (observations.hostingCountry ?? "").toUpperCase() === "IN" ||
+        tldIs("in") ||
+        Boolean(observations.indicHint);
+      return {
+        binding: inIndia,
+        reason: inIndia
+          ? `The DPDP Act applies to digital personal data processed within India, and reaches processing outside India of data principals located in India (s. 1(2)). Indian signals found, so the Act is applied as binding law. The Rules 2025 set the operative dates: the Board sits from 13 November 2025, the consent-manager registry from 13 November 2026, and the notice, consent, rights and breach duties from 13 May 2027 - so the controls are applied today as readiness.`
+          : `The DPDP Act's hook is processing of data principals located in India. Without Indian signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "appi": {
+      const inJapan =
+        (observations.hostingCountry ?? "").toUpperCase() === "JP" ||
+        tldIs("jp") ||
+        Boolean(observations.jaHint);
+      return {
+        binding: inJapan,
+        reason: inJapan
+          ? `The APPI applies to the handling of personal information of individuals in Japan by businesses, with the PPC as supervisor, and since the 2022 rules cross-border provision requires named destination-country information. Japanese signals found, so the Act is applied as binding law.`
+          : `The APPI reaches businesses handling personal information of individuals in Japan. Without Japanese signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "pipa": {
+      const inKorea =
+        (observations.hostingCountry ?? "").toUpperCase() === "KR" ||
+        tldIs("kr") ||
+        Boolean(observations.koHint);
+      return {
+        binding: inKorea,
+        reason: inKorea
+          ? `PIPA applies to the processing of personal information of data subjects in the Republic of Korea and, since the 2025 amendment, requires foreign controllers with a Korean subsidiary to designate a domestic agent. Korean signals found, so the Act is applied as binding law with the PIPC as regulator.`
+          : `PIPA's hook is the location of the data subject in Korea. Without Korean signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "ispl": {
+      const inIsrael =
+        (observations.hostingCountry ?? "").toUpperCase() === "IL" ||
+        tldIs("il") ||
+        Boolean(observations.heHint);
+      return {
+        binding: inIsrael,
+        reason: inIsrael
+          ? `The Protection of Privacy Law binds database owners acting in Israel, and Amendment 13, in force 14 August 2025, brought the Law close to the GDPR shape with a DPO duty and administrative enforcement by the PPA. Israeli signals found, so the Law is applied as binding law.`
+          : `The PPL binds database owners acting in Israel. Without Israeli signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "gccpdpl": {
+      const hc = (observations.hostingCountry ?? "").toUpperCase();
+      const inGcc =
+        ["SA", "AE", "QA", "BH", "KW", "OM"].includes(hc) ||
+        ["sa", "ae", "qa", "bh", "kw", "om"].some((c) => tldIs(c)) ||
+        Boolean(observations.arHint);
+      return {
+        binding: inGcc,
+        reason: inGcc
+          ? `The Saudi PDPL has been enforceable since 14 September 2024 and the UAE Federal Decree-Law 45/2021 has applied since January 2022; both reach controllers offering services to residents of the Gulf states, and both demand consent, a published notice and an assessed level of protection for cross-border transfer. Gulf signals found, so the baseline is applied as binding law.`
+          : `GCC data protection statutes are territorial to controllers offering services to residents of the Gulf states. Without Gulf signals on this evidence the baseline is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "ndpa": {
+      const inNigeria =
+        (observations.hostingCountry ?? "").toUpperCase() === "NG" ||
+        tldIs("ng");
+      return {
+        binding: inNigeria,
+        reason: inNigeria
+          ? `The NDPA applies to processing of personal data of data subjects in Nigeria and to controllers of major importance outside Nigeria; the GAID 2025 directive sets the operational duties, including a published data protection contact and a 15-month audit cycle. Nigerian signals found, so the Act is applied as binding law.`
+          : `The NDPA's hook is data subjects located in Nigeria. Without Nigerian signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "mx": {
+      const inMexico =
+        (observations.hostingCountry ?? "").toUpperCase() === "MX" ||
+        tldIs("mx");
+      return {
+        binding: inMexico,
+        reason: inMexico
+          ? `The LFPDPPP, as reformed in 2025 with the successor authority to INAI, applies to processing carried out in the national territory, and requires an aviso de privacidad integral with ARCO rights and a listing of transfers. Mexican signals found, so the Law is applied as binding law.`
+          : `The LFPDPPP is territorial to processing in Mexican territory. Without Mexican signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "ar": {
+      const inArgentina =
+        (observations.hostingCountry ?? "").toUpperCase() === "AR" ||
+        tldIs("ar");
+      return {
+        binding: inArgentina,
+        reason: inArgentina
+          ? `Ley 25.326 applies to processing of personal data in Argentine territory, including by domiciled agents of foreign controllers, and AAIP Resolution 126/2024 reclassified sensitive data without consent as a 'muy grave' infraction. Argentine signals found, so the Law is applied as binding law.`
+          : `Ley 25.326 is territorial to processing in Argentine territory. Without Argentine signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
+    case "co": {
+      const inColombia =
+        (observations.hostingCountry ?? "").toUpperCase() === "CO" ||
+        tldIs("co");
+      return {
+        binding: inColombia,
+        reason: inColombia
+          ? `Ley 1581 binds responsible parties carrying out processing in Colombia and, under Ley 2300 de 2023, reaches processing abroad of Colombian data subjects; Decreto 1377 sets the notice content. Colombian signals found, so the Law is applied as binding law.`
+          : `Ley 1581's reach is processing carried out in Colombia, or abroad with Colombian data subjects under Ley 2300. Without Colombian signals on this evidence it is reported as a cross-reference, not as binding law.`,
+      };
+    }
+
     default:
-      return { binding: true, reason: "No territorial rule defined; assessed on a universal baseline." };
+      return {
+        binding: true,
+        reason:
+          "No territorial rule defined; assessed on a universal baseline.",
+      };
   }
 }

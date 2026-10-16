@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import * as cheerio from "cheerio";
 
 import { parseRobots, isDisallowed } from "./crawler.js";
-import { applicability, regionOf, EU_EEA } from "./jurisdiction.js";
+import {
+  applicability,
+  regionOf,
+  regionLabel,
+  EU_EEA,
+} from "./jurisdiction.js";
 import {
   classifyCookie,
   identifyVendor,
@@ -158,6 +163,76 @@ describe("territoriality matrix", () => {
     const decision = applicability("gdpr", "US", "com", eu);
     assert.equal(decision.binding, true);
     assert.match(decision.reason, /Art\. 3\(2\)/);
+  });
+
+  test("maps the new regions apart from their neighbours", () => {
+    assert.equal(regionOf("TR"), "TR");
+    assert.equal(regionOf("SA"), "MEA");
+    assert.equal(regionOf("IL"), "MEA");
+    assert.equal(regionOf("NG"), "MEA");
+    assert.equal(regionOf("MX"), "LATAM");
+    assert.equal(regionOf("AR"), "LATAM");
+    assert.equal(regionOf("CO"), "LATAM");
+    assert.equal(regionOf("BR"), "BR"); // Brazil keeps its own region
+    assert.equal(regionLabel("TR"), "Türkiye");
+    assert.equal(regionLabel("MEA"), "Middle East & Africa");
+    assert.equal(regionLabel("LATAM"), "Latin America");
+  });
+
+  const bare = { hasEuLanguageHint: false, tracksEuUsers: false };
+
+  test("binds the national statutes on establishment and domain signals", () => {
+    assert.equal(applicability("kvkk", "TR", "tr", bare).binding, true);
+    assert.equal(applicability("kvkk", "US", "com", bare).binding, false);
+    assert.equal(applicability("dpdp", "APAC", "in", bare).binding, true);
+    assert.equal(applicability("dpdp", "APAC", "sg", bare).binding, false); // a Singapore site is not Indian law
+    assert.equal(applicability("appi", "APAC", "jp", bare).binding, true);
+    assert.equal(applicability("pipa", "APAC", "kr", bare).binding, true);
+    assert.equal(applicability("ispl", "MEA", "il", bare).binding, true);
+    assert.equal(applicability("gccpdpl", "MEA", "sa", bare).binding, true);
+    assert.equal(applicability("ndpa", "MEA", "ng", bare).binding, true);
+    assert.equal(applicability("mx", "LATAM", "mx", bare).binding, true);
+    assert.equal(applicability("ar", "LATAM", "com", bare).binding, false);
+  });
+
+  test("a .tr domain binds KVKK even when the infrastructure sits elsewhere", () => {
+    const decision = applicability("kvkk", "US", "com.tr", bare);
+    assert.equal(decision.binding, true);
+    assert.match(decision.reason, /6698/);
+  });
+
+  test("script hints bind the statute whose hook is the audience", () => {
+    assert.equal(
+      applicability("appi", "US", "com", { ...bare, jaHint: true }).binding,
+      true,
+    );
+    assert.equal(
+      applicability("pipa", "US", "com", { ...bare, koHint: true }).binding,
+      true,
+    );
+    assert.equal(
+      applicability("kvkk", "US", "com", { ...bare, trHint: true }).binding,
+      true,
+    );
+    assert.equal(
+      applicability("gccpdpl", "US", "com", { ...bare, arHint: true }).binding,
+      true,
+    );
+    assert.equal(
+      applicability("dpdp", "US", "com", { ...bare, indicHint: true }).binding,
+      true,
+    );
+    assert.equal(
+      applicability("ispl", "US", "com", { ...bare, heHint: true }).binding,
+      true,
+    );
+  });
+
+  test("CIPA follows the US establishment signal and names its own trigger when excluded", () => {
+    assert.equal(applicability("cipa", "US", "com", bare).binding, true);
+    const excluded = applicability("cipa", "EU", "eu", bare);
+    assert.equal(excluded.binding, false);
+    assert.match(excluded.reason, /parties/);
   });
 });
 
@@ -1107,15 +1182,15 @@ describe("scoring", () => {
     const assessment = assessFramework("gdpr", evals, true, "binding");
     // Art. 32 is high severity (weight 6) failing, Art. 13 high (6) passing,
     // Art. 30 is a document obligation and must not drag the score. The other
-    // nine GDPR controls have no evaluation here and default to unknown, so
+    // eleven GDPR controls have no evaluation here and default to unknown, so
     // they are counted for manual review but contribute nothing to the score.
     assert.equal(
       assessment.score,
       50,
       "an unknown control must not count as a failure",
     );
-    assert.equal(assessment.findings.length, 12);
-    assert.equal(assessment.needsManualReview, 10);
+    assert.equal(assessment.findings.length, 14);
+    assert.equal(assessment.needsManualReview, 12);
     assert.equal(assessment.verdict, "fail");
   });
 
