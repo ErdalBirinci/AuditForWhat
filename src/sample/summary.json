@@ -1,1 +1,1 @@
-{"id":"audit_1960efcd-305d-41b7-ab91-95bf7cdefb01","target":"https://example.com/","canonicalUrl":"https://example.com/","finishedAt":"2026-10-16T17:07:58.774Z","durationMs":2849,"score":47,"verdict":"fail","hostingRegion":"US","bindingFrameworks":7,"engine":"heuristic"}
+{"id":"audit_a3352fbf-167c-4d98-9fc0-4e302989a099","target":"https://example.com","canonicalUrl":"https://example.com/","finishedAt":"2026-10-17T00:56:35.743Z","durationMs":5685,"score":47,"verdict":"fail","hostingRegion":"US","bindingFrameworks":7,"engine":"heuristic"}

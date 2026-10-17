@@ -1464,6 +1464,87 @@ export function Report({
             ]}
           />
 
+          {/* The measured half. The markers above read the markup; this reads
+              the rendered page in a real browser, and a verdict the markup
+              could only guess at is one the reader can reproduce. Hidden
+              entirely when the scan did not run — an empty "not measured"
+              table reads as a failure rather than as an absence of evidence. */}
+          {accessibility.axe && (
+            <div className="mt-5 border-t border-line-soft pt-5">
+              <h3 className="text-[14.5px] font-semibold">
+                {t("a11y.axe.title")}
+              </h3>
+              {accessibility.axe.ran ? (
+                accessibility.axe.violations.length > 0 ? (
+                  <table className="mt-3 w-full text-[12.5px]">
+                    <thead>
+                      <tr className="text-left text-ink-3">
+                        <th className="pb-2 pr-3 font-medium">
+                          {t("a11y.axe.rule")}
+                        </th>
+                        <th className="pb-2 pr-3 font-medium">
+                          {t("a11y.axe.criterion")}
+                        </th>
+                        <th className="pb-2 pr-3 font-medium">
+                          {t("a11y.axe.impact")}
+                        </th>
+                        <th className="pb-2 pr-3 font-medium">
+                          {t("a11y.axe.nodes")}
+                        </th>
+                        <th className="pb-2 font-medium">
+                          {t("a11y.axe.target")}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {accessibility.axe.violations.map((violation) => (
+                        <tr
+                          key={violation.rule}
+                          className="border-t border-line-soft align-top"
+                        >
+                          <td className="py-2 pr-3 font-medium">
+                            {violation.rule}
+                          </td>
+                          <td className="py-2 pr-3 tabular">
+                            {violation.criterion || "—"}
+                          </td>
+                          <td className="py-2 pr-3">
+                            <SeverityMark
+                              severity={
+                                violation.impact === "critical"
+                                  ? "critical"
+                                  : violation.impact === "serious"
+                                    ? "high"
+                                    : violation.impact === "moderate"
+                                      ? "medium"
+                                      : "low"
+                              }
+                              label={violation.impact ?? "minor"}
+                            />
+                          </td>
+                          <td className="py-2 pr-3 tabular">
+                            {violation.nodes}
+                          </td>
+                          <td className="max-w-[280px] py-2 text-ink-3">
+                            {violation.target || "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="mt-3 text-[13px] text-ink-2">
+                    {t("a11y.axe.none")}
+                  </p>
+                )
+              ) : (
+                <p className="mt-3 text-[13px] text-ink-2">
+                  {t("a11y.axe.notRun")} ({accessibility.axe.reason})
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Per-page readings. The site score above is the conformance answer;
               this is the page-by-page evidence underneath it, which is what turns
               "this service has accessibility defects" into "this URL does, fix it

@@ -676,6 +676,16 @@ export const CONTROLS: ControlDef[] = [
     "medium",
     true,
   ),
+  // The measured half of the same family: where the static markers read the
+  // markup, this reads the rendered page in a real browser, and a verdict
+  // the markup could only guess at is one the reader can reproduce.
+  ctl(
+    "EAA-AXE",
+    "eaa",
+    "WCAG 2.2 AA",
+    "Automated checks measured in a real browser (axe-core)",
+    "high",
+  ),
 
   // --- DSA ---
   ctl(

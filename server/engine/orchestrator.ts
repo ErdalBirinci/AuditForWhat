@@ -32,6 +32,7 @@ import { probeConsent, type ConsentProbeResult } from "./consentProbe.js";
 import { probeServiceSurface, type ServiceSurface } from "./serviceSurface.js";
 import { browserEnabled } from "../util/browser.js";
 import { analyseAccessibility } from "./a11y.js";
+import { scanAccessibility, type AxeScanResult } from "./axeScan.js";
 import { analyseDarkPatterns } from "./darkPatterns.js";
 import { analyseAiAct } from "./aiAct.js";
 import { analyseImpressum, IMPRESSUM_LINK } from "./impressum.js";
@@ -531,7 +532,17 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
 
   // --------------------------------------------------------- accessibility
   startPhase("accessibility");
-  const accessibility = analyseAccessibility(pages);
+  // The measured scan runs before the static markers are reduced, in the same
+  // phase and against the same landing page: the markers read the markup,
+  // this reads the rendered DOM, and both answer to the same score. Gated on
+  // a browser existing, like the probe — a fetch-only run has no rendered
+  // page to measure.
+  let axeScan: AxeScanResult | null = null;
+  if (browserEnabled()) {
+    progress("accessibility", 0.4, "Running automated WCAG 2.2 AA checks");
+    axeScan = await scanAccessibility(landing.url);
+  }
+  const accessibility = analyseAccessibility(pages, axeScan);
   ledger.add("accessibility", landing.url, accessibility.markers);
   finishPhase("accessibility", `WCAG marker score ${accessibility.score}/100`);
   const darkPatterns = analyseDarkPatterns(pages);

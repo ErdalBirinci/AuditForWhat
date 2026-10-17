@@ -1,23 +1,35 @@
 import type * as cheerio from "cheerio";
 import type { Element } from "domhandler";
 import type { A11yObservation } from "../types.js";
+import type { AxeScanResult } from "./axeScan.js";
 import type { PageArtifact } from "./crawler.js";
 
-const AMBIGUOUS = /^(click here|here|read more|learn more|more|see more|details|link|continue|go|devamı|daha fazla|plus d'infos|en savoir plus|mehr erfahren|hier klicken|weiter)$/i;
-const SKIP = /(skip to|skip navigation|skip to content|zum inhalt|aller au contenu|içeriğe geç|contents? skip)/i;
-const PERSONAL_AUTOCOMPLETE = /\b(name|email|tel|phone|street-address|postal-code|country|bday|organization|cc-)\b/i;
+const AMBIGUOUS =
+  /^(click here|here|read more|learn more|more|see more|details|link|continue|go|devamı|daha fazla|plus d'infos|en savoir plus|mehr erfahren|hier klicken|weiter)$/i;
+const SKIP =
+  /(skip to|skip navigation|skip to content|zum inhalt|aller au contenu|içeriğe geç|contents? skip)/i;
+const PERSONAL_AUTOCOMPLETE =
+  /\b(name|email|tel|phone|street-address|postal-code|country|bday|organization|cc-)\b/i;
 
-const WcagClaims = /(WCAG\s*2\.[012]\s*(A{1,3})?|EN\s*301\s*549|BITV|RGAA|Section\s*508|Barrierefreiheitsstärkungsgesetz|BFSG)/gi;
+const WcagClaims =
+  /(WCAG\s*2\.[012]\s*(A{1,3})?|EN\s*301\s*549|BITV|RGAA|Section\s*508|Barrierefreiheitsstärkungsgesetz|BFSG)/gi;
 
 function escapeCssIdent(value: string): string {
-  return value.replace(/[^a-zA-Z0-9_-]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
+  return value.replace(
+    /[^a-zA-Z0-9_-]/g,
+    (c) => `\\${c.charCodeAt(0).toString(16)} `,
+  );
 }
 
 function isLabelled($: cheerio.CheerioAPI, el: Element): boolean {
   const node = $(el);
   if (node.attr("aria-label")?.trim()) return true;
   const labelledBy = node.attr("aria-labelledby");
-  if (labelledBy && labelledBy.split(/\s+/).some((id) => $(`#${escapeCssIdent(id)}`).length)) return true;
+  if (
+    labelledBy &&
+    labelledBy.split(/\s+/).some((id) => $(`#${escapeCssIdent(id)}`).length)
+  )
+    return true;
   if (node.attr("title")?.trim()) return true;
   const id = node.attr("id");
   if (id && $(`label[for="${id.replace(/"/g, '\\"')}"]`).length) return true;
@@ -53,22 +65,97 @@ interface WeightedCheck {
  * leaves a number comparable between pages, and deliberately not comparable to
  * the headline score.
  */
-function checksFor(markers: A11yObservation["markers"], statementPresent: boolean): WeightedCheck[] {
+function checksFor(
+  markers: A11yObservation["markers"],
+  statementPresent: boolean,
+): WeightedCheck[] {
   return [
-    { id: "lang", weight: 10, ok: markers.hasLang, label: "no language attribute (3.1.1)" },
-    { id: "title", weight: 6, ok: markers.hasTitle, label: "no page title (2.4.2)" },
-    { id: "alt", weight: 10, ok: markers.imagesTotal === 0 || markers.imagesWithoutAlt === 0, label: "images without alt text (1.1.1)" },
-    { id: "labels", weight: 12, ok: markers.formControls === 0 || markers.unlabelledControls === 0, label: "unlabelled form controls (1.3.1, 3.3.2)" },
-    { id: "main", weight: 8, ok: markers.hasMainLandmark, label: "no main landmark (1.3.1)" },
-    { id: "skip", weight: 6, ok: markers.hasSkipLink, label: "no skip link (2.4.1)" },
-    { id: "zoom", weight: 8, ok: !markers.zoomDisabled, label: "viewport zoom disabled (1.4.4)" },
-    { id: "focus", weight: 10, ok: !markers.focusOutlineRemoved, label: "focus indicator removed (2.4.7)" },
-    { id: "tabindex", weight: 4, ok: markers.positiveTabindex === 0, label: "positive tabindex (2.4.3)" },
-    { id: "headings", weight: 6, ok: markers.headingsSkips === 0, label: "heading levels skipped (1.3.1)" },
-    { id: "iframes", weight: 4, ok: markers.iframesTotal === 0 || markers.iframeTitles === markers.iframesTotal, label: "iframes without a title (4.1.2)" },
-    { id: "captions", weight: 6, ok: markers.videosWithoutCaptions === 0, label: "videos without captions (1.2.2)" },
-    { id: "autocomplete", weight: 5, ok: markers.autocompleteAttributes > 0 || markers.formControls === 0, label: "personal fields without autocomplete (1.3.5)" },
-    { id: "statement", weight: 5, ok: statementPresent, label: "no accessibility statement (EAA Art. 14)" },
+    {
+      id: "lang",
+      weight: 10,
+      ok: markers.hasLang,
+      label: "no language attribute (3.1.1)",
+    },
+    {
+      id: "title",
+      weight: 6,
+      ok: markers.hasTitle,
+      label: "no page title (2.4.2)",
+    },
+    {
+      id: "alt",
+      weight: 10,
+      ok: markers.imagesTotal === 0 || markers.imagesWithoutAlt === 0,
+      label: "images without alt text (1.1.1)",
+    },
+    {
+      id: "labels",
+      weight: 12,
+      ok: markers.formControls === 0 || markers.unlabelledControls === 0,
+      label: "unlabelled form controls (1.3.1, 3.3.2)",
+    },
+    {
+      id: "main",
+      weight: 8,
+      ok: markers.hasMainLandmark,
+      label: "no main landmark (1.3.1)",
+    },
+    {
+      id: "skip",
+      weight: 6,
+      ok: markers.hasSkipLink,
+      label: "no skip link (2.4.1)",
+    },
+    {
+      id: "zoom",
+      weight: 8,
+      ok: !markers.zoomDisabled,
+      label: "viewport zoom disabled (1.4.4)",
+    },
+    {
+      id: "focus",
+      weight: 10,
+      ok: !markers.focusOutlineRemoved,
+      label: "focus indicator removed (2.4.7)",
+    },
+    {
+      id: "tabindex",
+      weight: 4,
+      ok: markers.positiveTabindex === 0,
+      label: "positive tabindex (2.4.3)",
+    },
+    {
+      id: "headings",
+      weight: 6,
+      ok: markers.headingsSkips === 0,
+      label: "heading levels skipped (1.3.1)",
+    },
+    {
+      id: "iframes",
+      weight: 4,
+      ok:
+        markers.iframesTotal === 0 ||
+        markers.iframeTitles === markers.iframesTotal,
+      label: "iframes without a title (4.1.2)",
+    },
+    {
+      id: "captions",
+      weight: 6,
+      ok: markers.videosWithoutCaptions === 0,
+      label: "videos without captions (1.2.2)",
+    },
+    {
+      id: "autocomplete",
+      weight: 5,
+      ok: markers.autocompleteAttributes > 0 || markers.formControls === 0,
+      label: "personal fields without autocomplete (1.3.5)",
+    },
+    {
+      id: "statement",
+      weight: 5,
+      ok: statementPresent,
+      label: "no accessibility statement (EAA Art. 14)",
+    },
   ];
 }
 
@@ -81,7 +168,10 @@ function checksFor(markers: A11yObservation["markers"], statementPresent: boolea
  */
 function weightedScore(checks: WeightedCheck[]): number {
   const total = checks.reduce((sum, check) => sum + check.weight, 0);
-  const earned = checks.reduce((sum, check) => sum + (check.ok ? check.weight : 0), 0);
+  const earned = checks.reduce(
+    (sum, check) => sum + (check.ok ? check.weight : 0),
+    0,
+  );
   return total === 0 ? 0 : Math.round((earned / total) * 100);
 }
 
@@ -89,17 +179,32 @@ function weightedScore(checks: WeightedCheck[]): number {
  *  on its absence rather than on a partially filled object. */
 function emptyMarkers(): A11yObservation["markers"] {
   return {
-    hasLang: false, langValue: null,
-    hasTitle: false, titleValue: null,
-    hasMainLandmark: false, hasNavLandmark: false, hasSkipLink: false,
-    imagesWithoutAlt: 0, imagesTotal: 0,
-    formControls: 0, unlabelledControls: 0,
-    headingsSkips: 0, headingOutline: [],
-    zoomDisabled: false, focusOutlineRemoved: false, positiveTabindex: 0,
-    ambiguousLinkText: 0, tablesWithoutHeaderScope: 0, videosWithoutCaptions: 0,
-    iframeTitles: 0, iframesTotal: 0,
-    autocompleteAttributes: 0, ariaLiveRegions: 0, errorIdentification: 0,
-    reducedMotionAware: false, targetSizeRisky: 0,
+    hasLang: false,
+    langValue: null,
+    hasTitle: false,
+    titleValue: null,
+    hasMainLandmark: false,
+    hasNavLandmark: false,
+    hasSkipLink: false,
+    imagesWithoutAlt: 0,
+    imagesTotal: 0,
+    formControls: 0,
+    unlabelledControls: 0,
+    headingsSkips: 0,
+    headingOutline: [],
+    zoomDisabled: false,
+    focusOutlineRemoved: false,
+    positiveTabindex: 0,
+    ambiguousLinkText: 0,
+    tablesWithoutHeaderScope: 0,
+    videosWithoutCaptions: 0,
+    iframeTitles: 0,
+    iframesTotal: 0,
+    autocompleteAttributes: 0,
+    ariaLiveRegions: 0,
+    errorIdentification: 0,
+    reducedMotionAware: false,
+    targetSizeRisky: 0,
   };
 }
 
@@ -110,7 +215,10 @@ function emptyMarkers(): A11yObservation["markers"] {
  * It is pure in the page it is handed, so the site-wide version is the same
  * function called once per page and then reduced.
  */
-function pageMarkers($: cheerio.CheerioAPI, html: string): A11yObservation["markers"] {
+function pageMarkers(
+  $: cheerio.CheerioAPI,
+  html: string,
+): A11yObservation["markers"] {
   const markers = emptyMarkers();
 
   const lang = $("html").attr("lang")?.trim() ?? null;
@@ -127,7 +235,10 @@ function pageMarkers($: cheerio.CheerioAPI, html: string): A11yObservation["mark
   $("a").each((_, el) => {
     const t = $(el).text().replace(/\s+/g, " ").trim();
     const href = $(el).attr("href") ?? "";
-    if (SKIP.test(t) || (/^#/.test(href) && /content|main|hauptinhalt|contenu|icerik/i.test(href))) {
+    if (
+      SKIP.test(t) ||
+      (/^#/.test(href) && /content|main|hauptinhalt|contenu|icerik/i.test(href))
+    ) {
       markers.hasSkipLink = true;
     }
     if (AMBIGUOUS.test(t)) markers.ambiguousLinkText++;
@@ -138,17 +249,27 @@ function pageMarkers($: cheerio.CheerioAPI, html: string): A11yObservation["mark
     const node = $(el);
     const alt = node.attr("alt");
     const role = node.attr("role");
-    const presentation = role === "presentation" || role === "none" || node.attr("aria-hidden") === "true";
+    const presentation =
+      role === "presentation" ||
+      role === "none" ||
+      node.attr("aria-hidden") === "true";
     if (alt === undefined && !presentation) markers.imagesWithoutAlt++;
-    if ((node.attr("usemap")?.length ?? 0) > 0 || node.attr("ismap") !== undefined) markers.imagesWithoutAlt++;
+    if (
+      (node.attr("usemap")?.length ?? 0) > 0 ||
+      node.attr("ismap") !== undefined
+    )
+      markers.imagesWithoutAlt++;
   });
 
-  const controls = $("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]), select, textarea");
+  const controls = $(
+    "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]), select, textarea",
+  );
   markers.formControls = controls.length;
   controls.each((_, el) => {
     if (!isLabelled($, el as unknown as Element)) markers.unlabelledControls++;
     const autocomplete = $(el).attr("autocomplete");
-    if (autocomplete && PERSONAL_AUTOCOMPLETE.test(autocomplete)) markers.autocompleteAttributes++;
+    if (autocomplete && PERSONAL_AUTOCOMPLETE.test(autocomplete))
+      markers.autocompleteAttributes++;
   });
 
   const headings: { level: number; text: string }[] = [];
@@ -166,15 +287,24 @@ function pageMarkers($: cheerio.CheerioAPI, html: string): A11yObservation["mark
 
   const viewport = $('meta[name="viewport"]').attr("content") ?? "";
   markers.zoomDisabled =
-    /user-scalable\s*=\s*(no|0)/i.test(viewport) || /maximum-scale\s*=\s*(1(\.0+)?|0?\.\d+)/i.test(viewport);
+    /user-scalable\s*=\s*(no|0)/i.test(viewport) ||
+    /maximum-scale\s*=\s*(1(\.0+)?|0?\.\d+)/i.test(viewport);
 
   // Author CSS that suppresses the focus ring. Scoped to inline stylesheets
   // because an external stylesheet cannot be fetched for every page without
   // materially changing the crawl budget.
-  const styles = $("style").toArray().map((el) => $(el).html() ?? "").join("\n");
-  const inlineFocusRules = [...html.matchAll(/:focus[^{]*\{[^}]*outline\s*:\s*(none|0)/gi)];
-  const styleFocusRules = [...styles.matchAll(/:focus[^{]*\{[^}]*outline\s*:\s*(none|0)/gi)];
-  markers.focusOutlineRemoved = inlineFocusRules.length + styleFocusRules.length > 0;
+  const styles = $("style")
+    .toArray()
+    .map((el) => $(el).html() ?? "")
+    .join("\n");
+  const inlineFocusRules = [
+    ...html.matchAll(/:focus[^{]*\{[^}]*outline\s*:\s*(none|0)/gi),
+  ];
+  const styleFocusRules = [
+    ...styles.matchAll(/:focus[^{]*\{[^}]*outline\s*:\s*(none|0)/gi),
+  ];
+  markers.focusOutlineRemoved =
+    inlineFocusRules.length + styleFocusRules.length > 0;
 
   $("[tabindex]").each((_, el) => {
     const value = Number.parseInt($(el).attr("tabindex") ?? "0", 10);
@@ -183,13 +313,18 @@ function pageMarkers($: cheerio.CheerioAPI, html: string): A11yObservation["mark
 
   $("table").each((_, el) => {
     const headers = $(el).find("th");
-    if (headers.length && !headers.toArray().some((th) => $(th).attr("scope"))) markers.tablesWithoutHeaderScope++;
+    if (headers.length && !headers.toArray().some((th) => $(th).attr("scope")))
+      markers.tablesWithoutHeaderScope++;
   });
 
   $("video").each((_, el) => {
-    const hasCaptions = $(el).find('track[kind="captions"], track[kind="subtitles"], track[kind="descriptions"]').length > 0;
+    const hasCaptions =
+      $(el).find(
+        'track[kind="captions"], track[kind="subtitles"], track[kind="descriptions"]',
+      ).length > 0;
     const hasSrc = $(el).attr("src");
-    if (!hasCaptions && (hasSrc || $(el).find("source").length)) markers.videosWithoutCaptions++;
+    if (!hasCaptions && (hasSrc || $(el).find("source").length))
+      markers.videosWithoutCaptions++;
   });
 
   $("iframe").each((_, el) => {
@@ -197,9 +332,12 @@ function pageMarkers($: cheerio.CheerioAPI, html: string): A11yObservation["mark
     if ($(el).attr("title")?.trim()) markers.iframeTitles++;
   });
 
-  markers.ariaLiveRegions = $("[aria-live], [role=status], [role=alert], [role=log]").length;
-  markers.errorIdentification =
-    $("[aria-invalid], [aria-errormessage], [role=alert], .error, .field-error, .invalid-feedback").length;
+  markers.ariaLiveRegions = $(
+    "[aria-live], [role=status], [role=alert], [role=log]",
+  ).length;
+  markers.errorIdentification = $(
+    "[aria-invalid], [aria-errormessage], [role=alert], .error, .field-error, .invalid-feedback",
+  ).length;
 
   markers.reducedMotionAware = /prefers-reduced-motion/i.test(styles + html);
 
@@ -232,13 +370,18 @@ function pageMarkers($: cheerio.CheerioAPI, html: string): A11yObservation["mark
  * invisible behind a polished landing page — which is the specific shape of
  * report a regulator reads as concealment.
  */
-function reduceMarkers(perPage: A11yObservation["markers"][]): A11yObservation["markers"] {
+function reduceMarkers(
+  perPage: A11yObservation["markers"][],
+): A11yObservation["markers"] {
   const markers = emptyMarkers();
   if (perPage.length === 0) return markers;
 
-  const every = (pick: (m: A11yObservation["markers"]) => boolean) => perPage.every(pick);
-  const some = (pick: (m: A11yObservation["markers"]) => boolean) => perPage.some(pick);
-  const sum = (pick: (m: A11yObservation["markers"]) => number) => perPage.reduce((total, m) => total + pick(m), 0);
+  const every = (pick: (m: A11yObservation["markers"]) => boolean) =>
+    perPage.every(pick);
+  const some = (pick: (m: A11yObservation["markers"]) => boolean) =>
+    perPage.some(pick);
+  const sum = (pick: (m: A11yObservation["markers"]) => number) =>
+    perPage.reduce((total, m) => total + pick(m), 0);
 
   markers.hasLang = every((m) => m.hasLang);
   markers.langValue = perPage.find((m) => m.langValue)?.langValue ?? null;
@@ -279,14 +422,21 @@ function reduceMarkers(perPage: A11yObservation["markers"][]): A11yObservation["
  *  evidence the operator has to page through rather than as a finding. */
 const PAGE_ROW_LIMIT = 12;
 
-export function analyseAccessibility(pages: PageArtifact[]): A11yObservation {
+export function analyseAccessibility(
+  pages: PageArtifact[],
+  axe: AxeScanResult | null = null,
+): A11yObservation {
   const perPage = pages
     .filter((page) => page.$)
-    .map((page) => ({ url: page.url, markers: pageMarkers(page.$ as cheerio.CheerioAPI, page.body) }));
+    .map((page) => ({
+      url: page.url,
+      markers: pageMarkers(page.$ as cheerio.CheerioAPI, page.body),
+    }));
 
-  const markers = perPage.length > 0
-    ? reduceMarkers(perPage.map((p) => p.markers))
-    : emptyMarkers();
+  const markers =
+    perPage.length > 0
+      ? reduceMarkers(perPage.map((p) => p.markers))
+      : emptyMarkers();
 
   /**
    * A page that could not be read at all scores zero, not sixty-odd.
@@ -299,11 +449,17 @@ export function analyseAccessibility(pages: PageArtifact[]): A11yObservation {
   const readable = perPage.length > 0;
 
   const wcagClaims = new Set<string>();
-  const statement = { present: false, url: null as string | null, mentionsWcag: false };
+  const statement = {
+    present: false,
+    url: null as string | null,
+    mentionsWcag: false,
+  };
 
   // Conformance claims and the accessibility statement, across the crawl.
   // This one always read every page; the marker set above now does too.
-  const combinedText = pages.map((p) => (p.$ ? p.$("body").text() : "")).join("\n");
+  const combinedText = pages
+    .map((p) => (p.$ ? p.$("body").text() : ""))
+    .join("\n");
   for (const match of combinedText.matchAll(WcagClaims)) {
     if (match[0]) wcagClaims.add(match[0].replace(/\s+/g, " ").trim());
   }
@@ -317,10 +473,12 @@ export function analyseAccessibility(pages: PageArtifact[]): A11yObservation {
       if (/accessibilit/i.test(text) || /accessibilit/i.test(href)) {
         statement.present = true;
         statement.url = href;
-        statement.mentionsWcag = /WCAG|301\s*549|BFSG/i.test(text) || /accessibilit/i.test(href);
+        statement.mentionsWcag =
+          /WCAG|301\s*549|BFSG/i.test(text) || /accessibilit/i.test(href);
       }
     });
-    if (/accessibilit/i.test($p("body").text())) statement.mentionsWcag ||= /WCAG|301\s*549/i.test($p("body").text());
+    if (/accessibilit/i.test($p("body").text()))
+      statement.mentionsWcag ||= /WCAG|301\s*549/i.test($p("body").text());
   }
 
   const score = readable
@@ -337,15 +495,26 @@ export function analyseAccessibility(pages: PageArtifact[]): A11yObservation {
    */
   const pageScores = perPage
     .map((page) => {
-      const checks = checksFor(page.markers, false).filter((check) => check.id !== "statement");
+      const checks = checksFor(page.markers, false).filter(
+        (check) => check.id !== "statement",
+      );
       return {
         url: page.url,
         score: weightedScore(checks),
-        failures: checks.filter((check) => !check.ok).map((check) => check.label),
+        failures: checks
+          .filter((check) => !check.ok)
+          .map((check) => check.label),
       };
     })
     .sort((a, b) => a.score - b.score)
     .slice(0, PAGE_ROW_LIMIT);
 
-  return { markers, wcagClaims: [...wcagClaims].slice(0, 10), accessibilityStatement: statement, score, pages: pageScores };
+  return {
+    markers,
+    wcagClaims: [...wcagClaims].slice(0, 10),
+    accessibilityStatement: statement,
+    axe: axe ?? undefined,
+    score,
+    pages: pageScores,
+  };
 }

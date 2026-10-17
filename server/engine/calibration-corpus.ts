@@ -955,6 +955,60 @@ export const A11Y_CASES: TruthCase[] = [
     ],
     expect: { "EAA-STATEMENT": "fail", "ADA-STATEMENT": "warn" },
   },
+  {
+    id: "measured-clean-passes-the-automated-family",
+    because:
+      "A scan that ran and measured zero violations is affirmative evidence the rendered page passes every automated WCAG 2.2 AA check — the same standard the consent probe sets: a measurement outranks a heuristic.",
+    observation: [
+      emptyA11y({
+        axe: { ran: true, reason: null, violations: [] },
+        score: 100,
+      }),
+    ],
+    expect: { "EAA-AXE": "pass" },
+  },
+  {
+    id: "measured-serious-violation-fails-the-automated-family",
+    because:
+      "axe-core found a serious violation in the rendered page — a contrast or name-role-value failure a static read cannot see. The measurement is what a visitor's browser met, and it fails the control even where the markers are clean.",
+    observation: [
+      emptyA11y({
+        markers: { ...emptyA11yMarkers(), hasLang: true, hasTitle: true },
+        axe: {
+          ran: true,
+          reason: null,
+          violations: [
+            {
+              rule: "color-contrast",
+              criterion: "1.4.3",
+              impact: "serious",
+              help: "Elements must meet minimum color contrast ratio thresholds",
+              nodes: 4,
+              target: "div.hero > p",
+            },
+          ],
+        },
+        score: 90,
+      }),
+    ],
+    expect: { "EAA-AXE": "fail" },
+  },
+  {
+    id: "unmeasured-automated-family-warns-never-passes",
+    because:
+      "Where the scan did not run — no browser, or no document — the rendered page was not measured, and a pass would assert a conformance nobody checked.",
+    observation: [
+      emptyA11y({
+        axe: {
+          ran: false,
+          reason: "no browser is installed on this host",
+          violations: [],
+        },
+        score: 95,
+      }),
+    ],
+    expect: { "EAA-AXE": "unknown" },
+  },
 ];
 
 export const TRACKER_CASES: TruthCase[] = [

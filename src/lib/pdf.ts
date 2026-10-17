@@ -954,6 +954,30 @@ async function buildDossier(
       result.consent.priorConsent ? t("pdf.noPreconsent") : t("pdf.detected"),
     ],
   ]);
+
+  /* The measured accessibility scan — the one part of the dossier that answers
+     "what did a visitor's browser actually meet" with a measurement rather
+     than a marker. Bounded like every other list in this document, and
+     present only when it ran: a page that was never scanned has nothing to
+     print here, and printing an empty table would read as a clean result. */
+  if (result.accessibility.axe?.ran) {
+    w.heading(t("a11y.axe.title"), 13);
+    if (result.accessibility.axe.violations.length > 0) {
+      for (const violation of result.accessibility.axe.violations.slice(
+        0,
+        10,
+      )) {
+        w.kv([
+          [
+            `${violation.rule}${violation.criterion ? ` — WCAG ${violation.criterion}` : ""}`,
+            `${violation.impact ?? "minor"} — ${violation.nodes} element(s)${violation.target ? ` — ${violation.target.slice(0, 80)}` : ""}`,
+          ],
+        ]);
+      }
+    } else {
+      w.body(t("a11y.axe.none"));
+    }
+  }
   for (const pattern of result.consent.suspiciousPatterns)
     w.bullet(pattern, 9.5);
 

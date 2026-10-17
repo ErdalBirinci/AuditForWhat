@@ -1441,6 +1441,52 @@ export function evalA11y(a: A11yObservation): EvalMap {
     "medium",
   );
 
+  // The measured half of the family. The static markers above read the
+  // markup; this reads the rendered page in a real browser, and a verdict
+  // the markup could only guess at is one the reader can reproduce. Where
+  // the two disagree, the measurement is what a visitor's browser actually
+  // met — the same precedence the consent probe has over the static read.
+  const axe = a.axe;
+  const axeVerdict: Verdict = !axe?.ran
+    ? "unknown"
+    : axe.violations.length === 0
+      ? "pass"
+      : axe.violations.some(
+            (v) => v.impact === "critical" || v.impact === "serious",
+          )
+        ? "fail"
+        : "warn";
+  out["EAA-AXE"] = ev(
+    axeVerdict,
+    `Measured by axe-core in a real browser against the rendered page, not read from the markup. ${
+      axe?.ran
+        ? axe.violations.length > 0
+          ? `${axe.violations.length} violation(s) across ${new Set(axe.violations.map((v) => v.rule)).size} rule(s): ${axe.violations
+              .slice(0, 5)
+              .map(
+                (v) =>
+                  `${v.rule}${v.criterion ? ` (${v.criterion})` : ""} ×${v.nodes}`,
+              )
+              .join(", ")}${axe.violations.length > 5 ? " and others" : ""}.`
+          : "No violations — the rendered page passed every automated WCAG 2.2 AA check axe-core runs."
+        : "The scan did not run on this audit, so the rendered page was not measured — an absence of evidence, not a clean result."
+    }`,
+    axeVerdict === "pass"
+      ? "Re-run after each release; the checks are cheap and the regressions are silent."
+      : "Fix the critical and serious violations first; each row names the rule, the criterion and the elements involved. Where a static marker and this measurement disagree, the measurement is what a visitor's browser actually met.",
+    [
+      ...(axe?.ran
+        ? axe.violations
+            .slice(0, 10)
+            .map(
+              (v) =>
+                `${v.rule}${v.criterion ? ` — WCAG ${v.criterion}` : ""} — ${v.impact ?? "minor"} — ${v.nodes} element(s)${v.target ? ` — ${v.target.slice(0, 60)}` : ""}`,
+            )
+        : ["The scan did not run on this audit"]),
+    ],
+    axe?.ran ? "high" : "low",
+  );
+
   return out;
 }
 

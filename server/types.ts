@@ -423,6 +423,8 @@ export interface A11yPageScore {
   failures: string[];
 }
 
+import type { AxeViolation } from "./engine/axeScan.js";
+
 export interface A11yObservation {
   markers: {
     hasLang: boolean;
@@ -459,6 +461,19 @@ export interface A11yObservation {
     mentionsWcag: boolean;
   };
   score: number;
+  /**
+   * The measured axe-core scan, when it ran.
+   *
+   * The static markers read the markup; this reads the rendered page, which
+   * is the only way to measure contrast, focus order and the accessibility
+   * tree. Absent when the scan did not run — no browser, or no document —
+   * and the renderer treats that as "not measured", never as "nothing found".
+   */
+  axe?: {
+    ran: boolean;
+    reason: string | null;
+    violations: AxeViolation[];
+  };
   /**
    * One row per page read, worst first. Absent on records written before the
    * markers were read per page — the committed sample among them — so the
