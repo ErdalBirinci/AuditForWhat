@@ -30,13 +30,21 @@ const isDemo =
   new URLSearchParams(window.location.search).has("audit") ||
   (import.meta.env.DEV && window.location.pathname === "/");
 
+// The two public routes, which the app renders read-only: a share link and
+// the verify page. Neither has a file on disk — on a static host they
+// arrive through the 404 fallback with the path in ?p= — so the app has to
+// be what mounts for them, on a project page and in development alike.
+const isPublic =
+  /(^|\/)share\//.test(window.location.pathname) ||
+  /(^|\/)verify\/?$/.test(window.location.pathname);
+
 /* In development both pages arrive through `index.html`, whose <title> is the
    sales one — the tab would keep a price in it while the product is on
    screen. Corrected here, where the entry already knows which page won. */
-if (import.meta.env.DEV && isDemo && window.location.pathname === "/") {
+if (import.meta.env.DEV && (isDemo || isPublic)) {
   document.title = "Sovereign Auditor";
 }
 
 createRoot(container).render(
-  <StrictMode>{isDemo ? <App /> : <Landing />}</StrictMode>,
+  <StrictMode>{isDemo || isPublic ? <App /> : <Landing />}</StrictMode>,
 );
