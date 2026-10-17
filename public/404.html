@@ -9,30 +9,23 @@
       // file on disk — so a share or verify link that misses its page is
       // handed back to the router here instead of ending at a dead end.
       //
-      // The path is stashed rather than redirected with it because a query
-      // string survives a redirect and a path segment in the query does not;
-      // sessionStorage is same-origin, so the app on the site root can read it.
-      // The match is segment-aware: on a project page the path carries the
-      // repository prefix (/<repo>/share/<token>), at the domain root it does
-      // not, and an anchored startsWith would miss the first and overmatch the
-      // second.
+      // The path travels in the query string rather than sessionStorage: a
+      // query survives a redirect, and the app entry this lands on is the
+      // only place the router exists — at the site root the landing page
+      // renders, which has no routes to restore.
       (function () {
         var path = window.location.pathname;
         var isShare = /(^|\/)share\//.test(path);
         var isVerify = /(^|\/)verify\/?$/.test(path);
         if (isShare || isVerify) {
-          try {
-            sessionStorage.setItem(
-              "spa-path",
-              path + window.location.search,
-            );
-          } catch {
-            /* private mode: the link simply 404s */
-          }
-          // Relative, so this works at the domain root and one level below it
-          // on a project page alike. "../" from /share/<token> is the site
-          // root; "." would be the /share/ directory and would loop.
-          window.location.replace("../");
+          // The site base, computed by stripping the public suffix: on a
+          // project page the path carries the repository prefix, at a domain
+          // root it does not, and the routes are the same either way.
+          var base =
+            path.replace(/\/share\/.*$/, "").replace(/\/verify\/?$/, "") || "/";
+          window.location.replace(
+            base + "demo/?p=" + encodeURIComponent(path),
+          );
         } else {
           document.body.innerHTML =
             '<p style="font:14px system-ui;padding:2rem">Not found — the page you opened is not part of this site.</p>';

@@ -386,31 +386,20 @@ export function App() {
   // The public routes below are matched against the path with this stripped.
   const BASE_PATH = String(import.meta.env.BASE_URL);
 
-  // The Pages fallback, consumed once: 404.html stashed a /share/<token> or
-  // /verify path that has no built page. Put it back in the URL so the route
-  // branch below sees it — and so the reader's address bar shows the link
-  // they actually opened rather than the site root.
-  useState(() => {
-    try {
-      const stashed = sessionStorage.getItem("spa-path");
-      if (stashed) {
-        sessionStorage.removeItem("spa-path");
-        window.history.replaceState(null, "", stashed);
-      }
-    } catch {
-      /* private mode: the link 404s, which is the honest answer */
-    }
+  // Two public routes, resolved once before anything renders. On a static
+  // host they arrive through the 404 fallback, which lands on the app entry
+  // with the path in ?p= — the only way to reach a client-side route from
+  // a host that has no files for it. The path is restored into the URL, so
+  // the reader's address bar shows the link they actually opened rather
+  // than the app entry the fallback used.
+  const [publicPath] = useState(() => {
+    const fallback = new URLSearchParams(window.location.search).get("p");
+    const path = (fallback ?? window.location.pathname).replace(BASE_PATH, "/");
+    if (fallback) window.history.replaceState(null, "", fallback);
+    return path;
   });
-
-  // Two public routes, resolved before the console layout: a share link
-  // resolves its token to an audit and renders the report, and the verify
-  // page answers one question — is this dossier the sealed one? Both are
-  // read-only by construction: neither can start a crawl, export a file or
-  // reach an audit the token does not name.
-  // The public routes are matched against the path below the site's base:
-  // on GitHub Pages every path carries the repository prefix, at a domain
-  // root none does, and the routes are the same either way.
-  const publicPath = window.location.pathname.replace(BASE_PATH, "/");
+  // Both routes are read-only by construction: neither can start a crawl,
+  // export a file or reach an audit the token does not name.
   const shareMatch = /^\/share\/([A-Za-z0-9_-]+)/.exec(publicPath);
   if (shareMatch) {
     return <ShareView token={shareMatch[1] ?? ""} locale={locale} t={t} />;
