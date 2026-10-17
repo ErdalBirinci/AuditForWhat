@@ -13,6 +13,8 @@ import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker, ThemeToggle } from "./components/Chrome";
 import { normalizeSite, validEmail } from "./shared/url";
+import { bindingPreview } from "./lib/binding-preview";
+import type { Region } from "./types";
 import { CreditCard, FileDown, FileText, Globe, Scale, X } from "lucide-react";
 
 /* The sales page's typeface pair, self-hosted through @fontsource: the page
@@ -229,6 +231,253 @@ const JURIS_EXCLUDED: readonly number[] = [7, 8, 9];
 function useT(): { locale: Locale; t: T; setLocale: (next: Locale) => void } {
   const [locale, setLocale] = useLocale();
   return { locale, t: (key: string) => translate(locale, key), setLocale };
+}
+
+/** The countries a hosting question can name, each mapped to the region the
+ *  engine's territoriality data files it under. Proper nouns, never
+ *  translated — a country name is the same word in every dictionary. */
+const HOSTING_COUNTRIES: readonly { code: string; region: Region }[] = [
+  { code: "US", region: "US" },
+  { code: "DE", region: "DE" },
+  { code: "FR", region: "EU" },
+  { code: "NL", region: "EU" },
+  { code: "IE", region: "EU" },
+  { code: "ES", region: "EU" },
+  { code: "IT", region: "EU" },
+  { code: "PL", region: "EU" },
+  { code: "FI", region: "EU" },
+  { code: "SE", region: "EU" },
+  { code: "UK", region: "UK" },
+  { code: "CH", region: "CH" },
+  { code: "CA", region: "CA" },
+  { code: "BR", region: "BR" },
+  { code: "MX", region: "LATAM" },
+  { code: "TR", region: "TR" },
+  { code: "IN", region: "APAC" },
+  { code: "SG", region: "APAC" },
+  { code: "JP", region: "APAC" },
+  { code: "KR", region: "APAC" },
+  { code: "AU", region: "AU" },
+  { code: "AE", region: "MEA" },
+  { code: "ZA", region: "ZA" },
+  { code: "CN", region: "CN" },
+];
+
+/** The regions a reader can offer service to, in the engine's own order. */
+const SERVED_REGIONS: readonly Region[] = [
+  "EU",
+  "UK",
+  "DE",
+  "US",
+  "CA",
+  "CH",
+  "AU",
+  "ZA",
+  "CN",
+  "APAC",
+  "TR",
+  "MEA",
+  "BR",
+  "LATAM",
+];
+
+/**
+ * The register, made personal.
+ *
+ * The section above lists the instruments; this one answers the question a
+ * reader actually has — which of them bind *my* site. Two signals go in,
+ * the engine's own territoriality data does the rest, and the same rule
+ * every dossier states decides: establishment, or jurisdiction.
+ *
+ * The disclaimer is part of the result, not a footnote. A dropdown cannot
+ * measure CCPA's revenue threshold or LGPD's offer rule, and the reader
+ * deciding whether to buy has to be able to tell a pre-assessment from the
+ * measurement they are about to pay for.
+ */
+function BindingTool({ t }: { t: T }) {
+  const [hosting, setHosting] = useState("US");
+  const [served, setServed] = useState<Region[]>(["EU"]);
+  const region =
+    HOSTING_COUNTRIES.find((country) => country.code === hosting)?.region ??
+    "US";
+  const preview = bindingPreview({ hosting: region, served });
+  const toggle = (value: Region) =>
+    setServed((current) =>
+      current.includes(value)
+        ? current.filter((item) => item !== value)
+        : [...current, value],
+    );
+
+  return (
+    <div style={{ marginTop: "clamp(24px, 3vw, 32px)" }}>
+      <div
+        style={{
+          display: "grid",
+          gap: INSET,
+          gridTemplateColumns:
+            "repeat(auto-fit, minmax(min(280px, 100%), 1fr))",
+        }}
+      >
+        <label>
+          <span style={LABEL}>{t("tool.hosting")}</span>
+          <select
+            value={hosting}
+            onChange={(event) => setHosting(event.target.value)}
+            style={INPUT}
+          >
+            {HOSTING_COUNTRIES.map((country) => (
+              <option key={country.code} value={country.code}>
+                {country.code}
+              </option>
+            ))}
+          </select>
+        </label>
+        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend style={LABEL}>{t("tool.served")}</legend>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {SERVED_REGIONS.map((value) => {
+              const active = served.includes(value);
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggle(value)}
+                  style={{
+                    minHeight: 36,
+                    padding: "6px 12px",
+                    borderRadius: 999,
+                    border: `1px solid ${active ? "var(--color-accent)" : "var(--color-line-soft)"}`,
+                    background: active
+                      ? "var(--color-tint-blue)"
+                      : "transparent",
+                    color: active
+                      ? "var(--color-accent-ink)"
+                      : "var(--color-ink-2)",
+                    fontSize: HINT,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {t(`region.${value}`)}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gap: INSET,
+          marginTop: INSET,
+          gridTemplateColumns:
+            "repeat(auto-fit, minmax(min(300px, 100%), 1fr))",
+        }}
+      >
+        <div
+          style={{
+            border: "1px solid var(--color-line-soft)",
+            borderRadius: "var(--r-control)",
+            padding: INSET,
+          }}
+        >
+          <div
+            className="tabular"
+            style={{
+              fontSize: 26,
+              fontWeight: 700,
+              color: "var(--color-accent-ink)",
+            }}
+          >
+            {preview.binding.length}
+          </div>
+          <div
+            style={{
+              fontSize: HINT,
+              color: "var(--color-ink-2)",
+              marginTop: 2,
+            }}
+          >
+            {t("tool.binding")}
+          </div>
+          <ul
+            style={{
+              listStyle: "none",
+              padding: 0,
+              margin: `${INSET} 0 0`,
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 6,
+            }}
+          >
+            {preview.binding.map((framework) => (
+              <li
+                key={framework.id}
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  color: "var(--color-ink-2)",
+                  border: "1px solid var(--color-line-soft)",
+                  borderRadius: 999,
+                  padding: "3px 9px",
+                }}
+              >
+                {framework.short}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div
+          style={{
+            border: "1px solid var(--color-line-soft)",
+            borderRadius: "var(--r-control)",
+            padding: INSET,
+          }}
+        >
+          <div
+            className="tabular"
+            style={{
+              fontSize: 26,
+              fontWeight: 700,
+              color: "var(--color-ink-3)",
+            }}
+          >
+            {preview.excluded.length}
+          </div>
+          <div
+            style={{
+              fontSize: HINT,
+              color: "var(--color-ink-2)",
+              marginTop: 2,
+            }}
+          >
+            {t("tool.excluded")}
+          </div>
+          <p
+            style={{
+              fontSize: 12,
+              lineHeight: 1.6,
+              color: "var(--color-ink-3)",
+              margin: `${INSET} 0 0`,
+            }}
+          >
+            {preview.excluded.map((framework) => framework.short).join(", ")}
+          </p>
+        </div>
+      </div>
+
+      <p style={{ ...PARA, fontSize: HINT, margin: `${INSET} 0 0` }}>
+        {t("tool.disclaimer")}
+      </p>
+      <div style={{ marginTop: INSET }}>
+        <a href="#order" className="landing-demo">
+          {t("tool.cta")}
+        </a>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -1500,6 +1749,20 @@ export function Landing() {
               );
             })}
           </dl>
+        </section>
+
+        {/* The register above lists the instruments; this is the same claim
+            made personal — two signals in, the binding circle out, with the
+            difference between a pre-assessment and a measurement stated
+            next to the result rather than in a footnote. */}
+        <section aria-labelledby="tool-heading" style={SECTION}>
+          <h2 id="tool-heading" style={HEADING}>
+            {t("tool.title")}
+          </h2>
+          <p style={{ ...PARA, ...MEASURE, margin: `${MICRO} 0 0` }}>
+            {t("tool.body")}
+          </p>
+          <BindingTool t={t} />
         </section>
 
         {/* One row of the report, before the bundle: what a finding is,
