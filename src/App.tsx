@@ -382,6 +382,22 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The Pages fallback, consumed once: 404.html stashed a /share/<token> or
+  // /verify path that has no built page. Put it back in the URL so the route
+  // branch below sees it — and so the reader's address bar shows the link
+  // they actually opened rather than the site root.
+  useState(() => {
+    try {
+      const stashed = sessionStorage.getItem("spa-path");
+      if (stashed) {
+        sessionStorage.removeItem("spa-path");
+        window.history.replaceState(null, "", stashed);
+      }
+    } catch {
+      /* private mode: the link 404s, which is the honest answer */
+    }
+  });
+
   // Two public routes, resolved before the console layout: a share link
   // resolves its token to an audit and renders the report, and the verify
   // page answers one question — is this dossier the sealed one? Both are
