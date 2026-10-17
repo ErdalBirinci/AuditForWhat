@@ -382,6 +382,10 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The site's base path: "/" at a domain root, "/<repo>/" on a project page.
+  // The public routes below are matched against the path with this stripped.
+  const BASE_PATH = String(import.meta.env.BASE_URL);
+
   // The Pages fallback, consumed once: 404.html stashed a /share/<token> or
   // /verify path that has no built page. Put it back in the URL so the route
   // branch below sees it — and so the reader's address bar shows the link
@@ -403,13 +407,15 @@ export function App() {
   // page answers one question — is this dossier the sealed one? Both are
   // read-only by construction: neither can start a crawl, export a file or
   // reach an audit the token does not name.
-  const shareMatch = /^\/share\/([A-Za-z0-9_-]+)/.exec(
-    window.location.pathname,
-  );
+  // The public routes are matched against the path below the site's base:
+  // on GitHub Pages every path carries the repository prefix, at a domain
+  // root none does, and the routes are the same either way.
+  const publicPath = window.location.pathname.replace(BASE_PATH, "/");
+  const shareMatch = /^\/share\/([A-Za-z0-9_-]+)/.exec(publicPath);
   if (shareMatch) {
     return <ShareView token={shareMatch[1] ?? ""} locale={locale} t={t} />;
   }
-  if (window.location.pathname === "/verify") {
+  if (publicPath === "/verify") {
     return <VerifyView t={t} />;
   }
 

@@ -12,9 +12,15 @@
       // The path is stashed rather than redirected with it because a query
       // string survives a redirect and a path segment in the query does not;
       // sessionStorage is same-origin, so the app on the site root can read it.
+      // The match is segment-aware: on a project page the path carries the
+      // repository prefix (/<repo>/share/<token>), at the domain root it does
+      // not, and an anchored startsWith would miss the first and overmatch the
+      // second.
       (function () {
         var path = window.location.pathname;
-        if (path.indexOf("/share/") === 0 || path.indexOf("/verify") === 0) {
+        var isShare = /(^|\/)share\//.test(path);
+        var isVerify = /(^|\/)verify\/?$/.test(path);
+        if (isShare || isVerify) {
           try {
             sessionStorage.setItem(
               "spa-path",
@@ -24,8 +30,12 @@
             /* private mode: the link simply 404s */
           }
           // Relative, so this works at the domain root and one level below it
-          // on a project page alike.
-          window.location.replace(".");
+          // on a project page alike. "../" from /share/<token> is the site
+          // root; "." would be the /share/ directory and would loop.
+          window.location.replace("../");
+        } else {
+          document.body.innerHTML =
+            '<p style="font:14px system-ui;padding:2rem">Not found — the page you opened is not part of this site.</p>';
         }
       })();
     </script>
