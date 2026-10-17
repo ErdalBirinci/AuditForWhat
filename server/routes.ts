@@ -1,5 +1,8 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
+import { randomUUID } from "node:crypto";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { Resend } from "resend";
 import { MAX_URL_LENGTH, validEmail } from "../src/shared/url.js";
 import { dossierFilename } from "../src/shared/dossierName.js";
@@ -35,6 +38,61 @@ function hostnameOf(url: string): string {
     return url;
   }
 }
+
+/* ------------------------------------------------------------- share links
+ *
+ * A share link is the operator handing one audit to one reader: a random
+ * token, revocable, carrying nothing the report does not already carry. The
+ * store mirrors the schedule persistence deliberately — a pointer the
+ * operator controls is the same kind of fact whether it fires a crawl or
+ * opens a report, and the two would drift if only one were durable.
+ */
+const sharesFile = join(
+  dirname(process.env.SA_PERSIST_DIR ?? join(process.cwd(), "data", "audits")),
+  "shares.json",
+);
+const shares = new Map<string, { auditId: string; createdAt: string }>();
+const SAFE_SHARE = /^[A-Za-z0-9_-]{1,80}$/;
+
+function persistShares(): void {
+  if (process.env.SA_PERSIST === "0") return;
+  try {
+    const temp = `${sharesFile}.tmp`;
+    writeFileSync(temp, JSON.stringify({ shares: [...shares] }, null, 2));
+    renameSync(temp, sharesFile); // a half-written link list loads as none
+  } catch {
+    // Disk trouble must not take the API down with it.
+  }
+}
+
+function loadShares(): void {
+  if (process.env.SA_PERSIST === "0") return;
+  try {
+    const parsed = JSON.parse(readFileSync(sharesFile, "utf8")) as {
+      shares?: unknown;
+    };
+    if (!Array.isArray(parsed.shares)) return;
+    for (const entry of parsed.shares) {
+      const [token, row] = entry as [
+        string,
+        { auditId?: unknown; createdAt?: unknown },
+      ];
+      if (
+        typeof token === "string" &&
+        SAFE_SHARE.test(token) &&
+        row &&
+        typeof row.auditId === "string" &&
+        typeof row.createdAt === "string"
+      ) {
+        shares.set(token, { auditId: row.auditId, createdAt: row.createdAt });
+      }
+    }
+  } catch {
+    return; // nothing saved yet
+  }
+}
+
+loadShares();
 
 /**
  * The customer's copy of the result.
@@ -526,6 +584,93 @@ export function buildApp(): express.Express {
       },
       instructions: audit.seal.verificationInstructions,
     });
+  });
+
+  /**
+   * The public integrity check: is this dossier the one that was sealed?
+   *
+   * Deliberately smaller than the evidence endpoint above, which serves the
+   * operator the whole chain. A customer confirming a PDF in the mail needs
+   * the answer — valid or not, and the facts that identify the dossier — not
+   * the findings, which the dossier itself already carries.
+   */
+  app.get("/api/verify/:id", (req, res) => {
+    const audit = getAudit(req.params.id);
+    if (!audit) {
+      res
+        .status(404)
+        .json({ error: "That audit is not in this process's memory." });
+      return;
+    }
+    const chain = EvidenceLedger.verifyChain(audit.ledger);
+    res.json({
+      auditId: audit.id,
+      target: audit.target,
+      finishedAt: audit.finishedAt,
+      overall: audit.scorecard.overall,
+      verdict: audit.scorecard.verdict,
+      chain: { ok: chain.ok, entries: audit.ledger.length },
+      root: audit.seal.root,
+      sealedAt: audit.seal.sealedAt,
+    });
+  });
+
+  /**
+   * A share link: read-only access to one audit under a revocable token.
+   *
+   * The report is the operator's work product and the customer's data, so it
+   * is not public by default. Creating a link is the operator choosing to
+   * hand one audit to one reader; the token carries nothing the report does
+   * not already carry, and revoking it closes the door without touching the
+   * audit itself.
+   */
+  app.post("/api/audits/:id/share", (req, res) => {
+    const audit = getAudit(req.params.id);
+    if (!audit) {
+      res
+        .status(404)
+        .json({ error: "That audit is not in this process's memory." });
+      return;
+    }
+    const token = `share_${randomUUID()}`;
+    shares.set(token, {
+      auditId: audit.id,
+      createdAt: new Date().toISOString(),
+    });
+    persistShares();
+    res.status(201).json({ path: `/share/${token}` });
+  });
+
+  /** Close the door on every link that points at this audit. */
+  app.delete("/api/audits/:id/share", (req, res) => {
+    const audit = getAudit(req.params.id);
+    if (!audit) {
+      res
+        .status(404)
+        .json({ error: "That audit is not in this process's memory." });
+      return;
+    }
+    let revoked = 0;
+    for (const [token, row] of shares) {
+      if (row.auditId === audit.id) {
+        shares.delete(token);
+        revoked += 1;
+      }
+    }
+    persistShares();
+    res.json({ revoked });
+  });
+
+  app.get("/api/share/:token", (req, res) => {
+    const row = shares.get(req.params.token);
+    const audit = row ? getAudit(row.auditId) : undefined;
+    if (!row || !audit) {
+      res
+        .status(404)
+        .json({ error: "That share link is not valid on this host." });
+      return;
+    }
+    res.json(audit);
   });
 
   app.post("/api/remediation/:id", (req, res) => {

@@ -14,12 +14,14 @@ import {
   Globe2,
   Landmark,
   Layers,
+  Link2,
   Lock,
   Radar,
   ScrollText,
   CheckCircle2,
 } from "lucide-react";
 import type { AuditResult } from "../types";
+import { api } from "../api";
 import { isUnparsableSpam, splitUnparsable } from "../shared/unparsable";
 import { FRAMEWORK_SHORT, verdictLabel, type Locale, type T } from "../i18n";
 import type { SaveOutcome } from "../lib/pdf";
@@ -237,7 +239,7 @@ export function Report({
   result: AuditResult;
   locale: Locale;
   t: T;
-  onNewAudit: () => void;
+  onNewAudit?: () => void;
   /** The most recent earlier audit of the same target, when one exists. */
   baseline?: AuditResult | null;
   /** Every stored score for this target, oldest first. */
@@ -262,6 +264,9 @@ export function Report({
   // like a working one. State is kept so the button can say which it was.
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [shareError, setShareError] = useState(false);
+  const [copied, setCopied] = useState(false);
   /**
    * What became of the last export.
    *
@@ -576,10 +581,86 @@ export function Report({
         >
           {t("action.exportJson")}
         </button>
-        <button type="button" onClick={onNewAudit} className="btn btn-quiet">
-          {t("action.newAudit")}
+        <button
+          type="button"
+          onClick={() => {
+            setCopied(false);
+            if (shareLink) {
+              // The button reads "Revoke" while a link exists, so pressing it
+              // revokes: hiding the panel while the link still works would
+              // make the label a lie.
+              void api
+                .revokeShare(result.id)
+                .catch(() => undefined)
+                .finally(() => setShareLink(null));
+              return;
+            }
+            setShareError(false);
+            void api
+              .createShare(result.id)
+              .then((outcome) =>
+                setShareLink(`${window.location.origin}${outcome.path}`),
+              )
+              .catch(() => setShareError(true));
+          }}
+          className="btn btn-secondary"
+        >
+          <Link2 size={15} aria-hidden />
+          {shareLink ? t("share.revoke") : t("share.action")}
         </button>
+        {onNewAudit && (
+          <button type="button" onClick={onNewAudit} className="btn btn-quiet">
+            {t("action.newAudit")}
+          </button>
+        )}
       </div>
+
+      {/* The share link, once created: what it grants, how to take it back. The
+          warning is part of the control, not a footnote — a link that opens a
+          dossier is a decision the reader should make with the scope in view. */}
+      {shareLink && (
+        <div className="panel mt-4 p-5">
+          <p className="text-[13px] leading-relaxed text-ink-2">
+            {t("share.created")}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <input
+              readOnly
+              value={shareLink}
+              onFocus={(event) => event.target.select()}
+              className="field min-w-0 flex-1 font-mono !text-[12.5px]"
+              aria-label={t("share.action")}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(shareLink)
+                  .then(() => setCopied(true))
+                  .catch(() => setCopied(false));
+              }}
+            >
+              {copied ? t("share.copied") : t("share.copy")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => {
+                void api
+                  .revokeShare(result.id)
+                  .catch(() => undefined)
+                  .finally(() => setShareLink(null));
+              }}
+            >
+              {t("share.revoke")}
+            </button>
+          </div>
+        </div>
+      )}
+      {shareError && !shareLink && (
+        <Notice tone="warn">{t("share.unavailable")}</Notice>
+      )}
 
       {/* One line for a file on disk, one for a file merely offered. The
           second only appears on the anchor path, where the page cannot tell

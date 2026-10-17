@@ -17,6 +17,8 @@ import {
 import { translate, verdictLabel, type T } from "./i18n";
 import { Hud } from "./components/Hud";
 import { Report } from "./components/Report";
+import { ShareView } from "./components/Share";
+import { VerifyView } from "./components/Verify";
 import { Trends } from "./components/Trends";
 import { Sidebar } from "./components/Chrome";
 import { Empty, Notice } from "./components/ui";
@@ -379,6 +381,21 @@ export function App() {
     // re-open the report each time a fresh audit finished.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Two public routes, resolved before the console layout: a share link
+  // resolves its token to an audit and renders the report, and the verify
+  // page answers one question — is this dossier the sealed one? Both are
+  // read-only by construction: neither can start a crawl, export a file or
+  // reach an audit the token does not name.
+  const shareMatch = /^\/share\/([A-Za-z0-9_-]+)/.exec(
+    window.location.pathname,
+  );
+  if (shareMatch) {
+    return <ShareView token={shareMatch[1] ?? ""} locale={locale} t={t} />;
+  }
+  if (window.location.pathname === "/verify") {
+    return <VerifyView t={t} />;
+  }
 
   return (
     <div className="min-h-screen lg:pl-[280px]">

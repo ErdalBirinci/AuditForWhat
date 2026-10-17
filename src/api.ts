@@ -65,6 +65,19 @@ export interface EvidenceVerificationResponse {
   instructions: string;
 }
 
+/** What the public verify endpoint answers: the integrity facts and nothing
+ *  the dossier does not already carry. */
+export interface VerifyAuditResponse {
+  auditId: string;
+  target: string;
+  finishedAt: string;
+  overall: number;
+  verdict: string;
+  chain: { ok: boolean; entries: number };
+  root: string;
+  sealedAt: string;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -248,6 +261,22 @@ export const api = {
           `/api/audits/${encodeURIComponent(id)}/evidence/verify`,
         ),
     ),
+
+  verifyAudit: (id: string) =>
+    json<VerifyAuditResponse>(`/api/verify/${encodeURIComponent(id)}`),
+
+  createShare: (id: string) =>
+    json<{ path: string }>(`/api/audits/${encodeURIComponent(id)}/share`, {
+      method: "POST",
+    }),
+
+  revokeShare: (id: string) =>
+    json<{ revoked: number }>(`/api/audits/${encodeURIComponent(id)}/share`, {
+      method: "DELETE",
+    }),
+
+  getShareAudit: (token: string) =>
+    json<AuditResult>(`/api/share/${encodeURIComponent(token)}`),
 
   remediation: (id: string, body: Record<string, unknown>) =>
     serve(

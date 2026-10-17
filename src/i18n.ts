@@ -283,6 +283,34 @@ const en: Dict = {
   "a11y.axe.none":
     "No violations — the rendered page passed every automated WCAG 2.2 AA check axe-core runs.",
   "a11y.axe.notRun": "The automated scan did not run on this audit",
+  "share.loading": "Opening the link…",
+  "share.missing.title": "This link is not valid",
+  "share.missing.body":
+    "It may have been revoked, or it was created on another host. A share link only ever opens on the auditor that created it.",
+  "share.action": "Share read-only link",
+  "share.created":
+    "Anyone with this link can read the dossier — no account, no key. Revoke it any time.",
+  "share.copy": "Copy",
+  "share.copied": "Copied",
+  "share.revoke": "Revoke",
+  "share.unavailable":
+    "Sharing needs the self-hosted auditor — this static host keeps no records to share.",
+  "verify.title": "Is this dossier the sealed one?",
+  "verify.body":
+    "Enter the audit id printed in the dossier and the ledger chain is recomputed from its entries — the same check the evidence section describes, run against the record on this host.",
+  "verify.label": "Audit id",
+  "verify.placeholder": "audit_…",
+  "verify.button": "Verify",
+  "verify.checking": "Checking…",
+  "verify.valid": "Valid — the chain matches the seal",
+  "verify.invalid": "Invalid — the chain does not match",
+  "verify.target": "Target",
+  "verify.finished": "Finished",
+  "verify.score": "Score",
+  "verify.chain": "Ledger",
+  "verify.entries": "entries",
+  "verify.missing":
+    "No audit with that id on this host. A verify page answers only for records it can reach — on a static host, that means the self-hosted auditor is not in front of it.",
   "consent.parity": "Reject parity",
   "consent.granular": "Granular purposes",
   "consent.withdrawal": "Withdrawal route",
@@ -925,6 +953,34 @@ const tr: Dict = {
   "a11y.axe.none":
     "İhlal yok — render edilen sayfa axe-core'ın çalıştırdığı her otomatik WCAG 2.2 AA denetiminden geçti.",
   "a11y.axe.notRun": "Otomatik tarama bu denetimde çalışmadı",
+  "share.loading": "Bağlantı açılıyor…",
+  "share.missing.title": "Bu bağlantı geçerli değil",
+  "share.missing.body":
+    "Kapatılmış ya da başka bir sunucuda oluşturulmuş olabilir. Bir paylaşım bağlantısı yalnızca onu oluşturan denetimde açılır.",
+  "share.action": "Salt-okunur bağlantı paylaş",
+  "share.created":
+    "Bu bağlantıya sahip herkes dosyayı okuyabilir — hesap yok, anahtar yok. İstediğiniz zaman kapatabilirsiniz.",
+  "share.copy": "Kopyala",
+  "share.copied": "Kopyalandı",
+  "share.revoke": "Kapat",
+  "share.unavailable":
+    "Paylaşım kendi kendine barındırılan denetimi gerektirir — bu statik sunucu paylaşılacak kayıt tutmaz.",
+  "verify.title": "Bu dosya mühürlü olan mı?",
+  "verify.body":
+    "Dosyada basılı denetim kimliğini girin; ledger zinciri kendi girdilerinden yeniden hesaplanır — kanıt bölümünün anlattığı denetim, bu sunucudaki kayda karşı çalıştırılır.",
+  "verify.label": "Denetim kimliği",
+  "verify.placeholder": "audit_…",
+  "verify.button": "Doğrula",
+  "verify.checking": "Kontrol ediliyor…",
+  "verify.valid": "Geçerli — zincir mühürle eşleşiyor",
+  "verify.invalid": "Geçersiz — zincir eşleşmiyor",
+  "verify.target": "Hedef",
+  "verify.finished": "Tamamlandı",
+  "verify.score": "Puan",
+  "verify.chain": "Zincir",
+  "verify.entries": "girdi",
+  "verify.missing":
+    "Bu sunucuda bu kimlikte bir denetim yok. Bir doğrulama sayfası yalnızca erişebildiği kayıtlara cevap verir — statik bir sunucuda bu, kendi kendine barındırılan denetimin arkasında olmadığı anlamına gelir.",
   "consent.parity": "Reddetme dengesi",
   "consent.granular": "Amaç bazlı seçim",
   "consent.withdrawal": "Geri çekme yolu",
@@ -1577,6 +1633,34 @@ const de: Dict = {
     "Keine Verstöße — die gerenderte Seite bestand jede automatisierte WCAG-2.2-AA-Prüfung von axe-core.",
   "a11y.axe.notRun":
     "Der automatisierte Scan wurde für dieses Audit nicht ausgeführt",
+  "share.loading": "Link wird geöffnet…",
+  "share.missing.title": "Dieser Link ist ungültig",
+  "share.missing.body":
+    "Er wurde möglicherweise widerrufen oder auf einem anderen Host erstellt. Ein Freigabelink funktioniert nur auf dem Auditor, der ihn erstellt hat.",
+  "share.action": "Schreibgeschützten Link teilen",
+  "share.created":
+    "Jeder mit diesem Link kann die Akte lesen — kein Konto, kein Schlüssel. Jederzeit widerrufbar.",
+  "share.copy": "Kopieren",
+  "share.copied": "Kopiert",
+  "share.revoke": "Widerrufen",
+  "share.unavailable":
+    "Teilen erfordert den selbst gehosteten Auditor — dieser statische Host speichert keine Aufzeichnungen.",
+  "verify.title": "Ist dieses Dossier das versiegelte?",
+  "verify.body":
+    "Geben Sie die im Dossier gedruckte Prüfungskennung ein — die Ledger-Kette wird aus ihren Einträgen neu berechnet: dieselbe Prüfung wie im Beweisabschnitt, gegen den Datensatz auf diesem Host.",
+  "verify.label": "Prüfungskennung",
+  "verify.placeholder": "audit_…",
+  "verify.button": "Prüfen",
+  "verify.checking": "Prüft…",
+  "verify.valid": "Gültig — die Kette stimmt mit dem Siegel überein",
+  "verify.invalid": "Ungültig — die Kette stimmt nicht überein",
+  "verify.target": "Ziel",
+  "verify.finished": "Abgeschlossen",
+  "verify.score": "Score",
+  "verify.chain": "Ledger",
+  "verify.entries": "Einträge",
+  "verify.missing":
+    "Kein Audit mit dieser Kennung auf diesem Host. Eine Verifizierungsseite antwortet nur für Aufzeichnungen, die sie erreichen kann — auf einem statischen Host bedeutet das, dass der selbst gehostete Auditor nicht dahinter ist.",
   "consent.parity": "Ablehnungs-Parität",
   "consent.granular": "Granulare Zwecke",
   "consent.withdrawal": "Widerrufsweg",
@@ -2234,6 +2318,34 @@ const fr: Dict = {
   "a11y.axe.none":
     "Aucune violation — la page rendue a passé chaque contrôle automatisé WCAG 2.2 AA d'axe-core.",
   "a11y.axe.notRun": "Le scan automatisé n'a pas été exécuté sur cet audit",
+  "share.loading": "Ouverture du lien…",
+  "share.missing.title": "Ce lien n'est pas valide",
+  "share.missing.body":
+    "Il a peut-être été révoqué, ou créé sur un autre hôte. Un lien de partage ne fonctionne que sur l'auditeur qui l'a créé.",
+  "share.action": "Partager un lien en lecture seule",
+  "share.created":
+    "Toute personne disposant de ce lien peut lire le dossier — sans compte, sans clé. Révocable à tout moment.",
+  "share.copy": "Copier",
+  "share.copied": "Copié",
+  "share.revoke": "Révoquer",
+  "share.unavailable":
+    "Le partage nécessite l'auto-hébergement — cet hôte statique ne conserve aucun enregistrement.",
+  "verify.title": "Ce dossier est-il le scellé ?",
+  "verify.body":
+    "Saisissez l'identifiant d'audit imprimé dans le dossier : la chaîne du registre est recalculée à partir de ses entrées — la même vérification que celle décrite dans la section des preuves, exécutée sur l'enregistrement de cet hôte.",
+  "verify.label": "Identifiant d'audit",
+  "verify.placeholder": "audit_…",
+  "verify.button": "Vérifier",
+  "verify.checking": "Vérification…",
+  "verify.valid": "Valide — la chaîne correspond au sceau",
+  "verify.invalid": "Invalide — la chaîne ne correspond pas",
+  "verify.target": "Cible",
+  "verify.finished": "Terminé",
+  "verify.score": "Score",
+  "verify.chain": "Registre",
+  "verify.entries": "entrées",
+  "verify.missing":
+    "Aucun audit avec cet identifiant sur cet hôte. Une page de vérification ne répond que pour les enregistrements qu'elle peut atteindre — sur un hôte statique, cela signifie que l'auto-hébergement n'est pas devant.",
   "consent.parity": "Parité du refus",
   "consent.granular": "Fins granulaires",
   "consent.withdrawal": "Voie de retrait",
