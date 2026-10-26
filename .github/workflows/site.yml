@@ -101,6 +101,14 @@ jobs:
             ssh-keyscan -t ed25519,rsa github.com >> "${HOME}/.ssh/known_hosts" 2>/dev/null
             export GIT_SSH_COMMAND="ssh -i ${HOME}/.ssh/site_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
             REMOTE="git@github.com:${SITE_REPO}.git"
+            # A deploy key is scoped to exactly one repository, and a key aimed
+            # at a different one gets "Repository not found" rather than
+            # "permission denied" — a message that reads like a typo in
+            # SITE_REPO and sends the reader looking in the wrong place. This
+            # prints the repository the key actually opens. `ssh -T` always
+            # exits non-zero here, hence the guard.
+            echo "The deploy key identifies as:"
+            ssh -T git@github.com 2>&1 | sed 's/^/  /' || true
           elif [ -n "${TOKEN}" ]; then
             REMOTE="https://x-access-token:${TOKEN}@github.com/${SITE_REPO}.git"
           else
