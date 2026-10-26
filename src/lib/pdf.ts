@@ -1,3 +1,4 @@
+import qrcodeFactory from "qrcode-generator";
 import type { AuditResult } from "../types";
 import {
   FRAMEWORK_SHORT,
@@ -77,6 +78,22 @@ function hostnameOf(target: string): string {
     return new URL(target).hostname;
   } catch {
     return target;
+  }
+}
+
+/**
+ * A crawl row's page, as a reader recognises it.
+ *
+ * The full URL repeats the same host down a column and pushes the distinguishing
+ * part — `/privacy-policy/` — off the right edge. Query strings are kept, since
+ * a parameterised page is a different page.
+ */
+function pathOf(href: string): string {
+  try {
+    const url = new URL(href);
+    return `${url.pathname}${url.search}` || "/";
+  } catch {
+    return href;
   }
 }
 
@@ -328,6 +345,134 @@ class Writer {
     }
   }
 
+  /**
+   * A table whose header follows the rows onto a new page.
+   *
+   * Every table in this dossier can outlive a page — a 25-page crawl is 25
+   * rows — and a continuation page with unlabelled columns is a page a reader
+   * has to decode. The header is redrawn with the first row of each page, and
+   * the hairlines are drawn per row rather than per table because a table
+   * split across pages has no single bottom edge to draw.
+   */
+  table(
+    columns: { label: string; width: number; align?: "left" | "right" }[],
+    rows: string[][],
+    size = 8.5,
+  ) {
+    const doc = this.doc;
+    const lineHeight = size + 3.2;
+    const xOf = (index: number) =>
+      MARGIN +
+      columns.slice(0, index).reduce((sum, column) => sum + column.width, 0);
+
+    const head = () => {
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(6.8);
+      doc.setTextColor(...LABEL);
+      columns.forEach((column, index) => {
+        const right = column.align === "right";
+        doc.text(
+          column.label.toLocaleUpperCase(this.locale),
+          right ? xOf(index) + column.width - 4 : xOf(index),
+          this.y,
+          { align: right ? "right" : "left" },
+        );
+      });
+      this.y += 5;
+      doc.setDrawColor(210, 210, 216);
+      doc.setLineWidth(0.6);
+      doc.line(MARGIN, this.y, PAGE.width - MARGIN, this.y);
+      this.y += 10;
+    };
+
+    this.pageBreakIfNeeded(46);
+    head();
+    for (const cells of rows) {
+      doc.setFont("Lato", "normal");
+      doc.setFontSize(size);
+      const wrapped = columns.map(
+        (column, index) =>
+          doc.splitTextToSize(
+            String(cells[index] ?? ""),
+            column.width - 8,
+          ) as string[],
+      );
+      const lines = Math.max(1, ...wrapped.map((cell) => cell.length));
+      const height = lines * lineHeight;
+      if (this.y + height > this.limit) {
+        doc.addPage();
+        this.y = MARGIN;
+        head();
+      }
+      doc.setFont("Lato", "normal");
+      doc.setFontSize(size);
+      doc.setTextColor(48, 48, 52);
+      wrapped.forEach((cell, index) => {
+        const column = columns[index];
+        if (!column) return;
+        const right = column.align === "right";
+        cell.forEach((line, lineIndex) => {
+          doc.text(
+            line,
+            right ? xOf(index) + column.width - 4 : xOf(index) + 4,
+            this.y + lineIndex * lineHeight,
+            { align: right ? "right" : "left" },
+          );
+        });
+      });
+      this.y += height;
+      doc.setDrawColor(238, 238, 241);
+      doc.setLineWidth(0.5);
+      doc.line(MARGIN, this.y + 2, PAGE.width - MARGIN, this.y + 2);
+      this.y += 6;
+    }
+    this.y += 4;
+  }
+
+  /**
+   * A scannable QR code, drawn as filled squares rather than an image.
+   *
+   * Vector, not a raster: the code stays crisp at any print resolution and at
+   * any size, which is the whole point of printing one. The encoder is asked
+   * for error correction M — enough redundancy for a sheet that gets folded or
+   * photocopied, without inflating the module count. Returns the drawn size,
+   * or 0 when the payload could not be encoded (an over-long URL), so the
+   * caller can fall back to the address alone instead of printing a broken
+   * code that looks like a working one.
+   */
+  qr(x: number, y: number, size: number, text: string): number {
+    const doc = this.doc;
+    let code: ReturnType<typeof qrcodeFactory>;
+    try {
+      code = qrcodeFactory(0, "M");
+      code.addData(text);
+      code.make();
+    } catch {
+      return 0;
+    }
+    const count = code.getModuleCount();
+    const cell = size / (count + 8); // 4-module quiet zone, as the spec requires
+    doc.setFillColor(255, 255, 255);
+    doc.rect(x, y, size, size, "F");
+    doc.setFillColor(29, 29, 31);
+    for (let row = 0; row < count; row++) {
+      for (let col = 0; col < count; col++) {
+        if (!code.isDark(row, col)) continue;
+        // Grown by a hair so adjacent modules meet: at print size a shared
+        // edge between two hairlines can leave a white seam a scanner reads
+        // as a broken code.
+        doc.rect(
+          x + cell * (col + 4),
+          y + cell * (row + 4),
+          cell + 0.15,
+          cell + 0.15,
+          "F",
+        );
+      }
+    }
+    return size;
+  }
+
   /** A wash-background chip; returns its width so text can flow after it. */
   chip(
     x: number,
@@ -370,6 +515,32 @@ export function warmPdf(): void {
 function loadJsPDF(): Promise<typeof import("jspdf")> {
   if (!jsPDFModule) jsPDFModule = import("jspdf");
   return jsPDFModule;
+}
+
+/**
+ * How much of the site the crawl actually read.
+ *
+ * The denominator is the largest honest one available: the crawler's own count
+ * of candidate pages, the number of requests it made, or the pages it managed
+ * to keep. A sample frozen before `discovered` existed carries only the second
+ * and third, and a report must not divide by a number it does not have.
+ *
+ * Clamped at 1 because a redirect can make one request out of two URLs that
+ * both count as read, and a coverage bar past its own end reads as a drawing
+ * bug rather than as the edge case it is.
+ */
+export function coverageOf(crawl: AuditResult["crawl"]): {
+  read: number;
+  discovered: number;
+  coverage: number;
+} {
+  const read = crawl.pages.length;
+  const discovered = Math.max(crawl.discovered ?? 0, crawl.requested, read);
+  return {
+    read,
+    discovered,
+    coverage: discovered ? Math.min(1, read / discovered) : 1,
+  };
 }
 
 /**
@@ -427,7 +598,10 @@ async function buildDossier(
   doc.setFont("Lato", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(...LABEL);
-  doc.text(t("pdf.letterhead").toLocaleUpperCase(locale), MARGIN, w.y);
+  // `toUpperCase`, not the locale-aware variant: the letterhead carries the
+  // product's name, and a Turkish locale upper-cases the i in "Sovereign" into
+  // an İ — a misspelled brand on the first line of a paid document.
+  doc.text(t("pdf.letterhead").toUpperCase(), MARGIN, w.y);
   w.y += 22;
 
   doc.setFillColor(...monogramTint);
@@ -727,8 +901,56 @@ async function buildDossier(
     ],
   ]);
 
+  /*
+   * Two pages are reserved here and painted at the very end.
+   *
+   * Contents and the executive summary both need facts the report does not
+   * have yet: the page each section landed on, and where each finding is
+   * discussed. Drawing them first would mean guessing those numbers, which is
+   * how a contents page ends up wrong in exactly the file that is meant to be
+   * navigable. jsPDF lets a page be revisited, so the space is taken now and
+   * filled once the body has been laid out — a two-pass document with no
+   * second rendering.
+   */
+  const toc: { title: string; page: number }[] = [];
+  /** Where each instrument's section starts, so a finding can link to it. */
+  const frameworkPages: Record<string, number> = {};
+  const pageNow = () => doc.getCurrentPageInfo().pageNumber;
+  const mark = (title: string) => toc.push({ title, page: pageNow() });
+
+  doc.addPage();
+  const contentsPage = pageNow();
+  doc.addPage();
+  const summaryPage = pageNow();
+  // A third page, because reserving is not the same as consuming: without this
+  // the body draws on the summary's reserved sheet, and the painted summary then
+  // lands underneath the territoriality section.
+  doc.addPage();
+  w.y = MARGIN;
+
+  /** Long remediation text belongs in the findings section, not the summary. */
+  const clip = (text: string, max: number) =>
+    text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+
+  const severityOrder = ["critical", "high", "medium", "low", "info"];
+  const openFindings = result.frameworks
+    .filter((framework) => framework.binding)
+    .flatMap((framework) =>
+      framework.findings.map((finding) => ({ finding, framework })),
+    )
+    .filter(({ finding }) => finding.verdict !== "pass")
+    .sort(
+      (a, b) =>
+        severityOrder.indexOf(a.finding.severity) -
+          severityOrder.indexOf(b.finding.severity) ||
+        (a.finding.verdict === "fail" ? 0 : 1) -
+          (b.finding.verdict === "fail" ? 0 : 1),
+    );
+  const worst = openFindings.slice(0, 6);
+
   w.rule();
   w.heading(t("section.territoriality"), 13);
+  mark(t("section.territoriality"));
   w.body(result.territoriality.principle);
   for (const reason of result.territoriality.reasoning.slice(0, 8))
     w.bullet(reason, 9.5);
@@ -740,8 +962,87 @@ async function buildDossier(
     }
   }
 
+  /*
+   * Scope and coverage.
+   *
+   * The first question a reader — or an opposing lawyer — asks of an audit is
+   * how much of the site was actually looked at, and the honest answer used to
+   * be buried in the limitations list. It is now a section with its own bar:
+   * pages read against pages found, then every page by name. A report that
+   * read six pages of a six-page site is stronger than one that read six of
+   * forty, but only the second can be described as partial, and the reader
+   * should be able to see which one they are holding.
+   */
+  w.rule();
+  w.heading(t("dossier.scope"), 13);
+  mark(t("dossier.scope"));
+  const readPages = result.crawl.pages;
+  const { discovered, coverage } = coverageOf(result.crawl);
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(...INK);
+  doc.text(
+    t("dossier.coverage").replace(
+      "{pct}",
+      String(Math.round(Math.min(1, coverage) * 100)),
+    ),
+    MARGIN,
+    w.y,
+  );
+  w.y += 10;
+  w.meter(MARGIN, w.y, PAGE.width - MARGIN * 2, coverage, tone("warn"), 8);
+  w.y += 20;
+  w.kv([
+    [t("dossier.pagesDiscovered"), String(discovered)],
+    [t("dossier.pagesRequested"), String(result.crawl.requested)],
+    [t("dossier.pagesRead"), String(readPages.length)],
+    [
+      t("crawl.robots"),
+      result.crawl.robots.fetched
+        ? result.crawl.robots.disallowsForUs.length
+          ? `${t("headers.present")} - ${result.crawl.robots.disallowsForUs.length} ${t("pdf.disallows")}`
+          : t("crawl.robotsRespected")
+        : t("crawl.robotsAbsent"),
+    ],
+    [t("crawl.waf"), result.crawl.waf ?? t("pdf.notFound")],
+  ]);
+  if (discovered > readPages.length) {
+    w.body(
+      t("dossier.pagesSkipped").replace(
+        "{n}",
+        String(discovered - readPages.length),
+      ),
+      9,
+      [110, 110, 116],
+    );
+  }
+  if (readPages.length) {
+    w.label(t("dossier.pagesTable"));
+    w.table(
+      [
+        { label: t("dossier.colPage"), width: 214 },
+        { label: t("dossier.colStatus"), width: 42 },
+        { label: t("dossier.colTransport"), width: 66 },
+        { label: t("dossier.colSize"), width: 58, align: "right" },
+        { label: t("dossier.colTime"), width: 52, align: "right" },
+        { label: t("dossier.colDepth"), width: 42, align: "right" },
+      ],
+      readPages.map((page) => [
+        pathOf(page.url),
+        page.status ? String(page.status) : "--",
+        page.transport === "browser"
+          ? t("pdf.transportBrowser")
+          : t("pdf.transportHttp"),
+        `${Math.max(1, Math.round(page.bytes / 1024))} kB`,
+        `${Math.round(page.ms)} ms`,
+        String(page.depth),
+      ]),
+    );
+  }
+
   w.rule();
   w.heading(t("pdf.blocking"), 13);
+  mark(t("pdf.blocking"));
   const blocking = result.frameworks
     .filter((f) => f.binding)
     .flatMap((f) => f.findings)
@@ -801,6 +1102,8 @@ async function buildDossier(
     w.pageBreakIfNeeded(96);
     w.rule();
     w.heading(`${framework.name} (${framework.citation})`, 13);
+    mark(`${framework.short} - ${framework.name}`);
+    frameworkPages[framework.id] = pageNow();
 
     // The tile header the screen draws, minus the card: score, meter, and
     // the verdict composition the score folds away.
@@ -896,6 +1199,7 @@ async function buildDossier(
   w.pageBreakIfNeeded(60);
   w.rule();
   w.heading(t("section.trackers"), 13);
+  mark(t("section.trackers"));
   w.body(
     t("pdf.trackersIntro")
       .replace("{n}", String(result.trackers.length))
@@ -915,6 +1219,7 @@ async function buildDossier(
 
   w.rule();
   w.heading(t("section.consent"), 13);
+  mark(t("section.consent"));
   w.kv([
     [
       t("consent.banner"),
@@ -981,12 +1286,282 @@ async function buildDossier(
   for (const pattern of result.consent.suspiciousPatterns)
     w.bullet(pattern, 9.5);
 
+  /*
+   * Cookie inventory.
+   *
+   * The measurement existed and reached the screen only as a count inside a
+   * finding. A cookie table is the single most-requested page in a real
+   * privacy audit — the DPO needs names and lifetimes to match against their
+   * own scan, and a count cannot be reconciled with anything. Capped, because
+   * a site that issues two hundred cookies should not produce a forty-page
+   * dossier, and the cap is stated rather than silent.
+   */
+  w.rule();
+  w.heading(t("dossier.cookies"), 13);
+  mark(t("dossier.cookies"));
+  const thirdPartyCookies = result.cookies.filter(
+    (cookie) => !cookie.firstParty,
+  ).length;
+  if (result.cookies.length) {
+    w.body(
+      t("dossier.cookiesLead")
+        .replace("{n}", String(result.cookies.length))
+        .replace("{third}", String(thirdPartyCookies)),
+      9.5,
+      [70, 70, 74],
+    );
+    const shownCookies = result.cookies.slice(0, 40);
+    w.table(
+      [
+        { label: t("dossier.colName"), width: 148 },
+        { label: t("dossier.colParty"), width: 72 },
+        { label: t("dossier.colPurpose"), width: 108 },
+        { label: t("dossier.colLifetime"), width: 62 },
+        { label: t("dossier.colFlags"), width: 101 },
+      ],
+      shownCookies.map((cookie) => [
+        cookie.name,
+        cookie.firstParty ? t("dossier.firstParty") : t("dossier.thirdParty"),
+        cookie.purposeHint.replace(/-/g, " "),
+        cookie.session
+          ? t("dossier.session")
+          : cookie.maxAgeSeconds
+            ? t("dossier.days").replace(
+                "{n}",
+                String(Math.round(cookie.maxAgeSeconds / 86_400)),
+              )
+            : t("pdf.unknown"),
+        [
+          cookie.secure ? "Secure" : null,
+          cookie.httpOnly ? "HttpOnly" : null,
+          cookie.sameSite ? `SameSite=${cookie.sameSite}` : null,
+        ]
+          .filter(Boolean)
+          .join(", ") || "-",
+      ]),
+    );
+    if (result.cookies.length > shownCookies.length) {
+      w.body(
+        t("dossier.truncated")
+          .replace("{n}", String(shownCookies.length))
+          .replace("{m}", String(result.cookies.length)),
+        8.5,
+        [120, 120, 126],
+      );
+    }
+  } else {
+    // The lead sentence reports a count, and "0 cookies were observed, 0 of them
+    // third party" is a worse way of saying what this one line says.
+    w.body(t("dossier.noCookies"), 9.5, [70, 70, 74]);
+  }
+
+  /*
+   * Dark patterns, drawn as nine meters.
+   *
+   * A single composite score hides the thing an operator needs: which of the
+   * nine patterns they actually use. Nine bars against the same axis answer
+   * that at a glance, and the count beside each bar keeps the picture from
+   * being the only carrier of the number.
+   */
+  w.rule();
+  w.heading(t("dossier.darkPatterns"), 13);
+  mark(t("dossier.darkPatterns"));
+  w.body(
+    t("dossier.darkPatternsLead").replace(
+      "{score}",
+      String(result.darkPatterns.score),
+    ),
+    9.5,
+    [70, 70, 74],
+  );
+  const patternKeys = [
+    "confirmshaming",
+    "forcedAction",
+    "visualInterference",
+    "disguisedAds",
+    "preselection",
+    "roachMotel",
+    "urgentLanguage",
+    "misleadingHierarchy",
+    "hiddenInformation",
+  ] as const;
+  const patternPeak = Math.max(
+    1,
+    ...patternKeys.map((key) => result.darkPatterns[key].length),
+  );
+  for (const key of patternKeys) {
+    const hits = result.darkPatterns[key];
+    const example = hits[0]?.replace(/\s+/g, " ").trim();
+    w.pageBreakIfNeeded(18 + (example ? 10 : 0));
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(...INK_2);
+    doc.text(t(`dossier.pattern.${key}`), MARGIN, w.y + 5);
+    doc.setFont("Lato", "bold");
+    doc.setTextColor(...INK);
+    doc.text(String(hits.length), MARGIN + 116, w.y + 5, { align: "right" });
+    w.meter(
+      MARGIN + 126,
+      w.y,
+      PAGE.width - MARGIN * 2 - 126,
+      hits.length / patternPeak,
+      hits.length ? SEVERITY_FILL.high : SEVERITY_FILL.info,
+      6,
+    );
+    w.y += 12;
+    if (example) {
+      doc.setFont("Lato", "normal");
+      doc.setFontSize(7.6);
+      doc.setTextColor(...FAINT);
+      for (const line of doc.splitTextToSize(
+        clip(example, 160),
+        PAGE.width - MARGIN * 2 - 126,
+      ) as string[]) {
+        doc.text(line, MARGIN + 126, w.y);
+        w.y += 9;
+      }
+      w.y += 2;
+    }
+  }
+  w.y += 2;
+
+  /*
+   * Imprint checklist.
+   *
+   * § 5 DDG is a list of named facts, so the honest rendering is a list: each
+   * one present or absent. A score in its place would say "62% compliant"
+   * about a requirement that is binary per item.
+   */
+  w.rule();
+  w.heading(t("dossier.impressum"), 13);
+  mark(t("dossier.impressum"));
+  w.body(t("dossier.impressumLead"), 9.5, [70, 70, 74]);
+  w.kv([
+    [
+      t("dossier.impressumUrl"),
+      result.impressum.url ??
+        (result.impressum.detected ? t("pdf.detected") : t("pdf.notFound")),
+    ],
+  ]);
+  const imprintChecks: [string, boolean][] = [
+    [t("dossier.impressum.company"), result.impressum.hasCompanyName],
+    [t("dossier.impressum.address"), result.impressum.hasPostalAddress],
+    [t("dossier.impressum.phone"), result.impressum.hasPhone],
+    [t("dossier.impressum.email"), result.impressum.hasEmail],
+    [t("dossier.impressum.register"), result.impressum.hasRegisterEntry],
+    [t("dossier.impressum.vat"), result.impressum.hasVatId],
+    [t("dossier.impressum.representation"), result.impressum.hasRepresentation],
+  ];
+  const checkColumn = (PAGE.width - MARGIN * 2) / 2;
+  let checkIndex = 0;
+  let checkY = w.y;
+  for (const [label, present] of imprintChecks) {
+    const column = checkIndex % 2;
+    if (column === 0) checkY = w.y;
+    const x = MARGIN + column * checkColumn;
+    w.swatch(x, checkY - 5, present ? VERDICT_FILL.pass : VERDICT_FILL.fail, 5);
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(...(present ? INK_2 : INK));
+    doc.text(label, x + 10, checkY);
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...(present ? VERDICT_FILL.pass : VERDICT_FILL.fail));
+    doc.text(
+      present ? t("common.yes") : t("common.no"),
+      x + checkColumn - 16,
+      checkY,
+      { align: "right" },
+    );
+    if (column === 1) w.y += 14;
+    checkIndex += 1;
+  }
+  if (imprintChecks.length % 2) w.y += 14;
+  w.y += 4;
+
+  /*
+   * Where the time went.
+   *
+   * Phase durations are measured, not estimated, and they answer a question a
+   * customer asks without phrasing it: was this report quick because the site
+   * is small or because the audit was shallow?
+   */
+  const timedPhases = result.phases
+    .filter((phase) => phase.startedAt && phase.finishedAt)
+    .map((phase) => ({
+      label: t(`phase.${phase.id}`),
+      ms: Math.max(
+        0,
+        new Date(phase.finishedAt as string).getTime() -
+          new Date(phase.startedAt as string).getTime(),
+      ),
+    }));
+  if (timedPhases.length) {
+    w.rule();
+    w.heading(t("section.timing"), 13);
+    mark(t("section.timing"));
+    w.body(t("dossier.timingLead"), 9.5, [70, 70, 74]);
+    const peak = Math.max(1, ...timedPhases.map((phase) => phase.ms));
+    for (const phase of timedPhases) {
+      w.pageBreakIfNeeded(16);
+      doc.setFont("Lato", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(...INK_2);
+      doc.text(clip(phase.label, 42), MARGIN, w.y + 5);
+      w.meter(
+        MARGIN + 130,
+        w.y,
+        PAGE.width - MARGIN * 2 - 130 - 48,
+        phase.ms / peak,
+        [64, 99, 222],
+        6,
+      );
+      doc.setFont("Lato", "bold");
+      doc.setTextColor(...INK);
+      doc.text(
+        phase.ms >= 1000
+          ? `${(phase.ms / 1000).toFixed(1)} s`
+          : `${Math.round(phase.ms)} ms`,
+        PAGE.width - MARGIN,
+        w.y + 5,
+        { align: "right" },
+      );
+      w.y += 14;
+    }
+    w.y += 4;
+  }
+
+  /*
+   * What this audit did not measure.
+   *
+   * Every line is derived from what the run actually did: pages that came back
+   * without JavaScript, controls the engine could not decide, the things no
+   * crawler does. Kept separate from the limitations list, which is about the
+   * method in general; this is about this report in particular.
+   */
+  w.rule();
+  w.heading(t("dossier.notMeasured"), 13);
+  mark(t("dossier.notMeasured"));
+  w.body(t("dossier.notMeasuredLead"), 9.5, [70, 70, 74]);
+  const manualOnly = allFindings.filter((finding) => finding.manualOnly).length;
+  if (manualOnly)
+    w.bullet(t("dossier.manualOnly").replace("{n}", String(manualOnly)), 9.5);
+  const staticPages = readPages.filter(
+    (page) => page.transport === "http",
+  ).length;
+  if (staticPages)
+    w.bullet(t("dossier.staticRead").replace("{n}", String(staticPages)), 9.5);
+  w.bullet(t("dossier.formsNotSubmitted"), 9.5);
+  w.bullet(t("dossier.authenticated"), 9.5);
+
   w.rule();
   w.heading(t("section.limitations"), 13);
+  mark(t("section.limitations"));
   for (const limitation of result.limitations) w.bullet(limitation, 9.5);
 
   w.rule();
   w.heading(t("section.evidence"), 13);
+  mark(t("section.evidence"));
   w.kv([
     [t("evidence.chainEntries"), `${result.ledger.length}`],
     [t("evidence.root"), result.seal.root],
@@ -1000,6 +1575,405 @@ async function buildDossier(
     ],
   ]);
   w.body(result.seal.verificationInstructions, 9);
+
+  /*
+   * Verify by scanning.
+   *
+   * The dossier is often printed, forwarded or filed, and in all three the
+   * reader is holding a copy they did not download from the operator. A code
+   * that opens the public verify endpoint turns that copy into a checkable
+   * one: the endpoint recomputes the chain and compares the root hash, so the
+   * paper carries a route back to the evidence it describes. Printed as text
+   * as well, because a scanner is not always at hand.
+   */
+  const verifyPath = endpoint(`/api/verify/${encodeURIComponent(result.id)}`);
+  const verifyUrl =
+    /^https?:/i.test(verifyPath) || typeof location === "undefined"
+      ? verifyPath
+      : `${location.origin}${verifyPath.startsWith("/") ? "" : "/"}${verifyPath}`;
+  w.rule();
+  w.heading(t("dossier.verify"), 13);
+  mark(t("dossier.verify"));
+  w.body(t("dossier.verifyLead"), 9.5, [70, 70, 74]);
+  const qrSize = 74;
+  const qrDrawn = /^https?:/i.test(verifyUrl)
+    ? w.qr(MARGIN, w.y + 4, qrSize, verifyUrl)
+    : 0;
+  if (qrDrawn) {
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...LABEL);
+    doc.text(
+      t("dossier.qrCaption").toLocaleUpperCase(locale),
+      MARGIN,
+      w.y + qrSize + 16,
+    );
+  }
+  const verifyX = MARGIN + (qrDrawn ? qrSize + 20 : 0);
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(7);
+  doc.setTextColor(...LABEL);
+  doc.text(
+    t("dossier.verifyLink").toLocaleUpperCase(locale),
+    verifyX,
+    w.y + 12,
+  );
+  doc.setFont("Lato", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(...INK);
+  const verifyLines = doc.splitTextToSize(
+    verifyUrl,
+    PAGE.width - MARGIN - verifyX,
+  ) as string[];
+  verifyLines.forEach((line, index) => {
+    doc.text(line, verifyX, w.y + 26 + index * 11);
+  });
+  w.y += Math.max(qrSize + 22, 26 + verifyLines.length * 11) + 6;
+
+  /*
+   * Method and reproducibility.
+   *
+   * The numbers above are only worth what a reader can check about how they
+   * were produced. Placed after the evidence so the dossier ends on the part
+   * that makes its own claims falsifiable.
+   */
+  const transportsUsed = [...new Set(readPages.map((page) => page.transport))];
+  w.rule();
+  w.heading(t("dossier.method"), 13);
+  mark(t("dossier.method"));
+  w.body(t("dossier.methodLead"), 9.5, [70, 70, 74]);
+  w.kv([
+    [t("dossier.methodVersion"), `${result.version} (${result.id})`],
+    [t("dossier.methodEngine"), t("pdf.engineValue")],
+    [
+      t("dossier.methodPages"),
+      `${readPages.length} / ${result.crawl.requested}`,
+    ],
+    [
+      t("dossier.methodDepth"),
+      String(
+        readPages.reduce((deepest, page) => Math.max(deepest, page.depth), 0),
+      ),
+    ],
+    [
+      t("dossier.methodTransport"),
+      transportsUsed
+        .map((transport) =>
+          transport === "browser"
+            ? t("pdf.transportBrowser")
+            : t("pdf.transportHttp"),
+        )
+        .join(", ") || t("pdf.unknown"),
+    ],
+    [t("dossier.methodLedger"), String(result.ledger.length)],
+    [t("dossier.methodRoot"), result.seal.root],
+    [
+      t("pdf.conducted"),
+      `${new Date(result.startedAt).toLocaleString(locale)} - ${new Date(result.finishedAt).toLocaleString(locale)}`,
+    ],
+  ]);
+
+  /*
+   * The two reserved pages, painted now that the body knows where it landed.
+   *
+   * `doc.setPage` moves the writing cursor without disturbing the pages in
+   * between, so this is the same document, not a rebuilt one — the numbers
+   * here are the numbers the reader will actually turn to.
+   */
+  doc.setPage(summaryPage);
+  const summaryWidth = PAGE.width - MARGIN * 2;
+  let sy = MARGIN + 12;
+  const summaryLine = (
+    text: string,
+    size = 10,
+    colour: RGB = [48, 48, 52],
+    from = MARGIN,
+  ) => {
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(size);
+    doc.setTextColor(...colour);
+    for (const line of doc.splitTextToSize(
+      text,
+      summaryWidth - (from - MARGIN),
+    ) as string[]) {
+      doc.text(line, from, sy);
+      sy += size + 3.6;
+    }
+    sy += 3;
+  };
+  /**
+   * As much of `text` as fits on one line, with an ellipsis when it was cut.
+   *
+   * Clipping by character count was the first attempt, and it is wrong by
+   * construction: forty wide capitals and forty narrow ones are not the same
+   * width, so the longest titles ran into the column beside them.
+   */
+  const fit = (text: string, width: number) => {
+    const lines = doc.splitTextToSize(text, width - 6) as string[];
+    if (lines.length <= 1) return text;
+    return `${(lines[0] ?? "").trimEnd()}…`;
+  };
+  const summaryLabel = (text: string) => {
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(6.8);
+    doc.setTextColor(...LABEL);
+    doc.text(text.toLocaleUpperCase(locale), MARGIN, sy);
+    sy += 13;
+  };
+
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(...INK);
+  doc.text(t("dossier.summary"), MARGIN, sy);
+  doc.setFont("Lato", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...LABEL);
+  doc.text(result.canonicalUrl, PAGE.width - MARGIN, sy, { align: "right" });
+  sy += 12;
+  doc.setDrawColor(222, 222, 226);
+  doc.setLineWidth(0.6);
+  doc.line(MARGIN, sy, PAGE.width - MARGIN, sy);
+  sy += 24;
+
+  // The verdict, the score and the three numbers that decide whether the
+  // reader keeps reading — in one band across the top.
+  const summaryVerdict = tone(result.scorecard.verdict);
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(32);
+  doc.setTextColor(...INK);
+  doc.text(String(result.scorecard.overall), MARGIN, sy + 10);
+  const scoreWidth = doc.getTextWidth(String(result.scorecard.overall));
+  doc.setFont("Lato", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(...FAINT);
+  doc.text("/ 100", MARGIN + scoreWidth + 6, sy + 10);
+  const summaryChip = verdictLabel(
+    locale,
+    result.scorecard.verdict,
+  ).toLocaleUpperCase(locale);
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(8);
+  const summaryChipWidth = doc.getTextWidth(summaryChip) + 16;
+  doc.setFillColor(...tint(result.scorecard.verdict));
+  doc.roundedRect(MARGIN + 96, sy - 6, summaryChipWidth, 16, 8, 8, "F");
+  doc.setTextColor(...summaryVerdict);
+  doc.text(summaryChip, MARGIN + 96 + summaryChipWidth / 2, sy + 5, {
+    align: "center",
+  });
+  const headline = [
+    { value: open.length, caption: t("dossier.openControls") },
+    { value: blocking.length, caption: t("score.blocking") },
+    {
+      value: result.territoriality.binding.length,
+      caption: t("score.binding"),
+    },
+  ];
+  headline.forEach((item, index) => {
+    const x = MARGIN + 240 + index * 86;
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(16);
+    doc.setTextColor(...INK);
+    doc.text(String(item.value), x, sy);
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(...LABEL);
+    (doc.splitTextToSize(item.caption, 78) as string[]).forEach(
+      (line, lineIndex) => {
+        doc.text(line, x, sy + 12 + lineIndex * 8);
+      },
+    );
+  });
+  sy += 56;
+
+  summaryLine(
+    t("dossier.summaryLead")
+      .replace("{host}", host)
+      .replace("{score}", String(result.scorecard.overall))
+      .replace("{verdict}", verdictLabel(locale, result.scorecard.verdict))
+      .replace("{open}", String(open.length))
+      .replace("{total}", String(allFindings.length))
+      .replace("{blocking}", String(blocking.length))
+      .replace("{binding}", String(result.territoriality.binding.length)),
+  );
+  sy += 6;
+
+  // What to do first: the remediation text of the worst findings, in the order
+  // they were ranked. Four is a briefing; twenty is the report itself.
+  if (worst.length) {
+    summaryLabel(t("dossier.priorities"));
+    for (const { finding } of worst.slice(0, 4)) {
+      if (sy > PAGE.height - BOTTOM - 160) break;
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(...tone("fail"));
+      doc.text(finding.id, MARGIN, sy);
+      summaryLine(clip(finding.remediation, 190), 9, [70, 70, 74], MARGIN + 60);
+      sy += 2;
+    }
+    sy += 4;
+  }
+
+  // Worst findings first, each linked to the section that discusses it.
+  if (worst.length) {
+    summaryLabel(t("dossier.topFindings"));
+    for (const { finding, framework } of worst) {
+      if (sy > PAGE.height - BOTTOM - 120) break;
+      doc.setFillColor(...SEVERITY_FILL[finding.severity]);
+      doc.circle(MARGIN + 3, sy - 2.5, 2.6, "F");
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(...INK);
+      const page = frameworkPages[finding.framework];
+      // The right-hand label owns a fixed column; the title gets what is left
+      // of the line, measured rather than counted.
+      const line = fit(`${finding.id} - ${finding.title}`, summaryWidth - 118);
+      if (page) {
+        doc.textWithLink(line, MARGIN + 12, sy, {
+          pageNumber: page,
+        });
+      } else {
+        doc.text(line, MARGIN + 12, sy);
+      }
+      doc.setFont("Lato", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...LABEL);
+      doc.text(
+        `${framework.short}${page ? ` - ${t("dossier.page")} ${page}` : ""}`,
+        PAGE.width - MARGIN,
+        sy,
+        { align: "right" },
+      );
+      sy += 16;
+    }
+    sy += 4;
+  }
+
+  // Scope in four numbers, so the summary cannot be read as a whole-site audit
+  // when it was a six-page one.
+  summaryLabel(t("dossier.scope"));
+  const scopeItems = [
+    { value: String(readPages.length), caption: t("dossier.pagesRead") },
+    { value: String(discovered), caption: t("dossier.pagesDiscovered") },
+    { value: String(result.trackers.length), caption: t("section.trackers") },
+    { value: String(result.cookies.length), caption: t("dossier.cookies") },
+  ];
+  scopeItems.forEach((item, index) => {
+    const width = summaryWidth / 4;
+    const x = MARGIN + index * width;
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(15);
+    doc.setTextColor(...INK);
+    doc.text(item.value, x, sy);
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(...LABEL);
+    (doc.splitTextToSize(item.caption, width - 10) as string[]).forEach(
+      (caption, captionIndex) => {
+        doc.text(caption, x, sy + 11 + captionIndex * 8);
+      },
+    );
+  });
+
+  /*
+   * Contents, with dot leaders and one reading key.
+   *
+   * A paperback table of contents, not a list: the eye follows the leaders to
+   * the number. The reading key goes here because the four verdict words are
+   * the vocabulary the rest of the document is written in, and a reader who
+   * meets them first on page nine has already misread eight pages.
+   */
+  doc.setPage(contentsPage);
+  let cy = MARGIN + 12;
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(...INK);
+  doc.text(t("dossier.contents"), MARGIN, cy);
+  cy += 22;
+  doc.setFont("Lato", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...LABEL);
+  for (const line of doc.splitTextToSize(
+    t("dossier.contentsNote"),
+    summaryWidth,
+  ) as string[]) {
+    doc.text(line, MARGIN, cy);
+    cy += 11;
+  }
+  cy += 12;
+  const leaderRight = PAGE.width - MARGIN;
+  /*
+   * The summary is front matter and is not in `toc` — that list is filled as
+   * body sections are laid out — but a reader who has just read the contents
+   * page should be told the summary is on the next one. Listing it first is
+   * also what makes the printed order match the document's own.
+   */
+  const contentsEntries = [
+    { title: t("dossier.summary"), page: summaryPage },
+    ...toc,
+  ];
+  for (const entry of contentsEntries) {
+    const page = String(entry.page);
+    const title = clip(entry.title, 62);
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(48, 48, 52);
+    doc.text(title, MARGIN, cy);
+    doc.setFontSize(8);
+    const pageTextWidth = doc.getTextWidth(page);
+    const from = MARGIN + doc.getTextWidth(title) + 6;
+    const to = leaderRight - pageTextWidth - 6;
+    doc.setDrawColor(...FAINT);
+    doc.setLineWidth(0.5);
+    doc.setLineDashPattern([0.6, 2.4], 0);
+    if (to > from) doc.line(from, cy - 2.5, to, cy - 2.5);
+    doc.setLineDashPattern([], 0);
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(...INK);
+    doc.text(page, leaderRight, cy, { align: "right" });
+    cy += 16;
+  }
+  cy += 14;
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(6.8);
+  doc.setTextColor(...LABEL);
+  doc.text(t("dossier.readingKey").toLocaleUpperCase(locale), MARGIN, cy);
+  cy += 14;
+  const keyRows: [RGB, string][] = [
+    [VERDICT_FILL.pass, t("dossier.keyPass")],
+    [VERDICT_FILL.warn, t("dossier.keyWarn")],
+    [VERDICT_FILL.fail, t("dossier.keyFail")],
+    [VERDICT_FILL.neutral, t("dossier.keyManual")],
+  ];
+  for (const [colour, label] of keyRows) {
+    doc.setFillColor(...colour);
+    doc.roundedRect(MARGIN, cy - 5.5, 7, 7, 1.5, 1.5, "F");
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(...INK_2);
+    doc.text(label, MARGIN + 14, cy);
+    cy += 14;
+  }
+
+  // Bookmarks in the same order the pages are bound, so the outline is a second
+  // table of contents rather than a different one.
+  doc.outline.add(null, t("dossier.contents"), { pageNumber: contentsPage });
+  doc.outline.add(null, t("dossier.summary"), { pageNumber: summaryPage });
+  for (const entry of toc) {
+    doc.outline.add(null, entry.title, { pageNumber: entry.page });
+  }
+
+  doc.setProperties({
+    title: `${host} - ${t("pdf.letterhead")}`,
+    subject: `${result.id} - ${t("dossier.summary")}: ${result.scorecard.overall}/100 (${verdictLabel(locale, result.scorecard.verdict)})`,
+    author: "Codeforwhat Sovereign Auditor",
+    keywords: [
+      result.canonicalUrl,
+      ...result.territoriality.binding.map((id) => FRAMEWORK_SHORT[id]),
+      result.seal.root,
+    ].join(", "),
+    creator: `Codeforwhat Sovereign Auditor ${result.version}`,
+  });
 
   // Footer on every page
   const pages = doc.getNumberOfPages();

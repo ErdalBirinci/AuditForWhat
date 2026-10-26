@@ -2,7 +2,14 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import * as cheerio from "cheerio";
 
-import { parseRobots, isDisallowed } from "./crawler.js";
+import {
+  isSitemapIndex,
+  isDisallowed,
+  parseRobots,
+  parseSitemap,
+  seedFromSitemap,
+  templateKey,
+} from "./crawler.js";
 import {
   applicability,
   regionOf,
@@ -1236,5 +1243,129 @@ describe("scoring", () => {
     assert.ok(
       scorecard.byFamily.some((f) => f.family === "EU" || f.family === "DE"),
     );
+  });
+});
+
+/**
+ * Coverage: what the crawl knew about, rather than what it happened to read.
+ *
+ * The page budget is the scarcest resource in an audit and the link graph is a
+ * poor guide to a site — it lists what the navigation bar shows. These tests
+ * pin the three things that widened the sample without widening the budget:
+ * the sitemap as a source of candidates, template clustering so a catalogue
+ * cannot eat the budget, and a candidate count the dossier can draw a coverage
+ * bar against.
+ */
+describe("crawl coverage", () => {
+  test("treats numbered, hashed and uuid paths as one template", () => {
+    assert.equal(templateKey("/product/1001"), templateKey("/product/1002"));
+    assert.equal(templateKey("/product/1001"), "/product/:n");
+    assert.equal(
+      templateKey("/orders/8f14e45fceea167a5a36dedd4bea2543"),
+      "/orders/:h",
+    );
+    assert.equal(
+      templateKey("/invoice/550e8400-e29b-41d4-a716-446655440000"),
+      "/invoice/:uuid",
+    );
+    // Words are not numbers: two pages whose names differ by a word are two
+    // pages that may hold different text.
+    assert.notEqual(templateKey("/about"), templateKey("/about-us"));
+    assert.equal(templateKey("/"), "/");
+  });
+
+  test("reads loc entries, decodes entities, dedupes and respects the limit", () => {
+    const xml = [
+      "<urlset>",
+      "<url><loc>https://a.test/privacy</loc></url>",
+      "<url><loc>https://a.test/privacy?a=1&amp;b=2</loc></url>",
+      "<url><loc>https://a.test/privacy?a=1&amp;b=2</loc></url>",
+      "<url><loc> https://a.test/terms </loc></url>",
+      "</urlset>",
+    ].join("");
+    assert.deepEqual(parseSitemap(xml), [
+      "https://a.test/privacy",
+      "https://a.test/privacy?a=1&b=2",
+      "https://a.test/terms",
+    ]);
+    assert.equal(parseSitemap(xml, 2).length, 2);
+  });
+
+  test("tells a sitemap index from a page list", () => {
+    assert.equal(
+      isSitemapIndex(
+        "<sitemapindex><sitemap><loc>https://a.test/sitemap-1.xml</loc></sitemap></sitemapindex>",
+      ),
+      true,
+    );
+    assert.equal(
+      isSitemapIndex("<urlset><url><loc>https://a.test/</loc></url></urlset>"),
+      false,
+    );
+  });
+
+  test("seeds a sitemap's pages, skipping robots and clustered templates", () => {
+    // The crawl refuses private targets before it makes a request — an auditor
+    // must not be pointable at the operator's own network — so the seeding step
+    // is exercised directly rather than through a local server.
+    const origin = "https://example.com";
+    const normalize = (href: string): string | null => {
+      try {
+        const url = new URL(href, origin);
+        // The crawl's own normalizer refuses a host that is not the target's;
+        // this stand-in has to, or the test would assert a behaviour the crawl
+        // does not have.
+        return url.hostname === "example.com" ? url.toString() : null;
+      } catch {
+        return null;
+      }
+    };
+    const rules = {
+      sitemaps: [],
+      crawlDelay: null,
+      disallow: ["/admin"],
+      matchedAgent: null,
+      raw: "",
+    };
+    const state = {
+      seen: new Set<string>(),
+      discovered: new Set<string>(),
+      templateCounts: new Map<string, number>([["/", 1]]),
+      queue: [] as { url: string; depth: number }[],
+      templateShare: 2,
+    };
+
+    const result = seedFromSitemap(
+      [
+        "/privacy",
+        "/privacy",
+        "/product/1001",
+        "/product/1002",
+        "/product/1003",
+        "/admin/users",
+        "https://other.example/net",
+      ],
+      normalize,
+      rules,
+      state,
+    );
+
+    assert.deepEqual(
+      state.queue.map((item) => item.url),
+      [
+        "https://example.com/privacy",
+        "https://example.com/product/1001",
+        "https://example.com/product/1002",
+      ],
+      "privacy once, two of three catalogue pages, nothing off-site or under /admin",
+    );
+    assert.equal(result.seeded, 3);
+    assert.equal(result.clustered, 1);
+    assert.equal(result.disallowed, 1);
+    assert.ok(state.queue.every((item) => item.depth === 1));
+    // Everything found counts as discovered, including what was not queued:
+    // a coverage bar that only counted queue entries would report 100% on a
+    // crawl that deliberately skipped a third of the site.
+    assert.equal(state.discovered.size, 5);
   });
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { dossierAttachment, isAbort } from "./pdf";
+import { coverageOf, dossierAttachment, isAbort } from "./pdf";
 import { LOCALES, translate } from "../i18n";
 import type { AuditResult } from "../types";
 
@@ -118,6 +118,71 @@ describe("dossierAttachment", () => {
       pages <= 40,
       `PDF reports ${pages} pages, which points at a wrap that never stops`,
     );
+  });
+
+  it("carries a contents page and an outline a reader can navigate", async () => {
+    const { base64 } = await dossierAttachment(audit, "en");
+    const text = Buffer.from(base64, "base64").toString("latin1");
+
+    // The two reserved pages are drawn after the body and can only be right if
+    // the section marks were recorded. A reservation that was never painted
+    // leaves two blank sheets in the middle of a paid document, which is why
+    // the structure — not the pixels — is what this asserts.
+    assert.match(
+      text,
+      /\/Outlines\b/,
+      "the dossier has no PDF outline: its sections are not bookmarks",
+    );
+    const pages = (text.match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+    assert.ok(
+      pages >= 6,
+      `expected cover, contents, summary and body, PDF reports ${pages} pages`,
+    );
+  });
+});
+
+/**
+ * Coverage is the number the whole "does this audit mean anything" question
+ * rests on, and it is computed from three fields that can disagree: a page that
+ * redirected away, a request that answered twice, a sample frozen before the
+ * crawler counted candidates at all.
+ */
+describe("coverageOf", () => {
+  const page = { url: "https://example.com/", depth: 0 }; // shape only
+  const crawl = (over: Partial<AuditResult["crawl"]>): AuditResult["crawl"] =>
+    ({
+      pages: [page, page, page],
+      requested: 3,
+      fetched: 3,
+      ...over,
+    }) as AuditResult["crawl"];
+
+  it("uses the crawler's own candidate count as the denominator", () => {
+    const result = coverageOf(crawl({ discovered: 12 }));
+    assert.equal(result.discovered, 12);
+    assert.equal(result.read, 3);
+    assert.equal(result.coverage, 0.25);
+  });
+
+  it("falls back to the request count for a sample frozen before it existed", () => {
+    const result = coverageOf(crawl({ discovered: undefined, requested: 6 }));
+    assert.equal(result.discovered, 6);
+    assert.equal(result.coverage, 0.5);
+  });
+
+  it("never reports more than the site it found", () => {
+    // A candidate count below the pages actually kept is possible when a
+    // redirect collapses two URLs into one, and a 150% bar reads as a bug.
+    const result = coverageOf(crawl({ discovered: 2, requested: 2 }));
+    assert.equal(result.coverage, 1);
+  });
+
+  it("does not divide by zero on a crawl that read nothing", () => {
+    const result = coverageOf(
+      crawl({ pages: [], requested: 0, fetched: 0, discovered: 0 }),
+    );
+    assert.equal(result.coverage, 1);
+    assert.equal(result.discovered, 0);
   });
 });
 

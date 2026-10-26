@@ -927,6 +927,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       waf: crawlOutcome.waf,
       requested: crawlOutcome.requested,
       fetched: crawlOutcome.fetched,
+      discovered: crawlOutcome.discovered,
     },
     headers: securityHeaders,
     trackers,

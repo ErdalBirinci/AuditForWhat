@@ -58,6 +58,8 @@ export interface CrawlOutcome {
   challenge: ChallengeReport | null;
   requested: number;
   fetched: number;
+  /** Distinct candidate URLs found — the denominator of crawl coverage. */
+  discovered: number;
 }
 
 export interface RobotsRules {
@@ -179,6 +181,130 @@ function legalRank(pathname: string): number {
   return 4;
 }
 
+/**
+ * Collapse a path to the template it belongs to.
+ *
+ * The page budget is the scarcest thing in this crawl, and a catalogue eats it
+ * whole: `/product/1001`, `/product/1002`, `/product/1003` are three requests
+ * that answer the same questions about consent, telemetry and headers. Grouping
+ * them lets the crawler spend the budget on distinct templates instead.
+ *
+ * Deliberately conservative: only numeric, hex and uuid-shaped segments are
+ * folded. `/about` and `/about-us` stay apart, because two pages whose names
+ * differ by words are two pages that may hold different text.
+ */
+export function templateKey(pathname: string): string {
+  const parts = pathname
+    .split("/")
+    .filter(Boolean)
+    .map((part) => {
+      if (/^\d+$/.test(part)) return ":n";
+      if (/^[0-9a-f]{8,}$/i.test(part)) return ":h";
+      if (
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          part,
+        )
+      )
+        return ":uuid";
+      return part.replace(/\d+/g, ":n");
+    });
+  return `/${parts.join("/")}`;
+}
+
+/**
+ * The `<loc>` entries of a sitemap or sitemap index.
+ *
+ * Regex rather than an XML parser on purpose: a sitemap is a machine-written
+ * document with one element that matters, and pulling a DOM parser into the
+ * crawl for it would be a dependency with its own failure modes. The five
+ * entities that can legally appear in a URL are decoded; anything else is left
+ * as written rather than guessed at.
+ */
+export function parseSitemap(xml: string, limit = 400): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const pattern = /<loc>\s*([^<\s]+)\s*<\/loc>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(xml)) && out.length < limit) {
+    const raw = (match[1] ?? "")
+      .trim()
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
+    if (!raw || seen.has(raw)) continue;
+    seen.add(raw);
+    out.push(raw);
+  }
+  return out;
+}
+
+/** True when the document lists other sitemaps rather than pages. */
+export function isSitemapIndex(xml: string): boolean {
+  return /<sitemapindex[\s>]/i.test(xml);
+}
+
+export interface SitemapSeedState {
+  seen: Set<string>;
+  discovered: Set<string>;
+  templateCounts: Map<string, number>;
+  queue: { url: string; depth: number }[];
+  templateShare: number;
+}
+
+/**
+ * Turn a sitemap's entries into crawl candidates.
+ *
+ * Split out of `crawl` so the three rules it applies — robots, deduplication
+ * and the template ceiling — can be tested without a network. In the crawl it
+ * runs against a real target; in the suite it runs against a list of URLs and
+ * a normalizer that resolves them against example.com, which is the only way
+ * to assert "a catalogue does not eat the page budget" without publishing one.
+ */
+export function seedFromSitemap(
+  entries: string[],
+  normalize: (href: string) => string | null,
+  rules: RobotsRules,
+  state: SitemapSeedState,
+): { seeded: number; clustered: number; disallowed: number } {
+  let seeded = 0;
+  let clustered = 0;
+  let disallowed = 0;
+  /*
+   * `state.seen` cannot carry this: the crawl fills it when a URL is drawn
+   * from the queue, so a URL seeded here but not yet fetched is absent from it
+   * — and adding it there would make the fetch loop skip the page as already
+   * visited. The queue is therefore deduplicated against itself, which also
+   * covers a sitemap that lists the same page in two entries.
+   */
+  const queued = new Set(state.queue.map((item) => item.url));
+  for (const candidate of entries) {
+    const normalized = normalize(candidate);
+    if (!normalized) continue;
+    // Found whether or not it is read: coverage counts candidates, so a URL
+    // dropped for robots or clustering still belongs in the denominator.
+    state.discovered.add(normalized);
+    if (state.seen.has(normalized) || queued.has(normalized)) continue;
+    const pathname = new URL(normalized).pathname;
+    if (isDisallowed(pathname, rules)) {
+      disallowed += 1;
+      continue;
+    }
+    const key = templateKey(pathname);
+    const taken = state.templateCounts.get(key) ?? 0;
+    if (taken >= state.templateShare) {
+      clustered += 1;
+      continue;
+    }
+    state.templateCounts.set(key, taken + 1);
+    state.queue.push({ url: normalized, depth: 1 });
+    queued.add(normalized);
+    seeded += 1;
+  }
+  return { seeded, clustered, disallowed };
+}
+
 export interface CrawlOptions {
   maxPages: number;
   maxDepth: number;
@@ -278,9 +404,16 @@ export async function crawl(
   };
 
   const seen = new Set<string>();
+  /** Every distinct candidate URL ever found, read or not — the coverage base. */
+  const discoveredUrls = new Set<string>([start.toString()]);
+  /** How many URLs each page template has already taken into the queue. */
+  const templateCounts = new Map<string, number>();
+  /** Per-template ceiling: see templateKey for why a catalogue is clustered. */
+  const TEMPLATE_SHARE = 2;
   const queue: { url: string; depth: number }[] = [
     { url: start.toString(), depth: 0 },
   ];
+  templateCounts.set(templateKey(start.pathname), 1);
   const artifacts: PageArtifact[] = [];
   const records: CrawlPage[] = [];
   let requested = 0;
@@ -321,7 +454,93 @@ export async function crawl(
     }
   };
 
+  /*
+   * Sitemap seeding.
+   *
+   * A link graph gets you the pages the site links prominently, which is the
+   * same six pages every audit of every site reads: home, pricing, about,
+   * contact, privacy, imprint. The sitemap is where a site declares its whole
+   * public surface, and reading it is what turns a sample into coverage. It is
+   * a file the operator published for exactly this purpose, so no extra
+   * politeness is owed beyond the same bounded request the crawl already
+   * makes; a missing or malformed sitemap costs one request and is logged.
+   *
+   * Sitemap indexes are followed one level deep — the convention is
+   * index → pages, and a sitemap pointing at another index would otherwise
+   * recurse without a bound.
+   */
+  const sitemapPages: string[] = [];
+  const sitemapSources = robots.sitemaps.length
+    ? robots.sitemaps.slice(0, 3)
+    : [new URL("/sitemap.xml", origin).toString()];
+  let sitemapsRead = 0;
+  for (const sitemapUrl of sitemapSources) {
+    if (sitemapPages.length >= 400) break;
+    const sitemapRes = await request(sitemapUrl, {
+      timeoutMs: Math.min(opts.timeoutMs, 8000),
+      observer,
+      headers:
+        sessionCookies.length > 0 ? { cookie: sessionCookies.join("; ") } : {},
+    });
+    if (!sitemapRes.ok || !sitemapRes.body) {
+      if (sitemapRes.status !== 404)
+        onLog(
+          "info",
+          `Sitemap ${sitemapUrl} answered ${sitemapRes.status ?? "ERR"}; the crawl continues on the link graph.`,
+        );
+      continue;
+    }
+    sitemapsRead += 1;
+    const entries = parseSitemap(sitemapRes.body);
+    if (isSitemapIndex(sitemapRes.body)) {
+      for (const child of entries.slice(0, 4)) {
+        if (sitemapPages.length >= 400) break;
+        const childRes = await request(child, {
+          timeoutMs: Math.min(opts.timeoutMs, 8000),
+          observer,
+          headers:
+            sessionCookies.length > 0
+              ? { cookie: sessionCookies.join("; ") }
+              : {},
+        });
+        if (!childRes.ok || !childRes.body) continue;
+        sitemapPages.push(...parseSitemap(childRes.body));
+      }
+    } else {
+      sitemapPages.push(...entries);
+    }
+  }
+  if (sitemapPages.length) {
+    const seeded = seedFromSitemap(sitemapPages, normalize, robots, {
+      seen,
+      discovered: discoveredUrls,
+      templateCounts,
+      queue,
+      templateShare: TEMPLATE_SHARE,
+    });
+    onLog(
+      "info",
+      `${sitemapsRead} sitemap(s) read: ${sitemapPages.length} URL(s), ${seeded.seeded} seeded into the crawl${
+        seeded.clustered
+          ? `, ${seeded.clustered} clustered into templates already covered`
+          : ""
+      }${seeded.disallowed ? `, ${seeded.disallowed} disallowed by robots.txt` : ""}.`,
+    );
+  }
+
   while (queue.length && artifacts.length < opts.maxPages) {
+    /*
+     * Legal priority, applied to the queue before each batch is drawn.
+     *
+     * This sort used to sit after the loop, where it ordered an already-drained
+     * queue and changed nothing — so in practice the crawl followed link order
+     * and spent its budget on whatever the navigation bar listed first.
+     */
+    queue.sort(
+      (a, b) =>
+        legalRank(new URL(a.url).pathname) -
+          legalRank(new URL(b.url).pathname) || a.depth - b.depth,
+    );
     const batch: { url: string; depth: number }[] = [];
     while (
       queue.length &&
@@ -582,6 +801,12 @@ export async function crawl(
           )
         )
           return;
+        // Found, whether or not it is read: coverage counts candidates.
+        discoveredUrls.add(normalized);
+        const key = templateKey(path);
+        const taken = templateCounts.get(key) ?? 0;
+        if (taken >= TEMPLATE_SHARE) return;
+        templateCounts.set(key, taken + 1);
         queue.push({ url: normalized, depth: artifact.depth + 1 });
       });
     }
@@ -590,12 +815,8 @@ export async function crawl(
   // The page budget is finite, and against a target that rate limits it is
   // scarce. Spending it on /pricing/ while /privacy-policy/ goes unread
   // produces an audit that is confident about the wrong things, so a link
-  // naming a statutory obligation is fetched before one that does not.
-  queue.sort(
-    (a, b) =>
-      legalRank(new URL(a.url).pathname) - legalRank(new URL(b.url).pathname),
-  );
-
+  // naming a statutory obligation is fetched before one that does not — the
+  // ordering is applied inside the loop, where it still has a queue to order.
   if (queue.length) {
     onLog(
       "info",
@@ -614,6 +835,15 @@ export async function crawl(
     challenge: withBrowserNote(landingChallenge, browserRefused),
     requested,
     fetched: artifacts.length,
+    /*
+     * What the crawl knew existed, not what it managed to read.
+     *
+     * This is the denominator the dossier's coverage bar needs. Without it a
+     * report can only say "six pages read", which reads as complete or as
+     * incomplete depending on who is reading it; with it the reader is told
+     * six of forty, and can judge the finding list accordingly.
+     */
+    discovered: Math.max(discoveredUrls.size, artifacts.length + queue.length),
   };
 }
 

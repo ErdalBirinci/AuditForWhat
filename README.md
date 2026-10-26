@@ -255,7 +255,7 @@ The auditor needs no API key, no account and no outbound integration to produce 
 
 ## Running an audit responsibly
 
-The crawler issues a bounded number of requests, respects `robots.txt` beyond the landing page, and degrades rather than failing when a WAF answers. It sends no payload to the target: forms are not submitted, nothing is signed into, and no input is ever typed. When the plain fetch is refused it re-reads the page in a browser already on the host, which does run the target's own JavaScript in that browser — exactly as any visitor's visit does — because that is the only way past a JavaScript gate. The landing page is always inspected: a public audit of a public page serves a legitimate regulatory purpose, and a robots rule that blocks the homepage is itself a finding worth reporting.
+The crawler issues a bounded number of requests, respects `robots.txt` beyond the landing page, seeds its queue from the site's own sitemap so the sample is not just the navigation bar, and degrades rather than failing when a WAF answers. It sends no payload to the target: forms are not submitted, nothing is signed into, and no input is ever typed. When the plain fetch is refused it re-reads the page in a browser already on the host, which does run the target's own JavaScript in that browser — exactly as any visitor's visit does — because that is the only way past a JavaScript gate. The landing page is always inspected: a public audit of a public page serves a legitimate regulatory purpose, and a robots rule that blocks the homepage is itself a finding worth reporting.
 
 ---
 

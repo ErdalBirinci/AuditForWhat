@@ -662,6 +662,14 @@ export interface AuditResult {
     waf: string | null;
     requested: number;
     fetched: number;
+    /**
+     * Candidate pages the crawl knew about, read or not.
+     *
+     * Optional because the frozen samples in `src/sample/` predate it; the
+     * dossier falls back to `requested` rather than drawing a coverage bar
+     * against a denominator of zero.
+     */
+    discovered?: number;
   };
   headers: SecurityHeadersReport;
   trackers: Tracker[];

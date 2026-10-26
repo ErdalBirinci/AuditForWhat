@@ -33,6 +33,7 @@
     "jspdf": "^4.2.1",
     "lucide-react": "^0.546.0",
     "puppeteer-core": "^25.13.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "resend": "^6.32.1",
