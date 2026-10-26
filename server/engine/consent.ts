@@ -400,6 +400,7 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
           firedBeforeConsent: input.probe.firedBeforeConsent,
           releasedAfterConsent: input.probe.releasedAfterConsent,
           dismissedWith: input.probe.dismissedWith,
+          bannerVisibleBefore: input.probe.bannerVisibleBefore,
           reject: decline ?? undefined,
         }
       : undefined,

@@ -761,6 +761,15 @@ export async function crawl(
       if (!artifact) continue;
       artifacts.push(artifact);
       const head = artifact.$ ? (artifact.$("head").html() ?? "") : "";
+      // Filed under the audit it belongs to, and skipped entirely when the
+      // operator turned persistence off — a capture is client evidence too.
+      const capture = artifact.screenshot
+        ? saveScreenshot(
+            opts.auditId ?? "",
+            records.length,
+            artifact.screenshot,
+          )
+        : null;
       records.push({
         url: artifact.url,
         depth: artifact.depth,
@@ -773,19 +782,16 @@ export async function crawl(
         waf: artifact.waf,
         transport: artifact.transport,
         challengeCleared: artifact.challengeCleared,
-        // Filed under the audit it belongs to, and skipped entirely when the
-        // operator turned persistence off — a capture is client evidence too.
-        screenshot: artifact.screenshot
-          ? saveScreenshot(
-              opts.auditId ?? "",
-              records.length,
-              artifact.screenshot,
-            )
-          : null,
+        screenshot: capture,
         // The transport that read the page also painted the picture, so the
         // capture is of the page as served. The dossier reads this to say what
         // the image is evidence of rather than leaving the reader to assume.
-        ...(artifact.screenshot ? { captureSource: "crawl" as const } : {}),
+        ...(capture
+          ? {
+              captureSource: "crawl" as const,
+              captures: [{ file: capture, source: "crawl" as const }],
+            }
+          : {}),
         signature: head.replace(/\s+/g, " ").slice(0, 2400),
       });
 

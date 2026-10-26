@@ -123,6 +123,17 @@ const en: Dict = {
     "No open control names this page in its evidence; the capture stands as proof that the page rendered as shown.",
   "pdf.captureConsent":
     "Captured by the consent probe on a first, untouched visit, before any interaction - the state the pre-consent controls were measured on.",
+  "pdf.captureReject":
+    "Captured by the consent probe after the decline control was pressed and the page reloaded: what a visitor who refused is left with on the next visit.",
+  "pdf.captureRejectControl": 'Decline control pressed: "{label}".',
+  "pdf.captureRejectApplied":
+    "The interface was on screen before the refusal and is gone after it: the decline was applied, not merely recorded.",
+  "pdf.captureRejectStillThere":
+    "A consent control was still on screen after the refusal: the decline was recorded and not applied.",
+  "pdf.captureRejectUnseen":
+    "No consent control was painted inside the captured viewport in either state, so this picture shows the page rather than the banner's removal; the measurement is the request record.",
+  "pdf.captureIdentical":
+    "Identical to the capture above: the page rendered the same way on the visit that followed.",
   "pdf.captureA11y":
     "Captured by the accessibility scan: the rendered document the automated WCAG checks were run against.",
   "pdf.captureTransport":
@@ -909,6 +920,17 @@ const tr: Dict = {
     "Hiçbir açık kontrol kanıtında bu sayfayı adlandırmıyor; görüntü, sayfanın gösterildiği gibi çizildiğinin kanıtı olarak duruyor.",
   "pdf.captureConsent":
     "Onay denetimi tarafından, hiçbir etkileşimden önceki ilk ve dokunulmamış ziyarette alındı - onay öncesi kontrollerin ölçüldüğü durum.",
+  "pdf.captureReject":
+    "Onay denetimi tarafından, ret kontrolüne basılıp sayfa yeniden yüklendikten sonra alındı: reddeden bir ziyaretçinin bir sonraki ziyaretinde gördüğü hâl.",
+  "pdf.captureRejectControl": 'Basılan ret kontrolü: "{label}".',
+  "pdf.captureRejectApplied":
+    "Arayüz retden önce ekranda vardı ve sonrasında yok: ret yalnızca kaydedilmedi, uygulandı.",
+  "pdf.captureRejectStillThere":
+    "Retden sonra hâlâ ekranda bir onay kontrolü vardı: ret kaydedildi ama uygulanmadı.",
+  "pdf.captureRejectUnseen":
+    "İki durumda da yakalanan görünür alanda onay kontrolü çizilmemiş, yani bu görüntü afişin kaldırılmasını değil sayfayı gösteriyor; ölçüm istek kaydıdır.",
+  "pdf.captureIdentical":
+    "Yukarıdaki yakalamayla birebir aynı: sayfa, ardından gelen ziyarette de aynı şekilde çizildi.",
   "pdf.captureA11y":
     "Erişilebilirlik taramasında alındı: otomatik WCAG denetimlerinin üzerinde çalıştığı render edilmiş belge.",
   "pdf.captureTransport":
@@ -1697,6 +1719,17 @@ const de: Dict = {
     "Kein offener Kontrollpunkt nennt diese Seite in seinem Beleg; der Beleg zeigt, dass die Seite wie dargestellt gerendert wurde.",
   "pdf.captureConsent":
     "Vom Einwilligungs-Test beim ersten, unberührten Besuch vor jeder Interaktion erfasst - der Zustand, an dem die Vorab-Kontrollpunkte gemessen wurden.",
+  "pdf.captureReject":
+    "Vom Einwilligungs-Test erfasst, nachdem die Ablehnung gedrückt und die Seite neu geladen wurde: der Zustand, den ein ablehnender Besucher beim nächsten Besuch vorfindet.",
+  "pdf.captureRejectControl": 'Gedrückte Ablehnung: "{label}".',
+  "pdf.captureRejectApplied":
+    "Die Oberfläche war vor der Ablehnung auf dem Bildschirm und ist danach verschwunden: die Ablehnung wurde umgesetzt, nicht nur protokolliert.",
+  "pdf.captureRejectStillThere":
+    "Nach der Ablehnung war weiterhin eine Einwilligungs-Steuerung auf dem Bildschirm: die Ablehnung wurde protokolliert und nicht umgesetzt.",
+  "pdf.captureRejectUnseen":
+    "In keiner der beiden Aufnahmen war eine Einwilligungs-Steuerung im erfassten Ansichtsfenster gezeichnet, die Abbildung zeigt also die Seite und nicht das Verschwinden des Banners; die Messgrundlage ist die Anfrageaufzeichnung.",
+  "pdf.captureIdentical":
+    "Identisch mit dem Beleg oben: die Seite wurde beim folgenden Besuch genauso gerendert.",
   "pdf.captureA11y":
     "Vom Barrierefreiheits-Scan erfasst: das gerenderte Dokument, auf dem die automatisierten WCAG-Prüfungen liefen.",
   "pdf.captureTransport":
@@ -2501,6 +2534,17 @@ const fr: Dict = {
     "Aucun contrôle ouvert ne nomme cette page dans sa preuve ; la capture atteste que la page a été rendue telle qu'affichée.",
   "pdf.captureConsent":
     "Capturée par la sonde de consentement lors de la première visite, intacte, avant toute interaction - l'état sur lequel les contrôles préalables au consentement ont été mesurés.",
+  "pdf.captureReject":
+    "Capturée par la sonde de consentement après l'appui sur le contrôle de refus et le rechargement de la page : l'état dans lequel un visiteur qui a refusé se retrouve à sa visite suivante.",
+  "pdf.captureRejectControl": 'Contrôle de refus actionné : "{label}".',
+  "pdf.captureRejectApplied":
+    "L'interface était à l'écran avant le refus et n'y est plus après : le refus a été appliqué, pas seulement enregistré.",
+  "pdf.captureRejectStillThere":
+    "Un contrôle de consentement était encore à l'écran après le refus : le refus a été enregistré et non appliqué.",
+  "pdf.captureRejectUnseen":
+    "Aucun contrôle de consentement n'était dessiné dans la fenêtre capturée, dans l'un ou l'autre état : l'image montre donc la page et non la disparition du bandeau ; la mesure est le relevé des requêtes.",
+  "pdf.captureIdentical":
+    "Identique à la capture ci-dessus : la page a été rendue de la même façon lors de la visite suivante.",
   "pdf.captureA11y":
     "Capturée par l'analyse d'accessibilité : le document rendu sur lequel les vérifications WCAG automatisées ont été exécutées.",
   "pdf.captureTransport":

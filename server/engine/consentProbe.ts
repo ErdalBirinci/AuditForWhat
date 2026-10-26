@@ -32,6 +32,16 @@ import {
 /** What this probe needs of a clickable element, stated structurally. */
 type Clickable = { textContent: string | null; click(): void };
 
+/** What the visibility check needs of one: where it was painted. */
+type OnScreen = Clickable & {
+  getBoundingClientRect(): {
+    width: number;
+    height: number;
+    top: number;
+    bottom: number;
+  };
+};
+
 /* The evaluate() callbacks below are serialised and executed inside the
    browser tab, not in Node. The one DOM global they touch is therefore
    declared here structurally, instead of pulling the whole DOM lib into the
@@ -39,6 +49,11 @@ type Clickable = { textContent: string | null; click(): void };
 declare const document: {
   querySelectorAll<E>(selector: string): ArrayLike<E> & Iterable<E>;
 };
+declare const getComputedStyle: (element: unknown) => {
+  visibility: string;
+  display: string;
+};
+declare const innerHeight: number;
 import { ACCEPT_LABEL, REJECT } from "./consent.js";
 
 /** A vendor that exists to serve ads, measure behaviour, or embed a social widget.
@@ -61,6 +76,18 @@ export interface ConsentProbeResult {
   ran: boolean;
   /** Why it did not run, when it did not. Reported rather than swallowed. */
   reason: string | null;
+  /**
+   * Whether a consent control was painted inside the viewport on the untouched
+   * first visit. Null when it could not be measured.
+   *
+   * This exists to keep the pictures honest. A site can carry a consent
+   * manager whose controls live in the DOM but never become visible on this
+   * host — geo-gated, or waiting for a trigger — and then the first visit and
+   * the post-refusal visit photograph identically. Without this fact the pair
+   * would look like a refusal that changed nothing, when the truth is that the
+   * interface was never on screen to begin with.
+   */
+  bannerVisibleBefore: boolean | null;
   before: ConsentProbeState;
   /** Absent when no accept control could be found to dismiss the banner with. */
   after: ConsentProbeState | null;
@@ -86,6 +113,18 @@ export interface RejectProbeResult {
   label: string | null;
   /** Non-essential third-party requests still made after the refusal. */
   firedAfterReject: string[];
+  /**
+   * Whether a consent control was still painted inside the viewport after the
+   * refusal and the reload. Null when the check could not run.
+   *
+   * Read against `bannerVisibleBefore`, this is the difference between a
+   * refusal that was applied and one that was only recorded: visible before and
+   * gone after is an interface honouring the choice, still visible after is the
+   * opposite, and never visible in either state is a consent manager that does
+   * not paint on this host — a fact about the measurement, not about the site's
+   * compliance.
+   */
+  bannerStillVisible: boolean | null;
   /** Why the decline pass could not run, when it could not. */
   reason: string | null;
 }
@@ -145,6 +184,51 @@ async function settle(tab: {
 }
 
 /**
+ * Whether a consent control matching `pattern` is painted inside the viewport.
+ *
+ * Being in the DOM is not being on screen. A consent manager can ship its
+ * buttons hidden, or paint them below the fold, and a viewport capture then
+ * shows a page with no banner at all — which reads as a refusal that was
+ * honoured even when no interface was ever visible. Measuring the box is what
+ * lets the dossier say which of those it is holding instead of leaving a reader
+ * to guess from a picture.
+ *
+ * Null when the page could not be asked — a tab that closed, a navigation in
+ * flight — because an unanswered question is not a negative answer.
+ */
+async function consentControlOnScreen(
+  tab: { evaluate<T>(fn: (pattern: string) => T, pattern: string): Promise<T> },
+  pattern: RegExp,
+): Promise<boolean | null> {
+  return tab
+    .evaluate((source: string) => {
+      const accept = new RegExp(source, "i");
+      const candidates = [
+        ...document.querySelectorAll<OnScreen>(
+          "button, a[role=button], input[type=button], [role=button], .cc-btn, .cmp__button",
+        ),
+      ];
+      return candidates
+        .filter((el) =>
+          accept.test((el.textContent ?? "").replace(/\s+/g, " ").trim()),
+        )
+        .some((el) => {
+          const rect = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.bottom > 0 &&
+            rect.top < innerHeight &&
+            style.visibility !== "hidden" &&
+            style.display !== "none"
+          );
+        });
+    }, pattern.source)
+    .catch(() => null);
+}
+
+/**
  * Load the page twice and record what changed between an untouched visit and
  * one where the banner had been dismissed.
  *
@@ -153,19 +237,26 @@ async function settle(tab: {
  * found. A probe that could not run is an absence of evidence, and the caller
  * must not read it as either a pass or a failure.
  *
- * `onCapture` receives the first pass as it was painted, before the accept
- * control is pressed. That moment is the whole subject of the consent
- * controls: a reader who is told that a tag fired before any interaction can
- * look at the state the visitor was in when it fired. Handed out rather than
+ * `onCapture` receives the page as it was painted at up to two moments. The
+ * first is the untouched visit, before the accept control is pressed: a reader
+ * who is told that a tag fired before any interaction can look at the state the
+ * visitor was in when it fired. The second is after the decline control was
+ * pressed and the page reloaded, which is the only picture that answers whether
+ * a refusal was applied rather than merely recorded — a banner that is still
+ * standing there is the finding, not a rendering fault. Handed out rather than
  * returned, so the bytes never enter the observation the dossier stores.
  */
 export async function probeConsent(
   url: string,
-  opts: { cookies?: string[]; onCapture?: (bytes: Uint8Array) => void } = {},
+  opts: {
+    cookies?: string[];
+    onCapture?: (bytes: Uint8Array, state: "before" | "after-reject") => void;
+  } = {},
 ): Promise<ConsentProbeResult> {
   const empty = (): ConsentProbeResult => ({
     ran: false,
     reason: null,
+    bannerVisibleBefore: null,
     before: { cookies: [], requests: [] },
     after: null,
     dismissedWith: null,
@@ -201,6 +292,12 @@ export async function probeConsent(
 
         await settle(tab);
         const before = await readState(tab);
+        // Measured before the capture and before the click: this is the state
+        // the picture is about to show.
+        const bannerVisibleBefore = await consentControlOnScreen(
+          tab,
+          ACCEPT_LABEL,
+        );
 
         // The untouched first visit, captured before anything is clicked. This
         // is the banner as a visitor meets it - above the fold or not, with the
@@ -209,7 +306,7 @@ export async function probeConsent(
           const capture = await tab
             .screenshot({ type: "png", encoding: "binary" })
             .catch(() => null);
-          if (capture) opts.onCapture(capture);
+          if (capture) opts.onCapture(capture, "before");
         }
 
         // Dismiss the banner the way a person does: by clicking the accept control.
@@ -255,6 +352,7 @@ export async function probeConsent(
         const result: ConsentProbeResult = {
           ...empty(),
           ran: true,
+          bannerVisibleBefore,
           before,
           after,
           dismissedWith: clicked ? "accept" : null,
@@ -291,6 +389,7 @@ export async function probeConsent(
               clicked: false,
               label: null,
               firedAfterReject: [],
+              bannerStillVisible: null,
               reason: "the page produced no document in the isolated context",
             };
           await settle(tab);
@@ -315,6 +414,7 @@ export async function probeConsent(
               clicked: false,
               label: null,
               firedAfterReject: [],
+              bannerStillVisible: null,
               reason: "no consent interface present",
             };
 
@@ -344,6 +444,7 @@ export async function probeConsent(
               clicked: false,
               label: null,
               firedAfterReject: [],
+              bannerStillVisible: null,
               reason: "no clickable decline control on the rendered page",
             };
 
@@ -356,11 +457,32 @@ export async function probeConsent(
             })
             .catch(() => null);
           await settle(tab);
+
+          // Was the interface still on screen? Measured beside the picture, so
+          // a reader is not asked to infer the answer from two images that may
+          // be identical because nothing was ever painted in the viewport.
+          const bannerStillVisible = await consentControlOnScreen(
+            tab,
+            ACCEPT_LABEL,
+          );
+
+          // The refusal, as the reader who made it sees it. Taken before the
+          // request list is read so the two describe the same moment: a banner
+          // gone and no request released is one finding, a banner still there
+          // is another, and the picture is what tells them apart.
+          if (opts.onCapture) {
+            const capture = await tab
+              .screenshot({ type: "png", encoding: "binary" })
+              .catch(() => null);
+            if (capture) opts.onCapture(capture, "after-reject");
+          }
+
           const after = await readState(tab);
           return {
             clicked: true,
             label,
             firedAfterReject: nonEssentialRequests(after.requests),
+            bannerStillVisible,
             reason: null,
           };
         },
@@ -369,6 +491,7 @@ export async function probeConsent(
         clicked: false,
         label: null,
         firedAfterReject: [],
+        bannerStillVisible: null,
         reason: err.message,
       }));
     }

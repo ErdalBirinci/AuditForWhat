@@ -1,5 +1,6 @@
 import qrcodeFactory from "qrcode-generator";
-import type { AuditResult } from "../types";
+import type { AuditResult, PageCapture } from "../types";
+import { capturesOf } from "../shared/captures";
 import {
   FRAMEWORK_SHORT,
   severityLabel,
@@ -592,6 +593,29 @@ export function namesPage(text: string, pageUrl: string): boolean {
     return false;
   }
   return path.length > 1 && text.includes(path);
+}
+
+/**
+ * What the two visibility readings say about the refusal.
+ *
+ * Four answers, and the fourth is why this is a function rather than a
+ * condition inside the layout. `applied` needs both readings: an interface that
+ * was on screen before the decline and is gone after it is a refusal the site
+ * honoured. `stillThere` is the opposite defect and needs one. `unseen` is the
+ * honest remainder — a consent manager that paints nothing in the captured
+ * viewport on this host, where the two photographs are identical and the only
+ * evidence is the request record. `null` is an unmeasured refusal, and printing
+ * any of the three verdicts over it would be an assertion the audit did not
+ * make.
+ */
+export function rejectVerdict(
+  timing: AuditResult["consent"]["timing"],
+): "applied" | "stillThere" | "unseen" | null {
+  const after = timing?.reject?.bannerStillVisible;
+  if (after === true) return "stillThere";
+  if (after === false)
+    return timing?.bannerVisibleBefore === true ? "applied" : "unseen";
+  return null;
 }
 
 /** A capture, as the bytes this document can draw. */
@@ -1225,22 +1249,20 @@ async function buildDossier(
    * because a silently missing picture is indistinguishable from one that was
    * never taken.
    */
-  const capturedPages = readPages.filter((page) => page.screenshot);
+  const captureRows = readPages.flatMap((page) =>
+    capturesOf(page).map((capture) => ({ page, capture })),
+  );
   const browserRan = Boolean(
     result.accessibility.axe?.ran || result.consent.timing?.ran,
   );
   const images = new Map<string, CaptureImage>();
-  if (capturedPages.length > 0 && (await probeRuntime()) === "live") {
+  if (captureRows.length > 0 && (await probeRuntime()) === "live") {
     const loaded = await Promise.all(
-      capturedPages.map((page) =>
-        page.screenshot
-          ? loadCapture(result.id, page.screenshot)
-          : Promise.resolve(null),
-      ),
+      captureRows.map(({ capture }) => loadCapture(result.id, capture.file)),
     );
-    capturedPages.forEach((page, index) => {
+    captureRows.forEach(({ capture }, index) => {
       const image = loaded[index];
-      if (image && page.screenshot) images.set(page.screenshot, image);
+      if (image) images.set(capture.file, image);
     });
   }
 
@@ -1261,16 +1283,30 @@ async function buildDossier(
           severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity),
       );
 
-  // Worst-cited page first: the reader meets the pictures that carry findings
-  // before the ones that only show the site rendered.
-  const rankedCaptures = capturedPages
-    .map((page, order) => ({ page, order, cites: citesOf(page.url) }))
+  /*
+   * Worst-cited page first, then the order the passes met it — so the refusal
+   * is printed after the visit it refused rather than instead of it. The pair
+   * is the point: a reader who is told that a decline was recorded can see
+   * what the visitor was left with.
+   */
+  const rankedCaptures = captureRows
+    .map((row, order) => ({ ...row, order, cites: citesOf(row.page.url) }))
     .sort((a, b) => {
       const rank = (row: { cites: { severity: string }[] }) =>
         row.cites[0] ? severityOrder.indexOf(row.cites[0].severity) : 99;
       return rank(a) - rank(b) || a.order - b.order;
     })
     .slice(0, CAPTURES_SHOWN);
+
+  /** What the picture is, in the terms of the pass that took it. */
+  const provenanceOf = (source: PageCapture["source"]) =>
+    source === "consent"
+      ? t("pdf.captureConsent")
+      : source === "consent-reject"
+        ? t("pdf.captureReject")
+        : source === "a11y"
+          ? t("pdf.captureA11y")
+          : t("pdf.captureTransport");
 
   const captureLine = (text: string, size: number, colour: RGB) => {
     doc.setFont("Lato", "normal");
@@ -1291,8 +1327,8 @@ async function buildDossier(
   mark(t("section.captures"));
   w.body(t("captures.note"), 9.5, [70, 70, 74]);
 
-  let notPrinted = capturedPages.length - images.size;
-  if (capturedPages.length === 0) {
+  let notPrinted = captureRows.length - images.size;
+  if (captureRows.length === 0) {
     w.body(
       browserRan ? t("pdf.captureNoneHeld") : t("pdf.captureNoneBrowser"),
       9.5,
@@ -1300,30 +1336,55 @@ async function buildDossier(
     );
   } else {
     const contentWidth = PAGE.width - MARGIN * 2;
-    for (const { page, cites } of rankedCaptures) {
-      const image = page.screenshot ? images.get(page.screenshot) : undefined;
+    /** The last photograph printed, so a byte-identical second one is not. */
+    let lastDrawn: { url: string; dataUrl: string } | null = null;
+    for (const { page, capture, cites } of rankedCaptures) {
+      const image = images.get(capture.file);
       if (!image) continue;
-      // At the height ceiling a 16:10 viewport capture lands at 480pt of the
-      // 499pt column, which is as large as a picture can be drawn without
-      // pushing the caption onto its own page. One per half page, then: the
-      // reader sees the whole width of what a visitor met, and two captures
-      // still fit on a sheet.
-      const scale = Math.min(contentWidth / image.width, 300 / image.height);
-      const drawWidth = image.width * scale;
-      const drawHeight = image.height * scale;
-      w.pageBreakIfNeeded(drawHeight + 64);
-      try {
-        doc.addImage(image.dataUrl, "PNG", MARGIN, w.y, drawWidth, drawHeight);
-      } catch {
-        // A capture jsPDF will not take is one more picture this document does
-        // not print, and it must not take the whole export down with it.
-        notPrinted += 1;
-        continue;
+      /*
+       * A consent manager that paints nothing on this host photographs the same
+       * before and after, and the pair then carries one picture's worth of
+       * pixels between two captions. Printing it twice would read as a
+       * rendering fault; printing it once, with the second state's caption
+       * saying the rendering was identical, is the same evidence stated once.
+       */
+      const identicalPicture =
+        lastDrawn !== null &&
+        lastDrawn.url === page.url &&
+        lastDrawn.dataUrl === image.dataUrl;
+      if (identicalPicture) {
+        captureLine(t("pdf.captureIdentical"), 8.5, [110, 110, 116]);
+      } else {
+        // At the height ceiling a 16:10 viewport capture lands at 480pt of the
+        // 499pt column, which is as large as a picture can be drawn without
+        // pushing the caption onto its own page. One per half page, then: the
+        // reader sees the whole width of what a visitor met, and two captures
+        // still fit on a sheet.
+        const scale = Math.min(contentWidth / image.width, 300 / image.height);
+        const drawWidth = image.width * scale;
+        const drawHeight = image.height * scale;
+        w.pageBreakIfNeeded(drawHeight + 64);
+        try {
+          doc.addImage(
+            image.dataUrl,
+            "PNG",
+            MARGIN,
+            w.y,
+            drawWidth,
+            drawHeight,
+          );
+        } catch {
+          // A capture jsPDF will not take is one more picture this document
+          // does not print, and it must not take the whole export down with it.
+          notPrinted += 1;
+          continue;
+        }
+        doc.setDrawColor(222, 222, 226);
+        doc.setLineWidth(0.5);
+        doc.rect(MARGIN, w.y, drawWidth, drawHeight, "S");
+        w.y += drawHeight + 9;
+        lastDrawn = { url: page.url, dataUrl: image.dataUrl };
       }
-      doc.setDrawColor(222, 222, 226);
-      doc.setLineWidth(0.5);
-      doc.rect(MARGIN, w.y, drawWidth, drawHeight, "S");
-      w.y += drawHeight + 9;
 
       doc.setFont("Lato", "bold");
       doc.setFontSize(9.5);
@@ -1332,27 +1393,50 @@ async function buildDossier(
       doc.setFont("Lato", "normal");
       doc.setFontSize(8);
       doc.setTextColor(...LABEL);
+      // The status is the page's; the transport is deliberately not printed,
+      // because a picture is always a browser render and a page read by the
+      // plain fetch would otherwise be labeled "fetch" beside its own
+      // screenshot — the provenance line below says which pass painted it.
       doc.text(
-        `${page.status ? page.status : "--"} - ${
-          page.transport === "browser"
-            ? t("pdf.transportBrowser")
-            : t("pdf.transportHttp")
-        }`,
+        page.status ? String(page.status) : "--",
         PAGE.width - MARGIN,
         w.y,
         { align: "right" },
       );
       w.y += 12;
       captureLine(page.url, 7.6, [150, 150, 155]);
-      captureLine(
-        page.captureSource === "consent"
-          ? t("pdf.captureConsent")
-          : page.captureSource === "a11y"
-            ? t("pdf.captureA11y")
-            : t("pdf.captureTransport"),
-        8.5,
-        [70, 70, 74],
-      );
+      captureLine(provenanceOf(capture.source), 8.5, [70, 70, 74]);
+      if (capture.source === "consent-reject") {
+        // The control as the page words it, so a reader can find the same
+        // button in the picture above.
+        const pressed = result.consent.timing?.reject?.label;
+        if (pressed)
+          captureLine(
+            t("pdf.captureRejectControl").replace("{label}", pressed),
+            8.5,
+            [70, 70, 74],
+          );
+        /*
+         * Was the refusal applied? The picture cannot answer that on its own: a
+         * consent manager that paints nothing on this host photographs the same
+         * before and after, and a reader would take the identical pair for a
+         * refusal that changed nothing. The visibility measurement is printed
+         * beside the image so the two are read together.
+         */
+        const verdict = rejectVerdict(result.consent.timing);
+        if (verdict)
+          captureLine(
+            t(
+              verdict === "stillThere"
+                ? "pdf.captureRejectStillThere"
+                : verdict === "applied"
+                  ? "pdf.captureRejectApplied"
+                  : "pdf.captureRejectUnseen",
+            ),
+            8.5,
+            INK_2,
+          );
+      }
       const citedIds = cites
         .slice(0, 4)
         .map(
@@ -1377,16 +1461,16 @@ async function buildDossier(
     w.body(
       t("pdf.captureMissing")
         .replace("{n}", String(notPrinted))
-        .replace("{m}", String(capturedPages.length)),
+        .replace("{m}", String(captureRows.length)),
       9,
       [110, 110, 116],
     );
   }
-  if (capturedPages.length > rankedCaptures.length) {
+  if (captureRows.length > rankedCaptures.length) {
     w.body(
       t("dossier.truncated")
         .replace("{n}", String(rankedCaptures.length))
-        .replace("{m}", String(capturedPages.length)),
+        .replace("{m}", String(captureRows.length)),
       8.5,
       [120, 120, 126],
     );

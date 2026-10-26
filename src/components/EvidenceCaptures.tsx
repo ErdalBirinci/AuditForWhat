@@ -3,6 +3,7 @@ import type { AuditResult } from "../types";
 import type { T } from "../i18n";
 import { endpoint } from "../api";
 import { authorizationHeader } from "../lib/token";
+import { capturesOf } from "../shared/captures";
 
 /**
  * The crawled pages as the browser actually painted them.
@@ -34,12 +35,14 @@ export function EvidenceCaptures({ result, t }: { result: AuditResult; t: T }) {
   useEffect(() => {
     let cancelled = false;
     const created: string[] = [];
-    const pages = result.crawl.pages.filter((page) => page.screenshot);
+    // Every picture, not one per page: the consent probe files two — the visit
+    // as met and the page after the refusal — and the pair is the evidence.
+    const files = result.crawl.pages.flatMap((page) =>
+      capturesOf(page).map((capture) => capture.file),
+    );
 
     void (async () => {
-      for (const page of pages) {
-        const file = page.screenshot;
-        if (!file) continue;
+      for (const file of files) {
         try {
           const response = await fetch(
             endpoint(
@@ -67,17 +70,17 @@ export function EvidenceCaptures({ result, t }: { result: AuditResult; t: T }) {
     };
   }, [result]);
 
-  const captures = result.crawl.pages
-    .filter(
-      (page): page is typeof page & { screenshot: string } =>
-        Boolean(page.screenshot) && !failed.has(page.screenshot as string),
-    )
-    .map((page) => ({
-      file: page.screenshot,
-      url: page.url,
-      status: page.status,
-      title: page.title,
-    }));
+  const captures = result.crawl.pages.flatMap((page) =>
+    capturesOf(page)
+      .filter((capture) => !failed.has(capture.file))
+      .map((capture) => ({
+        file: capture.file,
+        source: capture.source,
+        url: page.url,
+        status: page.status,
+        title: page.title,
+      })),
+  );
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2" role="list">
@@ -104,6 +107,11 @@ export function EvidenceCaptures({ result, t }: { result: AuditResult; t: T }) {
             </p>
             <p className="tabular mt-0.5 truncate text-[11.5px] text-ink-3">
               {capture.status} · {capture.url}
+              {/* Two cards share a page when the probe filed a refusal, so the
+                  one that shows the state after it says which it is. */}
+              {capture.source === "consent-reject"
+                ? ` · ${t("consent.reject")}`
+                : ""}
             </p>
           </div>
         </li>

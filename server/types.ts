@@ -217,6 +217,23 @@ export interface Territoriality {
   reasoning: string[];
 }
 
+/**
+ * One picture of a page, and the pass that took it.
+ *
+ * The passes meet a page in different states, and the difference is the
+ * evidence: the crawl's transport renders what the site served, the consent
+ * probe renders a first visit before anything is touched, the accessibility
+ * scan renders the document axe-core then runs against, and the probe's refusal
+ * pass renders the page after the decline control was pressed and the document
+ * reloaded. Two of those describe the same state; the refusal one does not, which
+ * is why a page can hold more than one picture and why each carries its source.
+ */
+export interface PageCapture {
+  /** Filename under the operator's store. The bytes are never in this record. */
+  file: string;
+  source: "crawl" | "consent" | "consent-reject" | "a11y";
+}
+
 export interface CrawlPage {
   url: string;
   depth: number;
@@ -231,9 +248,19 @@ export interface CrawlPage {
   transport: "http" | "browser";
   /** True when the first navigation landed on a challenge and polling got past it. */
   challengeCleared: boolean;
-  /** Filename of the rendered capture, when the browser transport took one and
-   *  persistence is on. The bytes live on disk, not in this record. */
+  /** Filename of the primary rendered capture, when the browser transport took
+   *  one and persistence is on. The bytes live on disk, not in this record.
+   *  Kept alongside `captures` because records written before it existed — and
+   *  the committed sample — name their one picture here. */
   screenshot?: string | null;
+  /**
+   * Every picture of this page, in the order taken.
+   *
+   * Optional: an older record has only `screenshot`, and a page read without a
+   * browser has neither. `capturesOf` in src/shared/captures.ts is the one
+   * reader, so no caller has to decide which shape it is looking at.
+   */
+  captures?: PageCapture[];
   /**
    * Which pass of the audit took the capture.
    *
@@ -248,7 +275,7 @@ export interface CrawlPage {
    * Absent on records written before captures carried their provenance, and
    * absent whenever there is no capture.
    */
-  captureSource?: "crawl" | "consent" | "a11y";
+  captureSource?: PageCapture["source"];
   /** Raw head snippet kept for evidence, capped. */
   signature: string;
 }
@@ -398,6 +425,17 @@ export interface ConsentObservation {
     /** Whether the probe found a control to dismiss the banner with. */
     dismissedWith: "accept" | null;
     /**
+     * Whether a consent control was painted inside the viewport on the
+     * untouched first visit. Optional: absent on observations written before it
+     * was measured, and null when the page could not be asked.
+     *
+     * Read with the refusal's own reading, this is what makes the pair of
+     * captures interpretable: visible before and gone after is a refusal that
+     * was applied, while never visible in either state is a consent manager
+     * that does not paint here.
+     */
+    bannerVisibleBefore?: boolean | null;
+    /**
      * The second pass: a click on the decline control, applied and
      * re-measured on a fresh load.
      *
@@ -413,6 +451,12 @@ export interface ConsentObservation {
       label: string | null;
       /** Non-essential third-party requests still made after the rejection. */
       firedAfterReject: string[];
+      /**
+       * Whether a consent control was still painted inside the viewport after
+       * the refusal and the reload. Optional on older observations; null when
+       * the check could not run.
+       */
+      bannerStillVisible?: boolean | null;
       /** Why the decline pass could not run, when it could not. */
       reason: string | null;
     };

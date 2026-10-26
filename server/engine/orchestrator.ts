@@ -382,22 +382,32 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
    * capture at all, and the critical findings - the consent banner, the rendered
    * document the violations were found on - would go unillustrated.
    *
-   * First capture wins. The earlier pass meets the page in its more untouched
-   * state, and two pictures of one page would be one picture too many in a
-   * document a customer reads.
+   * A page can hold more than one picture, and only the refusal earns that.
+   * Three of the four passes photograph the page as it was served, so a second
+   * picture of that one state is the same evidence twice rather than more of
+   * it; the first pass wins. The refusal is a different state of the same
+   * page - what the visitor who declined was left with - and the pair is the
+   * finding, so it is filed beside the first.
    */
   const attachCapture = (
     pageUrl: string,
-    source: "consent" | "a11y",
+    source: "consent" | "consent-reject" | "a11y",
     bytes: Uint8Array,
   ) => {
     const index = crawlOutcome.records.findIndex((p) => p.url === pageUrl);
     const record = crawlOutcome.records[index];
-    if (!record || record.screenshot) return;
-    const file = saveScreenshot(auditId, index, bytes);
+    if (!record) return;
+    const captures = record.captures ?? [];
+    const asServed = (from: string) => from !== "consent-reject";
+    if (captures.some((capture) => capture.source === source)) return;
+    if (asServed(source) && captures.some((c) => asServed(c.source))) return;
+    const file = saveScreenshot(auditId, index * 10 + captures.length, bytes);
     if (!file) return;
-    record.screenshot = file;
-    record.captureSource = source;
+    record.captures = [...captures, { file, source }];
+    if (!record.screenshot) {
+      record.screenshot = file;
+      record.captureSource = source;
+    }
   };
 
   // ------------------------------------------------- headers + security.txt
@@ -564,7 +574,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // probe measures, not what decision the visitor has made.
     consentProbe = await probeConsent(landing.url, {
       cookies: [...landing.cookies, ...originSessionPairs(landing.url)],
-      onCapture: (bytes) => attachCapture(landing.url, "consent", bytes),
+      onCapture: (bytes, state) =>
+        attachCapture(
+          landing.url,
+          state === "before" ? "consent" : "consent-reject",
+          bytes,
+        ),
     });
     ledger.add("consent-probe", landing.url, consentProbe);
   }

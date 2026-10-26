@@ -7,6 +7,7 @@ import {
   isAbort,
   namesPage,
   pngSize,
+  rejectVerdict,
 } from "./pdf";
 import { LOCALES, translate } from "../i18n";
 import type { AuditResult } from "../types";
@@ -218,7 +219,13 @@ describe("dossier captures", () => {
     "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAFCAIAAAD38zoCAAAAEUlEQVR42mPQCDiBFTHQQQIAHTEyAda84UoAAAAASUVORK5CYII=",
     "base64",
   );
+  /** The picture after the refusal: a different image, as a second visit is. */
+  const PNG_AFTER = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR42mO49OwrVsQwkBIAnQGAcc7uh7IAAAAASUVORK5CYII=",
+    "base64",
+  );
   const FILE = "000-abcdef12.png";
+  const FILE_AFTER = "001-abcdef34.png";
 
   const captured = (): AuditResult => {
     const audit = JSON.parse(
@@ -248,8 +255,8 @@ describe("dossier captures", () => {
           status: 200,
           headers: { "content-type": "application/json" },
         });
-      if (serveCapture && url.includes(`/screenshots/${FILE}`))
-        return new Response(PNG, {
+      if (serveCapture && url.includes("/screenshots/"))
+        return new Response(url.includes(FILE_AFTER) ? PNG_AFTER : PNG, {
           status: 200,
           headers: { "content-type": "image/png" },
         });
@@ -322,6 +329,42 @@ describe("dossier captures", () => {
     }
   });
 
+  /**
+   * Two pictures of one page, and they are two different states.
+   *
+   * The consent probe files the visit as met and then the page after the decline
+   * control was pressed. The engine already reports the refusal as a measurement
+   * — which requests still fired — and the picture is what a reader checks it
+   * against: a banner still standing there is the finding, not a rendering
+   * fault. Printing one of the pair would leave the claim half-evidenced, which
+   * is why this asserts both images, not just that the section exists.
+   */
+  it("prints both the visit and the page after a refusal", async () => {
+    const audit = captured();
+    const landing = audit.crawl.pages[0];
+    if (!landing) throw new Error("the sample audit has no page to capture");
+    landing.captures = [
+      { file: FILE, source: "consent" },
+      { file: FILE_AFTER, source: "consent-reject" },
+    ];
+    const engine = stubEngine(true);
+    try {
+      const { base64 } = await dossierAttachment(audit, "tr");
+      const text = Buffer.from(base64, "base64").toString("latin1");
+      assert.equal(
+        (text.match(/\/Subtype\s*\/Image/g) ?? []).length,
+        2,
+        "the refusal is only evidenced by the pair: the visit, and the page the refusal left behind",
+      );
+      assert.ok(
+        engine.calls.some((url) => url.includes(FILE_AFTER)),
+        "the export never asked for the post-refusal capture",
+      );
+    } finally {
+      engine.restore();
+    }
+  });
+
   it("prints the dossier anyway when a capture cannot be read back", async () => {
     // The store is cleared, the record was evicted, or the deployment has no
     // engine behind it. Losing the export over a missing picture would lose the
@@ -340,6 +383,59 @@ describe("dossier captures", () => {
     } finally {
       engine.restore();
     }
+  });
+});
+
+/**
+ * Whether a refusal was applied, decided from the two visibility readings.
+ *
+ * This is the claim the second capture exists to support, so it is tested on
+ * its own rather than only through a document whose text is drawn in glyph
+ * codes. The case that matters most is `unseen`: a consent manager that paints
+ * nothing in the viewport yields two identical photographs, and reading that as
+ * `applied` would credit a site with honouring a refusal the audit never saw it
+ * honour.
+ */
+describe("rejectVerdict", () => {
+  const timing = (
+    bannerVisibleBefore: boolean | null | undefined,
+    bannerStillVisible: boolean | null | undefined,
+  ) =>
+    ({
+      ran: true,
+      reason: null,
+      firedBeforeConsent: [],
+      releasedAfterConsent: [],
+      dismissedWith: "accept" as const,
+      bannerVisibleBefore,
+      reject: {
+        clicked: true,
+        label: "Reject all",
+        firedAfterReject: [],
+        bannerStillVisible,
+        reason: null,
+      },
+    }) as Parameters<typeof rejectVerdict>[0];
+
+  it("calls a refusal applied when the interface was there and is gone", () => {
+    assert.equal(rejectVerdict(timing(true, false)), "applied");
+  });
+
+  it("calls it unapplied when the interface is still on screen", () => {
+    assert.equal(rejectVerdict(timing(true, true)), "stillThere");
+  });
+
+  it("refuses to credit a site whose interface never painted", () => {
+    assert.equal(rejectVerdict(timing(false, false)), "unseen");
+    // A reading that could not be taken before the refusal is not evidence that
+    // the interface was ever visible.
+    assert.equal(rejectVerdict(timing(null, false)), "unseen");
+    assert.equal(rejectVerdict(timing(undefined, false)), "unseen");
+  });
+
+  it("says nothing when the refusal was never measured", () => {
+    assert.equal(rejectVerdict(timing(true, null)), null);
+    assert.equal(rejectVerdict(undefined), null);
   });
 });
 
