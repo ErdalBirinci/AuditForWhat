@@ -2,7 +2,20 @@
 
 A regulatory compliance and web-telemetry platform for data protection officers, cybersecurity auditors and legal teams. Point it at a public target; it crawls the site, resolves where it is actually hosted, and assesses it against the instruments that bind that controller - producing a tamper-evident evidence trail and a set of remediation documents you can deploy.
 
-**Live site:** https://erdalbirinci.github.io/Codeforwhat-Audit/ — the sales page. Its [live demo](https://erdalbirinci.github.io/Codeforwhat-Audit/demo/?audit=audit_3182d350-f04b-40cf-a4d6-6e344a8c57ce) is a static build carrying a recorded audit of `example.com`: it browses, verifies its evidence chain and exports the dossier, but it does not crawl, because a static host runs no server. [How that works](#preview-deployment).
+**Live site:** https://erdalbirinci.github.io/ — the sales page. Its
+[live demo](https://erdalbirinci.github.io/demo/) is a static build carrying a
+recorded audit of `example.com`: it browses, verifies its evidence chain and
+exports the dossier, but it does not crawl, because a static host runs no
+server. [How that works](#preview-deployment).
+
+**What is public, and what is not.** The public site is published from a
+separate repository that receives `dist/` and never a file from `src/` or
+`server/`. This repository stays private, and so does everything that makes the
+finding: the rule tables, the crawl, the audit store, the ledger, the order
+functions. The engine is server-side, so no bundle could carry it — and
+`scripts/check-public-bundle.mjs` refuses to publish a bundle that carries
+source maps, TypeScript, `.env` files, anything under `server/`, or a
+secret-shaped string. [Deployment](docs/DEPLOYMENT.md).
 
 ```bash
 cp .env.example .env      # optional; all defaults work
@@ -31,7 +44,12 @@ The gate is deliberately conservative in one direction only: it never excludes a
 server/
   config.ts                 environment, bounded crawl and timeout budgets
   types.ts                  the domain contract shared by engine, API and UI
+  auth.ts                   operator token, open paths, the safe-bind rule
+  queue.ts                  the bounded audit queue every path shares
+  ratelimit.ts              per-caller ceilings for the expensive routes
+  store.ts                  summary-on-disk audit store, bounded memory
   util/http.ts              resilient HTTP client, DNS, bounded concurrency
+  util/target.ts            refuses loopback, private and metadata targets
   util/browser.ts           browser transport: clears managed challenges, renders post-script DOM
   engine/
     orchestrator.ts         phase machine, event stream, evidence recording
@@ -81,7 +99,29 @@ Every assertion it makes is traceable to an observation the deterministic engine
 
 Each observation is appended to a hash chain: `chain_n = SHA-256(chain_{n-1} || digest_n)`, where each digest commits to the canonical JSON of the entry. The root is then sealed with HMAC-SHA-256 under operator key material that never leaves the server, so an attacker who can rewrite stored entries cannot forge a signature over a root they did not compute.
 
-The chain verifies from the entries alone, and `GET /api/audits/:id/evidence/verify` does exactly that. The signature does not — that asymmetry is the point.
+The chain verifies from the entries alone, and `GET /api/audits/:id/evidence/verify`
+does exactly that. The signature needs the key, and the endpoint now holds it to
+account instead of describing it: the route answers `signatureVerified: true`,
+`false`, or `null` — verified under this operator's key, not verified under it,
+or no key on this host to check with. The third state is not a finding about
+the dossier, and reporting it as one would accuse an intact record.
+
+The same check runs outside the service, which is what a customer with the
+dossier in their hand actually needs:
+
+```bash
+npm run verify -- sovereign-auditor-....pdf.json         # chain + seal
+npm run verify -- audit_....json --key ./data/operator.key
+```
+
+Exit codes are 0 (chain and seal verify), 1 (they do not) and 2 (the file or
+the key could not be read). A run without a key exits 2 rather than 0: the
+chain is intact, the seal is unchecked, and a verifier that called that
+"verified" would be lying about the only part that needs a key.
+
+A rebuilt container without `OPERATOR_HMAC_KEY` inherits a new key and will
+report `signatureVerified: false` for dossiers sealed before the rebuild. That
+is why the key belongs in the environment, not in the image.
 
 ---
 
@@ -89,13 +129,82 @@ The chain verifies from the entries alone, and `GET /api/audits/:id/evidence/ver
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET` | `/api/health` | Engine, queue, store and authentication state. Open. |
 | `POST` | `/api/audits` | Run an audit. Returns an SSE stream of phase, timeline and log events. |
 | `GET` | `/api/audits` | Session summaries |
 | `GET` | `/api/audits/:id` | Full result |
 | `GET` | `/api/audits/:id/dossier` | Downloadable dossier JSON |
 | `GET` | `/api/audits/:id/evidence/verify` | Recompute and verify the chain |
+| `GET` | `/api/audits/:id/screenshots/:file` | One capture, as evidence |
+| `GET` | `/api/verify/:id` | Public integrity check for a dossier. Open. |
+| `POST` | `/api/audits/:id/share` | Mint a revocable read-only link |
+| `DELETE` | `/api/audits/:id/share` | Revoke every link for that audit |
+| `GET` | `/api/share/:token` | The report behind a link. Open. |
+| `DELETE` | `/api/audits` | Forget every stored audit and capture |
 | `POST` | `/api/remediation/:id` | Generate a remediation document |
-| `GET` | `/api/health` | Engine and configuration status |
+| `POST` | `/api/deliver` | Mail the finished dossier to an address |
+| `POST` | `/api/download` | Hand a generated file to the browser's download manager. Open (a form cannot send a header). |
+| `GET` | `/api/schedules` | Armed re-audits |
+| `POST` | `/api/schedules` | Arm one |
+| `PATCH` | `/api/schedules/:id` | Pause, resume, change the interval |
+| `DELETE` | `/api/schedules/:id` | Disarm |
+
+### Who may call it
+
+The API is a crawler with a browser attached, running on somebody's network,
+holding their client's evidence and able to send mail under their domain. That
+is not a public surface.
+
+`SA_API_TOKEN` is the operator token. When it is set, every route above except
+the three marked *Open* requires `Authorization: Bearer <token>`; the browser
+UI asks for it once, keeps it in local storage and sends it on every call. When
+it is **not** set the service still runs — that is the local single-user case —
+but `assertSafeBind` refuses to listen on anything but loopback, so an
+authenticated deployment cannot happen by forgetting one variable. The refusal
+is the design: a warning would be scrolled off the top of the log.
+
+Three routes stay open because their whole purpose is to be opened by somebody
+who is not the operator: the customer checking a dossier (`/api/verify/:id`),
+the person handed a share link, and the dossier download, which is a form POST
+into a hidden frame — a form cannot set an Authorization header, and the
+endpoint only reflects bytes back to the caller.
+
+`ALLOWED_ORIGINS` is the browser half of the same question. It used to be
+`cors({ origin: true })`, which reflected every caller: any page the operator
+had open could read the whole audit store and `DELETE` it. Origins not on the
+list get no `Access-Control-Allow-Origin` header, so the browser blocks the
+read while the request still appears in the log.
+
+### What it will not crawl
+
+An audit reads public pages. A target that resolves to loopback, RFC 1918,
+link-local, CGNAT or a cloud metadata address is refused before the request
+leaves the host — at the route, in the orchestrator every path funnels through,
+and in the transport, which is the only layer that sees a redirect issued by a
+public page. A name that is not public (`localhost`, `*.internal`, `*.local`,
+`metadata.google.internal`) is refused without asking DNS.
+
+This is checked, not assumed: before the guard existed, `POST /api/audits` with
+`{"url":"http://127.0.0.1:<port>/api/health"}` produced a complete audit of the
+service's own health endpoint and a 17 KB PNG of it. `server/security.test.ts`
+is that request, kept.
+
+`SA_ALLOW_PRIVATE_TARGETS=1` is the one reason to allow an internal host: the
+operator owns it. It is off by default, and the error message says how to turn
+it on.
+
+### What it will do at once
+
+Audits go through a queue (`AUDIT_CONCURRENCY`, default 2, and
+`AUDIT_MAX_QUEUED`, default 25). A caller past the concurrency limit waits its
+turn and is told how many audits are ahead of it; past the queue it gets a 429
+with the depth. The scheduler uses the same queue, so an interval firing while
+two audits are running queues instead of stacking on top of them.
+
+The store keeps `SA_MAX_AUDITS` finished audits (default 500, previously a hard
+25) as `<id>.json` plus a small `<id>.summary.json`, and holds only
+`SA_CACHE_AUDITS` full records in memory. The list view reads the summaries; a
+report reads its file when it is opened.
 
 ## Selling an audit
 
@@ -157,21 +266,71 @@ Stated in full in every dossier, because a tool that overstates its coverage is 
 
 **An automated audit is evidence, not a legal opinion.** Every finding carries the observation it rests on, so a qualified reviewer can confirm or reject it.
 
+## Deploying it as a service
+
+The container is the whole product: the API and the built UI on one origin, so
+there is no CORS allowlist to maintain and the token travels on the same-origin
+requests the page already makes.
+
+```bash
+cp .env.example .env        # set SA_API_TOKEN
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+docker compose up -d --build
+# http://localhost:5181        the auditor
+# http://localhost:5181/api/health
+```
+
+The image carries Chromium, because the browser transport is what clears a
+managed challenge; without it the audit runs fetch-only and every dossier says
+so in its own coverage statement. `/data` is a volume: audits, captures, share
+links, schedules and the operator key live there. Point `OPERATOR_HMAC_KEY` at
+a fixed secret if signatures must stay verifiable across rebuilds.
+
+The service refuses to start on a public interface without `SA_API_TOKEN`.
+That is deliberate — an unauthenticated audit API lets anyone crawl from your
+network, read every stored audit and send mail under your domain — and
+`SA_ALLOW_INSECURE_BIND=1` is the documented way to override it.
+
+One instance per operator. The queue and the store are per process; scaling out
+needs a shared store and queue first, which is a different design, not a flag.
+
 ## Development
 
 ```bash
-npm run lint        # strict TypeScript, both projects
-npm test            # engine unit tests
-npm run build       # production bundle
+npm run lint        # strict TypeScript, both projects, then ESLint
+npm test            # engine, routes, security and UI unit tests
+npm run build       # production bundle, checked against the public-bundle guard
 npm start           # run the API without a build step
 npm run sample      # re-freeze src/sample/ from this server's own code
+npm run build:site  # build + refuse anything that must not be public
+npm run verify -- <dossier.json>   # recompute the chain and check the HMAC seal
+npm run format      # prettier, on the configured style
 ```
+
+Node 22.9 or newer (see `.nvmrc` and `engines`). CI runs on every pull request:
+type-check and lint, tests, a Prettier check on the files the change touches,
+`npm audit --omit=dev --audit-level=high`, the sample freeze and the build — so
+a dependency advisory or a broken build is a red check rather than the thing
+discovered after a deploy.
+
+ESLint runs the two React bug rules (`rules-of-hooks`, `exhaustive-deps`) and
+not the plugin's compiler rules: `set-state-in-effect`, `purity` and
+`immutability` describe a refactor of six components that has not happened yet.
+Naming that as outstanding is more useful than enabling the rules and silencing
+them with blanket disables.
 
 ## Preview deployment
 
-The link at the top is this repository built by `.github/workflows/pages.yml`
-and served by GitHub Pages, which runs no process: there is no `health` to
+The link at the top is the `dist/` build, pushed by
+`.github/workflows/site.yml` into a public repository that holds nothing else,
+and served by GitHub Pages — which runs no process: there is no `health` to
 answer, no audit to run, no ledger to verify against.
+
+It is a second repository because GitHub Pages will not publish from a private
+one on this account's plan; `docs/DEPLOYMENT.md` records the exact refusal and
+the one-line change that removes the split if the account ever moves to Pro or
+Team. The build is the same either way, and the bundle guard runs before
+either.
 
 The build emits two HTML shells. The sales page takes the base path and the
 auditor takes `/demo/`, because Pages serves no SPA fallback — a request for
@@ -204,5 +363,7 @@ CI re-checks the frozen answers against the engine as it stands — without
 needing the audit data, which is gitignored because an audit of somebody's
 site is not this repository's to publish.
 
-The base path comes from `VITE_BASE`, set by the workflow from the repository
-name, so renaming or forking the repository needs no code change.
+The base path comes from `VITE_BASE`. The public repository is a *user* page
+(`ErdalBirinci.github.io`), served from the domain root, so the workflow builds
+with `/`; a project page sets the repository variable `SITE_BASE_PATH` instead
+and nothing else changes.

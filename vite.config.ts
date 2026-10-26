@@ -35,7 +35,17 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
-    sourcemap: true,
+    /**
+     * Source maps are an opt-in build, not the default.
+     *
+     * `dist/` is published to a public Pages site, so `sourcemap: true` shipped
+     * ~4.9 MB of `.map` files alongside the bundle: the whole application,
+     * readable, from a repository that is private. Nothing about debugging the
+     * deployed bundle needs them there — `npm run dev` and a local
+     * `BUILD_SOURCEMAPS=1 npm run build` cover that — so they are produced only
+     * when somebody asks for them on purpose.
+     */
+    sourcemap: process.env.BUILD_SOURCEMAPS === "1",
     /**
      * Two HTML shells, one entry. The sales page emits `dist/index.html` and
      * the auditor emits `dist/demo/index.html`.

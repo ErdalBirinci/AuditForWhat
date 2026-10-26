@@ -1,0 +1,130 @@
+name: Publish the public site
+
+# What this publishes, and what it does not.
+#
+# The site lives in a separate, public repository that receives the contents of
+# `dist/` and nothing else. That is the whole arrangement: this repository stays
+# private — the engine, its rule tables, the audit store, the order functions and
+# the evidence ledger all stay here — and the public repository holds build
+# output that a browser would have downloaded anyway.
+#
+# GitHub Pages cannot publish from a private repository on this account's plan
+# (the API answers "Your current plan does not support GitHub Pages for this
+# repository"), so a public repository is not a preference here, it is the only
+# way to have a public page at all.
+#
+# Required setup, once (see docs/DEPLOYMENT.md):
+#   secret SITE_DEPLOY_KEY     an SSH key registered on the public repo as a
+#                              deploy key with write access (preferred)
+#   secret SITE_PUBLISH_TOKEN  alternatively, a fine-grained PAT with
+#                              Contents: write on the public repo only
+#   variable SITE_REPO         the public repository, e.g. ErdalBirinci.github.io
+#   variable SITE_BASE_PATH    optional; "/<repo>/" for a project page
+#   variable ORDER_API_ORIGIN  optional; where the checkout endpoint is deployed
+#
+# The deploy key is preferred for a reason that is not cosmetic: it is scoped
+# to one repository, it cannot read this one, it expires by absence of use
+# rather than by hoping somebody remembers a rotation date, and revoking it is
+# deleting one key on one page. A PAT is a credential to the whole account's
+# worth of repositories with a scope attached to it.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: public-site
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type-check and lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build the public bundle
+        env:
+          # A user page is served from the domain root. A project page (a
+          # repository name in the path) sets SITE_BASE_PATH instead, and this
+          # is the one variable that has to change for it.
+          VITE_BASE: ${{ vars.SITE_BASE_PATH || '/' }}
+          # Where the sales page sends a checkout request. Empty means
+          # same-origin, which on a static host is a 404 — the page then offers
+          # its prefilled email link instead of a button that goes nowhere.
+          VITE_API_BASE: ${{ vars.ORDER_API_ORIGIN }}
+        run: npm run build
+
+      - name: Refuse to publish anything that is not a static bundle
+        # No source maps, no TypeScript, no .env, nothing from server/, no
+        # secret-shaped string, both HTML shells present. `npm run build` runs
+        # this as well; running it again here is cheap and makes the failure
+        # name the step it happened in.
+        run: node scripts/check-public-bundle.mjs dist
+
+      - name: Push the bundle to the public repository
+        env:
+          DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+          TOKEN: ${{ secrets.SITE_PUBLISH_TOKEN }}
+          SITE_REPO: ${{ vars.SITE_REPO }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SITE_REPO}" ]; then
+            echo "::error::SITE_REPO is not set. Add the public repository as a repository variable, e.g. ErdalBirinci.github.io."
+            exit 1
+          fi
+
+          # Two ways in, one of them required. The deploy key wins when both are
+          # present, because it is the one scoped to a single repository.
+          if [ -n "${DEPLOY_KEY}" ]; then
+            install -m 700 -d "${HOME}/.ssh"
+            printf '%s\n' "${DEPLOY_KEY}" > "${HOME}/.ssh/site_deploy"
+            chmod 600 "${HOME}/.ssh/site_deploy"
+            ssh-keyscan -t ed25519,rsa github.com >> "${HOME}/.ssh/known_hosts" 2>/dev/null
+            export GIT_SSH_COMMAND="ssh -i ${HOME}/.ssh/site_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+            REMOTE="git@github.com:${SITE_REPO}.git"
+          elif [ -n "${TOKEN}" ]; then
+            REMOTE="https://x-access-token:${TOKEN}@github.com/${SITE_REPO}.git"
+          else
+            echo "::error::No credential to publish with. Add SITE_DEPLOY_KEY (an SSH deploy key with write access on the public repository), or SITE_PUBLISH_TOKEN."
+            exit 1
+          fi
+
+          git clone --depth 1 "${REMOTE}" out
+          # Everything except the clone's own .git. A find rather than a glob,
+          # because the bundle contains directories and the previous publish
+          # may contain files this one does not.
+          find out -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R dist/. out/
+          # GitHub Pages runs Jekyll by default, which is willing to alter a
+          # tree it was not asked to touch.
+          touch out/.nojekyll
+
+          cd out
+          git config user.name "Codeforwhat site publisher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No change to publish."
+            exit 0
+          fi
+          git commit -m "site: publish $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
