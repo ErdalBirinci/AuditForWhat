@@ -1,5 +1,6 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
+import { freezeRuntime } from "./api";
 import { AdminGate } from "./components/AdminGate";
 import { TokenGate } from "./components/TokenGate";
 import "./index.css";
@@ -60,6 +61,12 @@ const isDemo =
 const isPublic =
   /(^|\/)share\//.test(window.location.pathname) ||
   /(^|\/)verify\/?$/.test(window.location.pathname);
+
+/* The demo is the frozen record and only that, even when this build also knows
+   where the operator's engine lives: a visitor opening the demo is reading a
+   sample dossier, and the alternative is a token prompt on a sales page. The
+   console below is the opposite case — it exists to reach that engine. */
+if (isDemo && !isConsole) freezeRuntime();
 
 /* In development every page arrives through `index.html`, whose <title> is the
    sales one — the tab would keep a price in it while the product is on screen.

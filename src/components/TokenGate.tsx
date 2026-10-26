@@ -5,7 +5,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { endpoint } from "../api";
+import { endpoint, isFrozen } from "../api";
 import {
   UNAUTHORIZED_EVENT,
   clearToken,
@@ -70,7 +70,9 @@ async function probeGate(token: string): Promise<Gate> {
 }
 
 export function TokenGate({ children }: { children: ReactNode }) {
-  const [gate, setGate] = useState<Gate>("checking");
+  const [gate, setGate] = useState<Gate>(() =>
+    isFrozen() ? "static" : "checking",
+  );
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -84,6 +86,10 @@ export function TokenGate({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // A frozen page (the public demo) never asks: it has the frozen sample and
+    // asking a visitor for an operator token would be a login box on a price
+    // list.
+    if (isFrozen()) return;
     void check(readToken());
   }, [check]);
 

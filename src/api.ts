@@ -107,6 +107,31 @@ export type Runtime = "live" | "static";
 
 let runtime: Runtime | null = null;
 let probing: Promise<Runtime> | null = null;
+let frozen = false;
+
+/**
+ * Pin this page to the frozen sample, whatever is on the other end of
+ * `VITE_API_BASE`.
+ *
+ * The demo shell is a sales surface: a visitor who opens it is being shown what
+ * a dossier looks like, not asking to run a crawl against the operator's
+ * engine. Once the console has a live engine configured, the shared build-time
+ * origin would otherwise turn the public demo into a token prompt — a login box
+ * in the middle of the marketing page, asking for a credential the visitor has
+ * never heard of.
+ *
+ * Called by the entry before the first request, so the probe never runs twice.
+ * Share and verify links are deliberately not frozen: they name a record that
+ * only the engine can answer for.
+ */
+export function freezeRuntime(): void {
+  frozen = true;
+  runtime = "static";
+}
+
+export function isFrozen(): boolean {
+  return frozen;
+}
 
 /**
  * Where the API lives, when it is not this origin.
@@ -153,6 +178,7 @@ function endpoint(path: string): string {
 export { endpoint };
 
 export function probeRuntime(): Promise<Runtime> {
+  if (frozen) return Promise.resolve("static");
   probing ??= (async (): Promise<Runtime> => {
     let resolved: Runtime = "static";
     try {
