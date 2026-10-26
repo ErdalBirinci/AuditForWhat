@@ -162,7 +162,15 @@ describe("npm run verify", () => {
     const file = join(dir, "dossier.json");
     writeFileSync(file, JSON.stringify(audit));
 
-    const result = run([file], { OPERATOR_HMAC_KEY: "" });
+    // DATA_DIR is isolated on purpose. With no key in the environment the CLI
+    // falls back to `data/operator.key`, so a developer who has ever run the
+    // engine on this checkout has a key there — and this test then answers
+    // "signature INVALID" (status 1) instead of "NOT CHECKED" (status 2),
+    // failing for a reason that has nothing to do with the code under test.
+    const result = run([file], {
+      OPERATOR_HMAC_KEY: "",
+      DATA_DIR: join(dir, "data"),
+    });
     // 2, not 0: the chain is fine, the seal could not be checked, and a tool
     // that answered "verified" there would be lying about the only part that
     // needs a key.
