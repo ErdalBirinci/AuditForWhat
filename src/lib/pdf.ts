@@ -544,6 +544,114 @@ export function coverageOf(crawl: AuditResult["crawl"]): {
 }
 
 /**
+ * The pixel size of a PNG, read out of its IHDR chunk.
+ *
+ * Read from the header rather than by decoding the image, because the aspect
+ * ratio is all the layout needs and decoding every capture twice — once to
+ * measure it, once to draw it — is work done on the thread that is also
+ * holding the report open. The signature is checked first: bytes that are not
+ * a PNG must not be measured as one, or a 404 page would be sized as an image
+ * and drawn as a grey rectangle.
+ */
+export function pngSize(
+  bytes: Uint8Array,
+): { width: number; height: number } | null {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length < 24) return null;
+  for (const [index, byte] of signature.entries()) {
+    if (bytes[index] !== byte) return null;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = view.getUint32(16);
+  const height = view.getUint32(20);
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
+/**
+ * Whether a control's own words name this page.
+ *
+ * The dossier prints, under each capture, the open controls that refer to that
+ * page — and the only honest way to decide which those are is to read what the
+ * controls already say: their evidence and their detail, as the engine wrote
+ * them. Nothing is inferred from the framework, the severity or the phase, so a
+ * control appears under a picture only where its own text carries the address,
+ * and a reader who doubts the link can find the same URL in the finding.
+ *
+ * The path alone is matched only when it is deeper than the root, because every
+ * page's path starts at `/` and matching that would put every control under
+ * every capture.
+ */
+export function namesPage(text: string, pageUrl: string): boolean {
+  const bare = pageUrl.replace(/\/+$/, "");
+  if (bare && text.includes(bare)) return true;
+  let path: string;
+  try {
+    path = new URL(pageUrl).pathname.replace(/\/+$/, "");
+  } catch {
+    return false;
+  }
+  return path.length > 1 && text.includes(path);
+}
+
+/** A capture, as the bytes this document can draw. */
+interface CaptureImage {
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * Read one capture back from the engine that took it.
+ *
+ * The images live on the host that ran the audit, next to the record rather
+ * than inside it, so a report built anywhere else has to fetch them. Every
+ * failure — the record was evicted, the store was cleared, the deployment has
+ * no engine behind it, the bytes are not a PNG — is reported as `null` and
+ * counted by the caller, because a dossier that quietly printed six of seven
+ * captures would be read as an audit that took six.
+ */
+async function loadCapture(
+  auditId: string,
+  file: string,
+): Promise<CaptureImage | null> {
+  try {
+    const response = await fetch(
+      endpoint(
+        `/api/audits/${encodeURIComponent(auditId)}/screenshots/${encodeURIComponent(file)}`,
+      ),
+      { cache: "no-store" },
+    );
+    if (!response.ok) return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const size = pngSize(bytes);
+    if (!size) return null;
+    return { dataUrl: `data:image/png;base64,${toBase64(bytes)}`, ...size };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * base64 of a byte array, in chunks.
+ *
+ * Chunked because the tree-shaken one-liner — `String.fromCharCode(...bytes)` —
+ * puts an argument per byte on the call stack, and a capture is a few hundred
+ * thousand of them. The same helper carries the finished dossier back out to
+ * the delivery endpoint, which is why it has one implementation.
+ */
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const CHUNK = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + CHUNK));
+  }
+  return btoa(binary);
+}
+
+/** Cap on the captures printed on paper. A dossier is a briefing, not an album. */
+const CAPTURES_SHOWN = 6;
+
+/**
  * Render the audit as a printable dossier, and stop at the bytes.
  *
  * Split out from the download for one reason: delivery needs the same document
@@ -1090,6 +1198,191 @@ async function buildDossier(
       w.body(finding.remediation, 9.5, [70, 70, 74]);
       w.y += 3;
     }
+  }
+
+  /*
+   * Visual evidence.
+   *
+   * The rest of this dossier asks the reader to take its word for what a page
+   * looked like: a banner above the fold, a decline control drawn smaller than
+   * the accept control, a document that rendered at all. A capture settles that
+   * class of question in one glance, which is why the pages carrying the most
+   * consequential findings are the pages opened in a real browser.
+   *
+   * Each picture is printed with what it is evidence of rather than as a plate:
+   * the pass that took it, the page's address, and the open controls whose own
+   * text names that page. Where no control names the page, the line says so and
+   * the capture stands as proof the page rendered as shown; inventing a link
+   * from the framework or the severity would be the one thing a dossier cannot
+   * do. A capture the host no longer holds is counted rather than skipped,
+   * because a silently missing picture is indistinguishable from one that was
+   * never taken.
+   */
+  const capturedPages = readPages.filter((page) => page.screenshot);
+  const browserRan = Boolean(
+    result.accessibility.axe?.ran || result.consent.timing?.ran,
+  );
+  const images = new Map<string, CaptureImage>();
+  if (capturedPages.length > 0 && (await probeRuntime()) === "live") {
+    const loaded = await Promise.all(
+      capturedPages.map((page) =>
+        page.screenshot
+          ? loadCapture(result.id, page.screenshot)
+          : Promise.resolve(null),
+      ),
+    );
+    capturedPages.forEach((page, index) => {
+      const image = loaded[index];
+      if (image && page.screenshot) images.set(page.screenshot, image);
+    });
+  }
+
+  /** The open controls that name a page in their own evidence. */
+  const citesOf = (pageUrl: string) =>
+    bindingFrameworks
+      .flatMap((framework) => framework.findings)
+      .filter(
+        (finding) =>
+          finding.verdict !== "pass" &&
+          namesPage(
+            [finding.detail, ...(finding.evidence ?? [])].join(" "),
+            pageUrl,
+          ),
+      )
+      .sort(
+        (a, b) =>
+          severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity),
+      );
+
+  // Worst-cited page first: the reader meets the pictures that carry findings
+  // before the ones that only show the site rendered.
+  const rankedCaptures = capturedPages
+    .map((page, order) => ({ page, order, cites: citesOf(page.url) }))
+    .sort((a, b) => {
+      const rank = (row: { cites: { severity: string }[] }) =>
+        row.cites[0] ? severityOrder.indexOf(row.cites[0].severity) : 99;
+      return rank(a) - rank(b) || a.order - b.order;
+    })
+    .slice(0, CAPTURES_SHOWN);
+
+  const captureLine = (text: string, size: number, colour: RGB) => {
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(size);
+    doc.setTextColor(...colour);
+    for (const line of doc.splitTextToSize(
+      text,
+      PAGE.width - MARGIN * 2,
+    ) as string[]) {
+      w.pageBreakIfNeeded(size + 4);
+      doc.text(line, MARGIN, w.y);
+      w.y += size + 3.2;
+    }
+  };
+
+  w.rule();
+  w.heading(t("section.captures"), 13);
+  mark(t("section.captures"));
+  w.body(t("captures.note"), 9.5, [70, 70, 74]);
+
+  let notPrinted = capturedPages.length - images.size;
+  if (capturedPages.length === 0) {
+    w.body(
+      browserRan ? t("pdf.captureNoneHeld") : t("pdf.captureNoneBrowser"),
+      9.5,
+      [110, 110, 116],
+    );
+  } else {
+    const contentWidth = PAGE.width - MARGIN * 2;
+    for (const { page, cites } of rankedCaptures) {
+      const image = page.screenshot ? images.get(page.screenshot) : undefined;
+      if (!image) continue;
+      // At the height ceiling a 16:10 viewport capture lands at 480pt of the
+      // 499pt column, which is as large as a picture can be drawn without
+      // pushing the caption onto its own page. One per half page, then: the
+      // reader sees the whole width of what a visitor met, and two captures
+      // still fit on a sheet.
+      const scale = Math.min(contentWidth / image.width, 300 / image.height);
+      const drawWidth = image.width * scale;
+      const drawHeight = image.height * scale;
+      w.pageBreakIfNeeded(drawHeight + 64);
+      try {
+        doc.addImage(image.dataUrl, "PNG", MARGIN, w.y, drawWidth, drawHeight);
+      } catch {
+        // A capture jsPDF will not take is one more picture this document does
+        // not print, and it must not take the whole export down with it.
+        notPrinted += 1;
+        continue;
+      }
+      doc.setDrawColor(222, 222, 226);
+      doc.setLineWidth(0.5);
+      doc.rect(MARGIN, w.y, drawWidth, drawHeight, "S");
+      w.y += drawHeight + 9;
+
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(...INK);
+      doc.text(clip(page.title ?? pathOf(page.url), 92), MARGIN, w.y);
+      doc.setFont("Lato", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...LABEL);
+      doc.text(
+        `${page.status ? page.status : "--"} - ${
+          page.transport === "browser"
+            ? t("pdf.transportBrowser")
+            : t("pdf.transportHttp")
+        }`,
+        PAGE.width - MARGIN,
+        w.y,
+        { align: "right" },
+      );
+      w.y += 12;
+      captureLine(page.url, 7.6, [150, 150, 155]);
+      captureLine(
+        page.captureSource === "consent"
+          ? t("pdf.captureConsent")
+          : page.captureSource === "a11y"
+            ? t("pdf.captureA11y")
+            : t("pdf.captureTransport"),
+        8.5,
+        [70, 70, 74],
+      );
+      const citedIds = cites
+        .slice(0, 4)
+        .map(
+          (finding) =>
+            `${finding.id} (${severityLabel(locale, finding.severity)})`,
+        );
+      captureLine(
+        cites.length
+          ? `${t("pdf.captureCites")}: ${citedIds.join(", ")}${
+              cites.length > citedIds.length
+                ? ` +${cites.length - citedIds.length}`
+                : ""
+            }`
+          : t("pdf.captureScope"),
+        8.5,
+        INK_2,
+      );
+      w.y += 6;
+    }
+  }
+  if (notPrinted > 0) {
+    w.body(
+      t("pdf.captureMissing")
+        .replace("{n}", String(notPrinted))
+        .replace("{m}", String(capturedPages.length)),
+      9,
+      [110, 110, 116],
+    );
+  }
+  if (capturedPages.length > rankedCaptures.length) {
+    w.body(
+      t("dossier.truncated")
+        .replace("{n}", String(rankedCaptures.length))
+        .replace("{m}", String(capturedPages.length)),
+      8.5,
+      [120, 120, 126],
+    );
   }
 
   // Framework by framework
@@ -2029,16 +2322,7 @@ export async function dossierAttachment(
 ): Promise<{ base64: string; filename: string }> {
   const { blob, filename } = await buildDossier(result, localeLabel);
   const buffer = await blob.arrayBuffer();
-
-  // chunked so the call stack never sees one enormous spread; a 10MB report
-  // arrives as `String.fromCharCode(...bytes)` and blows past the limit.
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  const CHUNK = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + CHUNK));
-  }
-  return { base64: btoa(binary), filename };
+  return { base64: toBase64(new Uint8Array(buffer)), filename };
 }
 
 /**

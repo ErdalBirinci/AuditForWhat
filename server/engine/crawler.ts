@@ -782,6 +782,10 @@ export async function crawl(
               artifact.screenshot,
             )
           : null,
+        // The transport that read the page also painted the picture, so the
+        // capture is of the page as served. The dossier reads this to say what
+        // the image is evidence of rather than leaving the reader to assume.
+        ...(artifact.screenshot ? { captureSource: "crawl" as const } : {}),
         signature: head.replace(/\s+/g, " ").slice(0, 2400),
       });
 

@@ -234,6 +234,21 @@ export interface CrawlPage {
   /** Filename of the rendered capture, when the browser transport took one and
    *  persistence is on. The bytes live on disk, not in this record. */
   screenshot?: string | null;
+  /**
+   * Which pass of the audit took the capture.
+   *
+   * A picture of a page is only evidence of something specific, and the three
+   * passes meet the page in three different states: the crawl's browser
+   * transport renders whatever the site serves, the consent probe renders a
+   * first visit before any interaction, and the accessibility scan renders the
+   * document axe-core was then run against. Without this the dossier cannot say
+   * which of those a reader is looking at, and an unattributed screenshot is
+   * decoration rather than proof.
+   *
+   * Absent on records written before captures carried their provenance, and
+   * absent whenever there is no capture.
+   */
+  captureSource?: "crawl" | "consent" | "a11y";
   /** Raw head snippet kept for evidence, capped. */
   signature: string;
 }

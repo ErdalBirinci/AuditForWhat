@@ -152,10 +152,16 @@ async function settle(tab: {
  * host, when the page itself could not be loaded, or when nothing usable was
  * found. A probe that could not run is an absence of evidence, and the caller
  * must not read it as either a pass or a failure.
+ *
+ * `onCapture` receives the first pass as it was painted, before the accept
+ * control is pressed. That moment is the whole subject of the consent
+ * controls: a reader who is told that a tag fired before any interaction can
+ * look at the state the visitor was in when it fired. Handed out rather than
+ * returned, so the bytes never enter the observation the dossier stores.
  */
 export async function probeConsent(
   url: string,
-  opts: { cookies?: string[] } = {},
+  opts: { cookies?: string[]; onCapture?: (bytes: Uint8Array) => void } = {},
 ): Promise<ConsentProbeResult> {
   const empty = (): ConsentProbeResult => ({
     ran: false,
@@ -195,6 +201,16 @@ export async function probeConsent(
 
         await settle(tab);
         const before = await readState(tab);
+
+        // The untouched first visit, captured before anything is clicked. This
+        // is the banner as a visitor meets it - above the fold or not, with the
+        // decline control the markup claims, on the page as rendered.
+        if (opts.onCapture) {
+          const capture = await tab
+            .screenshot({ type: "png", encoding: "binary" })
+            .catch(() => null);
+          if (capture) opts.onCapture(capture);
+        }
 
         // Dismiss the banner the way a person does: by clicking the accept control.
         // No label matching beyond that, because a CMP's own markup is the only

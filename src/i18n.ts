@@ -118,6 +118,21 @@ const en: Dict = {
   "dossier.colSize": "Size",
   "dossier.colTime": "Time",
   "dossier.colDepth": "Depth",
+  "pdf.captureCites": "Controls this capture is evidence for",
+  "pdf.captureScope":
+    "No open control names this page in its evidence; the capture stands as proof that the page rendered as shown.",
+  "pdf.captureConsent":
+    "Captured by the consent probe on a first, untouched visit, before any interaction - the state the pre-consent controls were measured on.",
+  "pdf.captureA11y":
+    "Captured by the accessibility scan: the rendered document the automated WCAG checks were run against.",
+  "pdf.captureTransport":
+    "Captured by the crawl's browser transport, on the page as the site served it.",
+  "pdf.captureMissing":
+    "{n} of {m} capture(s) taken by this audit are not printed here: they could not be read back from the host that holds them, or were not a readable image.",
+  "pdf.captureNoneBrowser":
+    "No page was captured: this run had no browser on the host, so every page was read as the HTML the server sent and nothing was rendered.",
+  "pdf.captureNoneHeld":
+    "This audit holds no capture. One is written only for pages read through a browser, and only while the operator's store is kept, so the empty space here is a fact about the store rather than about the pages.",
   "dossier.cookies": "Cookie inventory",
   "dossier.cookiesLead":
     "{n} cookies were observed being issued, {third} of them by third parties. Names, lifetime and flags are as the server and the markup declared them.",
@@ -889,6 +904,21 @@ const tr: Dict = {
   "dossier.colSize": "Boyut",
   "dossier.colTime": "Süre",
   "dossier.colDepth": "Derinlik",
+  "pdf.captureCites": "Bu görüntünün kanıt olduğu kontroller",
+  "pdf.captureScope":
+    "Hiçbir açık kontrol kanıtında bu sayfayı adlandırmıyor; görüntü, sayfanın gösterildiği gibi çizildiğinin kanıtı olarak duruyor.",
+  "pdf.captureConsent":
+    "Onay denetimi tarafından, hiçbir etkileşimden önceki ilk ve dokunulmamış ziyarette alındı - onay öncesi kontrollerin ölçüldüğü durum.",
+  "pdf.captureA11y":
+    "Erişilebilirlik taramasında alındı: otomatik WCAG denetimlerinin üzerinde çalıştığı render edilmiş belge.",
+  "pdf.captureTransport":
+    "Taramanın tarayıcı aktarımı tarafından, sayfanın sunucudan geldiği hâliyle alındı.",
+  "pdf.captureMissing":
+    "Bu denetimin aldığı {m} görüntüden {n} tanesi burada basılmadı: onları tutan sunucudan okunamadılar ya da okunabilir bir görüntü değillerdi.",
+  "pdf.captureNoneBrowser":
+    "Hiçbir sayfa yakalanmadı: bu çalıştırmada sunucuda tarayıcı yoktu, yani her sayfa sunucunun gönderdiği HTML olarak okundu ve hiçbiri çizilmedi.",
+  "pdf.captureNoneHeld":
+    "Bu denetimde kayıtlı görüntü yok. Görüntü yalnızca tarayıcıyla okunan sayfalar için ve yalnızca operatörün deposu açıkken yazılır; bu yüzden buradaki boşluk sayfalar hakkında değil, depo hakkında bir olgudur.",
   "dossier.cookies": "Çerez envanteri",
   "dossier.cookiesLead":
     "{n} çerezin verildiği gözlendi; {third} tanesi üçüncü taraflara ait. Ad, ömür ve işaretler sunucunun ve işaretlemenin bildirdiği gibidir.",
@@ -1662,6 +1692,21 @@ const de: Dict = {
   "dossier.colSize": "Größe",
   "dossier.colTime": "Dauer",
   "dossier.colDepth": "Tiefe",
+  "pdf.captureCites": "Kontrollpunkte, für die dieser Beleg steht",
+  "pdf.captureScope":
+    "Kein offener Kontrollpunkt nennt diese Seite in seinem Beleg; der Beleg zeigt, dass die Seite wie dargestellt gerendert wurde.",
+  "pdf.captureConsent":
+    "Vom Einwilligungs-Test beim ersten, unberührten Besuch vor jeder Interaktion erfasst - der Zustand, an dem die Vorab-Kontrollpunkte gemessen wurden.",
+  "pdf.captureA11y":
+    "Vom Barrierefreiheits-Scan erfasst: das gerenderte Dokument, auf dem die automatisierten WCAG-Prüfungen liefen.",
+  "pdf.captureTransport":
+    "Vom Browser-Transport des Crawls erfasst, auf der Seite wie vom Server ausgeliefert.",
+  "pdf.captureMissing":
+    "{n} von {m} in diesem Audit erfassten Belegen werden hier nicht abgedruckt: sie konnten vom speichernden Host nicht zurückgelesen werden oder waren kein lesbares Bild.",
+  "pdf.captureNoneBrowser":
+    "Es wurde keine Seite erfasst: in diesem Lauf stand kein Browser auf dem Host zur Verfügung, daher wurde jede Seite als ausgeliefertes HTML gelesen und nichts gerendert.",
+  "pdf.captureNoneHeld":
+    "Dieses Audit enthält keinen Beleg. Er wird nur für über einen Browser gelesene Seiten geschrieben und nur, solange der Speicher des Betreibers erhalten bleibt; die Leerstelle hier betrifft also den Speicher, nicht die Seiten.",
   "dossier.cookies": "Cookie-Inventar",
   "dossier.cookiesLead":
     "{n} Cookies wurden bei der Ausgabe beobachtet, {third} davon von Dritten. Name, Laufzeit und Flags entsprechen der Angabe von Server und Markup.",
@@ -2451,6 +2496,21 @@ const fr: Dict = {
   "dossier.colSize": "Taille",
   "dossier.colTime": "Durée",
   "dossier.colDepth": "Profondeur",
+  "pdf.captureCites": "Contrôles dont ce document est la preuve",
+  "pdf.captureScope":
+    "Aucun contrôle ouvert ne nomme cette page dans sa preuve ; la capture atteste que la page a été rendue telle qu'affichée.",
+  "pdf.captureConsent":
+    "Capturée par la sonde de consentement lors de la première visite, intacte, avant toute interaction - l'état sur lequel les contrôles préalables au consentement ont été mesurés.",
+  "pdf.captureA11y":
+    "Capturée par l'analyse d'accessibilité : le document rendu sur lequel les vérifications WCAG automatisées ont été exécutées.",
+  "pdf.captureTransport":
+    "Capturée par le transport navigateur de l'exploration, sur la page telle que servie par le site.",
+  "pdf.captureMissing":
+    "{n} capture(s) sur {m} prises par cet audit ne sont pas imprimées ici : elles n'ont pas pu être relues depuis l'hôte qui les conserve, ou n'étaient pas une image lisible.",
+  "pdf.captureNoneBrowser":
+    "Aucune page n'a été capturée : ce passage ne disposait d'aucun navigateur sur l'hôte, chaque page a donc été lue comme le HTML servi et rien n'a été rendu.",
+  "pdf.captureNoneHeld":
+    "Cet audit ne contient aucune capture. Elle n'est écrite que pour les pages lues via un navigateur, et seulement tant que le stockage de l'opérateur est conservé : la section vide tient donc au stockage, non aux pages.",
   "dossier.cookies": "Inventaire des cookies",
   "dossier.cookiesLead":
     "{n} cookies ont été observés à l'émission, dont {third} par des tiers. Nom, durée de vie et attributs sont ceux déclarés par le serveur et le balisage.",

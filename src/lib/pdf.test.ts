@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { coverageOf, dossierAttachment, isAbort } from "./pdf";
+import {
+  coverageOf,
+  dossierAttachment,
+  isAbort,
+  namesPage,
+  pngSize,
+} from "./pdf";
 import { LOCALES, translate } from "../i18n";
 import type { AuditResult } from "../types";
 
@@ -197,6 +203,173 @@ describe("coverageOf", () => {
  * modes land in front of a paying reader, which is why the scan is worth its
  * small brittleness.
  */
+/**
+ * The capture section — the only part of the dossier that carries pixels.
+ *
+ * It cannot be exercised against the frozen sample, which holds no capture,
+ * so the two halves that can break independently are tested separately: the
+ * measurement of the bytes, the reading of a control's own words, and then the
+ * whole path against a stubbed engine — fetched, decoded, drawn, with the
+ * failure of that fetch handled instead of thrown.
+ */
+describe("dossier captures", () => {
+  /** A real 8x5 PNG. Small enough to inline, and decodable by the generator. */
+  const PNG = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAFCAIAAAD38zoCAAAAEUlEQVR42mPQCDiBFTHQQQIAHTEyAda84UoAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const FILE = "000-abcdef12.png";
+
+  const captured = (): AuditResult => {
+    const audit = JSON.parse(
+      readFileSync(new URL("../sample/audit.json", import.meta.url), "utf8"),
+    ) as AuditResult;
+    const page = audit.crawl.pages[0];
+    if (!page) throw new Error("the sample audit has no page to capture");
+    page.screenshot = FILE;
+    page.captureSource = "consent";
+    return audit;
+  };
+
+  /** The engine, as far as the export is concerned: health, and one capture. */
+  const stubEngine = (serveCapture: boolean) => {
+    const calls: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith("/api/health"))
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      if (serveCapture && url.includes(`/screenshots/${FILE}`))
+        return new Response(PNG, {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        });
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    return {
+      calls,
+      restore: () => {
+        globalThis.fetch = original;
+      },
+    };
+  };
+
+  it("embeds the capture the audit took", async () => {
+    const engine = stubEngine(true);
+    try {
+      const { base64 } = await dossierAttachment(captured(), "en");
+      const text = Buffer.from(base64, "base64").toString("latin1");
+      assert.match(
+        text,
+        /\/Subtype\s*\/Image/,
+        "the capture was not embedded: the dossier prints the findings with no picture of the page they came from",
+      );
+      assert.ok(
+        engine.calls.some((url) => url.includes(`/screenshots/${FILE}`)),
+        "the export never asked the engine for the capture it recorded",
+      );
+    } finally {
+      engine.restore();
+    }
+  });
+
+  it("prints the dossier anyway when a capture cannot be read back", async () => {
+    // The store is cleared, the record was evicted, or the deployment has no
+    // engine behind it. Losing the export over a missing picture would lose the
+    // findings as well, and the section says a capture is missing rather than
+    // closing the gap silently.
+    const engine = stubEngine(false);
+    try {
+      const { base64 } = await dossierAttachment(captured(), "en");
+      const text = Buffer.from(base64, "base64").toString("latin1");
+      assert.ok(base64.length > 5000, "the document came out empty");
+      assert.doesNotMatch(
+        text,
+        /\/Subtype\s*\/Image/,
+        "an image was embedded for a capture the engine refused to serve",
+      );
+    } finally {
+      engine.restore();
+    }
+  });
+});
+
+describe("pngSize", () => {
+  it("reads the dimensions out of the header", () => {
+    const bytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAFCAIAAAD38zoCAAAAEUlEQVR42mPQCDiBFTHQQQIAHTEyAda84UoAAAAASUVORK5CYII=",
+      "base64",
+    );
+    assert.deepEqual(pngSize(bytes), { width: 8, height: 5 });
+    // Offset, not a fresh copy: a capture read from a fetch buffer starts a
+    // few bytes into a larger ArrayBuffer, and reading from index 0 there
+    // would size the wrong bytes.
+    const padded = Buffer.concat([Buffer.from([1, 2, 3]), bytes]);
+    assert.deepEqual(pngSize(padded.subarray(3)), { width: 8, height: 5 });
+  });
+
+  it("refuses anything that is not a PNG", () => {
+    // A 404 page arriving as image bytes must not be sized and drawn as a
+    // grey rectangle in the middle of a customer's report.
+    assert.equal(pngSize(Buffer.alloc(0)), null);
+    assert.equal(pngSize(Buffer.from("<!doctype html>", "utf8")), null);
+    assert.equal(
+      pngSize(
+        Buffer.concat([
+          Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+          Buffer.alloc(40),
+        ]),
+      ),
+      null,
+    );
+  });
+});
+
+describe("namesPage", () => {
+  it("matches the page's own address", () => {
+    assert.equal(
+      namesPage(
+        "Pre-consent request to https://example.com/ before interaction.",
+        "https://example.com/",
+      ),
+      true,
+    );
+  });
+
+  it("matches a deeper path without its trailing slash", () => {
+    assert.equal(
+      namesPage(
+        "The notice at /privacy-policy was read.",
+        "https://example.com/privacy-policy/",
+      ),
+      true,
+    );
+  });
+
+  it("never matches the root path on its own", () => {
+    // Every page's path starts at `/`. Matching that would file every control
+    // under every capture, which is the invented link this refuses to make.
+    assert.equal(
+      namesPage(
+        "The scan found 3 unlabelled controls.",
+        "https://example.com/",
+      ),
+      false,
+    );
+    assert.equal(
+      namesPage(
+        "A different host: https://other.example.org/",
+        "https://example.com/",
+      ),
+      false,
+    );
+  });
+});
+
 describe("dossier copy", () => {
   const source = readFileSync(new URL("./pdf.ts", import.meta.url), "utf8");
   const keys = [

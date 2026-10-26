@@ -83,8 +83,18 @@ const WCAG_TAGS = new Set([
  * Returns `ran: false` rather than throwing when there is no browser on the
  * host or the page cannot be loaded. A scan that could not run is an absence
  * of evidence, and the caller must not read it as either a pass or a failure.
+ *
+ * `onCapture` receives the page as it was painted, once, before axe-core is
+ * injected. The scan already pays for a real render of the landing page, and
+ * the picture of that render is the one piece of evidence a reader can check
+ * without trusting any of this code: it shows the document the violations below
+ * were found on. It is taken before the injection so the image is the page the
+ * site served, not the page with a test harness in it.
  */
-export async function scanAccessibility(url: string): Promise<AxeScanResult> {
+export async function scanAccessibility(
+  url: string,
+  opts: { onCapture?: (bytes: Uint8Array) => void } = {},
+): Promise<AxeScanResult> {
   const empty = (): AxeScanResult => ({
     ran: false,
     reason: null,
@@ -115,6 +125,17 @@ export async function scanAccessibility(url: string): Promise<AxeScanResult> {
         // DOM as it stands, and a page still painting when the scan runs is a
         // page the scan cannot vouch for.
         await new Promise((resolve) => setTimeout(resolve, 2000));
+
+        // The capture, before axe lands in the document. Handed out rather than
+        // returned: the bytes are evidence filed against the audit, and a
+        // result record that carried them would put a few hundred kilobytes of
+        // image into every stored audit and into the evidence chain's digest.
+        if (opts.onCapture) {
+          const capture = await tab
+            .screenshot({ type: "png", encoding: "binary" })
+            .catch(() => null);
+          if (capture) opts.onCapture(capture);
+        }
 
         const axeSource = readFileSync(
           new URL("../../node_modules/axe-core/axe.min.js", import.meta.url),

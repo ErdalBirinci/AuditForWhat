@@ -55,6 +55,7 @@ import {
 import { assessFramework, buildScorecard, buildDossier } from "./scoring.js";
 import { heuristicNarrative } from "./intelligence.js";
 import { EvidenceLedger } from "./ledger.js";
+import { saveScreenshot } from "../store.js";
 import { FRAMEWORKS, CONTROLS_BY_ID } from "./frameworks.js";
 
 const PHASE_ORDER: PhaseId[] = [
@@ -176,6 +177,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     "The machine-facing surface is read unauthenticated: a fixed list of well-known paths on the audited origin, with GET requests only. This is deliberately not an attempted audit of an authenticated service - no credentials are held, and an endpoint that requires a valid client identifier or token answers with its own error handling. A server that accepts an unregistered redirect_uri is reported as having accepted it; one that refuses is reported as refusing. Neither is evidence about the authenticated behaviour behind that check.",
     "Verdicts are calibrated against the rule rather than against the code. A corpus of truth cases states the verdict each control must reach on an observation where the regulatory answer is knowable, and the engine is required to agree. The corpus is maintained by hand and a disagreement is either a real false assurance - a control passing a site it should have caught - or a real false positive; both are reported as such. Two defects were found this way and fixed: a report-only Content-Security-Policy was satisfying the control about an enforced defence, and a consent transfer measured by the two-pass probe never reached the control verdict it existed to decide.",
     "Static analysis does not compute rendered colour contrast or the realised size of an interactive target, including when the markup came from a browser render. Those controls are reported as requiring a rendered check.",
+    "A rendered capture is one instant of one page. It shows what a visitor met - the banner as it sat above the fold, the page a refusal left behind - and it proves nothing about what the server stored or what a script did after the picture was taken, which is why the controls that turn on those facts are decided by the request and cookie record and not by the image. Captures exist for the pages this run read through a browser, and only while the operator's store still holds them, so a dossier can carry fewer of them than pages read, or none, without the audit having seen any less than it reports.",
     "Document obligations, including the Art. 30 record, the DPIA, the transfer impact assessment and the NIS 2 risk management measures, are not observable from outside the organisation and are reported as manual workstream items.",
     "The territoriality determination rests on hosting infrastructure. It is a strong default, not a substitute for the controller's own establishment and targeting analysis under each instrument's own scope provision.",
   ];
@@ -368,6 +370,36 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     `${pages.length} page(s) retrieved${crawlOutcome.waf ? ` behind ${crawlOutcome.waf}` : ""}`,
   );
 
+  /**
+   * File a capture taken by a browser pass against the page it is of.
+   *
+   * The crawl files its own captures as it takes them, because the transport
+   * that read a page is the transport that painted it. The consent probe and
+   * the accessibility scan render the landing page for reasons of their own,
+   * and those renders are the only pictures an audit of an ordinary site ever
+   * gets: a page the plain fetch served is never opened in a browser, so
+   * without this a report of a site that never challenged us would carry no
+   * capture at all, and the critical findings - the consent banner, the rendered
+   * document the violations were found on - would go unillustrated.
+   *
+   * First capture wins. The earlier pass meets the page in its more untouched
+   * state, and two pictures of one page would be one picture too many in a
+   * document a customer reads.
+   */
+  const attachCapture = (
+    pageUrl: string,
+    source: "consent" | "a11y",
+    bytes: Uint8Array,
+  ) => {
+    const index = crawlOutcome.records.findIndex((p) => p.url === pageUrl);
+    const record = crawlOutcome.records[index];
+    if (!record || record.screenshot) return;
+    const file = saveScreenshot(auditId, index, bytes);
+    if (!file) return;
+    record.screenshot = file;
+    record.captureSource = source;
+  };
+
   // ------------------------------------------------- headers + security.txt
   startPhase("headers");
   progress("headers", 0.3, "Parsing response headers");
@@ -532,6 +564,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // probe measures, not what decision the visitor has made.
     consentProbe = await probeConsent(landing.url, {
       cookies: [...landing.cookies, ...originSessionPairs(landing.url)],
+      onCapture: (bytes) => attachCapture(landing.url, "consent", bytes),
     });
     ledger.add("consent-probe", landing.url, consentProbe);
   }
@@ -560,7 +593,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   let axeScan: AxeScanResult | null = null;
   if (browserEnabled()) {
     progress("accessibility", 0.4, "Running automated WCAG 2.2 AA checks");
-    axeScan = await scanAccessibility(landing.url);
+    axeScan = await scanAccessibility(landing.url, {
+      onCapture: (bytes) => attachCapture(landing.url, "a11y", bytes),
+    });
   }
   const accessibility = analyseAccessibility(pages, axeScan);
   ledger.add("accessibility", landing.url, accessibility.markers);
