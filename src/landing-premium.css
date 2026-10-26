@@ -1,0 +1,1154 @@
+/* ── The sales page, premium 3D ─────────────────────────────────────────────
+   One stage, two climates. The hero is an obsidian field in both appearances —
+   a product page can afford one dark room, and a report that lives on dark
+   glass reads as an artefact rather than as a screenshot. Everything below it
+   returns to the reader's own palette, so the light theme is not a compromise
+   the page makes at the top and forgets below.
+
+   The depth is CSS, not WebGL: `perspective` on the scene, `preserve-3d` on
+   its inner wrapper, and the planes are translated along Z. That keeps the
+   page at one bundle and one paint model — no canvas to fall back from, no
+   600 KB of renderer to download before the headline is readable, and the
+   whole scene degrades to a clean stack of cards when the transforms are
+   unavailable.
+
+   Nothing here is required to understand the page. The scene is
+   `aria-hidden`; every claim it illustrates is also a sentence on the page. */
+
+.pl {
+  --pl-stage: #05070d;
+  --pl-stage-2: #0a1020;
+  --pl-on-stage: #eef3ff;
+  --pl-muted-stage: #9fadc9;
+  --pl-blue: #6a9bff;
+  --pl-violet: #a78bfa;
+  --pl-teal: #38e0c8;
+  --pl-glass: rgb(255 255 255 / 0.055);
+  --pl-glass-line: rgb(255 255 255 / 0.11);
+  --pl-radius: 22px;
+
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  font-family: var(--font-body);
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+/* ── Stage ─────────────────────────────────────────────────────────────── */
+
+.pl-stage {
+  position: relative;
+  background:
+    radial-gradient(
+      120% 90% at 78% -10%,
+      rgb(91 140 255 / 0.28),
+      transparent 58%
+    ),
+    radial-gradient(90% 70% at 12% 0%, rgb(167 139 250 / 0.2), transparent 60%),
+    radial-gradient(
+      70% 60% at 50% 110%,
+      rgb(56 224 200 / 0.14),
+      transparent 62%
+    ),
+    linear-gradient(180deg, var(--pl-stage), var(--pl-stage-2));
+  color: var(--pl-on-stage);
+  /* The stage owns the hairline that separates it from the light document
+     below, so the reader sees one edge rather than two backgrounds meeting. */
+  border-bottom: 1px solid rgb(255 255 255 / 0.09);
+}
+
+/* A single grain layer over the stage. Two repeating gradients rather than an
+   image: it costs nothing to download and cannot 404 on a static host. */
+.pl-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.025) 0 1px,
+      transparent 1px 3px
+    ),
+    radial-gradient(rgb(255 255 255 / 0.06) 0.5px, transparent 0.5px);
+  background-size:
+    auto,
+    3px 3px;
+  mix-blend-mode: overlay;
+}
+
+.pl-nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 clamp(18px, 4vw, 44px);
+  min-height: 66px;
+  background: color-mix(in srgb, var(--pl-stage) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(150%);
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+}
+
+.pl-mark {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--pl-on-stage);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pl-mark span {
+  color: var(--pl-blue);
+}
+
+.pl-nav-links {
+  display: none;
+  gap: 26px;
+  font-size: 13.5px;
+}
+@media (min-width: 900px) {
+  .pl-nav-links {
+    display: flex;
+  }
+}
+.pl-nav-links a {
+  color: var(--pl-muted-stage);
+  text-decoration: none;
+  transition: color 140ms ease;
+}
+.pl-nav-links a:hover {
+  color: var(--pl-on-stage);
+}
+
+.pl-nav-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* On a phone the bar carries the appearance and the language, not a second
+   copy of the button that is already the first thing under it. The header
+   was overflowing by exactly the width of that pill. */
+@media (max-width: 620px) {
+  .pl-nav {
+    padding: 0 14px;
+    gap: 10px;
+  }
+  .pl-nav-tools {
+    gap: 4px;
+  }
+  /* Both pickers keep their targets above 24px and lose only the padding
+     that existed to make them look like one control. The row now fits 360px
+     without a horizontal scrollbar. */
+  .pl-nav .seg {
+    padding: 2px;
+  }
+  .pl-nav .seg button {
+    padding: 0 7px;
+    font-size: 12px;
+    min-height: 28px;
+  }
+}
+
+/* Below a small phone the wordmark and two pickers cannot share a line at any
+   padding, so the bar becomes two short rows rather than dropping a control
+   or clipping one. Nothing is hidden: the language switcher is the first
+   thing a reader who cannot read the page needs. */
+@media (max-width: 430px) {
+  .pl-nav {
+    flex-wrap: wrap;
+    min-height: 0;
+    padding: 9px 14px 10px;
+    row-gap: 8px;
+    justify-content: center;
+  }
+  .pl-nav-tools {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+.pl-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  white-space: nowrap;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #05070d;
+  background: linear-gradient(180deg, #ffffff, #d5deff);
+  text-decoration: none;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.6) inset,
+    0 10px 24px -12px rgb(122 160 255 / 0.9);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+.pl-nav-cta:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.7) inset,
+    0 14px 30px -12px rgb(122 160 255 / 1);
+}
+
+/* The wordmark and the two pickers are the bar; this pill is the first
+   control below it at every width where the three would not fit on one line
+   (and at 360px, in any arrangement). Hiding it is not hiding the action. */
+@media (max-width: 620px) {
+  .pl-nav .pl-nav-cta {
+    display: none;
+  }
+}
+
+/* ── Hero ──────────────────────────────────────────────────────────────── */
+
+.pl-hero {
+  display: grid;
+  gap: clamp(36px, 5vw, 64px);
+  align-items: center;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: clamp(48px, 7vw, 96px) clamp(20px, 5vw, 48px) clamp(36px, 5vw, 64px);
+}
+@media (min-width: 1000px) {
+  .pl-hero {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  }
+}
+
+.pl-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 13px 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.045);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c7d4f0;
+}
+.pl-eyebrow i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--pl-teal);
+  box-shadow: 0 0 0 3px rgb(56 224 200 / 0.16);
+  animation: pl-pulse 2.6s ease-in-out infinite;
+}
+
+.pl-h1 {
+  margin: 20px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(38px, 5.4vw, 70px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  color: #f6f9ff;
+  background: linear-gradient(178deg, #ffffff 26%, #b7c6e6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.pl-lede {
+  margin: 20px 0 0;
+  max-width: 54ch;
+  font-size: clamp(15.5px, 1.45vw, 18px);
+  line-height: 1.58;
+  color: #b9c6e0;
+}
+
+.pl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.pl-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 24px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  text-decoration: none;
+  background: linear-gradient(135deg, #4f7cff, #8a5cf6 62%, #6a52ff);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.28) inset,
+    0 18px 40px -18px rgb(104 124 255 / 1),
+    0 2px 6px rgb(5 7 13 / 0.6);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    filter 160ms ease;
+}
+.pl-cta:hover {
+  transform: translateY(-2px);
+  filter: saturate(115%);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.3) inset,
+    0 24px 50px -18px rgb(104 124 255 / 1),
+    0 2px 6px rgb(5 7 13 / 0.6);
+}
+
+.pl-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 50px;
+  padding: 0 20px;
+  border-radius: 14px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #e8eefc;
+  text-decoration: none;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(255 255 255 / 0.04);
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+.pl-ghost:hover {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.28);
+}
+
+.pl-fineprint {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  color: var(--pl-muted-stage);
+}
+
+.pl-stats {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
+  margin: 34px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-stat {
+  padding: 14px 15px 15px;
+  border-radius: 16px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background:
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.07),
+      rgb(255 255 255 / 0.02) 70%
+    ),
+    rgb(10 16 32 / 0.5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09);
+}
+.pl-stat b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+.pl-stat span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--pl-muted-stage);
+}
+
+/* ── The scene ─────────────────────────────────────────────────────────── */
+
+.pl-scene {
+  position: relative;
+  min-height: clamp(390px, 43vw, 508px);
+  perspective: 1400px;
+  perspective-origin: 50% 46%;
+}
+
+/* Light pooling behind the object, so the stack sits in a room rather than on
+   a transparent canvas. Two washes, the same two hues the buttons use. */
+.pl-scene::before {
+  content: "";
+  position: absolute;
+  inset: 4% -6% 0;
+  background:
+    radial-gradient(
+      58% 52% at 62% 40%,
+      rgb(106 155 255 / 0.22),
+      transparent 68%
+    ),
+    radial-gradient(
+      46% 44% at 34% 68%,
+      rgb(167 139 250 / 0.16),
+      transparent 70%
+    );
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.pl-scene-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pl-float {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: pl-float 9s ease-in-out infinite;
+}
+
+/* The light the object sits in. An ellipse under it, not a drop shadow: a
+   shadow describes an edge, a bloom describes a source. */
+.pl-floor {
+  position: absolute;
+  left: 54%;
+  bottom: 2%;
+  width: 72%;
+  height: 22%;
+  transform: translate(-50%, 0) rotateX(74deg) translateZ(-40px);
+  background: radial-gradient(
+    closest-side,
+    rgb(106 155 255 / 0.5),
+    rgb(106 155 255 / 0.12) 55%,
+    transparent 78%
+  );
+  filter: blur(22px);
+}
+
+/* The pages behind the front sheet: the evidence ledger, seen edge-on. Each
+   is one Z step back and slightly smaller, so the stack reads as depth rather
+   than as four copies of the same rectangle. */
+.pl-plane {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 64%;
+  height: 56%;
+  border-radius: 18px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: linear-gradient(
+    160deg,
+    rgb(30 44 78 / 0.92),
+    rgb(12 18 33 / 0.94)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 30px 70px -34px rgb(0 0 0 / 0.9);
+  transform: translate(-50%, -50%) translateX(calc(var(--i) * 46px))
+    translateY(calc(var(--i) * -34px)) translateZ(calc(var(--i) * -105px))
+    rotate(-2.5deg) rotateY(-11deg);
+  opacity: calc(1 - var(--i) * 0.22);
+}
+
+/* Hairlines inside the back pages. They are the ledger rows — unreadable on
+   purpose, because the readable copy of this is the sentence beside it. */
+.pl-plane::before,
+.pl-plane::after {
+  content: "";
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+}
+.pl-plane::before {
+  top: 30%;
+  box-shadow:
+    0 22px 0 rgb(255 255 255 / 0.1),
+    0 44px 0 rgb(255 255 255 / 0.08),
+    0 66px 0 rgb(255 255 255 / 0.06);
+}
+.pl-plane::after {
+  top: 18%;
+  right: 46%;
+  background: rgb(106 155 255 / 0.55);
+  height: 4px;
+}
+
+.pl-dossier {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 70%;
+  padding: 22px 22px 19px;
+  border-radius: 20px;
+  overflow: hidden;
+  transform: translate(-50%, -50%) translateZ(80px) rotateY(-11deg)
+    rotateX(3.5deg);
+  background:
+    linear-gradient(150deg, rgb(255 255 255 / 0.14), transparent 42%),
+    linear-gradient(180deg, #161d30, #0d1424 62%, #0b1120);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.22) inset,
+    0 60px 90px -40px rgb(0 0 0 / 0.9),
+    0 2px 10px rgb(0 0 0 / 0.5);
+  color: #e9eefc;
+}
+
+.pl-doc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8b9ab8;
+}
+
+.pl-doc-score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.pl-doc-score b {
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+.pl-doc-score small {
+  font-size: 11px;
+  color: #8b9ab8;
+  letter-spacing: 0.02em;
+}
+
+.pl-doc-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ff8a80;
+  background: rgb(255 69 58 / 0.14);
+  border: 1px solid rgb(255 69 58 / 0.32);
+}
+
+.pl-doc-rows {
+  margin-top: 14px;
+  display: grid;
+  gap: 7px;
+}
+.pl-doc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #c3cee4;
+}
+.pl-doc-row i {
+  width: 3px;
+  height: 14px;
+  border-radius: 999px;
+  flex: none;
+}
+.pl-doc-row span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-doc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 11px;
+  border-top: 1px solid rgb(255 255 255 / 0.09);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: #7f8da9;
+}
+
+/* The seal, lifted off the sheet. This is the one object that floats in front
+   of the report, because it is the one claim the product makes about the
+   report itself. */
+.pl-seal {
+  position: absolute;
+  right: 6%;
+  top: 74%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  transform: translateZ(170px) rotateY(-11deg) rotateX(3.5deg);
+  background: linear-gradient(180deg, #0f2033, #0a1626);
+  border: 1px solid rgb(56 224 200 / 0.42);
+  box-shadow:
+    0 18px 40px -18px rgb(0 0 0 / 0.9),
+    0 0 0 1px rgb(56 224 200 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #c8fff5;
+}
+
+.pl-hostchip {
+  position: absolute;
+  left: 4%;
+  top: 17%;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  transform: translateZ(140px) rotateY(-11deg) rotateX(3.5deg);
+  background: rgb(12 20 36 / 0.92);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: #a9b8d4;
+  box-shadow: 0 18px 40px -20px rgb(0 0 0 / 0.9);
+}
+.pl-hostchip b {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* One slow sheen across the glass. Long, low-opacity, and off entirely when
+   the reader has asked for less motion. */
+.pl-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pl-sheen::after {
+  content: "";
+  position: absolute;
+  top: -60%;
+  left: -40%;
+  width: 42%;
+  height: 220%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.16),
+    transparent
+  );
+  transform: rotate(18deg);
+  animation: pl-sheen 7.5s ease-in-out 1.2s infinite;
+}
+
+/* ── The instrument strip under the hero ───────────────────────────────── */
+
+.pl-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  justify-content: center;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 5vw, 48px) clamp(28px, 4vw, 44px);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(210 222 244 / 0.5);
+}
+.pl-codes span {
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid rgb(255 255 255 / 0.07);
+  background: rgb(255 255 255 / 0.025);
+}
+
+/* ── The document ──────────────────────────────────────────────────────── */
+
+.pl-main {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 5vw, 48px) clamp(56px, 8vw, 96px);
+}
+
+.pl-section {
+  padding-top: clamp(56px, 8vw, 104px);
+  scroll-margin-top: 88px;
+}
+
+.pl-kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-accent-ink);
+}
+
+.pl-h2 {
+  margin: 10px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(25px, 3.2vw, 37px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  color: var(--color-ink);
+}
+
+.pl-sub {
+  margin: 12px 0 0;
+  max-width: 66ch;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+
+.pl-card {
+  position: relative;
+  border-radius: var(--pl-radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-soft);
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 0.04),
+    0 22px 48px -32px rgb(16 24 40 / 0.45);
+}
+
+/* ── Order ─────────────────────────────────────────────────────────────── */
+
+.pl-order {
+  display: grid;
+  gap: clamp(24px, 4vw, 40px);
+  align-items: start;
+  padding-top: clamp(48px, 6vw, 80px);
+}
+@media (min-width: 980px) {
+  .pl-order {
+    grid-template-columns: minmax(0, 470px) minmax(0, 1fr);
+  }
+}
+
+/* The one object on the page that converts gets the only coloured halo. */
+.pl-order > form {
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 0.05),
+    0 30px 60px -34px color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+
+/* A bezel around the finished report, the way a device shot is framed — not
+   a tilted one. A 3D transform here was tried and removed: `rotateY` on the
+   frame promoted it to a compositing layer that stopped the browser painting
+   the sibling form beside it, and a card that erases the checkout is a
+   design that costs sales. The depth on this page is spent on the hero, where
+   nothing beside it has to be read. */
+.pl-frame {
+  position: relative;
+  border-radius: var(--pl-radius);
+  padding: 10px;
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.5), transparent 45%),
+    var(--color-surface-2);
+  border: 1px solid var(--color-line-soft);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 1px 2px rgb(16 24 40 / 0.04),
+    0 34px 64px -44px rgb(16 24 40 / 0.55);
+}
+.pl-frame > * {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+/* ── Steps ─────────────────────────────────────────────────────────────── */
+
+.pl-steps {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr));
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  perspective: 1200px;
+}
+
+.pl-step {
+  position: relative;
+  padding: 20px 18px 22px;
+  border-radius: 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-soft);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+  transition:
+    transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 240ms ease,
+    border-color 240ms ease;
+}
+.pl-step:hover {
+  transform: translateY(-4px) rotateX(4deg) rotateY(-2deg);
+  border-color: color-mix(in srgb, var(--color-line) 70%, var(--color-accent));
+  box-shadow:
+    0 2px 4px rgb(16 24 40 / 0.05),
+    0 26px 40px -28px rgb(16 24 40 / 0.5);
+}
+.pl-step-no {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--color-ink-3);
+}
+.pl-step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--hue, var(--color-accent));
+  background: color-mix(
+    in srgb,
+    var(--hue, var(--color-accent)) 11%,
+    transparent
+  );
+  border: 1px solid
+    color-mix(in srgb, var(--hue, var(--color-accent)) 26%, transparent);
+}
+.pl-step h3 {
+  margin: 14px 0 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.pl-step p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+
+/* ── Register, tool, finding, chain ────────────────────────────────────── */
+
+.pl-panel {
+  margin-top: 24px;
+  padding: clamp(16px, 2.4vw, 26px);
+  border-radius: var(--pl-radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-soft);
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 0.03),
+    0 18px 44px -36px rgb(16 24 40 / 0.4);
+}
+
+.pl-tool {
+  margin-top: 22px;
+  padding: clamp(18px, 2.6vw, 28px);
+  border-radius: var(--pl-radius);
+  background:
+    radial-gradient(
+      120% 120% at 100% 0%,
+      color-mix(in srgb, var(--color-accent) 8%, transparent),
+      transparent 55%
+    ),
+    var(--color-surface);
+  border: 1px solid var(--color-line-soft);
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 0.04),
+    0 22px 48px -34px rgb(16 24 40 / 0.4);
+}
+
+/* ── Delivery ──────────────────────────────────────────────────────────── */
+
+.pl-deliver {
+  display: grid;
+  gap: clamp(28px, 5vw, 56px);
+  align-items: center;
+}
+@media (min-width: 940px) {
+  .pl-deliver {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+}
+
+.pl-stack {
+  position: relative;
+  min-height: 330px;
+  perspective: 1300px;
+}
+.pl-stack-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.pl-sheet {
+  position: absolute;
+  top: 14%;
+  left: 8%;
+  width: 72%;
+  height: 66%;
+  border-radius: 16px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  box-shadow: 0 24px 50px -30px rgb(16 24 40 / 0.55);
+}
+.pl-sheet-3 {
+  transform: translateZ(-90px) translate(16px, 14px) rotate(-4deg);
+  opacity: 0.7;
+}
+.pl-sheet-2 {
+  transform: translateZ(-45px) translate(8px, 7px) rotate(-2deg);
+  opacity: 0.85;
+}
+.pl-sheet-1 {
+  transform: translateZ(0);
+  padding: 18px;
+}
+
+/* ── Screenshots ───────────────────────────────────────────────────────── */
+
+.pl-shots {
+  display: grid;
+  gap: clamp(26px, 4vw, 40px);
+  margin-top: 26px;
+}
+
+/* The first capture is the verdict screen — the one a reader decides on — so
+   it keeps the full column. The other two are context and sit side by side,
+   which turns four thousand pixels of scrolling into about one screen. */
+@media (min-width: 860px) {
+  .pl-shots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 24px;
+  }
+  .pl-shots > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+.pl-shot {
+  margin: 0;
+  perspective: 1400px;
+}
+.pl-shot button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--pl-radius);
+  cursor: zoom-in;
+}
+.pl-shot img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  border-radius: var(--pl-radius);
+  border: 1px solid var(--color-line-soft);
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 0.04),
+    0 30px 60px -40px rgb(16 24 40 / 0.6);
+  transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pl-shot button:hover img {
+  transform: translateY(-3px) scale(1.004);
+}
+.pl-shot figcaption {
+  margin-top: 11px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+
+/* ── Limits ────────────────────────────────────────────────────────────── */
+
+.pl-limits {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  max-width: 70ch;
+  border-bottom: 1px solid var(--color-line);
+}
+.pl-limits li {
+  padding: 15px 2px;
+  border-top: 1px solid var(--color-line);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+
+/* ── Footer ────────────────────────────────────────────────────────────── */
+
+.pl-footer {
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+.pl-footer-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 32px;
+  align-items: flex-start;
+  justify-content: space-between;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: clamp(28px, 4vw, 44px) clamp(20px, 5vw, 48px);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+.pl-footer-brand {
+  max-width: 34ch;
+}
+.pl-footer-mark {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+}
+.pl-footer a {
+  color: var(--color-accent-ink);
+}
+
+/* ── Motion ────────────────────────────────────────────────────────────── */
+
+@keyframes pl-float {
+  0%,
+  100% {
+    transform: translateY(-7px) translateZ(0);
+  }
+  50% {
+    transform: translateY(9px) translateZ(0);
+  }
+}
+
+@keyframes pl-sheen {
+  0%,
+  62% {
+    transform: translateX(-140%) rotate(18deg);
+    opacity: 0;
+  }
+  68% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    transform: translateX(360%) rotate(18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes pl-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-float,
+  .pl-sheen::after,
+  .pl-eyebrow i {
+    animation: none;
+  }
+  .pl-scene-inner {
+    transform: none;
+    transition: none;
+  }
+  .pl-step:hover,
+  .pl-shot button:hover img,
+  .pl-cta:hover,
+  .pl-nav-cta:hover {
+    transform: none;
+  }
+}
+
+/* On a phone the scene has to fit inside the page it is on: the fan loses its
+   sideways spread, the tilt is halved, and the two chips that only make sense
+   with room around the card are dropped. The card keeps its rows. */
+@media (max-width: 620px) {
+  .pl-scene {
+    min-height: 340px;
+    perspective: 1000px;
+  }
+  .pl-dossier {
+    width: 80%;
+    padding: 16px 16px 14px;
+    transform: translate(-50%, -50%) translateZ(48px) rotateY(-6deg);
+  }
+  .pl-plane {
+    width: 74%;
+    transform: translate(-50%, -50%) translateX(calc(var(--i) * 16px))
+      translateY(calc(var(--i) * -18px)) translateZ(calc(var(--i) * -70px))
+      rotateY(-6deg);
+  }
+  .pl-hostchip {
+    display: none;
+  }
+  .pl-seal {
+    right: 7%;
+    top: auto;
+    bottom: 4%;
+    padding: 8px 11px;
+    transform: translateZ(90px) rotateY(-6deg);
+  }
+  .pl-doc-rows {
+    gap: 6px;
+  }
+  .pl-doc-row {
+    font-size: 10px;
+  }
+}
+
+/* A print reader has no 3D; the sheet flattens and stays legible. */
+@media print {
+  .pl-scene {
+    display: none;
+  }
+  .pl-stage {
+    background: none;
+    color: #000;
+  }
+  .pl-h1 {
+    -webkit-text-fill-color: currentColor;
+    color: #000;
+  }
+}

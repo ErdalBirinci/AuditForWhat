@@ -415,6 +415,9 @@ const en: Dict = {
   "landing.hero.lede":
     "Give us a URL. The next day a PDF arrives: where your site is actually served from, which privacy and accessibility laws that hosting makes apply to it, every third party it contacts, and a hash-chained ledger proving the findings were not edited afterwards.",
   "landing.hero.cta": "Start your audit",
+  "landing.nav.how": "How it works",
+  "landing.nav.instruments": "Instruments",
+  "landing.nav.evidence": "Evidence",
 
   "landing.proof.0.value": "24 hours",
   "landing.proof.0.label": "From payment to PDF in your inbox.",
@@ -1082,6 +1085,9 @@ const tr: Dict = {
   "landing.hero.lede":
     "Bize bir URL verin. Ertesi gün bir PDF gelir: siteniz fiilen nereden sunuluyor, bu barındırma hangi gizlilik ve erişilebilirlik yasalarını dayatıyor, üçüncü taraflarla hangi temaslar kuruluyor ve bulguların sonradan değiştirilmediğini kanıtlayan, hash ile zincirlenmiş bir defter.",
   "landing.hero.cta": "Denetimini başlat",
+  "landing.nav.how": "Nasıl işliyor",
+  "landing.nav.instruments": "Mevzuat",
+  "landing.nav.evidence": "Kanıt zinciri",
 
   "landing.proof.0.value": "24 saat",
   "landing.proof.0.label": "Ödemeden gelen kutunuza PDF'e kadar.",
@@ -1762,6 +1768,9 @@ const de: Dict = {
   "landing.hero.lede":
     "Geben Sie uns eine URL. Einen Tag später kommt ein PDF: wo Ihre Website tatsächlich ausgeliefert wird, welche Datenschutz- und Barrierefreiheitsgesetze dieses Hosting für Sie macht, jeden Dritten, den die Seite kontaktiert, und eine hash-verkettete Niederschrift, die belegt, dass die Befunde nachträglich nicht bearbeitet wurden.",
   "landing.hero.cta": "Audit starten",
+  "landing.nav.how": "So funktioniert es",
+  "landing.nav.instruments": "Rechtsrahmen",
+  "landing.nav.evidence": "Nachweis",
 
   "landing.proof.0.value": "24 Stunden",
   "landing.proof.0.label": "Von der Zahlung bis zur PDF in Ihrem Posteingang.",
@@ -2447,6 +2456,9 @@ const fr: Dict = {
   "landing.hero.lede":
     "Donnez-nous une URL. Le lendemain, un PDF arrive : où votre site est réellement servi, quelles lois sur la vie privée et l'accessibilité cet hébergement rend applicables, chaque tiers qu'il contacte, et un registre chaîné par empreinte prouvant que les constats n'ont pas été modifiés après coup.",
   "landing.hero.cta": "Commencer l'audit",
+  "landing.nav.how": "Comment ça marche",
+  "landing.nav.instruments": "Textes applicables",
+  "landing.nav.evidence": "Preuve",
 
   "landing.proof.0.value": "24 heures",
   "landing.proof.0.label": "Du paiement au PDF dans votre boîte de réception.",
