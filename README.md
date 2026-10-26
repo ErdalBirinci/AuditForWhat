@@ -2,8 +2,8 @@
 
 A regulatory compliance and web-telemetry platform for data protection officers, cybersecurity auditors and legal teams. Point it at a public target; it crawls the site, resolves where it is actually hosted, and assesses it against the instruments that bind that controller - producing a tamper-evident evidence trail and a set of remediation documents you can deploy.
 
-**Live site:** https://erdalbirinci.github.io/ — the sales page. Its
-[live demo](https://erdalbirinci.github.io/demo/) is a static build carrying a
+**Live site:** https://erdalbirinci.github.io/codeforwhat/ — the sales page. Its
+[live demo](https://erdalbirinci.github.io/codeforwhat/demo/) is a static build carrying a
 recorded audit of `example.com`: it browses, verifies its evidence chain and
 exports the dossier, but it does not crawl, because a static host runs no
 server. [How that works](#preview-deployment).
@@ -363,7 +363,8 @@ CI re-checks the frozen answers against the engine as it stands — without
 needing the audit data, which is gitignored because an audit of somebody's
 site is not this repository's to publish.
 
-The base path comes from `VITE_BASE`. The public repository is a *user* page
-(`ErdalBirinci.github.io`), served from the domain root, so the workflow builds
-with `/`; a project page sets the repository variable `SITE_BASE_PATH` instead
-and nothing else changes.
+The base path comes from `VITE_BASE`. The public repository (`codeforwhat`) is a
+*project* page, mounted at `https://erdalbirinci.github.io/codeforwhat/` rather
+than at the domain root, so the workflow builds with `/codeforwhat/` from the
+repository variable `SITE_BASE_PATH`. A user page sets that variable back to
+`/` and nothing else changes.

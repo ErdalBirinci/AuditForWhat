@@ -18,8 +18,9 @@ name: Publish the public site
 #                              deploy key with write access (preferred)
 #   secret SITE_PUBLISH_TOKEN  alternatively, a fine-grained PAT with
 #                              Contents: write on the public repo only
-#   variable SITE_REPO         the public repository, e.g. ErdalBirinci.github.io
-#   variable SITE_BASE_PATH    optional; "/<repo>/" for a project page
+#   variable SITE_REPO         the public repository, e.g. ErdalBirinci/codeforwhat
+#   variable SITE_BASE_PATH    the path the site is mounted at: "/codeforwhat/"
+#                              for a project page, "/" for a user page
 #   variable ORDER_API_ORIGIN  optional; where the checkout endpoint is deployed
 #
 # The deploy key is preferred for a reason that is not cosmetic: it is scoped
@@ -63,9 +64,10 @@ jobs:
 
       - name: Build the public bundle
         env:
-          # A user page is served from the domain root. A project page (a
-          # repository name in the path) sets SITE_BASE_PATH instead, and this
-          # is the one variable that has to change for it.
+          # The site is a project page, mounted at /codeforwhat/ rather than at
+          # the domain root, so this has to carry the repository name. A user
+          # page ("<owner>.github.io") sets it back to "/" — this variable is
+          # the only thing that changes between the two.
           VITE_BASE: ${{ vars.SITE_BASE_PATH || '/' }}
           # Where the sales page sends a checkout request. Empty means
           # same-origin, which on a static host is a 404 — the page then offers
@@ -88,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${SITE_REPO}" ]; then
-            echo "::error::SITE_REPO is not set. Add the public repository as a repository variable, e.g. ErdalBirinci.github.io."
+            echo "::error::SITE_REPO is not set. Add the public repository as a repository variable, e.g. ErdalBirinci/codeforwhat."
             exit 1
           fi
 

@@ -6,7 +6,7 @@ them is the point of this document.
 |             | Public                                                                                          | Private                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | **What**    | The marketing page, and the recorded demo at `/demo/`                                           | The audit API, its rule tables, the audit store, the evidence ledger, the order functions |
-| **Where**   | GitHub Pages, from a public repository that holds build output only                             | A container you control (`docker compose up`), or any host that runs Node                 |
+| **Where**   | GitHub Pages (`https://erdalbirinci.github.io/codeforwhat/`), from a public repository that holds build output only | A container you control (`docker compose up`), or any host that runs Node                 |
 | **Source**  | Nothing. The public repository receives `dist/` and never a file from `src/` or `server/`       | This repository, private                                                                  |
 | **Secrets** | None. The publish credential (`SITE_DEPLOY_KEY`) lives in Actions, `SA_API_TOKEN` on the server | `SA_API_TOKEN`, `OPERATOR_HMAC_KEY`, `RESEND_API_KEY`, the order keys                     |
 
@@ -43,22 +43,30 @@ the same either way.
 1. **Create the public site repository** (once):
 
    ```bash
-   gh repo create ErdalBirinci.github.io --public \
+   gh repo create ErdalBirinci/codeforwhat --public \
      --description "Codeforwhat — website compliance audit"
    ```
 
-   `ErdalBirinci.github.io` is a _user_ page: it is served from
-   `https://erdalbirinci.github.io/`, and `VITE_BASE` stays `/`. A differently
-   named repository works too and is served one level down; set the repository
-   variable `SITE_BASE_PATH` to `/<repo-name>/` and nothing else needs editing.
+   `codeforwhat` is a _project_ page: it is served from
+   `https://erdalbirinci.github.io/codeforwhat/`, one level below the domain
+   root, so the publish step also needs `SITE_BASE_PATH=/codeforwhat/` (step 3).
+   A repository named `<owner>.github.io` is a _user_ page instead — served
+   from `https://<owner>.github.io/` with `SITE_BASE_PATH=/` — and nothing else
+   differs between the two.
 
 2. **Turn on Pages** in that repository, publishing from the `main` branch at
    `/`:
 
    ```bash
-   gh api -X POST repos/ErdalBirinci/ErdalBirinci.github.io/pages \
+   gh api -X POST repos/ErdalBirinci/codeforwhat/pages \
      -f 'source[branch]=main' -f 'source[path]=/'
    ```
+
+   The path here is `/` even though the site is served under `/codeforwhat/`:
+   the repository holds the bundle at its root, and the prefix comes from the
+   repository's own name. Pointing this at `/codeforwhat/` would publish
+   nothing — Pages would look for a directory inside the repository that does
+   not exist.
 
 3. **Give this repository permission to push there.** Two ways, and the
    deploy key is the one to take. It is scoped to the public repository alone:
@@ -69,17 +77,29 @@ the same either way.
    ssh-keygen -t ed25519 -C "codeforwhat site publisher" \
      -f /tmp/site_deploy -N ""
    gh repo deploy-key add /tmp/site_deploy.pub \
-     --repo ErdalBirinci/ErdalBirinci.github.io --allow-write --title "site publisher"
+     --repo ErdalBirinci/codeforwhat --allow-write --title "site publisher"
    gh secret set SITE_DEPLOY_KEY --repo ErdalBirinci/Codeforwhat-Audit \
      < /tmp/site_deploy
    rm -f /tmp/site_deploy /tmp/site_deploy.pub
 
    gh variable set SITE_REPO --repo ErdalBirinci/Codeforwhat-Audit \
-     --body ErdalBirinci.github.io
+     --body ErdalBirinci/codeforwhat
+   gh variable set SITE_BASE_PATH --repo ErdalBirinci/Codeforwhat-Audit \
+     --body /codeforwhat/
    # optional: where api/checkout is deployed
    gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/Codeforwhat-Audit \
      --body https://<order-api-host>
    ```
+
+   `SITE_BASE_PATH` becomes `VITE_BASE` at build time, so the bundle requests
+   `/codeforwhat/assets/...`. It has to match the repository name, or every
+   asset 404s with a page that looks like a blank screen.
+
+   The order API needs the same fact in a different form: its `SITE_BASE` is
+   the absolute site URL *including the path* —
+   `https://erdalbirinci.github.io/codeforwhat` — because Stripe returns the
+   customer there after paying and the Origin header carries no path. Origin,
+   without the path, is what `ALLOWED_ORIGINS` names.
 
    `SITE_REPO` takes either `owner/repo` or the repository name alone, in
    which case the owner is the account the workflow runs under. A bare name is
