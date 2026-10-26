@@ -1,0 +1,23 @@
+# One site, one upstream, automatic certificates.
+#
+# The name comes from ENGINE_DOMAIN in .env. Its A/AAAA record has to point at
+# this host before the stack starts: Caddy asks Let's Encrypt for a certificate
+# as soon as it loads this file, and a domain that does not resolve yet costs a
+# retry loop rather than a working API.
+#
+# No path rewriting and no SPA fallback: this process serves /api and nothing
+# else, so a request for anything else should reach the app and be refused
+# there, where the refusal is logged with the route that produced it.
+
+{$ENGINE_DOMAIN} {
+	encode zstd gzip
+
+	# One origin, the API. `auditor` is the compose service name — the
+	# container never publishes a port, so this is the only way in.
+	reverse_proxy auditor:5181 {
+		# A crawl streams server-sent events for as long as it runs; buffering
+		# them would turn a live progress view into a single delivery at the
+		# end, which on a six-page audit looks like a hung page.
+		flush_interval -1
+	}
+}

@@ -1,0 +1,61 @@
+# The audit engine, on a host you control, behind TLS.
+#
+#   cd deploy/engine
+#   cp .env.example .env      # ENGINE_DOMAIN, SA_API_TOKEN, OPERATOR_HMAC_KEY
+#   docker compose up -d --build
+#
+# Two services and one reason for each. `auditor` is the repository's own
+# image — the crawl, the rule tables, the ledger and the store — and it is not
+# published on any host interface: only Caddy can reach it, by service name,
+# inside the compose network. `edge` is Caddy, which is there solely because
+# the console is served over HTTPS from GitHub Pages and a browser will not
+# call an HTTP API from an HTTPS page. Caddy obtains and renews the certificate
+# on its own; nothing else in this stack terminates TLS.
+#
+# The data volume is the audit store, the share links, the schedules and the
+# operator's sealing key. Backing it up is backing up every dossier this
+# deployment has ever produced.
+
+services:
+  auditor:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 5181
+      DATA_DIR: /data
+      SA_PERSIST_DIR: /data/audits
+      # The console lives on the static site; this process serves an API only.
+      SERVE_UI: "0"
+    volumes:
+      - auditor-data:/data
+    # Chromium wants more shared memory than the Docker default of 64 MB; with
+    # less it dies on the second page of a crawl with a message that reads like
+    # the target refused us.
+    shm_size: "1gb"
+    expose:
+      - "5181"
+
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - auditor
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ENGINE_DOMAIN: ${ENGINE_DOMAIN:?set ENGINE_DOMAIN in .env before starting}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  auditor-data:
+  caddy-data:
+  caddy-config:

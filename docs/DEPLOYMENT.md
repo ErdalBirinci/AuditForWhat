@@ -6,7 +6,7 @@ them is the point of this document.
 |             | Public                                                                                          | Private                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | **What**    | The marketing page, and the recorded demo at `/demo/`                                           | The audit API, its rule tables, the audit store, the evidence ledger, the order functions |
-| **Where**   | GitHub Pages (`https://erdalbirinci.github.io/codeforwhat/`), from a public repository that holds build output only | A container you control (`docker compose up`), or any host that runs Node                 |
+| **Where**   | GitHub Pages (`https://erdalbirinci.github.io/codeforwhat/`), from a public repository that holds build output only | A container you control (`deploy/engine/docker-compose.yml`), or any host that runs Node |
 | **Source**  | Nothing. The public repository receives `dist/` and never a file from `src/` or `server/`       | This repository, private                                                                  |
 | **Secrets** | None. The publish credential (`SITE_DEPLOY_KEY`) lives in Actions, `SA_API_TOKEN` on the server | `SA_API_TOKEN`, `OPERATOR_HMAC_KEY`, `RESEND_API_KEY`, the order keys                     |
 
@@ -239,3 +239,66 @@ the engine serves its own UI and already requires `SA_API_TOKEN`, or a
 Cloudflare Access policy in front of a Pages/Worker deployment. A static bundle
 cannot provide that, and pretending otherwise is how a gate becomes a
 liability.
+
+## Deploying the engine on a server you control
+
+The console is static; the engine is the process that does the work. This is the
+deployment that makes the console analyse anything at all, and
+`deploy/engine/` is the whole of it: the repository's own image, plus Caddy for
+TLS, because the console is served over HTTPS and a browser will not call an
+HTTP API from it.
+
+**On the host** — Docker with the compose plugin is the only requirement:
+
+```bash
+sudo mkdir -p /srv && cd /srv
+git clone https://github.com/ErdalBirinci/Codeforwhat-Audit.git codeforwhat
+cd codeforwhat/deploy/engine
+cp .env.example .env
+$EDITOR .env          # ENGINE_DOMAIN, SA_API_TOKEN, OPERATOR_HMAC_KEY
+```
+
+`ENGINE_DOMAIN` needs a DNS record pointing at this host **before** the next
+command: Caddy requests a certificate the moment it starts, and a name that does
+not resolve yet means a retry loop instead of a working API. The two secrets are
+generated once with the one-liner in each template comment.
+
+```bash
+docker compose up -d --build
+docker compose logs -f edge    # "certificate obtained" is the line to wait for
+```
+
+Only 80 and 443 are published. The auditor container has no host port, so the
+only way to the API is through Caddy.
+
+**Then, from this repository**, once `https://<domain>/api/health` answers:
+
+```bash
+gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/Codeforwhat-Audit \
+  --body https://<domain>
+gh workflow run site.yml --repo ErdalBirinci/Codeforwhat-Audit
+```
+
+The publish is not optional: `VITE_API_BASE` is baked into the bundle at build
+time, so a console that was published before the engine existed keeps pointing
+at Pages.
+
+**Three requests, three different questions:**
+
+```bash
+curl -s https://<domain>/api/health | jq '{ok, auth, browserTransport}'
+# ok true, auth.required true, browserTransport.enabled true
+
+curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/api/audits
+# 401 — the token is enforced, not decorative
+
+curl -s -D - -o /dev/null -H 'Origin: https://erdalbirinci.github.io' \
+  https://<domain>/api/health | grep -i 'access-control-allow-origin'
+# the Pages origin, echoed back — without it the browser discards every reply
+```
+
+Then the console itself: unlock it, run an audit, and watch the events arrive
+while it crawls. A dossier produced there is sealed under
+`OPERATOR_HMAC_KEY` and stored on the data volume, so back that volume up
+before you rotate anything — the key and the dossiers it signed belong
+together.

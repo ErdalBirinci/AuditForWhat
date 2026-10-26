@@ -18,6 +18,11 @@ RUN npm ci --no-audit --no-fund
 
 COPY tsconfig.json tsconfig.server.json vite.config.ts index.html ./
 COPY demo ./demo
+# A third Vite input. Without this line the image build fails at `vite build`
+# with "Could not resolve MPR/index.html" — the console is the one page that
+# exists only to be deployed, so a container that cannot build it is a
+# container that cannot be published at all.
+COPY MPR ./MPR
 COPY public ./public
 COPY src ./src
 COPY server ./server

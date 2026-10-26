@@ -63,6 +63,20 @@ jobs:
         # had advisories with fixes available while this was missing.
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Validate the engine deployment files
+        # deploy/engine is deployed by hand onto a host this workflow cannot
+        # reach, so it is checked here or nowhere. `docker compose config`
+        # resolves the variables, the service names and the volume references,
+        # and fails on a file that would otherwise fail on the operator's
+        # server — after they had already put their secrets in it.
+        run: |
+          cp deploy/engine/.env.example deploy/engine/.env
+          ENGINE_DOMAIN=engine.test \
+          SA_API_TOKEN=test-token \
+          OPERATOR_HMAC_KEY=test-key \
+            docker compose -f deploy/engine/docker-compose.yml config --quiet
+          rm deploy/engine/.env
+
       - name: Freeze the sample from the engine
         run: npm run sample
 
