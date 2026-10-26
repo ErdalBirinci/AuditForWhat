@@ -234,10 +234,15 @@ describe("dossier captures", () => {
   /** The engine, as far as the export is concerned: health, and one capture. */
   const stubEngine = (serveCapture: boolean) => {
     const calls: string[] = [];
+    const headers: (Record<string, string> | undefined)[] = [];
     const original = globalThis.fetch;
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
       const url = String(input);
       calls.push(url);
+      headers.push(init?.headers as Record<string, string> | undefined);
       if (url.endsWith("/api/health"))
         return new Response(JSON.stringify({ ok: true }), {
           status: 200,
@@ -252,6 +257,7 @@ describe("dossier captures", () => {
     }) as typeof fetch;
     return {
       calls,
+      headers,
       restore: () => {
         globalThis.fetch = original;
       },
@@ -274,6 +280,45 @@ describe("dossier captures", () => {
       );
     } finally {
       engine.restore();
+    }
+  });
+
+  /**
+   * The token has to ride along, and this is the failure that proved it.
+   *
+   * A deployed engine answers 401 without `Authorization: Bearer <token>`, and
+   * the first version of this fetch sent none: every capture came back refused
+   * and the section reported the lot as unreadable on the one deployment where
+   * captures exist. The screen had the same defect for a different reason — an
+   * `<img>` cannot carry a header at all — which is why both now fetch the bytes
+   * instead of pointing at them.
+   */
+  it("asks for a capture with the operator token", async () => {
+    const host = globalThis as { window?: unknown };
+    const originalWindow = host.window;
+    host.window = {
+      localStorage: {
+        getItem: (key: string) =>
+          key === "sa.operatorToken" ? "test-token" : null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    };
+    const engine = stubEngine(true);
+    try {
+      await dossierAttachment(captured(), "en");
+      const at = engine.calls.findIndex((url) =>
+        url.includes(`/screenshots/${FILE}`),
+      );
+      assert.ok(at >= 0, "the export never asked for the capture");
+      assert.equal(
+        engine.headers[at]?.authorization,
+        "Bearer test-token",
+        "the capture was requested without the operator token: a deployed engine refuses it",
+      );
+    } finally {
+      engine.restore();
+      host.window = originalWindow;
     }
   });
 

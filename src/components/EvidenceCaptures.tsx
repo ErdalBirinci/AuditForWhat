@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AuditResult } from "../types";
 import type { T } from "../i18n";
 import { endpoint } from "../api";
+import { authorizationHeader } from "../lib/token";
 
 /**
  * The crawled pages as the browser actually painted them.
@@ -16,25 +17,66 @@ import { endpoint } from "../api";
  * persistence is on, so both absences are stated rather than left to look like
  * a defect.
  *
- * The image is fetched through `endpoint`, which is what makes the section work
- * on the deployment it actually runs on. The console's own bundle can be served
- * from a different origin than the engine — the Pages build is, with
- * `VITE_API_BASE` naming the engine — and a relative `/api/...` src would then
- * be resolved against the static host, answer 404, and be dropped by the error
- * handler below. Every capture existed and none of them appeared, with nothing
- * on screen to say why.
+ * The bytes are fetched here rather than pointed at by an `<img src>`, and that
+ * is not a style choice. A deployed engine requires `Authorization: Bearer
+ * <token>` on this route — captures are a customer's pages — and an image
+ * element cannot send a header. The first attempt used a plain `src`, first
+ * relative and then through `endpoint`, and the result on the live console was
+ * an empty section: every capture present, every one of them 401, and the error
+ * handler below was the only thing that ran. A fetch carries the token, and the
+ * object URL it hands back is local to the page and revoked when the report
+ * closes.
  */
 export function EvidenceCaptures({ result, t }: { result: AuditResult; t: T }) {
+  const [sources, setSources] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
 
+  useEffect(() => {
+    let cancelled = false;
+    const created: string[] = [];
+    const pages = result.crawl.pages.filter((page) => page.screenshot);
+
+    void (async () => {
+      for (const page of pages) {
+        const file = page.screenshot;
+        if (!file) continue;
+        try {
+          const response = await fetch(
+            endpoint(
+              `/api/audits/${result.id}/screenshots/${encodeURIComponent(file)}`,
+            ),
+            { headers: authorizationHeader(), cache: "no-store" },
+          );
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const url = URL.createObjectURL(await response.blob());
+          if (cancelled) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          created.push(url);
+          setSources((current) => ({ ...current, [file]: url }));
+        } catch {
+          if (!cancelled) setFailed((current) => new Set(current).add(file));
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      for (const url of created) URL.revokeObjectURL(url);
+    };
+  }, [result]);
+
   const captures = result.crawl.pages
-    .filter((page) => page.screenshot && !failed.has(page.screenshot))
+    .filter(
+      (page): page is typeof page & { screenshot: string } =>
+        Boolean(page.screenshot) && !failed.has(page.screenshot as string),
+    )
     .map((page) => ({
-      file: page.screenshot as string,
+      file: page.screenshot,
       url: page.url,
       status: page.status,
       title: page.title,
-      browser: page.transport === "browser" || page.challengeCleared,
     }));
 
   return (
@@ -44,21 +86,18 @@ export function EvidenceCaptures({ result, t }: { result: AuditResult; t: T }) {
           key={capture.file}
           className="overflow-hidden rounded-[var(--r-control)] border border-line-soft bg-surface"
         >
-          <img
-            src={endpoint(
-              `/api/audits/${result.id}/screenshots/${capture.file}`,
-            )}
-            alt={`${t("captures.alt")}: ${capture.url}`}
-            loading="lazy"
-            onError={() =>
-              setFailed((current) => {
-                const next = new Set(current);
-                next.add(capture.file);
-                return next;
-              })
-            }
-            className="block w-full bg-surface-2"
-          />
+          {sources[capture.file] ? (
+            <img
+              src={sources[capture.file]}
+              alt={`${t("captures.alt")}: ${capture.url}`}
+              className="block w-full bg-surface-2"
+            />
+          ) : (
+            <div
+              className="h-40 w-full animate-pulse bg-surface-2"
+              aria-hidden="true"
+            />
+          )}
           <div className="px-3.5 py-3">
             <p className="truncate text-[12.5px] font-medium text-ink">
               {capture.title ?? capture.url}

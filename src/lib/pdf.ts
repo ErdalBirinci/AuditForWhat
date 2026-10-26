@@ -8,6 +8,7 @@ import {
   type Locale,
 } from "../i18n";
 import { endpoint, probeRuntime } from "../api";
+import { authorizationHeader } from "./token";
 import { dossierFilename } from "../shared/dossierName";
 import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
 
@@ -609,6 +610,12 @@ interface CaptureImage {
  * no engine behind it, the bytes are not a PNG — is reported as `null` and
  * counted by the caller, because a dossier that quietly printed six of seven
  * captures would be read as an audit that took six.
+ *
+ * The operator token rides along, and it has to: a deployed engine answers 401
+ * to everything but health, the download echo and the two public links, and
+ * captures of a customer's pages are exactly what that gate is for. Without the
+ * header every capture would come back 401 and the section would report them
+ * all as unreadable, on the one deployment where they exist.
  */
 async function loadCapture(
   auditId: string,
@@ -619,7 +626,7 @@ async function loadCapture(
       endpoint(
         `/api/audits/${encodeURIComponent(auditId)}/screenshots/${encodeURIComponent(file)}`,
       ),
-      { cache: "no-store" },
+      { cache: "no-store", headers: authorizationHeader() },
     );
     if (!response.ok) return null;
     const bytes = new Uint8Array(await response.arrayBuffer());
