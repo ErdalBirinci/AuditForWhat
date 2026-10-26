@@ -1,0 +1,79 @@
+name: CI
+
+# Pull requests are the point of this workflow: the Pages workflow only runs on
+# `main`, so until now a change could be merged having never been type-checked,
+# tested, audited or built.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type-check and lint
+        # Both TypeScript programs, then ESLint: a type check cannot see a
+        # floating promise, a conditional hook or an unused import left by a
+        # refactor, and those are the mistakes this codebase actually makes.
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Format check (files this change touches)
+        # The repository predates a formatter config in places, so a whole-tree
+        # `prettier --check` fails on code nobody touched. Changed files only:
+        # new code arrives formatted, old code is formatted when somebody is
+        # already in it.
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          FILES=$(git diff --name-only FETCH_HEAD...HEAD -- '*.ts' '*.tsx' '*.css' | grep -v '^src/sample/' || true)
+          if [ -z "$FILES" ]; then
+            echo "no formatting-relevant changes"
+            exit 0
+          fi
+          echo "$FILES"
+          ./node_modules/.bin/prettier --check $FILES
+
+      - name: Dependency audit
+        # Known vulnerabilities in a shipped dependency are a release blocker,
+        # not a warning nobody reads: the PDF generator and the HTTP client both
+        # had advisories with fixes available while this was missing.
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Freeze the sample from the engine
+        run: npm run sample
+
+      - name: Build
+        # The public site is served from its own repository's root, so this is
+        # `/` and not this repository's name — see the publish workflow.
+        run: npm run build
+        env:
+          VITE_BASE: /
+
+      - name: Public bundle guard
+        # The same check the publish workflow runs, here so a change that would
+        # leak a map file or a secret fails review rather than the deploy.
+        run: node scripts/check-public-bundle.mjs dist

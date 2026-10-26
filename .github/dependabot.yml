@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # The audit engine's dependency set is small and security-relevant: it parses
+  # untrusted HTML with cheerio, drives a browser with puppeteer-core, talks
+  # HTTP with undici, and renders PDFs with jsPDF. Weekly, grouped, so a
+  # vulnerability fix arrives as one reviewable pull request rather than eight.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
