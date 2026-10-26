@@ -223,7 +223,7 @@ export async function analyseSecurityTxt(
     if (!res.ok || !res.body.trim()) continue;
 
     const fields: Record<string, string[]> = {};
-    let issues: string[] = [];
+    const issues: string[] = [];
     let canonical: string | null = null;
     // One issue per separator-less line is right for a file that has one and
     // catastrophic for an endpoint that answers with markup: an HTML page

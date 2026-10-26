@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { AuditResult } from "./types.js";
+import { config } from "./config.js";
 
 /**
  * Audit store.
@@ -16,15 +17,30 @@ import type { AuditResult } from "./types.js";
  * Audits hold the full evidence chain, so they are large, and an operator
  * running this against a client's infrastructure should not leave a copy of
  * that client's compliance evidence on a shared host unless they mean to.
+ * That concern is why persistence is opt-out rather than unconditional.
  *
- * That concern is why persistence is opt-out rather than unconditional: the
- * in-memory store alone cannot answer the question an auditor actually asks
- * next, which is "what changed since last time". Comparison needs at least
- * two audits to survive, and a restart is not a meaningful reason to lose
- * them.
+ * Two things about the previous shape stopped it being a store rather than a
+ * cache: it kept every full audit in memory, and it dropped the twenty-sixth
+ * with no way to raise the ceiling. An operator who ran a weekly re-audit for
+ * six months lost the beginning of it, and a process restart after a busy
+ * afternoon had to parse every stored audit to answer the one question the
+ * list view asks.
  *
- *   SA_PERSIST=0   keep audits in memory only; nothing touches disk
- *   SA_PERSIST_DIR override the directory (default <cwd>/data/audits)
+ * So the directory is the record, and it is read in two layers:
+ *
+ *   <id>.json          the full audit, read when its report is opened
+ *   <id>.summary.json  the few fields the list view needs, read once at boot
+ *
+ * The summary file is derived state — losing it costs a re-parse, never an
+ * audit — and older directories that only have the full files are migrated on
+ * the way in. Only a bounded number of full audits are held in memory
+ * (`SA_CACHE_AUDITS`), so a store of five hundred audits costs five hundred
+ * small summaries rather than a gigabyte of resident JSON.
+ *
+ *   SA_PERSIST=0        keep audits in memory only; nothing touches disk
+ *   SA_PERSIST_DIR      override the directory (default <cwd>/data/audits)
+ *   SA_MAX_AUDITS       how many audits are kept before the oldest is dropped
+ *   SA_CACHE_AUDITS     how many full audits stay resident
  *
  * Files are written atomically — a partially written audit would fail chain
  * verification, which is worse than a missing one.
@@ -33,10 +49,12 @@ import type { AuditResult } from "./types.js";
  * action: if you switched persistence on for a client engagement, you should
  * be able to end it without knowing where the files live.
  */
-const MAX_AUDITS = 25;
 
 const persisted = process.env.SA_PERSIST !== "0";
-const directory = process.env.SA_PERSIST_DIR ?? join(process.cwd(), "data", "audits");
+const directory =
+  process.env.SA_PERSIST_DIR ?? join(process.cwd(), "data", "audits");
+const maxAudits = Math.max(1, config.store.maxAudits);
+const cacheLimit = persisted ? Math.max(1, config.store.cacheSize) : maxAudits;
 
 /** Audit ids are generated here, but a caller-supplied value could reach a
  *  file path. Only this shape is ever used to build one. */
@@ -45,7 +63,25 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
  *  trust — a `..` in it would read outside the audit's own directory. */
 const SAFE_SHOT = /^[a-z0-9-]{1,48}\.png$/;
 
-const store = new Map<string, AuditResult>();
+const SUMMARY_SUFFIX = ".summary.json";
+
+export interface AuditSummary {
+  id: string;
+  target: string;
+  canonicalUrl: string;
+  finishedAt: string;
+  durationMs: number;
+  score: number;
+  verdict: AuditResult["scorecard"]["verdict"];
+  hostingRegion: AuditResult["territoriality"]["hostingRegion"];
+  bindingFrameworks: number;
+  engine: AuditResult["engine"]["primary"];
+}
+
+/** Oldest first, so eviction is `shift`. */
+const summaries = new Map<string, AuditSummary>();
+/** Newest first, bounded: full audits are read from disk on demand. */
+const resident = new Map<string, AuditResult>();
 
 /** Sits beside the audit directory rather than inside it: a capture is
  *  evidence the audit refers to, not part of the record the chain covers. */
@@ -53,6 +89,47 @@ const screenshotRoot = () => join(dirname(directory), "screenshots");
 
 function ensureDirectory(): void {
   mkdirSync(directory, { recursive: true });
+}
+
+function auditFile(id: string): string {
+  return join(directory, `${id}.json`);
+}
+
+function summaryFile(id: string): string {
+  return join(directory, `${id}${SUMMARY_SUFFIX}`);
+}
+
+function writeAtomic(file: string, body: string): void {
+  const temp = `${file}.tmp`;
+  writeFileSync(temp, body);
+  renameSync(temp, file);
+}
+
+function summaryOf(result: AuditResult): AuditSummary {
+  return {
+    id: result.id,
+    target: result.target,
+    canonicalUrl: result.canonicalUrl,
+    finishedAt: result.finishedAt,
+    durationMs: result.durationMs,
+    score: result.scorecard.overall,
+    verdict: result.scorecard.verdict,
+    hostingRegion: result.territoriality.hostingRegion,
+    bindingFrameworks: result.territoriality.binding.length,
+    engine: result.engine.primary,
+  };
+}
+
+function isSummary(value: unknown): value is AuditSummary {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    SAFE_ID.test(row.id) &&
+    typeof row.target === "string" &&
+    typeof row.finishedAt === "string" &&
+    typeof row.score === "number"
+  );
 }
 
 function loadPersisted(): void {
@@ -63,50 +140,103 @@ function loadPersisted(): void {
   } catch {
     return; // nothing has been saved yet
   }
+
+  // Summaries first: they are the cheap answer, and a directory written by a
+  // newer version has one for every audit.
   for (const entry of entries) {
-    if (!entry.endsWith(".json")) continue;
+    if (!entry.endsWith(SUMMARY_SUFFIX)) continue;
+    const id = entry.slice(0, -SUMMARY_SUFFIX.length);
     try {
-      const parsed = JSON.parse(readFileSync(join(directory, entry), "utf8")) as AuditResult;
-      if (parsed && typeof parsed.id === "string" && SAFE_ID.test(parsed.id)) {
-        store.set(parsed.id, parsed);
+      const parsed: unknown = JSON.parse(
+        readFileSync(join(directory, entry), "utf8"),
+      );
+      if (isSummary(parsed) && parsed.id === id && SAFE_ID.test(id)) {
+        summaries.set(id, parsed);
+      }
+    } catch {
+      // A corrupt summary costs a re-parse below, not an audit.
+    }
+  }
+
+  // Anything with a full record and no summary is migrated once, here, so the
+  // next boot is cheap. Nothing is held in memory afterwards.
+  for (const entry of entries) {
+    if (!entry.endsWith(".json") || entry.endsWith(SUMMARY_SUFFIX)) continue;
+    const id = entry.slice(0, -".json".length);
+    if (!SAFE_ID.test(id) || summaries.has(id)) continue;
+    try {
+      const parsed = JSON.parse(
+        readFileSync(join(directory, entry), "utf8"),
+      ) as AuditResult;
+      if (!parsed || parsed.id !== id) continue;
+      const summary = summaryOf(parsed);
+      summaries.set(id, summary);
+      try {
+        writeAtomic(summaryFile(id), JSON.stringify(summary));
+      } catch {
+        // A read-only directory still lists correctly for this process.
       }
     } catch {
       // A corrupt or truncated file must not stop the rest from loading.
     }
   }
-  // Restore the eviction order the in-memory map would have had.
-  const ordered = [...store.values()].sort((a, b) => (a.finishedAt < b.finishedAt ? -1 : 1));
-  store.clear();
-  for (const result of ordered) store.set(result.id, result);
+
+  // Restore the order the store would have had: oldest first, so the oldest is
+  // the one evicted.
+  const ordered = [...summaries.values()].sort((a, b) =>
+    a.finishedAt < b.finishedAt ? -1 : a.finishedAt > b.finishedAt ? 1 : 0,
+  );
+  summaries.clear();
+  for (const summary of ordered) summaries.set(summary.id, summary);
+  evict();
 }
 
 function evict(): void {
-  while (store.size > MAX_AUDITS) {
-    const oldest = store.keys().next().value;
+  while (summaries.size > maxAudits) {
+    const oldest = summaries.keys().next().value;
     if (oldest === undefined) break;
-    store.delete(oldest);
+    summaries.delete(oldest);
+    resident.delete(oldest);
     if (persisted && SAFE_ID.test(oldest)) {
-      try {
-        rmSync(join(directory, `${oldest}.json`));
-      } catch {
-        /* already gone */
+      for (const file of [auditFile(oldest), summaryFile(oldest)]) {
+        try {
+          rmSync(file);
+        } catch {
+          /* already gone */
+        }
       }
     }
+  }
+  // The resident cache is a cache, not the store: dropping from it never drops
+  // a record.
+  while (resident.size > cacheLimit) {
+    const oldest = resident.keys().next().value;
+    if (oldest === undefined) break;
+    resident.delete(oldest);
   }
 }
 
 loadPersisted();
 
+function remember(result: AuditResult): void {
+  resident.delete(result.id);
+  resident.set(result.id, result);
+}
+
 export function saveAudit(result: AuditResult): void {
-  store.set(result.id, result);
+  const summary = summaryOf(result);
+  summaries.delete(result.id);
+  summaries.set(result.id, summary);
+  remember(result);
   evict();
+
   if (!persisted || !SAFE_ID.test(result.id)) return;
   try {
     ensureDirectory();
-    const file = join(directory, `${result.id}.json`);
-    const temp = `${file}.tmp`;
-    writeFileSync(temp, JSON.stringify(result));
-    renameSync(temp, file);
+    // Full record first: a summary that outlives its audit would be a list row
+    // that opens onto a 404.
+    writeAtomic(auditFile(result.id), JSON.stringify(result));
+    writeAtomic(summaryFile(result.id), JSON.stringify(summary));
   } catch {
     // A disk that will not take the write leaves the audit in memory for this
     // session. Losing persistence must not fail the audit itself.
@@ -115,13 +245,15 @@ export function saveAudit(result: AuditResult): void {
 
 /** Wipe every stored audit, in memory and on disk, and every capture with it. */
 export function clearAudits(): number {
-  const count = store.size;
-  store.clear();
+  const count = summaries.size;
+  summaries.clear();
+  resident.clear();
   clearScreenshots();
   if (!persisted) return count;
   try {
     for (const entry of readdirSync(directory)) {
-      if (entry.endsWith(".json")) rmSync(join(directory, entry), { force: true });
+      if (!entry.endsWith(".json")) continue;
+      rmSync(join(directory, entry), { force: true });
     }
   } catch {
     /* nothing to clear */
@@ -141,7 +273,11 @@ export function clearAudits(): number {
  * or the write failed — a capture that cannot be kept must not fail the audit
  * that produced it.
  */
-export function saveScreenshot(auditId: string, index: number, bytes: Uint8Array): string | null {
+export function saveScreenshot(
+  auditId: string,
+  index: number,
+  bytes: Uint8Array,
+): string | null {
   if (!persisted || !SAFE_ID.test(auditId)) return null;
   const name = `${String(index).padStart(3, "0")}-${randomUUID().slice(0, 8)}.png`;
   try {
@@ -172,40 +308,59 @@ function clearScreenshots(): void {
   }
 }
 
+/**
+ * Read one audit.
+ *
+ * The resident cache is consulted first and then promoted, so a report that is
+ * opened twice in a row — the list, then the report, then the dossier export —
+ * reads the file once. An id that is not in the summaries is not in the store:
+ * that is the same answer as before, and it does not become an expensive
+ * filesystem probe an unauthenticated caller can aim at a path.
+ */
 export function getAudit(id: string): AuditResult | undefined {
-  return store.get(id);
+  if (!SAFE_ID.test(id)) return undefined;
+  const hit = resident.get(id);
+  if (hit) {
+    resident.delete(id);
+    resident.set(id, hit);
+    return hit;
+  }
+  if (!summaries.has(id)) return undefined;
+  if (!persisted) return undefined;
+  try {
+    const parsed = JSON.parse(
+      readFileSync(auditFile(id), "utf8"),
+    ) as AuditResult;
+    if (!parsed || parsed.id !== id) return undefined;
+    remember(parsed);
+    evict();
+    return parsed;
+  } catch {
+    return undefined;
+  }
 }
 
 export function persistenceEnabled(): boolean {
   return persisted;
 }
 
-export interface AuditSummary {
-  id: string;
-  target: string;
-  canonicalUrl: string;
-  finishedAt: string;
-  durationMs: number;
-  score: number;
-  verdict: AuditResult["scorecard"]["verdict"];
-  hostingRegion: AuditResult["territoriality"]["hostingRegion"];
-  bindingFrameworks: number;
-  engine: AuditResult["engine"]["primary"];
+export function listAudits(): AuditSummary[] {
+  return [...summaries.values()]
+    .sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : -1))
+    .map((summary) => ({ ...summary }));
 }
 
-export function listAudits(): AuditSummary[] {
-  return [...store.values()]
-    .map((r) => ({
-      id: r.id,
-      target: r.target,
-      canonicalUrl: r.canonicalUrl,
-      finishedAt: r.finishedAt,
-      durationMs: r.durationMs,
-      score: r.scorecard.overall,
-      verdict: r.scorecard.verdict,
-      hostingRegion: r.territoriality.hostingRegion,
-      bindingFrameworks: r.territoriality.binding.length,
-      engine: r.engine.primary,
-    }))
-    .sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : -1));
+/** How much this process is holding, for `/api/health`. */
+export function storeStats(): {
+  audits: number;
+  resident: number;
+  maxAudits: number;
+  persisted: boolean;
+} {
+  return {
+    audits: summaries.size,
+    resident: resident.size,
+    maxAudits,
+    persisted,
+  };
 }

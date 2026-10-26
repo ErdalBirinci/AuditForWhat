@@ -18,6 +18,7 @@ import {
   originSessionPairs,
 } from "../util/http.js";
 import { resetBrowser } from "../util/browser.js";
+import { BlockedTargetError, inspectTarget } from "../util/target.js";
 import { crawl, collectResources, type PageArtifact } from "./crawler.js";
 import {
   resolveInfrastructure,
@@ -197,6 +198,25 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     });
     throw new Error("invalid-url");
   }
+  /**
+   * Refuse a target that lives inside this network.
+   *
+   * The route checks too, but this is the function every path funnels
+   * through — including the scheduler, which has no route in front of it — and
+   * an audit of a loopback address is not a compliance finding, it is a proxy
+   * for whatever else the resolver can reach.
+   */
+  const reachable = await inspectTarget(target);
+  if (!reachable.allowed) {
+    const error = new BlockedTargetError(
+      reachable.reason ?? "the target is not public",
+    );
+    finishPhase("resolve", "Target refused: it is not a public address.");
+    log("error", error.message);
+    emit({ type: "failed", message: error.message });
+    throw new Error("private-target");
+  }
+
   progress("resolve", 0.2, `Resolving ${target.hostname}`);
   log("info", `Audit started against ${target.toString()}`);
   // The operator's standing credentials (CRAWL_EXTRA_COOKIES) belong to this
@@ -213,7 +233,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
 
   // TLS posture: whether plain HTTP upgrades, which is the only transport
   // question a passive audit can answer without breaking anything.
-  let tls = {
+  const tls = {
     https: target.protocol === "https:",
     redirectFromHttp: false,
     hstsPreloadListed: null as boolean | null,

@@ -1,15 +1,31 @@
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
-import { Landing } from "./Landing";
+import { TokenGate } from "./components/TokenGate";
 import "./index.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element missing from index.html");
 
 /**
- * Two pages, one entry.
+ * Two pages, one entry — but not one chunk.
  *
+ * The sales page and the auditor used to be imported statically, so a visitor
+ * reading a price list downloaded the entire audit application: the report, the
+ * charts, the four-locale dictionary, the PDF tooling. The main chunk was
+ * 785 kB before gzip for a page whose only job is a form and a price.
+ *
+ * `import()` puts each page in its own chunk. The two shells still share the
+ * entry and the vendor code, so a visitor who follows the demo link from the
+ * sales page pays for one page's worth of application, not two.
+ */
+const App = lazy(() =>
+  import("./App").then((module) => ({ default: module.App })),
+);
+const Landing = lazy(() =>
+  import("./Landing").then((module) => ({ default: module.Landing })),
+);
+
+/**
  * The auditor lives at `/demo/` and the sales page takes the base path, because
  * the base path is what a visitor types and the product is what they are being
  * sold. GitHub Pages serves no SPA fallback, so `/demo/` is a second HTML file
@@ -46,5 +62,18 @@ if (import.meta.env.DEV && (isDemo || isPublic)) {
 }
 
 createRoot(container).render(
-  <StrictMode>{isDemo || isPublic ? <App /> : <Landing />}</StrictMode>,
+  <StrictMode>
+    {/* A blank frame for the one chunk fetch rather than a spinner: the wait
+        is a local read or a single request, and a flash of chrome is worse
+        than a moment of nothing. */}
+    <Suspense fallback={<div />}>
+      {isDemo || isPublic ? (
+        <TokenGate>
+          <App />
+        </TokenGate>
+      ) : (
+        <Landing />
+      )}
+    </Suspense>
+  </StrictMode>,
 );

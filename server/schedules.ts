@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { Resend } from "resend";
 import type { Schedule } from "./types.js";
 import { runAudit } from "./engine/orchestrator.js";
+import { auditQueue } from "./queue.js";
 import { getAudit, listAudits, saveAudit } from "./store.js";
 import { regressionSignals } from "./regression.js";
 import type { AuditResult } from "./types.js";
@@ -288,13 +289,22 @@ async function runSchedule(id: string): Promise<void> {
   const schedule = schedules.get(id);
   if (!schedule) return;
   try {
-    const result = await runAudit({
-      url: schedule.target,
-      operator: schedule.operator,
-      emit: () => {
-        /* no live HUD for an unattended run; the record is the audience */
-      },
-    });
+    /**
+     * The same slots a requested audit uses.
+     *
+     * A schedule is a standing instruction, and ten of them coming due while
+     * somebody is auditing a site used to mean eleven crawls at once. Waiting
+     * here costs the schedule a little latency and costs the host nothing.
+     */
+    const result = await auditQueue.run(() =>
+      runAudit({
+        url: schedule.target,
+        operator: schedule.operator,
+        emit: () => {
+          /* no live HUD for an unattended run; the record is the audience */
+        },
+      }),
+    );
     saveAudit(result);
     recordRun(id, { resultId: result.id });
     console.log(

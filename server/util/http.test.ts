@@ -12,6 +12,15 @@ import {
 } from "./http.js";
 
 /**
+ * These cases stand a real HTTP server up on loopback and then ask the
+ * transport to fetch it — which is exactly the shape the private-target guard
+ * refuses in production. The opt-out is what makes the transport testable at
+ * all; the guard itself is covered in server/security.test.ts, against the
+ * routes, with the flag left alone.
+ */
+process.env.SA_ALLOW_PRIVATE_TARGETS = "1";
+
+/**
  * The precedence order: the freshest pair goes out first, and nothing an
  * earlier source carries is lost to a later one.
  */

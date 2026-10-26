@@ -1,15 +1,19 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
 import { randomUUID } from "node:crypto";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { Resend } from "resend";
 import { MAX_URL_LENGTH, validEmail } from "../src/shared/url.js";
 import { dossierFilename } from "../src/shared/dossierName.js";
-import { config } from "./config.js";
+import { config, ROOT } from "./config.js";
 import { findBrowser } from "./util/browser.js";
+import { requireOperator, tokenConfigured } from "./auth.js";
+import { createRateLimiter } from "./ratelimit.js";
+import { auditQueue } from "./queue.js";
+import { BlockedTargetError, inspectTarget } from "./util/target.js";
 import { runAudit } from "./engine/orchestrator.js";
-import { EvidenceLedger } from "./engine/ledger.js";
+import { EvidenceLedger, operatorKeyMaterial } from "./engine/ledger.js";
 import { generate } from "./engine/remediation.js";
 import {
   clearAudits,
@@ -18,6 +22,7 @@ import {
   persistenceEnabled,
   readScreenshot,
   saveAudit,
+  storeStats,
 } from "./store.js";
 import {
   createSchedule,
@@ -132,7 +137,72 @@ function deliveryBody(
 export function buildApp(): express.Express {
   const app = express();
   app.disable("x-powered-by");
-  app.use(cors({ origin: true }));
+
+  /**
+   * CORS: an allowlist, not a mirror.
+   *
+   * `origin: true` reflected whatever the caller sent, so any page the
+   * operator visited could read every stored audit, start crawls from this
+   * host, and — with a DELETE — wipe the store. A page in another tab is not a
+   * hypothetical attacker: it is the ordinary way a browser is used. The
+   * allowlist is `ALLOWED_ORIGINS`, defaulting to the dev server's own origin;
+   * a request with no Origin at all is a same-origin fetch, curl or a native
+   * client, and those are not subject to CORS in the first place.
+   *
+   * A refused origin gets no `Access-Control-Allow-Origin` header rather than
+   * an error, which is what makes the browser block the read while the request
+   * itself stays visible in the logs.
+   */
+  const allowedOrigins = new Set(config.server.allowedOrigins);
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        callback(null, allowedOrigins.has(origin.replace(/\/$/, "")));
+      },
+      methods: ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["content-type", "authorization", "accept-language"],
+      exposedHeaders: ["content-disposition", "retry-after"],
+      maxAge: 600,
+    }),
+  );
+
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
+
+  /**
+   * Who may call this.
+   *
+   * Registered before the body parsers on purpose: an unauthenticated caller
+   * should not be able to make this process allocate a 12mb buffer, let alone
+   * start a crawl. Health, a share link and the public integrity check stay
+   * open — that is what they are for — and everything else wants the operator
+   * token when one is configured.
+   */
+  app.use(requireOperator);
+
+  const auditLimiter = createRateLimiter({
+    name: "audits",
+    max: config.server.rateLimit.audits,
+  });
+  const deliverLimiter = createRateLimiter({
+    name: "deliver",
+    max: config.server.rateLimit.deliver,
+  });
+  const downloadLimiter = createRateLimiter({
+    name: "downloads",
+    max: config.server.rateLimit.downloads,
+  });
+  const writeLimiter = createRateLimiter({
+    name: "writes",
+    max: config.server.rateLimit.writes,
+  });
 
   /**
    * Global JSON body, except for the download endpoint.
@@ -158,7 +228,7 @@ export function buildApp(): express.Express {
        413 as "the server refused the mail", which is the opposite of what
        happened. Scoped to its own path so nothing else inherits the room. */
     if (req.path === "/api/deliver") {
-      express.json({ limit: "64mb" })(req, res, next);
+      express.json({ limit: config.server.bodyLimit })(req, res, next);
       return;
     }
     express.json({ limit: "256kb" })(req, res, next);
@@ -177,16 +247,19 @@ export function buildApp(): express.Express {
     const contentType = String(req.headers["content-type"] ?? "");
 
     if (contentType.startsWith("application/x-www-form-urlencoded")) {
-      // 64mb rather than 32: base64 inflates the payload by a third, so the
-      // limit is sized for the *decoded* file, not for what is on the wire.
-      express.urlencoded({ limit: "64mb", extended: false })(req, res, (err) =>
-        err ? next(err) : next(),
-      );
+      // The base64 form inflates the payload by a third, so the limit is sized
+      // for the decoded file rather than for what is on the wire.
+      express.urlencoded({
+        limit: config.server.bodyLimit,
+        extended: false,
+      })(req, res, (err) => (err ? next(err) : next()));
       return;
     }
 
-    express.raw({ limit: "32mb", type: () => true })(req, res, (err) =>
-      err ? next(err) : next(),
+    express.raw({ limit: config.server.bodyLimit, type: () => true })(
+      req,
+      res,
+      (err) => (err ? next(err) : next()),
     );
   });
 
@@ -194,6 +267,11 @@ export function buildApp(): express.Express {
     res.json({
       ok: true,
       version: config.version,
+      // What an operator needs to answer "why was that refused": is a token
+      // required, is the queue backed up, and how much is stored.
+      auth: { required: tokenConfigured() },
+      queue: auditQueue.snapshot,
+      store: storeStats(),
       engine: {
         analysis: "local heuristic rule engine",
         remote: false,
@@ -219,7 +297,7 @@ export function buildApp(): express.Express {
    * client reads the response as a stream rather than opening a named SSE
    * connection. The wire format is identical either way.
    */
-  app.post("/api/audits", async (req: Request, res: Response) => {
+  app.post("/api/audits", auditLimiter, async (req: Request, res: Response) => {
     const target = typeof req.body?.url === "string" ? req.body.url.trim() : "";
     const operator =
       typeof req.body?.operator === "string"
@@ -244,6 +322,37 @@ export function buildApp(): express.Express {
       res
         .status(400)
         .json({ error: `"${target}" is not a valid host or URL.` });
+      return;
+    }
+
+    /**
+     * Before any stream is opened: is this address something an audit may
+     * read, and is there a slot to run it in?
+     *
+     * Both answers used to be "yes" unconditionally. A private address is
+     * refused here so the caller gets a 400 naming the reason instead of a
+     * report about this host's own services, and a full queue is refused with
+     * the depth so the operator knows whether to wait or to come back.
+     */
+    const reachable = await inspectTarget(
+      /^https?:\/\//i.test(target) ? target : `https://${target}`,
+    );
+    if (!reachable.allowed) {
+      res.status(400).json({
+        error: new BlockedTargetError(
+          reachable.reason ?? "the target is not a public address",
+        ).message,
+        code: "private-target",
+      });
+      return;
+    }
+    if (!auditQueue.hasRoom()) {
+      res.status(429).json({
+        error:
+          "Every audit slot is busy and the queue is full. Try again once a running audit finishes.",
+        code: "queue-full",
+        queue: auditQueue.snapshot,
+      });
       return;
     }
 
@@ -276,12 +385,31 @@ export function buildApp(): express.Express {
     });
 
     try {
-      const result = await runAudit({
-        url: target,
-        operator,
-        emit: write,
-        signal: controller.signal,
-      });
+      /**
+       * The crawl runs inside a slot, not on arrival.
+       *
+       * `AUDIT_CONCURRENCY` is the ceiling. A caller who has to wait is told
+       * how many audits are ahead of it on its own stream, so a slow start is
+       * visible as a queue rather than as a crawl that appears to hang — and a
+       * caller that disconnects while waiting is pulled out of the line by the
+       * abort signal instead of starting minutes later into a closed socket.
+       */
+      const result = await auditQueue.run(async (ticket) => {
+        if (ticket.waited) {
+          write({
+            type: "log",
+            level: "info",
+            message: `Queued behind ${ticket.position} audit(s); ${auditQueue.snapshot.running} running, ${auditQueue.snapshot.queued} waiting.`,
+            at: new Date().toISOString(),
+          });
+        }
+        return runAudit({
+          url: target,
+          operator,
+          emit: write,
+          signal: controller.signal,
+        });
+      }, controller.signal);
       saveAudit(result);
       clearInterval(keepAlive);
       res.end();
@@ -289,7 +417,11 @@ export function buildApp(): express.Express {
       clearInterval(keepAlive);
       if (!res.writableEnded) {
         const message = err instanceof Error ? err.message : String(err);
-        if (message !== "invalid-url" && message !== "no-response") {
+        if (
+          message !== "invalid-url" &&
+          message !== "no-response" &&
+          message !== "private-target"
+        ) {
           write({
             type: "failed",
             message: `The audit engine stopped: ${message}`,
@@ -312,7 +444,7 @@ export function buildApp(): express.Express {
    * disk. This is the switch back off, and it does not require knowing where
    * the files were written.
    */
-  app.delete("/api/audits", (_req, res) => {
+  app.delete("/api/audits", writeLimiter, (_req, res) => {
     res.json({ cleared: clearAudits(), persisted: persistenceEnabled() });
   });
 
@@ -371,7 +503,7 @@ export function buildApp(): express.Express {
    * kilobytes; 32mb leaves room for a report full of captures without opening
    * an unbounded upload into this process.
    */
-  app.post("/api/download", (req, res) => {
+  app.post("/api/download", downloadLimiter, (req, res) => {
     const contentType = String(req.headers["content-type"] ?? "");
 
     // Base64 from the form path, raw bytes from a direct caller. Both are
@@ -404,6 +536,10 @@ export function buildApp(): express.Express {
       requested
         .replace(/[\\/\r\n\t]/g, "")
         .replace(/["]/g, "")
+        // Control characters are the point here: a filename with a newline in
+        // it splits a response header. eslint flags the range as accidental,
+        // which it is not.
+        // eslint-disable-next-line no-control-regex
         .replace(/[\u0000-\u001f\u007f]/g, "")
         .trim()
         .slice(0, 120) || "export";
@@ -457,7 +593,7 @@ export function buildApp(): express.Express {
    * client can put in front of the operator instead of a 200 that means
    * nothing went wrong.
    */
-  app.post("/api/deliver", async (req, res) => {
+  app.post("/api/deliver", deliverLimiter, async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const auditId = typeof body.auditId === "string" ? body.auditId.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim() : "";
@@ -481,12 +617,34 @@ export function buildApp(): express.Express {
         .json({ error: "The request arrived with no dossier attached." });
       return;
     }
-
     const audit = getAudit(auditId);
     if (!audit) {
       res
         .status(404)
         .json({ error: "That audit is not in this process's memory." });
+      return;
+    }
+
+    /**
+     * The attachment must be the dossier, not whatever bytes were posted.
+     *
+     * This endpoint sends mail from the operator's verified domain, and it
+     * used to accept any base64 blob into `attachments`. Combined with an open
+     * CORS policy that made it a mail relay: anyone who could reach the API
+     * could post a PDF of their choosing to an address of their choosing,
+     * under a domain that has a reputation to lose. The token requirement is
+     * the real fix; this is the second lock, and it is the one that holds if a
+     * token is ever leaked into a page.
+     */
+    const attachment = Buffer.from(pdf, "base64");
+    if (
+      attachment.length === 0 ||
+      attachment.subarray(0, 5).toString("latin1") !== "%PDF-"
+    ) {
+      res.status(400).json({
+        error:
+          "The attachment is not a PDF, so it was not sent. Rebuild the dossier and try again.",
+      });
       return;
     }
 
@@ -516,9 +674,7 @@ export function buildApp(): express.Express {
           audit.scorecard.overall,
           audit.scorecard.verdict,
         ),
-        attachments: [
-          { filename: attachmentName, content: Buffer.from(pdf, "base64") },
-        ],
+        attachments: [{ filename: attachmentName, content: attachment }],
       });
 
       // Resend answers with `{ error }` rather than throwing. Left unchecked a
@@ -568,10 +724,35 @@ export function buildApp(): express.Express {
         ? audit.ledger[audit.ledger.length - 1]?.chain === audit.seal.root
         : audit.ledger.length === 0;
 
+    /**
+     * The seal is checked, not just described.
+     *
+     * This endpoint used to answer `signatureVerifiableHere: false` and leave
+     * the signature to whoever held the key — which, in practice, meant nobody,
+     * because there was no way to present the key to anything. A dossier's
+     * headline claim was therefore an assertion the tool itself never
+     * discharged. This host has the key or it does not: when it does, the HMAC
+     * is recomputed here over the stored root and the answer is a boolean.
+     *
+     * `null` is the third state and it means what it says — this process holds
+     * no operator key, so the signature is unverifiable *here*. It is not an
+     * invalid signature, and reporting it as one would be a false accusation
+     * against an intact dossier.
+     */
+    const keyMaterial = operatorKeyMaterial();
+    const signatureVerified = keyMaterial
+      ? EvidenceLedger.verifySignature(
+          audit.seal.root,
+          audit.seal.signature,
+          keyMaterial,
+        )
+      : null;
+
     res.json({
       auditId: audit.id,
       chain,
       rootMatches,
+      signatureVerified,
       seal: {
         algorithm: audit.seal.signatureAlgorithm,
         keyId: audit.seal.keyId,
@@ -579,8 +760,14 @@ export function buildApp(): express.Express {
         entries: audit.seal.entries,
         root: audit.seal.root,
         signature: audit.seal.signature,
-        signatureVerifiableHere: false,
-        note: "The chain can be verified from the entries alone and has been. The HMAC signature can only be verified by whoever holds the operator key, which is the point of it: an attacker who can rewrite the stored entries can also rewrite a signature computed from a key they do not hold.",
+        signatureVerifiableHere: keyMaterial !== null,
+        signatureVerified,
+        note:
+          keyMaterial === null
+            ? "The chain has been verified from the entries alone. This process holds no operator key, so the HMAC signature could not be checked here — that is a limit of this host, not a finding about the dossier. Run `npm run verify -- <dossier.json> --key <key>` where the key is available."
+            : signatureVerified
+              ? "The chain recomputed from the entries, the stored root matches its last entry, and the HMAC signature verified under this operator's key. The seal was produced by whoever holds that key, and nothing in the stored entries has changed since."
+              : "The chain and the root are intact, but the HMAC signature did not verify under this operator's key. Either this host is not the one that sealed the dossier — a rebuilt container without OPERATOR_HMAC_KEY does exactly this — or the signature was rewritten. Treat the dossier as unsealed until the key that sealed it verifies it.",
       },
       instructions: audit.seal.verificationInstructions,
     });
@@ -624,42 +811,50 @@ export function buildApp(): express.Express {
    * not already carry, and revoking it closes the door without touching the
    * audit itself.
    */
-  app.post("/api/audits/:id/share", (req, res) => {
-    const audit = getAudit(req.params.id);
-    if (!audit) {
-      res
-        .status(404)
-        .json({ error: "That audit is not in this process's memory." });
-      return;
-    }
-    const token = `share_${randomUUID()}`;
-    shares.set(token, {
-      auditId: audit.id,
-      createdAt: new Date().toISOString(),
-    });
-    persistShares();
-    res.status(201).json({ path: `/share/${token}` });
-  });
+  app.post(
+    "/api/audits/:id/share",
+    writeLimiter,
+    (req: Request<{ id: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res
+          .status(404)
+          .json({ error: "That audit is not in this process's memory." });
+        return;
+      }
+      const token = `share_${randomUUID()}`;
+      shares.set(token, {
+        auditId: audit.id,
+        createdAt: new Date().toISOString(),
+      });
+      persistShares();
+      res.status(201).json({ path: `/share/${token}` });
+    },
+  );
 
   /** Close the door on every link that points at this audit. */
-  app.delete("/api/audits/:id/share", (req, res) => {
-    const audit = getAudit(req.params.id);
-    if (!audit) {
-      res
-        .status(404)
-        .json({ error: "That audit is not in this process's memory." });
-      return;
-    }
-    let revoked = 0;
-    for (const [token, row] of shares) {
-      if (row.auditId === audit.id) {
-        shares.delete(token);
-        revoked += 1;
+  app.delete(
+    "/api/audits/:id/share",
+    writeLimiter,
+    (req: Request<{ id: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res
+          .status(404)
+          .json({ error: "That audit is not in this process's memory." });
+        return;
       }
-    }
-    persistShares();
-    res.json({ revoked });
-  });
+      let revoked = 0;
+      for (const [token, row] of shares) {
+        if (row.auditId === audit.id) {
+          shares.delete(token);
+          revoked += 1;
+        }
+      }
+      persistShares();
+      res.json({ revoked });
+    },
+  );
 
   app.get("/api/share/:token", (req, res) => {
     const row = shares.get(req.params.token);
@@ -673,32 +868,40 @@ export function buildApp(): express.Express {
     res.json(audit);
   });
 
-  app.post("/api/remediation/:id", (req, res) => {
-    const id = req.params.id;
-    const auditId =
-      typeof req.body?.auditId === "string" ? req.body.auditId : null;
-    const audit = auditId ? (getAudit(auditId) ?? null) : null;
-    const doc = generate(id, audit, (req.body ?? {}) as Record<string, string>);
+  app.post(
+    "/api/remediation/:id",
+    writeLimiter,
+    (req: Request<{ id: string }>, res) => {
+      const id = req.params.id;
+      const auditId =
+        typeof req.body?.auditId === "string" ? req.body.auditId : null;
+      const audit = auditId ? (getAudit(auditId) ?? null) : null;
+      const doc = generate(
+        id,
+        audit,
+        (req.body ?? {}) as Record<string, string>,
+      );
 
-    if (!doc) {
-      res.status(404).json({
-        error: `Unknown remediation document "${id}".`,
-        available: [
-          "privacy-policy",
-          "cookie-banner",
-          "security-txt",
-          "accessibility-statement",
-          "ai-disclosure",
-        ],
+      if (!doc) {
+        res.status(404).json({
+          error: `Unknown remediation document "${id}".`,
+          available: [
+            "privacy-policy",
+            "cookie-banner",
+            "security-txt",
+            "accessibility-statement",
+            "ai-disclosure",
+          ],
+        });
+        return;
+      }
+      res.json({
+        doc,
+        sourceAudit: audit?.id ?? null,
+        personalised: Boolean(audit),
       });
-      return;
-    }
-    res.json({
-      doc,
-      sourceAudit: audit?.id ?? null,
-      personalised: Boolean(audit),
-    });
-  });
+    },
+  );
 
   /**
    * Scheduled re-audits.
@@ -712,73 +915,150 @@ export function buildApp(): express.Express {
     res.json(listSchedules());
   });
 
-  app.post("/api/schedules", (req: Request, res: Response) => {
-    const target = typeof req.body?.url === "string" ? req.body.url.trim() : "";
-    const operator =
-      typeof req.body?.operator === "string"
-        ? req.body.operator.trim().slice(0, 120)
-        : null;
+  app.post(
+    "/api/schedules",
+    writeLimiter,
+    async (req: Request, res: Response) => {
+      const target =
+        typeof req.body?.url === "string" ? req.body.url.trim() : "";
+      const operator =
+        typeof req.body?.operator === "string"
+          ? req.body.operator.trim().slice(0, 120)
+          : null;
 
-    if (!target) {
-      res.status(400).json({ error: "A target URL is required." });
-      return;
-    }
-    if (target.length > MAX_URL_LENGTH) {
-      res.status(400).json({ error: "The target URL is too long." });
-      return;
-    }
-    if (
-      !/^[a-z0-9][a-z0-9.-]*(:\d+)?([/?#].*)?$/i.test(target) &&
-      !/^https?:\/\//i.test(target)
-    ) {
-      res
-        .status(400)
-        .json({ error: `"${target}" is not a valid host or URL.` });
-      return;
-    }
+      if (!target) {
+        res.status(400).json({ error: "A target URL is required." });
+        return;
+      }
+      if (target.length > MAX_URL_LENGTH) {
+        res.status(400).json({ error: "The target URL is too long." });
+        return;
+      }
+      if (
+        !/^[a-z0-9][a-z0-9.-]*(:\d+)?([/?#].*)?$/i.test(target) &&
+        !/^https?:\/\//i.test(target)
+      ) {
+        res
+          .status(400)
+          .json({ error: `"${target}" is not a valid host or URL.` });
+        return;
+      }
 
-    const { schedule, error } = createSchedule({
-      url: target,
-      intervalHours: req.body?.intervalHours ?? 24,
-      operator,
-    });
-    if (!schedule) {
-      res.status(400).json({ error });
-      return;
-    }
-    res.status(201).json(schedule);
-  });
+      // A schedule is a standing instruction to crawl something every hour, so
+      // it takes the same target check an audit does — and it takes it now,
+      // while the person who typed the address is still on the form.
+      const reachable = await inspectTarget(
+        /^https?:\/\//i.test(target) ? target : `https://${target}`,
+      );
+      if (!reachable.allowed) {
+        res.status(400).json({
+          error: new BlockedTargetError(
+            reachable.reason ?? "the target is not a public address",
+          ).message,
+          code: "private-target",
+        });
+        return;
+      }
 
-  app.patch("/api/schedules/:id", (req, res) => {
-    if (!getSchedule(req.params.id)) {
-      res.status(404).json({ error: "No schedule with that id." });
-      return;
-    }
-    if (
-      req.body?.intervalHours !== undefined &&
-      normalizeInterval(req.body.intervalHours) === null
-    ) {
-      res.status(400).json({
-        error:
-          "The interval must be a whole number of hours between 1 and 720.",
+      const { schedule, error } = createSchedule({
+        url: target,
+        intervalHours: req.body?.intervalHours ?? 24,
+        operator,
       });
-      return;
-    }
-    const schedule = updateSchedule(req.params.id, {
-      enabled:
-        typeof req.body?.enabled === "boolean" ? req.body.enabled : undefined,
-      intervalHours: req.body?.intervalHours,
-    });
-    res.json(schedule);
-  });
+      if (!schedule) {
+        res.status(400).json({ error });
+        return;
+      }
+      res.status(201).json(schedule);
+    },
+  );
 
-  app.delete("/api/schedules/:id", (req, res) => {
-    if (!deleteSchedule(req.params.id)) {
-      res.status(404).json({ error: "No schedule with that id." });
-      return;
-    }
-    res.json({ deleted: true });
-  });
+  app.patch(
+    "/api/schedules/:id",
+    writeLimiter,
+    (req: Request<{ id: string }>, res) => {
+      if (!getSchedule(req.params.id)) {
+        res.status(404).json({ error: "No schedule with that id." });
+        return;
+      }
+      if (
+        req.body?.intervalHours !== undefined &&
+        normalizeInterval(req.body.intervalHours) === null
+      ) {
+        res.status(400).json({
+          error:
+            "The interval must be a whole number of hours between 1 and 720.",
+        });
+        return;
+      }
+      const schedule = updateSchedule(req.params.id, {
+        enabled:
+          typeof req.body?.enabled === "boolean" ? req.body.enabled : undefined,
+        intervalHours: req.body?.intervalHours,
+      });
+      res.json(schedule);
+    },
+  );
+
+  app.delete(
+    "/api/schedules/:id",
+    writeLimiter,
+    (req: Request<{ id: string }>, res) => {
+      if (!deleteSchedule(req.params.id)) {
+        res.status(404).json({ error: "No schedule with that id." });
+        return;
+      }
+      res.json({ deleted: true });
+    },
+  );
+
+  /**
+   * The built UI, when this process is the deployment.
+   *
+   * The sales page and the auditor have always been a static bundle on GitHub
+   * Pages with the API somewhere else, which is why the API needed a CORS
+   * allowlist and the browser needed a token prompt. A container can be both at
+   * once: one origin, no CORS at all, and the token travels on the same-origin
+   * requests the page already makes. Serving `dist/` here is what makes
+   * `docker compose up` a complete product rather than half of one.
+   *
+   * Off when there is no build (`SERVE_UI=0`, or no `dist/index.html`), so the
+   * API-only deployment and the test suite are unchanged.
+   */
+  const uiDir = resolve(ROOT, process.env.SERVE_UI || "dist");
+  const servesUi =
+    process.env.SERVE_UI !== "0" && existsSync(join(uiDir, "index.html"));
+  if (servesUi) {
+    app.use(
+      express.static(uiDir, {
+        index: "index.html",
+        // Hashed assets are immutable; the two HTML shells are not, so they
+        // are revalidated every time.
+        setHeaders(res, filePath) {
+          if (/\.(?:js|css|woff2?|png|svg)$/.test(filePath)) {
+            res.setHeader(
+              "Cache-Control",
+              "public, max-age=31536000, immutable",
+            );
+          } else {
+            res.setHeader("Cache-Control", "no-cache");
+          }
+        },
+      }),
+    );
+
+    // The two routes the bundle renders read-only have no file on disk, and
+    // neither does a report at `/share/<token>`. They get the shell; anything
+    // that looks like an asset and is missing still 404s, and `/api/*` is left
+    // for the JSON 404 it would otherwise get.
+    app.get("*", (req, res, next) => {
+      if (req.path.startsWith("/api/") || /\.[a-z0-9]+$/i.test(req.path)) {
+        next();
+        return;
+      }
+      res.sendFile(join(uiDir, "index.html"));
+    });
+  }
 
   app.use(
     (
@@ -788,7 +1068,30 @@ export function buildApp(): express.Express {
       _next: (e?: unknown) => void,
     ) => {
       const message = err instanceof Error ? err.message : String(err);
-      res.status(500).json({ error: `Internal error: ${message}` });
+      /* Body-parser and payload errors carry their own status, and reporting a
+         413 as a 500 sends the caller looking for a server bug instead of the
+         oversized file they actually sent. */
+      const declared = (
+        err as { status?: unknown; statusCode?: unknown } | null
+      )?.status;
+      const fallback = (err as { statusCode?: unknown } | null)?.statusCode;
+      const status =
+        typeof declared === "number"
+          ? declared
+          : typeof fallback === "number"
+            ? fallback
+            : 500;
+      if (status >= 500) {
+        console.error("[api] unhandled", err);
+        res.status(status).json({ error: "Internal error." });
+        return;
+      }
+      res.status(status).json({
+        error:
+          status === 413
+            ? `That request body is larger than this service accepts (${config.server.bodyLimit}). A dossier export is far smaller than that.`
+            : message,
+      });
     },
   );
 

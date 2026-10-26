@@ -2,6 +2,22 @@ import { buildApp } from "./routes.js";
 import { startScheduler } from "./schedules.js";
 import { config } from "./config.js";
 import { closeBrowser, findBrowser } from "./util/browser.js";
+import { assertSafeBind, tokenConfigured } from "./auth.js";
+import { auditQueue } from "./queue.js";
+
+/**
+ * Refuse to become a public unauthenticated service by accident.
+ *
+ * Checked before anything starts, because the alternative — binding anyway and
+ * printing a warning — is a deployment that is wide open with the warning
+ * scrolled off the top of the log.
+ */
+try {
+  assertSafeBind(config.host);
+} catch (error) {
+  process.stderr.write(`\n  ${(error as Error).message}\n\n`);
+  process.exit(1);
+}
 
 const app = buildApp();
 const stopScheduler = startScheduler();
@@ -15,6 +31,9 @@ app.listen(config.port, config.host, () => {
       `  API      http://${config.host}:${config.port}/api/health`,
       `  Data     ${config.dataDir}`,
       `  Engine   local heuristic rule engine, no remote dependency`,
+      `  Auth     ${tokenConfigured() ? "operator token required (SA_API_TOKEN)" : "open - loopback only, no token configured"}`,
+      `  Queue    ${auditQueue.snapshot.concurrency} audit(s) at a time, ${config.queue.maxQueued} waiting`,
+      `  Store    ${config.store.maxAudits} audits kept, ${config.store.cacheSize} resident`,
       `  Browser  ${browserPath ? `${browserPath} (clears managed challenges, renders the post-script DOM)` : "not found - fetch transport only, coverage is static"}`,
       `  Crawl    ${config.crawl.maxPages} pages, depth ${config.crawl.maxDepth}, ${config.crawl.concurrency} in parallel`,
       `  Schedule armed runs checked every minute`,

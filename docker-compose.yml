@@ -1,0 +1,36 @@
+# One container, one origin, one data volume.
+#
+#   cp .env.example .env        # then set SA_API_TOKEN
+#   docker compose up -d --build
+#
+# The token is required here rather than optional: the port is published on
+# every interface, and `assertSafeBind` refuses to start an unauthenticated
+# service on anything but loopback. That refusal is deliberate — it turns
+# "forgot one variable" into a container that will not come up, instead of an
+# audit API anyone on the network can drive.
+
+services:
+  auditor:
+    build: .
+    image: codeforwhat/sovereign-auditor:local
+    restart: unless-stopped
+    ports:
+      - "${AUDIT_PORT:-5181}:5181"
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 5181
+      DATA_DIR: /data
+      SA_PERSIST_DIR: /data/audits
+      SERVE_UI: /app/dist
+      SA_API_TOKEN: ${SA_API_TOKEN:?set SA_API_TOKEN in .env before starting this container}
+    volumes:
+      - auditor-data:/data
+    # The browser transport wants more than the Docker default of 64MB of
+    # shared memory; without it Chromium crashes on the second page of a crawl
+    # with a message that reads like a target-side failure.
+    shm_size: "1gb"
+
+volumes:
+  auditor-data:

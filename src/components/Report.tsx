@@ -26,6 +26,7 @@ import { isUnparsableSpam, splitUnparsable } from "../shared/unparsable";
 import { FRAMEWORK_SHORT, verdictLabel, type Locale, type T } from "../i18n";
 import type { SaveOutcome } from "../lib/pdf";
 import { endpoint, knownRuntime, probeRuntime } from "../api";
+import { authorizationHeader } from "../lib/token";
 import { compareAudits } from "../lib/compare";
 import { Comparison } from "./Comparison";
 import { Findings } from "./Findings";
@@ -337,7 +338,10 @@ export function Report({
       const attachment = await dossierAttachment(result, locale);
       const response = await fetch(endpoint("/api/deliver"), {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...authorizationHeader(),
+        },
         body: JSON.stringify({
           auditId: result.id,
           email,

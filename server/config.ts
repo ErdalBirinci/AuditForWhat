@@ -90,6 +90,58 @@ export const config = {
     viewportHeight: envInt("BROWSER_VIEWPORT_HEIGHT", 900),
   },
 
+  /**
+   * Who may call this API, and from where.
+   *
+   * `apiToken` empty is the local single-operator case: it works, and
+   * `assertSafeBind` keeps it on loopback so it cannot become a public
+   * unauthenticated service by accident. `allowedOrigins` is the browser half
+   * of the same question — the previous `cors({origin: true})` reflected every
+   * caller, which let any page the operator visited read and delete the whole
+   * audit store.
+   */
+  server: {
+    apiToken: (process.env.SA_API_TOKEN ?? "").trim(),
+    allowedOrigins: (
+      process.env.ALLOWED_ORIGINS ??
+      "http://127.0.0.1:5180,http://localhost:5180"
+    )
+      .split(",")
+      .map((s) => s.trim().replace(/\/$/, ""))
+      .filter(Boolean),
+    allowInsecureBind: envBool("SA_ALLOW_INSECURE_BIND", false),
+    /** A dossier with captures is a few hundred kilobytes; 12mb is generous
+     *  room for one and nothing like room for an unbounded upload. */
+    bodyLimit: process.env.SA_BODY_LIMIT ?? "12mb",
+    /** Per-caller ceilings, per route, per minute. Zero disables a limit. */
+    rateLimit: {
+      audits: envInt("RATE_LIMIT_AUDITS", 12),
+      deliver: envInt("RATE_LIMIT_DELIVER", 10),
+      downloads: envInt("RATE_LIMIT_DOWNLOADS", 30),
+      writes: envInt("RATE_LIMIT_WRITES", 60),
+    },
+  },
+
+  /**
+   * How much crawling this process will do at once.
+   *
+   * Each audit is its own browser session and its own several thousand
+   * requests; three concurrent ones on a laptop is where the machine starts
+   * swapping. The queue is what turns "more callers" into "a longer line"
+   * instead of "a dead host".
+   */
+  queue: {
+    concurrency: envInt("AUDIT_CONCURRENCY", 2),
+    maxQueued: envInt("AUDIT_MAX_QUEUED", 25),
+  },
+
+  /** How many finished audits are kept before the oldest is dropped. */
+  store: {
+    maxAudits: envInt("SA_MAX_AUDITS", 500),
+    /** Full audits held in memory for repeated reads; the rest are on disk. */
+    cacheSize: envInt("SA_CACHE_AUDITS", 8),
+  },
+
   geo: {
     providers: (process.env.GEO_PROVIDERS ?? "ipapi.co,ipwho.is,freeipapi.com")
       .split(",")

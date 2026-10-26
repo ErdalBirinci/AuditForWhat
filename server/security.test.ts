@@ -1,0 +1,272 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+/**
+ * The three holes this file exists to keep shut.
+ *
+ * Each of them was live: an unauthenticated request could point the crawler at
+ * `127.0.0.1` and get a screenshot of whatever answered, any origin could read
+ * and delete every stored audit because CORS reflected the caller, and the
+ * dossier endpoint would mail arbitrary bytes to an arbitrary address. They are
+ * tested through the real route table rather than against the helpers, because
+ * the bug in each case was the wiring, not the predicate.
+ *
+ * `SA_API_TOKEN` and `SA_PERSIST` have to be set before `./testkit` pulls in
+ * `./config`, which reads them once at import — hence the dynamic import. The
+ * audit queue and store also live in that module graph, so a test that used a
+ * static import would silently run against whatever the process environment
+ * happened to be.
+ */
+process.env.SA_PERSIST = "0";
+process.env.SA_API_TOKEN = "test-operator-token";
+process.env.ALLOWED_ORIGINS = "http://127.0.0.1:5180";
+
+const { serve } = await import("./testkit");
+
+const TOKEN = "Bearer test-operator-token";
+
+async function postAudit(
+  base: string,
+  url: string,
+): Promise<{ status: number; body: { error?: string; code?: string } }> {
+  const res = await fetch(`${base}/api/audits`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: TOKEN },
+    body: JSON.stringify({ url }),
+  });
+  // A refusal is JSON; a started audit is an SSE stream. Only the refusal is
+  // read here, and the stream is closed by aborting it below.
+  if (!(res.headers.get("content-type") ?? "").includes("application/json")) {
+    await res.body?.cancel();
+    return { status: res.status, body: {} };
+  }
+  return { status: res.status, body: (await res.json()) as { error?: string } };
+}
+
+describe("audit targets", () => {
+  it("refuses a loopback address instead of crawling it", async () => {
+    const { base, close } = await serve();
+    try {
+      // The exact request that used to produce a report about this host.
+      const { status, body } = await postAudit(base, "http://127.0.0.1:8080/");
+      assert.equal(status, 400);
+      assert.equal(body.code, "private-target");
+      assert.match(body.error ?? "", /SA_ALLOW_PRIVATE_TARGETS/);
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses the cloud metadata address", async () => {
+    const { base, close } = await serve();
+    try {
+      const { status, body } = await postAudit(
+        base,
+        "http://169.254.169.254/latest/meta-data/",
+      );
+      assert.equal(status, 400);
+      assert.equal(body.code, "private-target");
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a private address written as a hostname", async () => {
+    const { base, close } = await serve();
+    try {
+      for (const target of [
+        "http://localhost:5181/",
+        "http://10.0.0.5/",
+        "http://192.168.1.1/",
+        "http://[::1]:3000/",
+        "http://metadata.google.internal/computeMetadata/v1/",
+        "http://printer.local/",
+      ]) {
+        const { status, body } = await postAudit(base, target);
+        assert.equal(status, 400, `${target} must be refused`);
+        assert.equal(body.code, "private-target", `${target} must say why`);
+      }
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses to schedule a crawl of a private address", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/schedules`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: TOKEN },
+        body: JSON.stringify({
+          url: "http://127.0.0.1:6379",
+          intervalHours: 24,
+        }),
+      });
+      const body = (await res.json()) as { code?: string };
+      assert.equal(res.status, 400);
+      assert.equal(body.code, "private-target");
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("CORS", () => {
+  it("does not name an origin it was not configured to allow", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits`, {
+        headers: { origin: "https://evil.example", authorization: TOKEN },
+      });
+      assert.equal(res.status, 200);
+      assert.equal(
+        res.headers.get("access-control-allow-origin"),
+        null,
+        "a foreign origin must not be reflected",
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("names the configured origin", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits`, {
+        headers: { origin: "http://127.0.0.1:5180", authorization: TOKEN },
+      });
+      assert.equal(
+        res.headers.get("access-control-allow-origin"),
+        "http://127.0.0.1:5180",
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("does not preflight a delete for a foreign origin", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits`, {
+        method: "OPTIONS",
+        headers: {
+          origin: "https://evil.example",
+          "access-control-request-method": "DELETE",
+        },
+      });
+      assert.equal(res.headers.get("access-control-allow-origin"), null);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("operator token", () => {
+  it("answers health without one, because a probe is not a capability", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/health`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { auth?: { required?: boolean } };
+      assert.equal(body.auth?.required, true);
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses an unauthenticated read of the audit list", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits`);
+      assert.equal(res.status, 401);
+      assert.equal(
+        res.headers.get("www-authenticate"),
+        'Bearer realm="sovereign-auditor"',
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses an unauthenticated delete of every audit", async () => {
+    const { base, close } = await serve();
+    try {
+      // This is the request that used to arrive from any page the operator
+      // had open, and it used to answer 200 with a count.
+      const res = await fetch(`${base}/api/audits`, { method: "DELETE" });
+      assert.equal(res.status, 401);
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses an unauthenticated mail of a dossier", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/deliver`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          auditId: "audit_whatever",
+          email: "victim@example.com",
+          pdf: "JVBERi0=",
+        }),
+      });
+      assert.equal(res.status, 401);
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a wrong token, and a token in the wrong place", async () => {
+    const { base, close } = await serve();
+    try {
+      const wrong = await fetch(`${base}/api/audits`, {
+        headers: { authorization: "Bearer not-the-token" },
+      });
+      assert.equal(wrong.status, 401);
+
+      const queryOnly = await fetch(
+        `${base}/api/audits?token=test-operator-token`,
+      );
+      assert.equal(
+        queryOnly.status,
+        401,
+        "a token in the URL is not a credential",
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("accepts the configured token", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits`, {
+        headers: { authorization: TOKEN },
+      });
+      assert.equal(res.status, 200);
+    } finally {
+      await close();
+    }
+  });
+
+  it("keeps the form download open, because a form cannot send a header", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/download?filename=test.pdf`, {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+      });
+      assert.equal(res.status, 200);
+      assert.match(
+        res.headers.get("content-disposition") ?? "",
+        /attachment; filename="test\.pdf"/,
+      );
+      await res.arrayBuffer();
+    } finally {
+      await close();
+    }
+  });
+});

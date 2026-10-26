@@ -7,6 +7,7 @@ import type {
 import type { Locale } from "./i18n";
 import sampleAudit from "./sample/audit.json";
 import summaryJson from "./sample/summary.json";
+import { announceUnauthorized, authorizationHeader } from "./lib/token";
 
 /**
  * The one record this build carries.
@@ -167,9 +168,21 @@ async function serve<T>(
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(endpoint(path), init);
+    response = await fetch(endpoint(path), {
+      ...init,
+      headers: {
+        ...((init?.headers as Record<string, string> | undefined) ?? {}),
+        ...authorizationHeader(),
+      },
+    });
   } catch {
     throw new ApiError("network");
+  }
+  if (response.status === 401) {
+    // The prompt is what can fix this, so it is told rather than left to
+    // discover the failure on the next click.
+    announceUnauthorized();
+    throw new ApiError("unauthorized", 401);
   }
   if (!response.ok) {
     let message = `HTTP ${response.status}`;
@@ -326,6 +339,7 @@ export const api = {
         headers: {
           "content-type": "application/json",
           "accept-language": handlers.locale,
+          ...authorizationHeader(),
         },
         body: JSON.stringify({ url, operator }),
         signal: handlers.signal,
@@ -335,6 +349,10 @@ export const api = {
       throw new ApiError("network");
     }
 
+    if (response.status === 401) {
+      announceUnauthorized();
+      throw new ApiError("unauthorized", 401);
+    }
     if (!response.ok || !response.body) {
       let message = `HTTP ${response.status}`;
       try {

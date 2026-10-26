@@ -3,6 +3,7 @@ import net from "node:net";
 import { Buffer } from "node:buffer";
 import { config } from "../config.js";
 import { browserEnabled, renderPage } from "./browser.js";
+import { inspectTarget } from "./target.js";
 
 /** A single outbound HTTP observation, also used for the diagnostic timeline. */
 export interface FetchObservation {
@@ -420,6 +421,53 @@ export async function request(
   const maxBytes = opts.maxBytes ?? 1_500_000;
   const redirectsLeft = opts.redirects ?? 6;
   const started = performance.now();
+
+  /**
+   * The last point at which every outbound request passes one gate.
+   *
+   * The route refuses a private target and the orchestrator refuses it too,
+   * but neither of them sees a redirect issued by a public page, or a link on
+   * page two that points at the router's admin interface. This does, because
+   * every fetch in this file — crawl pages, robots.txt, security.txt, the
+   * well-known probe, the redirect follow — goes through here.
+   *
+   * It is returned as a failed result rather than thrown so that a single
+   * poisoned link records itself as unreachable and the rest of the audit
+   * still runs.
+   */
+  const verdict = await inspectTarget(url);
+  if (!verdict.allowed) {
+    const reason = verdict.reason ?? "the target is not a public address";
+    const observation: FetchObservation = {
+      url,
+      method: opts.method ?? "GET",
+      status: null,
+      ms: 0,
+      bytes: 0,
+      outcome: "blocked",
+      detail: `refused before the request left this host: ${reason}`,
+      finalUrl: url,
+    };
+    opts.observer?.(observation);
+    return {
+      ok: false,
+      clearedByBrowser: false,
+      url,
+      finalUrl: url,
+      status: null,
+      headers: {},
+      body: "",
+      bytes: 0,
+      ms: 0,
+      waf: null,
+      challenge: null,
+      setCookies: [],
+      cookiesSent: [],
+      error: `blocked: ${reason}`,
+      redirected: false,
+      observation,
+    };
+  }
 
   // A full navigation header set. Cloudflare and its peers score a request on
   // the presence of the Sec-Fetch and Client Hints headers as much as on the

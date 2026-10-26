@@ -5,6 +5,7 @@ import { performance } from "node:perf_hooks";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { config } from "../config.js";
 import type { Observer } from "./http.js";
+import { inspectTarget } from "./target.js";
 
 export interface BrowserPageResult {
   ok: boolean;
@@ -459,6 +460,23 @@ async function renderLocked(
   const started = performance.now();
   let tab: Awaited<ReturnType<Browser["newPage"]>> | null = null;
 
+  // Up front as well as on landing: a refused target should not cost a browser
+  // launch, and this is the cheapest place to say why.
+  const target = await inspectTarget(url);
+  if (!target.allowed) {
+    opts.observer?.({
+      url,
+      method: "GET",
+      status: null,
+      ms: 0,
+      bytes: 0,
+      outcome: "blocked",
+      detail: `refused before launch: ${target.reason}`,
+      finalUrl: url,
+    });
+    return null;
+  }
+
   try {
     const instance = await browser();
     tab = await instance.newPage();
@@ -566,8 +584,38 @@ async function renderLocked(
 
     opts.signal?.removeEventListener("abort", onAbort);
 
+    /**
+     * Where the browser actually ended up, before anything is read from it.
+     *
+     * The fetch side refuses a private address before the request is made,
+     * but a browser follows whatever the page tells it to: a public target
+     * that answers 302 to `http://127.0.0.1:8080` would have had its admin
+     * page rendered into the report and captured as a screenshot. The check
+     * happens here, before `content()` and before the capture, so nothing on
+     * the private side is read at all.
+     *
+     * Request interception is deliberately not used for this: running a
+     * handler on every subresource is the one change most likely to break the
+     * challenge clearance this transport exists to obtain.
+     */
+    const landedUrl = tab.url();
+    const landed = await inspectTarget(landedUrl);
+    if (!landed.allowed) {
+      opts.observer?.({
+        url,
+        method: "GET",
+        status: response?.status() ?? null,
+        ms: Math.round(performance.now() - started),
+        bytes: 0,
+        outcome: "blocked",
+        detail: `browser transport landed on a non-public address (${landed.reason}); nothing was read from it`,
+        finalUrl: landedUrl,
+      });
+      return null;
+    }
+
     const html = await tab.content().catch(() => "");
-    const finalUrl = tab.url();
+    const finalUrl = landedUrl;
     const status = response?.status() ?? null;
     const rawHeaders = response?.headers() ?? {};
     const cookies = await tab.cookies().catch(() => []);
