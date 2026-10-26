@@ -109,7 +109,28 @@ let runtime: Runtime | null = null;
 let probing: Promise<Runtime> | null = null;
 
 /**
- * Resolve an API path against wherever this build is mounted.
+ * Where the API lives, when it is not this origin.
+ *
+ * The page is served by a static host and the engine is a container on another
+ * host, so "the API" is an absolute origin here. `VITE_API_BASE` carries it at
+ * build time — the deploy workflow fills it from the `ORDER_API_ORIGIN`
+ * repository variable. Empty means same-origin, which is the container's own
+ * deployment: one process serving the UI and the API it calls.
+ *
+ * Without this the deployed console could never have run an audit: every call
+ * resolved against the Pages host, which answers 404 for `/api/*`, and the
+ * probe correctly concluded "no server" on a deployment that had one. The
+ * console then had nothing to offer but the frozen sample — a preview dressed
+ * as a product.
+ */
+const API_ORIGIN = String(import.meta.env.VITE_API_BASE ?? "").replace(
+  /\/+$/,
+  "",
+);
+
+/**
+ * Resolve an API path against the engine, or against wherever this build is
+ * mounted when no engine was configured.
  *
  * A project page is served one level below the domain root, so `/api/health`
  * would ask the wrong host entirely and answer with a 404 page — which the
@@ -118,7 +139,10 @@ let probing: Promise<Runtime> | null = null;
  * same string the proxy already expects.
  */
 function endpoint(path: string): string {
-  return `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;
+  const clean = path.replace(/^\//, "");
+  return API_ORIGIN
+    ? `${API_ORIGIN}/${clean}`
+    : `${import.meta.env.BASE_URL}${clean}`;
 }
 export { endpoint };
 

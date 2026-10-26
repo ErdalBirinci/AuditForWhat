@@ -196,6 +196,31 @@ matter if the path leaked. The work does not depend on it either way — the
 crawl, the rule tables, the audit store and the ledger run on the engine, which
 refuses every request without `SA_API_TOKEN`.
 
+**Pointing it at the engine.** The console is a static page and the engine is a
+separate process, so the build has to be told where to send its calls — this is
+the variable that decides whether the console can analyse anything at all:
+
+```bash
+gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/Codeforwhat-Audit \
+  --body https://<engine-host>
+```
+
+`VITE_API_BASE` carries it into the bundle, and every audit call — including
+the `/api/health` probe that decides whether a server exists — resolves against
+it instead of against Pages. On the engine, three variables make the door open:
+
+```bash
+SA_API_TOKEN=<32 random bytes>      # required as soon as HOST is not loopback
+OPERATOR_HMAC_KEY=<fixed value>     # or every restart re-seals under a new key
+ALLOWED_ORIGINS=https://erdalbirinci.github.io
+```
+
+`ALLOWED_ORIGINS` takes the origin only — scheme and host, never the
+`/codeforwhat` path — because that is all a browser sends. The console then asks
+for `SA_API_TOKEN` once and keeps it in this browser; with no engine reachable it
+does not ask, because there would be nobody to check it against, and the screen
+says so instead of offering a form that cannot work.
+
 **Rotating the passphrase.** From the repository root:
 
 ```bash

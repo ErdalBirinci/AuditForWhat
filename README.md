@@ -239,11 +239,15 @@ verifies Stripe's signature against the raw request body, which is why
 `bodyParser` is disabled for that function: a parsed body can never reproduce
 the bytes the signature was computed over.
 
-`VITE_API_BASE` is read by the sales page at build time. Left empty the browser
-posts same-origin, which is what the dev server proxies to the audit service;
-set it to the deployed API origin for the Pages build. If checkout cannot be
-reached the page offers an email link prefilled with what was typed, rather than
-a button that goes nowhere.
+`VITE_API_BASE` is read at build time by both pages: the sales page posts the
+checkout there, and the auditor — at `/demo/` or in the console — probes
+`<that origin>/api/health` and sends every audit call to it. Left empty both
+resolve against the page's own origin, which is what the dev server proxies to
+the audit service and what a container serving its own UI already has. Set it to
+the deployed engine's origin for the Pages build, and put the Pages origin in
+the engine's `ALLOWED_ORIGINS` — a browser will not read a cross-origin reply
+without it. If checkout cannot be reached the page offers an email link
+prefilled with what was typed, rather than a button that goes nowhere.
 
 ## No external dependencies to configure
 
