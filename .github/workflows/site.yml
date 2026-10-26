@@ -107,8 +107,9 @@ jobs:
             # SITE_REPO and sends the reader looking in the wrong place. This
             # prints the repository the key actually opens. `ssh -T` always
             # exits non-zero here, hence the guard.
+            echo "Deploy key: $(wc -c < "${HOME}/.ssh/site_deploy") bytes, $(ssh-keygen -lf "${HOME}/.ssh/site_deploy" 2>&1 | awk '{print $2}')"
             echo "The deploy key identifies as:"
-            ssh -T git@github.com 2>&1 | sed 's/^/  /' || true
+            ssh -i "${HOME}/.ssh/site_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -T git@github.com 2>&1 | sed 's/^/  /' || true
           elif [ -n "${TOKEN}" ]; then
             REMOTE="https://x-access-token:${TOKEN}@github.com/${SITE_REPO}.git"
           else
