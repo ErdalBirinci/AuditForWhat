@@ -12,6 +12,40 @@ import {
   readToken,
   writeToken,
 } from "../lib/token";
+import { forgetUnlock, isConsolePath } from "../lib/mpr";
+
+/**
+ * One attempt per tab to repair a credential the engine refuses.
+ *
+ * `sessionStorage`, not local: it has to survive the reload this triggers and
+ * must not survive the tab, or a genuine mismatch would reload forever.
+ */
+const RECOVERY_KEY = "sa.tokenRecovered";
+
+/**
+ * Drop a rejected credential and go back to the gate that can mint a fresh one.
+ *
+ * The console's operator token is derived from the passphrase. A browser that
+ * still holds a token from before that was true sends a value the engine should
+ * refuse — correctly — and the operator is then asked to paste a secret by hand
+ * to get into a console they had already unlocked with a password. Clearing
+ * both and reloading replaces that dead end with the one prompt they can answer.
+ *
+ * Returns true when a reload is under way, so the caller stops.
+ */
+function recoverStaleCredential(token: string): boolean {
+  if (!token || !isConsolePath()) return false;
+  try {
+    if (sessionStorage.getItem(RECOVERY_KEY) === "1") return false;
+    sessionStorage.setItem(RECOVERY_KEY, "1");
+  } catch {
+    return false;
+  }
+  clearToken();
+  forgetUnlock();
+  window.location.reload();
+  return true;
+}
 
 /**
  * The prompt an operator sees when the API wants a token.
@@ -80,6 +114,9 @@ export function TokenGate({ children }: { children: ReactNode }) {
   const check = useCallback(async (token: string) => {
     setChecking(true);
     const result = await probeGate(token);
+    // The engine refused what this browser had stored: repair it rather than
+    // asking the operator for a token the console can now produce itself.
+    if (result === "locked" && recoverStaleCredential(token)) return;
     setGate(result);
     setChecking(false);
     if (result === "locked") setError(null);
@@ -166,6 +203,19 @@ export function TokenGate({ children }: { children: ReactNode }) {
             {error}
           </p>
         ) : null}
+        {isConsolePath() ? (
+          <button
+            type="button"
+            style={linkButton}
+            onClick={() => {
+              clearToken();
+              forgetUnlock();
+              window.location.reload();
+            }}
+          >
+            This console signs in with the passphrase — sign in again
+          </button>
+        ) : null}
         <button type="submit" disabled={checking} style={button}>
           {checking ? "Checking…" : "Unlock"}
         </button>
@@ -208,6 +258,18 @@ const input: React.CSSProperties = {
   border: "1px solid #d3d7e0",
   fontSize: 14,
   fontFamily: "inherit",
+};
+
+const linkButton: React.CSSProperties = {
+  justifySelf: "start",
+  padding: 0,
+  border: 0,
+  background: "none",
+  font: "inherit",
+  fontSize: 12.5,
+  color: "#0055c4",
+  textDecoration: "underline",
+  cursor: "pointer",
 };
 
 const button: React.CSSProperties = {

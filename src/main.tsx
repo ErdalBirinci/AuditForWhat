@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { freezeRuntime } from "./api";
+import { isConsolePath } from "./lib/mpr";
 import { AdminGate } from "./components/AdminGate";
 import { TokenGate } from "./components/TokenGate";
 import "./index.css";
@@ -47,7 +48,7 @@ const Landing = lazy(() =>
  * at build time, so the deployed site is decided by the two clauses above —
  * this third one compiles away with them.
  */
-const isConsole = /\/MPR\/?$/i.test(window.location.pathname);
+const isConsole = isConsolePath();
 
 const isDemo =
   /\/demo\/?$/.test(window.location.pathname) ||

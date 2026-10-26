@@ -12,7 +12,7 @@ import {
   rememberUnlock,
   verifyPassphrase,
 } from "../lib/mpr";
-import { readToken, writeToken } from "../lib/token";
+import { writeToken } from "../lib/token";
 
 /**
  * The passphrase prompt at `/MPR/`.
@@ -58,16 +58,21 @@ export function AdminGate({ children }: { children: ReactNode }) {
 
     // Unlocking the console also authenticates to the engine: the operator
     // token is derived from the same passphrase, so nobody is asked for a
-    // second secret they would have to go and find. An existing token is left
-    // alone — a deployment whose engine has its own token must not have that
-    // one overwritten by a derivation it never agreed to.
-    if (!readToken()) {
-      try {
-        writeToken(await deriveOperatorToken(value));
-      } catch {
-        // No Web Crypto, or storage refused: the token prompt below is the
-        // fallback, and it is a working one.
-      }
+    // second secret they would have to go and find.
+    //
+    // It *replaces* whatever was stored, including a token from before this
+    // derivation existed. Keeping a stale one was worse than it looked: the
+    // console then sent a credential the engine had every right to refuse, and
+    // the operator was asked to paste a secret by hand to get into a console
+    // they had just unlocked with a password. A deployment whose engine really
+    // does use its own token should set that token from `npm run
+    // token:derive` — `deploy/engine/.env.example` says so — and then the two
+    // halves agree again.
+    try {
+      writeToken(await deriveOperatorToken(value));
+    } catch {
+      // No Web Crypto, or storage refused: the token prompt is the fallback,
+      // and it is a working one.
     }
 
     setValue("");

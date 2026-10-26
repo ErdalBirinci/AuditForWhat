@@ -148,6 +148,16 @@ export async function deriveOperatorToken(passphrase: string): Promise<string> {
   );
 }
 
+/**
+ * Is this page the operator console?
+ *
+ * One definition, used by the entry to choose a shell and by the token prompt to
+ * decide whether a rejected credential is something it can fix by itself.
+ */
+export function isConsolePath(): boolean {
+  return /\/MPR\/?$/i.test(window.location.pathname);
+}
+
 /** Whether this tab was unlocked already. A reload keeps it; a new tab does not. */
 export function isUnlocked(): boolean {
   try {
