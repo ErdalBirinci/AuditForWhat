@@ -81,6 +81,13 @@ the same either way.
      --body https://<order-api-host>
    ```
 
+   `SITE_REPO` takes either `owner/repo` or the repository name alone, in
+   which case the owner is the account the workflow runs under. A bare name is
+   not a git URL: `git@github.com:ErdalBirinci.github.io.git` is a repository
+   called `ErdalBirinci.github.io` that does not exist, and GitHub answers
+   "Repository not found" — which looks like a credential problem and is not
+   one. The workflow fills the owner in rather than leaving the trap open.
+
    The alternative is a fine-grained personal access token scoped to the
    public repository with **Contents: read and write**, added as
    `SITE_PUBLISH_TOKEN`. The workflow accepts either, and prefers the deploy

@@ -92,6 +92,18 @@ jobs:
             exit 1
           fi
 
+          # SITE_REPO is the public repository, written either as "owner/repo"
+          # or as the repository name alone, in which case the owner is the
+          # account this workflow runs under. A bare name is what the setup
+          # instructions show, and a git URL built from a bare name points at a
+          # repository that does not exist — for which GitHub answers
+          # "Repository not found", indistinguishable from a permission
+          # problem. The owner is filled in here instead of in the docs.
+          case "${SITE_REPO}" in
+            */*) SITE_PATH="${SITE_REPO}" ;;
+            *) SITE_PATH="${GITHUB_REPOSITORY_OWNER}/${SITE_REPO}" ;;
+          esac
+
           # Two ways in, one of them required. The deploy key wins when both are
           # present, because it is the one scoped to a single repository.
           if [ -n "${DEPLOY_KEY}" ]; then
@@ -100,18 +112,17 @@ jobs:
             chmod 600 "${HOME}/.ssh/site_deploy"
             ssh-keyscan -t ed25519,rsa github.com >> "${HOME}/.ssh/known_hosts" 2>/dev/null
             export GIT_SSH_COMMAND="ssh -i ${HOME}/.ssh/site_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
-            REMOTE="git@github.com:${SITE_REPO}.git"
+            REMOTE="git@github.com:${SITE_PATH}.git"
             # A deploy key is scoped to exactly one repository, and a key aimed
             # at a different one gets "Repository not found" rather than
-            # "permission denied" — a message that reads like a typo in
-            # SITE_REPO and sends the reader looking in the wrong place. This
-            # prints the repository the key actually opens. `ssh -T` always
-            # exits non-zero here, hence the guard.
-            echo "Deploy key: $(wc -c < "${HOME}/.ssh/site_deploy") bytes, $(ssh-keygen -lf "${HOME}/.ssh/site_deploy" 2>&1 | awk '{print $2}')"
-            echo "The deploy key identifies as:"
+            # "permission denied" — a message that reads like a permission
+            # problem and sends the reader looking in the wrong place. This
+            # prints the repository the key actually opens, next to the one
+            # about to be cloned. `ssh -T` always exits non-zero here.
+            echo "Publishing to ${SITE_PATH}; the deploy key opens:"
             ssh -i "${HOME}/.ssh/site_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -T git@github.com 2>&1 | sed 's/^/  /' || true
           elif [ -n "${TOKEN}" ]; then
-            REMOTE="https://x-access-token:${TOKEN}@github.com/${SITE_REPO}.git"
+            REMOTE="https://x-access-token:${TOKEN}@github.com/${SITE_PATH}.git"
           else
             echo "::error::No credential to publish with. Add SITE_DEPLOY_KEY (an SSH deploy key with write access on the public repository), or SITE_PUBLISH_TOKEN."
             exit 1
