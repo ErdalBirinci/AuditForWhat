@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { pbkdf2Sync } from "node:crypto";
 import { describe, it } from "node:test";
-import { deriveKey, isUnlocked, verifyPassphrase } from "./mpr.js";
+import {
+  deriveKey,
+  deriveOperatorToken,
+  isUnlocked,
+  verifyPassphrase,
+} from "./mpr.js";
 
 /** Sixteen bytes, 0..15. Not the salt in use — a fixed one to compare against. */
 const SALT = "AAECAwQFBgcICQoLDA0ODw==";
@@ -39,6 +44,22 @@ describe("verifyPassphrase", () => {
 
   it("refuses a passphrase that is not the configured one", async () => {
     assert.equal(await verifyPassphrase("not-the-passphrase"), false);
+  });
+});
+
+describe("deriveOperatorToken", () => {
+  it("is the same 64-character hex for the same passphrase", async () => {
+    const first = await deriveOperatorToken("a passphrase");
+    const again = await deriveOperatorToken("a passphrase");
+    assert.equal(first, again);
+    assert.match(first, /^[0-9a-f]{64}$/);
+  });
+
+  it("is different for a different passphrase", async () => {
+    assert.notEqual(
+      await deriveOperatorToken("a passphrase"),
+      await deriveOperatorToken("another passphrase"),
+    );
   });
 });
 

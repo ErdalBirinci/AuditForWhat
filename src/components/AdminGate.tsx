@@ -6,7 +6,13 @@ import {
   type ReactNode,
 } from "react";
 import { LockKeyhole } from "lucide-react";
-import { isUnlocked, rememberUnlock, verifyPassphrase } from "../lib/mpr";
+import {
+  deriveOperatorToken,
+  isUnlocked,
+  rememberUnlock,
+  verifyPassphrase,
+} from "../lib/mpr";
+import { readToken, writeToken } from "../lib/token";
 
 /**
  * The passphrase prompt at `/MPR/`.
@@ -49,6 +55,21 @@ export function AdminGate({ children }: { children: ReactNode }) {
     }
 
     rememberUnlock();
+
+    // Unlocking the console also authenticates to the engine: the operator
+    // token is derived from the same passphrase, so nobody is asked for a
+    // second secret they would have to go and find. An existing token is left
+    // alone — a deployment whose engine has its own token must not have that
+    // one overwritten by a derivation it never agreed to.
+    if (!readToken()) {
+      try {
+        writeToken(await deriveOperatorToken(value));
+      } catch {
+        // No Web Crypto, or storage refused: the token prompt below is the
+        // fallback, and it is a working one.
+      }
+    }
+
     setValue("");
     setUnlocked(true);
   };

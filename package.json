@@ -18,6 +18,8 @@
     "server": "node --env-file-if-exists=.env --import tsx server/index.ts",
     "start": "node --env-file-if-exists=.env --import tsx server/index.ts",
     "test": "node --import tsx --test \"server/**/*.test.ts\" \"src/**/*.test.ts\"",
+    "token:derive": "node --import tsx scripts/mpr-token.ts",
+    "engine:live": "node scripts/engine-live.mjs",
     "verify": "node --import tsx scripts/verify-seal.ts",
     "build:site": "vite build && node scripts/check-public-bundle.mjs dist"
   },

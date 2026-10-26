@@ -34,6 +34,25 @@ const VERIFIER_B64 = "OpHt4MrwZZGWTBzwHxTwaZEkI/mUpzM7ChaTcRdrXkE=";
 /** OWASP's current floor for PBKDF2-HMAC-SHA-256. Costs the operator ~80 ms. */
 const ITERATIONS = 600_000;
 
+/**
+ * A second, separate salt for the engine credential.
+ *
+ * The console asks for one secret, not two. The operator token is *derived*
+ * from the passphrase that opens the console, so unlocking the console is also
+ * authenticating to the engine — no second prompt, nothing to paste, and
+ * nothing extra to lose. The engine is configured with the same derivation
+ * (`npm run token:derive`), so the two agree without either side storing the
+ * passphrase.
+ *
+ * This does not weaken the engine: the token's whole job is to separate the
+ * operator from everyone else, and everyone else does not know the passphrase.
+ * Someone who has it was already inside the console.
+ */
+const OPERATOR_SALT_B64 = "0YF0S3Y5xwGkUq1BOdKX7g==";
+
+/** Cheaper than the gate's verifier: this runs once per unlock, not per guess. */
+const OPERATOR_ITERATIONS = 210_000;
+
 /** Per tab, not per browser: closing it locks the console again. */
 const STORAGE_KEY = "mpr.unlocked";
 
@@ -109,6 +128,24 @@ export async function verifyPassphrase(passphrase: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * The operator token the engine expects, as hex.
+ *
+ * Deterministic: the same passphrase always produces the same token, which is
+ * what lets a server be configured with it once and keep working across
+ * restarts, rebuilds and tunnel hostnames.
+ */
+export async function deriveOperatorToken(passphrase: string): Promise<string> {
+  const derived = await deriveKey(
+    passphrase,
+    OPERATOR_SALT_B64,
+    OPERATOR_ITERATIONS,
+  );
+  return Array.from(derived, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }
 
 /** Whether this tab was unlocked already. A reload keeps it; a new tab does not. */

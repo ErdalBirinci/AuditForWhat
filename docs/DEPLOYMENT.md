@@ -196,6 +196,25 @@ matter if the path leaked. The work does not depend on it either way — the
 crawl, the rule tables, the audit store and the ledger run on the engine, which
 refuses every request without `SA_API_TOKEN`.
 
+**One secret, not two.** The gate and the API normally answer different
+questions — who may see the console, and who may drive the engine — and a
+single operator then has to keep two credentials, one of which they have to go
+and find in a `.env` file before they can work. So the operator token is
+derived from the console passphrase:
+
+```bash
+read -rsp "console passphrase: " MPR_PASSPHRASE; echo; export MPR_PASSPHRASE
+npm run token:derive -- --write      # writes SA_API_TOKEN into .env
+npm run token:derive                 # or print it, for a deployment elsewhere
+```
+
+Unlocking the console now derives the same value in the browser and keeps it
+for the API calls behind it — no second prompt, nothing to paste. The derivation
+is PBKDF2-HMAC-SHA-256 with its own salt (`src/lib/mpr.ts`), so the token is
+deterministic across restarts, rebuilds and hostnames. A server configured with
+an unrelated token still works: the console keeps an existing token rather than
+overwriting it, and asks once if it has to.
+
 **Pointing it at the engine.** The console is a static page and the engine is a
 separate process, so the build has to be told where to send its calls — this is
 the variable that decides whether the console can analyse anything at all:
@@ -302,3 +321,17 @@ while it crawls. A dossier produced there is sealed under
 `OPERATOR_HMAC_KEY` and stored on the data volume, so back that volume up
 before you rotate anything — the key and the dossiers it signed belong
 together.
+
+## The temporary deployment, and why it needs a script
+
+The engine can also run on the operator's own machine behind a tunnel
+(`cloudflared tunnel --url`), and `npm run engine:live` does the whole of it:
+start the engine if it is not already up, open the tunnel, read the hostname it
+was given, set `ORDER_API_ORIGIN`, and republish. One command, because the
+alternative is three steps of which two are easy to get wrong.
+
+What it cannot do is keep the hostname. A quick tunnel is a new subdomain on
+every start, the hostname is baked into the published bundle, and both halves
+die with the machine — so after a reboot the console correctly reports that no
+engine is reachable until that command runs again. That is a development
+convenience, not a deployment; `deploy/engine` above is the deployment.
