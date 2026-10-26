@@ -123,10 +123,16 @@ let probing: Promise<Runtime> | null = null;
  * console then had nothing to offer but the frozen sample — a preview dressed
  * as a product.
  */
-const API_ORIGIN = String(import.meta.env.VITE_API_BASE ?? "").replace(
-  /\/+$/,
-  "",
-);
+/**
+ * Vite replaces `import.meta.env` at build time; node's test runner has no such
+ * thing, and reading it unguarded at module scope turns every test file that
+ * imports this module into a crash rather than a failure it can report. Read
+ * once, defensively, as a value that may simply be absent.
+ */
+const env = import.meta.env as
+  { BASE_URL?: string; VITE_API_BASE?: string } | undefined;
+
+const API_ORIGIN = String(env?.VITE_API_BASE ?? "").replace(/\/+$/, "");
 
 /**
  * Resolve an API path against the engine, or against wherever this build is
@@ -142,7 +148,7 @@ function endpoint(path: string): string {
   const clean = path.replace(/^\//, "");
   return API_ORIGIN
     ? `${API_ORIGIN}/${clean}`
-    : `${import.meta.env.BASE_URL}${clean}`;
+    : `${env?.BASE_URL ?? "/"}${clean}`;
 }
 export { endpoint };
 
