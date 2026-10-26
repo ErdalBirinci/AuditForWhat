@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { pbkdf2Sync } from "node:crypto";
+import { describe, it } from "node:test";
+import { deriveKey, isUnlocked, verifyPassphrase } from "./mpr.js";
+
+/** Sixteen bytes, 0..15. Not the salt in use — a fixed one to compare against. */
+const SALT = "AAECAwQFBgcICQoLDA0ODw==";
+
+describe("deriveKey", () => {
+  it("produces the bytes node's PBKDF2-HMAC-SHA-256 produces", async () => {
+    const expected = pbkdf2Sync(
+      "a passphrase",
+      Buffer.from(SALT, "base64"),
+      1_000,
+      32,
+      "sha256",
+    );
+    const actual = await deriveKey("a passphrase", SALT, 1_000);
+    assert.deepEqual(Buffer.from(actual), expected);
+  });
+
+  it("answers differently for a different passphrase", async () => {
+    const one = await deriveKey("first", SALT, 1_000);
+    const other = await deriveKey("second", SALT, 1_000);
+    assert.notDeepEqual(Buffer.from(one), Buffer.from(other));
+  });
+
+  it("answers differently for a different salt", async () => {
+    const one = await deriveKey("same", SALT, 1_000);
+    const other = await deriveKey("same", "Dw4NDAsKCQgHBgUEAwIBAA==", 1_000);
+    assert.notDeepEqual(Buffer.from(one), Buffer.from(other));
+  });
+});
+
+describe("verifyPassphrase", () => {
+  it("refuses an empty passphrase", async () => {
+    assert.equal(await verifyPassphrase(""), false);
+  });
+
+  it("refuses a passphrase that is not the configured one", async () => {
+    assert.equal(await verifyPassphrase("not-the-passphrase"), false);
+  });
+});
+
+describe("isUnlocked", () => {
+  it("is closed in a process that never unlocked anything", () => {
+    assert.equal(isUnlocked(), false);
+  });
+});

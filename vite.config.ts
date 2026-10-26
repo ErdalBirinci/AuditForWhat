@@ -47,19 +47,26 @@ export default defineConfig({
      */
     sourcemap: process.env.BUILD_SOURCEMAPS === "1",
     /**
-     * Two HTML shells, one entry. The sales page emits `dist/index.html` and
-     * the auditor emits `dist/demo/index.html`.
+     * Three HTML shells, one entry. The sales page emits `dist/index.html`, the
+     * auditor `dist/demo/index.html` and the operator console
+     * `dist/MPR/index.html`.
      *
      * This exists because the host has no SPA fallback: a request for
      * `/demo/` is a request for a file called `demo/index.html`, and without
-     * that file in the build the auditor404s on every deployment that
-     * matters. Declaring both here also keeps the chunks shared, so the
-     * auditor is not downloaded twice by a visitor who opens both pages.
+     * that file in the build the auditor 404s on every deployment that
+     * matters. The same is true of `/MPR/`, one directory over. Declaring all
+     * three here also keeps the chunks shared, so a visitor who moves between
+     * them downloads the application once.
+     *
+     * `MPR` is capitalised because the path is: Pages serves files, not routes,
+     * and `/codeforwhat/MPR/` and `/codeforwhat/mpr/` are different directories
+     * to it.
      */
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         demo: fileURLToPath(new URL("./demo/index.html", import.meta.url)),
+        mpr: fileURLToPath(new URL("./MPR/index.html", import.meta.url)),
       },
     },
   },

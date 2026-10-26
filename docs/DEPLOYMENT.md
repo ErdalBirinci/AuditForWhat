@@ -149,6 +149,7 @@ missing `404.html` stops the publish rather than shipping it.
 index.html           the sales page
 demo/index.html      the auditor shell, static: it probes /api/health, finds no
                      service, and serves the recorded example.com dossier
+MPR/index.html       the operator console: the same auditor behind a passphrase
 404.html             the fallback the two read-only routes (share, verify) need
 assets/*             hashed JS, CSS and fonts
 icons, manifest      installability for the auditor shell
@@ -170,3 +171,46 @@ other than its own origin, which serves no `/api` at all.
 If the demo should ever stop being public, remove `demo/index.html` from the
 build inputs in `vite.config.ts`; the guard will then require only the sales
 page and will publish a smaller bundle.
+
+## The operator console at `/MPR/`
+
+The console is the auditor behind a passphrase, served one directory over at
+`https://erdalbirinci.github.io/codeforwhat/MPR/`. Nothing on the sales page
+links to it, its shell carries `noindex, nofollow, noarchive` and
+`no-referrer`, and there is no sitemap to list it. Reaching it means typing the
+path.
+
+**What the gate is.** A PBKDF2-HMAC-SHA-256 verifier compiled into the bundle:
+a random salt, 600,000 iterations (OWASP's current floor for this digest) and a
+32-byte derived key. The passphrase itself is written down nowhere — not in the
+source, not in the bundle, not in this document — so what a reader of the
+JavaScript can find cannot be turned back into it. An unlocked tab is remembered
+in `sessionStorage` and locks again when the tab closes. The constants and the
+derivation live in `src/lib/mpr.ts`.
+
+**What it is not.** A static host serves files: the whole bundle is public, the
+check runs in the visitor's browser, and nothing here can refuse a request or
+rate-limit a guess. Someone who reads the JavaScript can skip the gate. Treat
+the console as unlisted rather than protected, and put nothing on it that would
+matter if the path leaked. The work does not depend on it either way — the
+crawl, the rule tables, the audit store and the ledger run on the engine, which
+refuses every request without `SA_API_TOKEN`.
+
+**Rotating the passphrase.** From the repository root:
+
+```bash
+read -rsp "new passphrase: " PW; echo
+PW="$PW" node -e 'const c=require("node:crypto");const salt=c.randomBytes(16);const it=600000;const v=c.pbkdf2Sync(process.env.PW,salt,it,32,"sha256");console.log("SALT_B64     =",JSON.stringify(salt.toString("base64")));console.log("VERIFIER_B64 =",JSON.stringify(v.toString("base64")));console.log("ITERATIONS   =",it);'
+unset PW
+```
+
+Copy the two constants into `src/lib/mpr.ts`, keep `ITERATIONS` in step with
+whatever the snippet printed, run `npm test` (it pins the derivation against
+node's own `pbkdf2Sync`), and publish. A tab that is already unlocked stays
+unlocked until it is closed.
+
+**If it needs real access control.** Put it behind something that can say no:
+the engine serves its own UI and already requires `SA_API_TOKEN`, or a
+Cloudflare Access policy in front of a Pages/Worker deployment. A static bundle
+cannot provide that, and pretending otherwise is how a gate becomes a
+liability.

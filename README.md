@@ -368,3 +368,11 @@ The base path comes from `VITE_BASE`. The public repository (`codeforwhat`) is a
 than at the domain root, so the workflow builds with `/codeforwhat/` from the
 repository variable `SITE_BASE_PATH`. A user page sets that variable back to
 `/` and nothing else changes.
+
+The operator's console sits one path over at `/MPR/`, behind a passphrase
+instead of a link: the sales page never points at it and its shell is marked
+`noindex, nofollow`. That is an unlisted door, not a protected one — GitHub
+Pages serves files, so anyone who reads the bundle can step around the check.
+Nothing about the analysis depends on it: the crawl, the rule tables and the
+ledger are on the engine, which refuses every request without `SA_API_TOKEN`.
+`docs/DEPLOYMENT.md` has the gate's design and how to rotate the passphrase.

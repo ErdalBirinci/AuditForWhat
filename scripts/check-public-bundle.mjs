@@ -120,8 +120,15 @@ for (const file of files) {
   }
 }
 
-// GitHub Pages serves no rewrite rules, so the two shells are the routing.
-for (const required of ["index.html", "demo/index.html", "404.html"]) {
+// GitHub Pages serves no rewrite rules, so the shells are the routing. Each
+// one is a real file at the path a visitor types; a missing entry here is a 404
+// on a page this site is supposed to have, which is why it stops the publish.
+for (const required of [
+  "index.html",
+  "demo/index.html",
+  "MPR/index.html",
+  "404.html",
+]) {
   if (!files.some((file) => relative(root, file).split("\\").join("/") === required)) {
     problems.push(`missing ${required}: the deployed site would 404 on a real route`);
   }

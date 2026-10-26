@@ -1,5 +1,6 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
+import { AdminGate } from "./components/AdminGate";
 import { TokenGate } from "./components/TokenGate";
 import "./index.css";
 
@@ -35,12 +36,18 @@ const Landing = lazy(() =>
  * `?audit=` is matched as well, so a deep link minted before the split still
  * opens its report instead of quietly landing on the sales page.
  *
+ * `/MPR/` is the operator console: the same auditor, behind a passphrase, on a
+ * third shell that the sales page never links to. It is checked before the two
+ * above, because the console's own path must not be mistaken for the demo.
+ *
  * Development reverses the base path: the auditor is what is being worked on
  * locally, so opening the origin alone must open the product, and the sales
  * page moves one path over to `/landing` for preview. `DEV` folds to `false`
  * at build time, so the deployed site is decided by the two clauses above —
  * this third one compiles away with them.
  */
+const isConsole = /\/MPR\/?$/i.test(window.location.pathname);
+
 const isDemo =
   /\/demo\/?$/.test(window.location.pathname) ||
   new URLSearchParams(window.location.search).has("audit") ||
@@ -54,11 +61,14 @@ const isPublic =
   /(^|\/)share\//.test(window.location.pathname) ||
   /(^|\/)verify\/?$/.test(window.location.pathname);
 
-/* In development both pages arrive through `index.html`, whose <title> is the
-   sales one — the tab would keep a price in it while the product is on
-   screen. Corrected here, where the entry already knows which page won. */
+/* In development every page arrives through `index.html`, whose <title> is the
+   sales one — the tab would keep a price in it while the product is on screen.
+   Corrected here, where the entry already knows which page won. */
 if (import.meta.env.DEV && (isDemo || isPublic)) {
   document.title = "Sovereign Auditor";
+}
+if (import.meta.env.DEV && isConsole) {
+  document.title = "MPR — internal console";
 }
 
 createRoot(container).render(
@@ -67,7 +77,16 @@ createRoot(container).render(
         is a local read or a single request, and a flash of chrome is worse
         than a moment of nothing. */}
     <Suspense fallback={<div />}>
-      {isDemo || isPublic ? (
+      {isConsole ? (
+        // Two locks, in the order they can be answered: the passphrase this
+        // bundle can check, then — only if a live API asks for one — the
+        // operator token.
+        <AdminGate>
+          <TokenGate>
+            <App />
+          </TokenGate>
+        </AdminGate>
+      ) : isDemo || isPublic ? (
         <TokenGate>
           <App />
         </TokenGate>
