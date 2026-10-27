@@ -1,4 +1,6 @@
 node_modules
+# A downloaded tunnel binary lives here; it is a tool, not source.
+.tools
 dist
 dist-server
 data

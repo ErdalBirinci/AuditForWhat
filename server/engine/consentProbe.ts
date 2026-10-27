@@ -229,6 +229,47 @@ async function consentControlOnScreen(
 }
 
 /**
+ * How long a consent interface is given to paint.
+ *
+ * Not every CMP is in the first paint: a banner injected by a tag manager, a
+ * consent platform that fetches its own configuration first, or a main thread
+ * busy with the page's own scripts routinely shows up a second or two after the
+ * document lands. Reading the viewport the instant the network drains measures
+ * the page *before* the interface that is the subject of the measurement, and
+ * the dossier then says the visitor met no banner on a site whose banner every
+ * visitor meets — the one direction of error that turns a finding into a pass.
+ *
+ * Both passes wait the same window, because the comparison is only fair if the
+ * refusal is given exactly as long to come back as the first visit was given to
+ * appear.
+ */
+const BANNER_WAIT_MS = 6_000;
+
+/**
+ * Poll for a painted consent control until it appears or the window closes.
+ *
+ * Null means the page could not be asked at all — a closed tab, a navigation in
+ * flight — which is an unanswered question, not a negative answer. False means
+ * it answered, repeatedly, and there was nothing on screen.
+ */
+async function waitForConsentControl(
+  tab: { evaluate<T>(fn: (pattern: string) => T, pattern: string): Promise<T> },
+  pattern: RegExp,
+): Promise<boolean | null> {
+  const started = Date.now();
+  let answered = false;
+  for (;;) {
+    const seen = await consentControlOnScreen(tab, pattern);
+    if (seen !== null) {
+      answered = true;
+      if (seen) return true;
+    }
+    if (Date.now() - started >= BANNER_WAIT_MS) return answered ? false : null;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+/**
  * Load the page twice and record what changed between an untouched visit and
  * one where the banner had been dismissed.
  *
@@ -293,8 +334,9 @@ export async function probeConsent(
         await settle(tab);
         const before = await readState(tab);
         // Measured before the capture and before the click: this is the state
-        // the picture is about to show.
-        const bannerVisibleBefore = await consentControlOnScreen(
+        // the picture is about to show. Given the full window to appear, so a
+        // banner that paints a second late is measured rather than missed.
+        const bannerVisibleBefore = await waitForConsentControl(
           tab,
           ACCEPT_LABEL,
         );
@@ -396,19 +438,20 @@ export async function probeConsent(
 
           // Only a site with a consent interface has something to refuse. A
           // page with no banner at all is not a decline that failed to run,
-          // and reporting one would be noise on the majority of the web.
-          const hasInterface = await tab
-            .evaluate((pattern: string) => {
-              const accept = new RegExp(pattern, "i");
-              return [
-                ...document.querySelectorAll<Clickable>(
-                  "button, a[role=button], input[type=button], [role=button], .cc-btn, .cmp__button",
-                ),
-              ].some((el) =>
-                accept.test((el.textContent ?? "").replace(/\s+/g, " ").trim()),
-              );
-            }, ACCEPT_LABEL.source)
-            .catch(() => false);
+          // and reporting one would be noise on the majority of the web. The
+          // wait is the same one the first pass gets, and it is needed here for
+          // the same reason: a banner that arrives late is a banner, and
+          // declaring "no interface" at the first second would skip the whole
+          // refusal on the sites that paint one slightly after load.
+          const hasInterface = await waitForConsentControl(tab, ACCEPT_LABEL);
+          if (hasInterface === null)
+            return {
+              clicked: false,
+              label: null,
+              firedAfterReject: [],
+              bannerStillVisible: null,
+              reason: "the page could not be asked whether it showed a banner",
+            };
           if (!hasInterface)
             return {
               clicked: false,
@@ -460,8 +503,10 @@ export async function probeConsent(
 
           // Was the interface still on screen? Measured beside the picture, so
           // a reader is not asked to infer the answer from two images that may
-          // be identical because nothing was ever painted in the viewport.
-          const bannerStillVisible = await consentControlOnScreen(
+          // be identical because nothing was ever painted in the viewport. The
+          // same window the first visit got: measuring the absence of a banner
+          // at the first second would call a slow CMP honoured.
+          const bannerStillVisible = await waitForConsentControl(
             tab,
             ACCEPT_LABEL,
           );

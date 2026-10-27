@@ -566,22 +566,36 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       0.7,
       "Recording pre-consent and post-consent behaviour",
     );
+    // The page the operator named, not the first page the crawl happened to
+    // read. `pages[0]` is a crawl artefact — a legal notice linked from the
+    // entry, or a redirect target, can be read first — and its banner is not
+    // the one a visitor meets. Measuring there reported "no consent interface"
+    // for sites that show one on every entry page, while the pictures taken
+    // for the dossier were of a privacy notice nobody lands on.
+    const entry =
+      pages.find((page) => {
+        try {
+          return new URL(page.url).href === new URL(target.toString()).href;
+        } catch {
+          return false;
+        }
+      }) ?? landing;
     // The whole origin session, not one response's share of it. An isolated
     // context seeded with only the landing response's cookies meets the
     // challenge page again on a gated host and reports "no banner" for a site
     // whose banner it was never allowed to see — edge clearance is session
     // machinery, never a consent choice, so carrying it changes what the
     // probe measures, not what decision the visitor has made.
-    consentProbe = await probeConsent(landing.url, {
-      cookies: [...landing.cookies, ...originSessionPairs(landing.url)],
+    consentProbe = await probeConsent(entry.url, {
+      cookies: [...entry.cookies, ...originSessionPairs(entry.url)],
       onCapture: (bytes, state) =>
         attachCapture(
-          landing.url,
+          entry.url,
           state === "before" ? "consent" : "consent-reject",
           bytes,
         ),
     });
-    ledger.add("consent-probe", landing.url, consentProbe);
+    ledger.add("consent-probe", entry.url, consentProbe);
   }
   const consent = analyseConsent({
     pages,
