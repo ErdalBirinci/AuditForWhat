@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
 
 /**
  * The three holes this file exists to keep shut.
@@ -22,6 +23,7 @@ process.env.SA_API_TOKEN = "test-operator-token";
 process.env.ALLOWED_ORIGINS = "http://127.0.0.1:5180";
 
 const { serve } = await import("./testkit");
+const { CORS_METHODS } = await import("./routes.js");
 
 const TOKEN = "Bearer test-operator-token";
 
@@ -155,6 +157,58 @@ describe("CORS", () => {
         },
       });
       assert.equal(res.headers.get("access-control-allow-origin"), null);
+    } finally {
+      await close();
+    }
+  });
+
+  /**
+   * Every verb the route table registers has to be preflightable.
+   *
+   * The allowlist is a second route table, and the two drift silently: an
+   * endpoint that uses a verb no route used before passes every same-origin
+   * test, passes curl, and is then refused by the browser, which sends the
+   * preflight, reads a list that never named the verb, and drops the real
+   * request without it ever reaching this server. The triage endpoint shipped
+   * in exactly that state: `PUT`, registered and absent. This reads the route
+   * table rather than a copy of it.
+   */
+  it("names a method for every verb the routes register", async () => {
+    const source = readFileSync(new URL("./routes.ts", import.meta.url), "utf8");
+    const registered = new Set(
+      [...source.matchAll(/app\.(get|post|put|patch|delete)\(/g)].map((match) =>
+        (match[1] ?? "").toUpperCase(),
+      ),
+    );
+    const allowed = new Set<string>(CORS_METHODS);
+
+    assert.ok(registered.size > 3, "the route scan found almost nothing");
+    for (const verb of registered) {
+      assert.ok(
+        allowed.has(verb),
+        `${verb} is registered as a route and is not in the CORS allowlist: a browser will drop it after the preflight`,
+      );
+    }
+    assert.ok(allowed.has("OPTIONS"), "the preflight is answered with OPTIONS");
+  });
+
+  it("preflights a put from the allowed origin, naming the verb", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits/x/triage/Y`, {
+        method: "OPTIONS",
+        headers: {
+          origin: "http://127.0.0.1:5180",
+          "access-control-request-method": "PUT",
+          "access-control-request-headers": "content-type",
+        },
+      });
+      assert.equal(res.status, 204);
+      assert.match(
+        res.headers.get("access-control-allow-methods") ?? "",
+        /PUT/,
+        "a PUT whose preflight does not name it is discarded by the browser",
+      );
     } finally {
       await close();
     }

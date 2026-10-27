@@ -157,6 +157,26 @@ function deliveryBody(
   ].join("\n");
 }
 
+/**
+ * The verbs a browser is told it may use across origins.
+ *
+ * This list is a second route table, and the two drift: an endpoint using a
+ * verb no route had used before answers every same-origin test and every curl,
+ * then fails in a browser after a preflight that never named it. PUT was in
+ * exactly that state — registered for the triage endpoint, absent here — so the
+ * list is exported and a test holds it against what the routes actually
+ * register rather than against itself.
+ */
+export const CORS_METHODS = [
+  "GET",
+  "HEAD",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "OPTIONS",
+];
+
 export function buildApp(): express.Express {
   const app = express();
   app.disable("x-powered-by");
@@ -186,7 +206,7 @@ export function buildApp(): express.Express {
         }
         callback(null, allowedOrigins.has(origin.replace(/\/$/, "")));
       },
-      methods: ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"],
+      methods: CORS_METHODS,
       allowedHeaders: ["content-type", "authorization", "accept-language"],
       exposedHeaders: ["content-disposition", "retry-after"],
       maxAge: 600,
