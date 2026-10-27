@@ -1,5 +1,13 @@
 import type { ReactNode } from "react";
-import { Monitor, Moon, Plus, Shield, Sun, TrendingUp } from "lucide-react";
+import {
+  Monitor,
+  Moon,
+  Plus,
+  ReceiptText,
+  Shield,
+  Sun,
+  TrendingUp,
+} from "lucide-react";
 import type { Verdict } from "../types";
 import type { AuditSummary } from "../api";
 import { LOCALES, verdictLabel, type Locale, type T } from "../i18n";
@@ -148,6 +156,10 @@ interface SidebarProps {
   onOpenTrends: () => void;
   /** Whether the trends destination is the pane on screen. */
   trendsOpen: boolean;
+  /** Present only on the operator console: the invoice desk holds the issuer's
+   *  own company details, so the public copies must not have a link to it. */
+  onOpenInvoices?: () => void;
+  invoicesOpen?: boolean;
   onNewAudit: () => void;
 }
 
@@ -175,6 +187,8 @@ export function Sidebar({
   onNewAudit,
   onOpenTrends,
   trendsOpen,
+  onOpenInvoices,
+  invoicesOpen = false,
 }: SidebarProps) {
   return (
     <aside className="nav-safe bg-nav-bg text-nav-ink z-40 flex w-full flex-col border-b border-nav-line lg:fixed lg:inset-y-0 lg:left-0 lg:w-[280px] lg:border-b-0 lg:border-r">
@@ -218,6 +232,20 @@ export function Sidebar({
           <TrendingUp size={14} aria-hidden />
           {t("nav.trends")}
         </button>
+        {/* Billing sits next to the portfolio and works the same way: an
+            operator who has just delivered a dossier is one click from the
+            invoice for it. Absent on the public copies by construction. */}
+        {onOpenInvoices && (
+          <button
+            type="button"
+            onClick={onOpenInvoices}
+            aria-current={invoicesOpen ? "true" : undefined}
+            className="nav-link mt-1 flex items-center gap-2.5"
+          >
+            <ReceiptText size={14} aria-hidden />
+            {t("nav.invoices")}
+          </button>
+        )}
       </nav>
 
       {open && (

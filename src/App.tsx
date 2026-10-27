@@ -21,7 +21,9 @@ import { ShareView } from "./components/Share";
 import { VerifyView } from "./components/Verify";
 import { Trends } from "./components/Trends";
 import { Sidebar } from "./components/Chrome";
+import { InvoiceDesk } from "./components/InvoiceDesk";
 import { Empty, Notice } from "./components/ui";
+import { isConsolePath } from "./lib/mpr";
 import { useLocale } from "./lib/useLocale";
 
 /** `restoring` exists so a shared link does not flash the start form for a
@@ -42,12 +44,17 @@ export function App() {
   /** The one alternate destination. `?view=trends` opens it on a cold load
    *  the same way `?audit=` opens a report — a URL in this app names a view,
    *  and the dashboard is worth sharing even when no single document is. */
-  const [view, setView] = useState<"trends" | null>(() => {
+  const [view, setView] = useState<"trends" | "invoices" | null>(() => {
     if (typeof window === "undefined") return null;
-    return new URLSearchParams(window.location.search).get("view") === "trends"
-      ? "trends"
+    const requested = new URLSearchParams(window.location.search).get("view");
+    return requested === "trends" || requested === "invoices"
+      ? requested
       : null;
   });
+  /* The invoice desk belongs to the operator console and to nothing else: it
+     holds the issuer's own company details, so the demo and the sales page
+     must not offer a route to it even by query string. */
+  const consoleMode = isConsolePath();
   const [target, setTarget] = useState("");
   const [operator, setOperator] = useState("");
   const [phases, setPhases] = useState<PhaseRecord[]>([]);
@@ -68,12 +75,12 @@ export function App() {
   /** Trends replaces the start screen rather than stacking with it: two
    *  competing entry points on one pane is how a reader stops knowing which
    *  one they are in. */
-  const showStart: boolean = stage === "idle" && view !== "trends";
+  const showStart: boolean = stage === "idle" && view === null;
   /** The report is on screen, so its sections exist to be indexed. Leaving
    *  for trends hides it rather than discarding the result, so coming back
    *  is instant — but the rail goes with it, or it links to sections that
    *  are not drawn. */
-  const showReport: boolean = stage === "done" && view !== "trends";
+  const showReport: boolean = stage === "done" && view === null;
 
   const refreshHistory = useCallback(() => {
     api
@@ -343,6 +350,19 @@ export function App() {
     setView("trends");
   }, []);
 
+  /** The invoice desk, reached the same way trends is: one query parameter,
+   *  one destination, so a reload lands on the desk instead of the start form. */
+  const openInvoices = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}?view=invoices${window.location.hash}`,
+      );
+    }
+    setView("invoices");
+  }, []);
+
   const loadFromHistory = async (
     id: string,
     options: { scroll?: boolean; quiet?: boolean } = {},
@@ -425,6 +445,8 @@ export function App() {
         onNewAudit={goHome}
         onOpenTrends={openTrends}
         trendsOpen={view === "trends"}
+        onOpenInvoices={consoleMode ? openInvoices : undefined}
+        invoicesOpen={view === "invoices"}
       />
 
       {/* Left-aligned again rather than centred in the remaining width. The
@@ -442,6 +464,10 @@ export function App() {
               live={runtime === "live"}
             />
           </div>
+        )}
+
+        {view === "invoices" && consoleMode && (
+          <InvoiceDesk t={t} locale={locale} />
         )}
 
         {showStart && (
@@ -551,7 +577,7 @@ export function App() {
           </section>
         )}
 
-        {stage === "scanning" && view !== "trends" && (
+        {stage === "scanning" && view === null && (
           <div className="mt-6">
             <Hud
               phases={phases}
