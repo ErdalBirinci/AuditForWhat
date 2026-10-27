@@ -32,10 +32,33 @@ import {
   normalizeInterval,
   updateSchedule,
 } from "./schedules.js";
-import type { AuditEvent } from "./types.js";
+import {
+  clearTriage,
+  countTriage,
+  forgetAudit,
+  isTriageState,
+  readTriage,
+  setTriage,
+  triageRefusal,
+} from "./triage.js";
+import type { AuditEvent, AuditResult } from "./types.js";
 
 /** The label the mail is addressed to, and the only thing the subject needs
  *  beyond the score — the address the customer typed, not the one on a form. */
+/**
+ * The findings a decision can be about.
+ *
+ * Binding frameworks only, matching what the report lists and what the
+ * comparison reports progress against: a control under an instrument that does
+ * not bind this target was never outstanding work, so there is nothing to
+ * accept, fix or dismiss.
+ */
+function bindingFindingIds(audit: AuditResult): string[] {
+  return audit.frameworks
+    .filter((framework) => framework.binding)
+    .flatMap((framework) => framework.findings.map((finding) => finding.id));
+}
+
 function hostnameOf(url: string): string {
   try {
     return new URL(url).hostname;
@@ -445,8 +468,99 @@ export function buildApp(): express.Express {
    * the files were written.
    */
   app.delete("/api/audits", writeLimiter, (_req, res) => {
-    res.json({ cleared: clearAudits(), persisted: persistenceEnabled() });
+    // The decisions about those audits go with them. A note about an audit this
+    // host no longer holds is not evidence of anything, and leaving it behind
+    // would keep the client's name and the operator's remarks on disk after the
+    // operator asked for the store to be cleared.
+    const cleared = listAudits().map((audit) => audit.id);
+    const removed = clearAudits();
+    for (const id of cleared) forgetAudit(id);
+    res.json({ cleared: removed, persisted: persistenceEnabled() });
   });
+
+  /**
+   * What was decided about each finding of one audit.
+   *
+   * Stored beside the audit, not inside it: the audit file is the evidence
+   * chain the seal hashes, and a decision is the operator's own note rather
+   * than a fact about the site. Nothing here reaches a share link or a dossier.
+   */
+  app.get("/api/audits/:id/triage", (req, res) => {
+    const audit = getAudit(req.params.id);
+    if (!audit) {
+      res.status(404).json({ error: "That audit is not in this process." });
+      return;
+    }
+    const entries = readTriage(audit.id);
+    res.json({
+      auditId: audit.id,
+      entries,
+      counts: countTriage(bindingFindingIds(audit), entries),
+    });
+  });
+
+  app.put(
+    "/api/audits/:id/triage/:findingId",
+    writeLimiter,
+    (req: Request<{ id: string; findingId: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res.status(404).json({ error: "That audit is not in this process." });
+        return;
+      }
+      // A decision has to be about a control this audit actually assessed. An
+      // id invented by a caller — a typo in a script, a stale client — would
+      // otherwise sit in the file forever, uncountable and unopenable.
+      if (!bindingFindingIds(audit).includes(req.params.findingId)) {
+        res.status(404).json({
+          error: `This audit has no finding "${req.params.findingId}".`,
+        });
+        return;
+      }
+      const state = req.body?.state;
+      if (!isTriageState(state)) {
+        res.status(400).json({
+          error: "A triage state must be open, accepted, fixed or false-positive.",
+        });
+        return;
+      }
+      try {
+        const entry = setTriage(audit.id, req.params.findingId, {
+          state,
+          owner: req.body?.owner,
+          dueDate: req.body?.dueDate,
+          note: req.body?.note,
+        });
+        const entries = readTriage(audit.id);
+        res.json({
+          entry,
+          entries,
+          counts: countTriage(bindingFindingIds(audit), entries),
+        });
+      } catch (error) {
+        res.status(400).json({ error: triageRefusal(error) });
+      }
+    },
+  );
+
+  app.delete(
+    "/api/audits/:id/triage/:findingId",
+    writeLimiter,
+    (req: Request<{ id: string; findingId: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res.status(404).json({ error: "That audit is not in this process." });
+        return;
+      }
+      const cleared = clearTriage(audit.id, req.params.findingId);
+      const entries = readTriage(audit.id);
+      res.json({
+        cleared: cleared > 0,
+        entries,
+        counts: countTriage(bindingFindingIds(audit), entries),
+      });
+    },
+  );
 
   app.get("/api/audits/:id", (req, res) => {
     const audit = getAudit(req.params.id);

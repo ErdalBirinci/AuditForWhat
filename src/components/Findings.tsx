@@ -1,6 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, FileWarning, Wrench } from "lucide-react";
-import type { Finding, FrameworkAssessment, Severity } from "../types";
+import { api } from "../api";
+import type {
+  Finding,
+  FrameworkAssessment,
+  Severity,
+  TriageEntry,
+  TriageRecord,
+} from "../types";
 import {
   FRAMEWORK_SHORT,
   severityLabel,
@@ -9,6 +16,7 @@ import {
   type T,
 } from "../i18n";
 import { dropUnparsableSpam, isUnparsableSpam } from "../shared/unparsable";
+import { TriageChip, TriageControl } from "./Triage";
 import { SeverityMark, VERDICT_GLYPH } from "./ui";
 
 type Filter = "all" | "fail" | "warn" | "manual";
@@ -87,10 +95,16 @@ function FindingRow({
   finding,
   locale,
   t,
+  auditId,
+  entry,
+  onDecided,
 }: {
   finding: Finding;
   locale: Locale;
   t: T;
+  auditId?: string | null;
+  entry?: TriageEntry | null;
+  onDecided?: (record: TriageRecord) => void;
 }) {
   const [open, setOpen] = useState(
     finding.verdict === "fail" && finding.severity === "critical",
@@ -129,9 +143,10 @@ function FindingRow({
             </span>
             <span className="text-[14px] font-medium">{finding.title}</span>
           </span>
-          <span className="mt-0.5 block text-[12.5px] text-ink-2">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
             {FRAMEWORK_SHORT[finding.framework]} · {finding.article}
             {finding.manualOnly ? ` · ${t("findings.manualOnly")}` : ""}
+            {entry ? <TriageChip entry={entry} t={t} /> : null}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2">
@@ -201,6 +216,19 @@ function FindingRow({
               </p>
             ) : null}
           </div>
+          {/* The decision spans both columns: it is about the finding as a
+              whole, not about the assessment or the remedy beside it. */}
+          {auditId && onDecided ? (
+            <div className="sm:col-span-2">
+              <TriageControl
+                auditId={auditId}
+                findingId={finding.id}
+                entry={entry ?? null}
+                onChange={onDecided}
+                t={t}
+              />
+            </div>
+          ) : null}
         </div>
       )}
     </li>
@@ -211,11 +239,47 @@ export function Findings({
   frameworks,
   locale,
   t,
+  auditId,
 }: {
   frameworks: FrameworkAssessment[];
   locale: Locale;
   t: T;
+  /** The audit these findings belong to. Decisions are recorded against it on
+   *  the engine, so without an id — and without an engine — there is nothing to
+   *  record against and the control is not drawn at all. */
+  auditId?: string | null;
 }) {
+  const [triage, setTriage] = useState<TriageRecord | null>(null);
+
+  /* Read once per audit. A failure is silence rather than an error banner: on
+     the static demo, and on a console with no engine behind it, there is no
+     store to record a decision in, and a red box on every finding for a
+     feature this deployment does not have would be noise. */
+  useEffect(() => {
+    if (!auditId) {
+      setTriage(null);
+      return;
+    }
+    let live = true;
+    api
+      .listTriage(auditId)
+      .then((record) => {
+        if (live) setTriage(record);
+      })
+      .catch(() => {
+        if (live) setTriage(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [auditId]);
+
+  const decided = useMemo(
+    () => new Map((triage?.entries ?? []).map((e) => [e.findingId, e])),
+    [triage],
+  );
+
+  const onDecided = useCallback((record: TriageRecord) => setTriage(record), []);
   const [filter, setFilter] = useState<Filter>(
     () =>
       readFilter("verdict", ["all", "fail", "warn", "manual"], "all") as Filter,
@@ -332,6 +396,9 @@ export function Findings({
         </div>
         <p className="text-[12.5px] text-ink-2">
           {shown.length} {t("section.findings").toLowerCase()}
+          {triage && triage.counts.accepted + triage.counts.fixed + triage.counts.falsePositive > 0
+            ? ` · ${triage.counts.accepted} ${t("triage.accepted").toLowerCase()} · ${triage.counts.fixed} ${t("triage.fixed").toLowerCase()} · ${triage.counts.falsePositive} ${t("triage.dismissed").toLowerCase()}`
+            : ""}
         </p>
       </div>
 
@@ -347,6 +414,9 @@ export function Findings({
               finding={finding}
               locale={locale}
               t={t}
+              auditId={triage ? auditId : null}
+              entry={decided.get(finding.id) ?? null}
+              onDecided={onDecided}
             />
           ))
         )}

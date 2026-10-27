@@ -3,6 +3,8 @@ import type {
   AuditResult,
   DossierSection,
   Schedule,
+  TriageRecord,
+  TriageState,
 } from "./types";
 import type { Locale } from "./i18n";
 import sampleAudit from "./sample/audit.json";
@@ -476,6 +478,38 @@ export const api = {
   deleteSchedule: (id: string) =>
     serverOnly<{ deleted: boolean }>(
       `/api/schedules/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    ),
+
+  /* -------------------------------------------------------------- triage */
+
+  listTriage: (auditId: string) =>
+    serverOnly<TriageRecord>(
+      `/api/audits/${encodeURIComponent(auditId)}/triage`,
+    ),
+
+  setTriage: (
+    auditId: string,
+    findingId: string,
+    body: {
+      state: TriageState;
+      owner?: string;
+      dueDate?: string;
+      note?: string;
+    },
+  ) =>
+    serverOnly<TriageRecord>(
+      `/api/audits/${encodeURIComponent(auditId)}/triage/${encodeURIComponent(findingId)}`,
+      {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    ),
+
+  clearTriage: (auditId: string, findingId: string) =>
+    serverOnly<TriageRecord>(
+      `/api/audits/${encodeURIComponent(auditId)}/triage/${encodeURIComponent(findingId)}`,
       { method: "DELETE" },
     ),
 };

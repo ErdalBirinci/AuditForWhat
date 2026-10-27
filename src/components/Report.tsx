@@ -985,7 +985,12 @@ export function Report({
       <Section title={t("section.findings")}>
         <FindingsMatrix frameworks={result.frameworks} locale={locale} t={t} />
         <div className="mt-6 border-t border-line pt-6">
-          <Findings frameworks={result.frameworks} locale={locale} t={t} />
+          <Findings
+            frameworks={result.frameworks}
+            locale={locale}
+            t={t}
+            auditId={result.id}
+          />
         </div>
       </Section>
 
