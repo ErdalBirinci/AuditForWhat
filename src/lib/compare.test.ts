@@ -33,6 +33,48 @@ function audit(score: number, findings: Finding[], binding = true): AuditResult 
   return { scorecard: { overall: score }, frameworks } as unknown as AuditResult;
 }
 
+/** An audit as the engine now files it, with the rule table it was decided by
+ *  recorded on it. A version of `null` is the shape every earlier audit has:
+ *  no `engine.rules` at all. */
+function stamped(result: AuditResult, version: string | null): AuditResult {
+  if (version === null) return result;
+  return {
+    ...result,
+    engine: { rules: { version, controls: 400 } },
+  } as unknown as AuditResult;
+}
+
+test("two audits decided by different rule tables say so", () => {
+  const drift = compareAudits(
+    stamped(audit(40, [finding("A", "fail")]), "aaaaaaaaaaaa"),
+    stamped(audit(60, [finding("A", "pass")]), "bbbbbbbbbbbb"),
+  );
+  assert.equal(drift.ruleDrift.changed, true);
+  assert.equal(drift.ruleDrift.before, "aaaaaaaaaaaa");
+  assert.equal(drift.ruleDrift.after, "bbbbbbbbbbbb");
+});
+
+test("the same rule table is not reported as drift", () => {
+  const same = compareAudits(
+    stamped(audit(40, [finding("A", "fail")]), "cccccccccccc"),
+    stamped(audit(60, [finding("A", "pass")]), "cccccccccccc"),
+  );
+  assert.equal(same.ruleDrift.changed, false);
+});
+
+/** The banner claims the engine moved. Saying that about a report whose rule
+ *  set is simply not recorded would be an invention, and on a dossier from
+ *  before the stamp existed it would be the common case. */
+test("an unrecorded rule set is unknown, not different", () => {
+  const unrecorded = compareAudits(
+    audit(40, [finding("A", "fail")]),
+    stamped(audit(60, [finding("A", "pass")]), "dddddddddddd"),
+  );
+  assert.equal(unrecorded.ruleDrift.changed, false);
+  assert.equal(unrecorded.ruleDrift.before, null);
+  assert.equal(unrecorded.ruleDrift.after, "dddddddddddd");
+});
+
 test("a control going from fail to pass is resolved, not silently dropped", () => {
   const result = compareAudits(audit(40, [finding("A", "fail")]), audit(70, [finding("A", "pass")]));
   assert.equal(result.resolved.length, 1);

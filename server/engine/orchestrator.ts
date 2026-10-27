@@ -57,9 +57,9 @@ import { assessFramework, buildScorecard, buildDossier } from "./scoring.js";
 import { heuristicNarrative } from "./intelligence.js";
 import { EvidenceLedger } from "./ledger.js";
 import { saveScreenshot } from "../store.js";
-import { FRAMEWORKS, CONTROLS_BY_ID } from "./frameworks.js";
+import { FRAMEWORKS, CONTROLS, CONTROLS_BY_ID, RULES_VERSION } from "./frameworks.js";
 
-const PHASE_ORDER: PhaseId[] = [
+export const PHASE_ORDER: PhaseId[] = [
   "resolve",
   "robots",
   "headers",
@@ -73,6 +73,22 @@ const PHASE_ORDER: PhaseId[] = [
   "intelligence",
   "seal",
 ];
+
+/**
+ * The phases a sealed record must not still be carrying.
+ *
+ * `running` and `pending` are the two states that misreport a finished audit:
+ * one draws a spinner over a report that is done, the other says a phase was
+ * attempted and never began. `done`, `skipped` and `failed` all describe an
+ * outcome, which is what a filed record is for. The rule lives here rather than
+ * in the test so that the test asserts what ships: a second copy of it would
+ * agree with itself.
+ */
+export function openPhases(phases: PhaseRecord[]): PhaseId[] {
+  return phases
+    .filter((phase) => phase.status === "running" || phase.status === "pending")
+    .map((phase) => phase.id);
+}
 
 export interface AuditOptions {
   url: string;
@@ -883,6 +899,13 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     }),
   };
   progress("regulatory", 0.8, "Assembling framework assessments");
+  // The regulatory phase used to end without closing itself, so every sealed
+  // record carried `regulatory: running` next to `seal: done` — a record that
+  // contradicts itself, and a spinner the console had no way to clear.
+  finishPhase(
+    "regulatory",
+    `${allIds.length} instrument(s) assessed, ${Object.values(evals).filter((e) => e.verdict === "fail").length} control failure(s)`,
+  );
 
   // ------------------------------------------------------------ intelligence
   startPhase("intelligence");
@@ -982,6 +1005,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     note: "Written by the local heuristic rule engine from the engine's own observations. No remote model is involved, so the analysis is reproducible from the evidence chain alone.",
     latencyMs: Math.round(performance.now() - intelligenceStarted),
     intelligence,
+    // Which table decided these verdicts. Two audits of one target are only
+    // comparable as site movement when both carry the same stamp, so it is
+    // recorded with the result rather than left to the release notes.
+    rules: { version: RULES_VERSION, controls: CONTROLS.length },
   };
   finishPhase(
     "intelligence",
@@ -1071,6 +1098,18 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     "seal",
     `${result.ledger.length + 1} evidence entries, root ${result.seal.root.slice(0, 16)}...`,
   );
+
+  // Every phase has now been through the machine, so this is the last moment
+  // at which a phase left open can still be caught. Throwing loses the run and
+  // is meant to: the alternative is filing a record whose phase table says a
+  // step is still working when the audit is over, which is worse than no
+  // record at all. Nothing is stored on this path.
+  const unfinished = openPhases(result.phases);
+  if (unfinished.length > 0) {
+    throw new Error(
+      `Phase(s) never closed before the seal: ${unfinished.join(", ")}`,
+    );
+  }
 
   result.ledger = ledger.list;
   result.seal = ledger.seal();

@@ -1,6 +1,9 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as cheerio from "cheerio";
+import { openPhases, PHASE_ORDER } from "./orchestrator.js";
+import { CONTROLS, RULES_VERSION, controlTableVersion } from "./frameworks.js";
 
 import {
   isSitemapIndex,
@@ -1371,5 +1374,102 @@ describe("crawl coverage", () => {
     // a coverage bar that only counted queue entries would report 100% on a
     // crawl that deliberately skipped a third of the site.
     assert.equal(state.discovered.size, 5);
+  });
+});
+
+/**
+ * The phase table a sealed record carries.
+ *
+ * A phase that is started and never closed leaves `running` in the record,
+ * which the console draws as a spinner over a finished audit and which no
+ * reader can tell apart from work still in progress. The regulatory phase
+ * shipped in exactly that state — `regulatory: running` beside `seal: done` on
+ * every stored audit — so the invariant is asserted against what ships rather
+ * than against a second list of phases kept in the test, which would only ever
+ * agree with itself.
+ */
+describe("phase records", () => {
+  test("names the phases a finished audit must not still be carrying", () => {
+    assert.deepEqual(
+      openPhases([
+        { id: "crawl", status: "done", progress: 1 },
+        { id: "regulatory", status: "running", progress: 0.8 },
+        { id: "seal", status: "pending", progress: 0 },
+        { id: "robots", status: "skipped", progress: 1 },
+        { id: "inspection", status: "failed", progress: 1 },
+      ]),
+      ["regulatory", "seal"],
+      "an outcome — done, skipped, failed — is not an open phase",
+    );
+  });
+
+  test("starts and closes every phase the engine claims to run", () => {
+    const source = readFileSync(
+      new URL("./orchestrator.ts", import.meta.url),
+      "utf8",
+    );
+    const started = new Set(
+      [...source.matchAll(/startPhase\(\s*"([a-z]+)"/g)].map((m) => m[1]),
+    );
+    const closed = new Set(
+      [...source.matchAll(/finishPhase\(\s*"([a-z]+)"/g)].map((m) => m[1]),
+    );
+
+    for (const id of PHASE_ORDER) {
+      assert.ok(started.has(id), `phase ${id} is never started`);
+      assert.ok(
+        closed.has(id),
+        `phase ${id} is started and never closed: a sealed record would carry it as running forever`,
+      );
+    }
+  });
+});
+
+/**
+ * The identity of the rule table.
+ *
+ * The stamp exists so a comparison can tell "the site changed" from "the table
+ * changed". It is therefore only useful if it is stable for one table and
+ * different for another, and both directions are asserted here: a stamp that
+ * drifted on its own would put a rule-change banner on every comparison, and
+ * one that never changed would never put it anywhere.
+ */
+describe("rule table identity", () => {
+  const base = CONTROLS.slice(0, 40);
+
+  test("is stable for the same table, whatever order it is listed in", () => {
+    assert.equal(controlTableVersion(base), controlTableVersion(base));
+    assert.equal(
+      controlTableVersion(base),
+      controlTableVersion([...base].reverse()),
+      "the table's order is incidental, so it must not move the version",
+    );
+  });
+
+  test("moves when a field that decides a verdict moves", () => {
+    const original = controlTableVersion(base);
+    const severity = base.map((c, i) => (i === 0 ? { ...c, severity: "info" as const } : c));
+    const title = base.map((c, i) => (i === 0 ? { ...c, title: `${c.title} (revised)` } : c));
+    const manual = base.map((c, i) => (i === 0 ? { ...c, manualOnly: true } : c));
+    const dropped = base.slice(1);
+
+    for (const [label, table] of [
+      ["severity", severity],
+      ["title", title],
+      ["manual-only", manual],
+      ["a removed control", dropped],
+    ] as const) {
+      assert.notEqual(
+        controlTableVersion(table),
+        original,
+        `${label} changed and the version did not: two audits would compare as site movement`,
+      );
+    }
+  });
+
+  test("stamps the shipping table, and says how many controls it holds", () => {
+    assert.equal(RULES_VERSION, controlTableVersion(CONTROLS));
+    assert.match(RULES_VERSION, /^[0-9a-f]{12}$/);
+    assert.ok(CONTROLS.length > 100, `only ${CONTROLS.length} controls in the table`);
   });
 });

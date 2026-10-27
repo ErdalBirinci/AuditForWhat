@@ -2,7 +2,7 @@ import { ArrowRight, Check, CirclePlus, RefreshCw, Timer } from "lucide-react";
 import type { Comparison as Diff } from "../lib/compare";
 import { FRAMEWORK_SHORT, severityLabel, verdictLabel, type Locale, type T } from "../i18n";
 import { Delta, Sparkline } from "./charts";
-import { Section, SeverityMark, VerdictBadge } from "./ui";
+import { Notice, Section, SeverityMark, VerdictBadge } from "./ui";
 
 /**
  * Two audits side by side.
@@ -92,6 +92,18 @@ export function Comparison({
       title={t("compare.title")}
       description={`${t("compare.baseline")}: ${baselineLabel}`}
     >
+      {/* Two reports decided by different rule tables are not a measurement
+          of the site. Saying so is the difference between a diff a client can
+          act on and one that sends them hunting for a regression that exists
+          only in the engine. */}
+      {diff.ruleDrift.changed && (
+        <div className="mb-5">
+          <Notice tone="warn">
+            {t("compare.ruleDrift")} {diff.ruleDrift.before} →{" "}
+            {diff.ruleDrift.after}
+          </Notice>
+        </div>
+      )}
       <div className="grid gap-7 sm:grid-cols-[minmax(0,200px)_1fr] sm:items-start">
         <div>
           <p className="label">{t("compare.score")}</p>

@@ -34,10 +34,25 @@ export interface FindingChange {
   kind: ChangeKind;
 }
 
+/**
+ * Whether the two audits were decided by the same rule table.
+ *
+ * `changed` is only ever true when both sides state a version. An audit filed
+ * before the stamp existed, or one produced by a different deployment, is
+ * unknown rather than different, and reporting unknown as drift would put an
+ * "the engine changed" banner on comparisons that are entirely comparable.
+ */
+export interface RuleDrift {
+  before: string | null;
+  after: string | null;
+  changed: boolean;
+}
+
 export interface Comparison {
   scoreBefore: number;
   scoreAfter: number;
   scoreDelta: number;
+  ruleDrift: RuleDrift;
   resolved: FindingChange[];
   introduced: FindingChange[];
   changed: FindingChange[];
@@ -118,11 +133,19 @@ export function compareAudits(baseline: AuditResult, current: AuditResult): Comp
   const pick = (kind: ChangeKind) => changes.filter((c) => c.kind === kind);
   const scoreAfter = current.scorecard.overall;
   const scoreBefore = baseline.scorecard.overall;
+  const ruleBefore = baseline.engine?.rules?.version ?? null;
+  const ruleAfter = current.engine?.rules?.version ?? null;
 
   return {
     scoreBefore,
     scoreAfter,
     scoreDelta: scoreAfter - scoreBefore,
+    ruleDrift: {
+      before: ruleBefore,
+      after: ruleAfter,
+      changed:
+        ruleBefore !== null && ruleAfter !== null && ruleBefore !== ruleAfter,
+    },
     resolved: pick("resolved"),
     introduced: pick("introduced"),
     changed: pick("changed"),

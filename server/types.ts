@@ -121,6 +121,40 @@ export interface Finding {
   manualOnly?: boolean;
 }
 
+/**
+ * What an operator decided about a finding.
+ *
+ * A finding is a control's verdict at one moment; a decision is what a person
+ * did about it afterwards, and the two have different lifetimes — which is why
+ * a decision lives beside the audit rather than inside it, and why `open` is
+ * the absence of one. See server/triage.ts.
+ */
+export type TriageState = "open" | "accepted" | "fixed" | "false-positive";
+
+export interface TriageEntry {
+  findingId: string;
+  state: TriageState;
+  owner: string | null;
+  /** YYYY-MM-DD, the shape an input[type=date] sends. */
+  dueDate: string | null;
+  note: string | null;
+  updatedAt: string;
+}
+
+export interface TriageCounts {
+  total: number;
+  open: number;
+  accepted: number;
+  fixed: number;
+  falsePositive: number;
+}
+
+export interface TriageRecord {
+  auditId: string;
+  entries: TriageEntry[];
+  counts: TriageCounts;
+}
+
 export interface FrameworkAssessment {
   id: FrameworkId;
   name: string;
@@ -677,6 +711,15 @@ export interface EngineInfo {
   note: string;
   latencyMs: number;
   intelligence: IntelligenceNarrative | null;
+  /**
+   * The rule table that decided this audit's verdicts.
+   *
+   * Optional because audits filed before the stamp existed carry none, and an
+   * unknown rule set is not the same as a changed one: a comparison that
+   * treated a missing version as drift would report every older baseline as a
+   * rule change.
+   */
+  rules?: { version: string; controls: number };
 }
 
 export interface IntelligenceNarrative {

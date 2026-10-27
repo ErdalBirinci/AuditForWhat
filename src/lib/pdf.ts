@@ -2311,6 +2311,15 @@ async function buildDossier(
   w.kv([
     [t("dossier.methodVersion"), `${result.version} (${result.id})`],
     [t("dossier.methodEngine"), t("pdf.engineValue")],
+    // Which table decided these verdicts. A reader comparing two dossiers has
+    // to be able to see whether the engine moved between them, or a rule
+    // change reads as the site's improvement in the client's own file.
+    [
+      t("dossier.methodRules"),
+      result.engine?.rules
+        ? `${result.engine.rules.version} · ${result.engine.rules.controls}`
+        : t("pdf.unknown"),
+    ],
     [
       t("dossier.methodPages"),
       `${readPages.length} / ${result.crawl.requested}`,
