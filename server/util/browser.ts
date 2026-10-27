@@ -4,6 +4,8 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { config } from "../config.js";
+import { shoot } from "./capture.js";
+import type { CaptureShot } from "./capture.js";
 import type { Observer } from "./http.js";
 import { inspectTarget } from "./target.js";
 
@@ -38,8 +40,11 @@ export interface BrowserPageResult {
    * means "not observed", never "nothing was requested".
    */
   requests: string[];
-  /** The page as the browser actually painted it. Null when capture failed. */
-  screenshot: Uint8Array | null;
+  /**
+   * The page as the browser actually painted it, with the provenance that makes
+   * it checkable. Null when no capture was filed.
+   */
+  screenshot: CaptureShot | null;
 }
 
 const CHALLENGE =
@@ -631,11 +636,11 @@ async function renderLocked(
     // Evidence, not decoration. Viewport-sized rather than full page: the
     // question a capture answers is "what did a visitor actually meet", and a
     // full-height image of a long page is a file nobody opens. Taken after the
-    // settle above, so it is the rendered page and not an empty shell.
-    const screenshot = passed
-      ? await tab
-          .screenshot({ type: "png", encoding: "binary" })
-          .catch(() => null)
+    // settle above, so it is the rendered page and not an empty shell. The
+    // taking itself lives in util/capture.ts, with the time, the viewport, the
+    // agent string and the digest that let a reader check the file later.
+    const screenshot: CaptureShot | null = passed
+      ? await shoot(tab)
       : null;
 
     const result: BrowserPageResult = {

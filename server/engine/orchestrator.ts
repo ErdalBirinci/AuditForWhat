@@ -57,6 +57,8 @@ import { assessFramework, buildScorecard, buildDossier } from "./scoring.js";
 import { heuristicNarrative } from "./intelligence.js";
 import { EvidenceLedger } from "./ledger.js";
 import { saveScreenshot } from "../store.js";
+import { captureRecord } from "../util/capture.js";
+import type { CaptureShot } from "../util/capture.js";
 import { FRAMEWORKS, CONTROLS, CONTROLS_BY_ID, RULES_VERSION } from "./frameworks.js";
 
 export const PHASE_ORDER: PhaseId[] = [
@@ -411,7 +413,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const attachCapture = (
     pageUrl: string,
     source: "consent" | "consent-reject" | "a11y",
-    bytes: Uint8Array,
+    shot: CaptureShot,
   ) => {
     const index = crawlOutcome.records.findIndex((p) => p.url === pageUrl);
     const record = crawlOutcome.records[index];
@@ -420,9 +422,20 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     const asServed = (from: string) => from !== "consent-reject";
     if (captures.some((capture) => capture.source === source)) return;
     if (asServed(source) && captures.some((c) => asServed(c.source))) return;
-    const file = saveScreenshot(auditId, index * 10 + captures.length, bytes);
+    const file = saveScreenshot(
+      auditId,
+      index * 10 + captures.length,
+      shot.bytes,
+    );
     if (!file) return;
-    record.captures = [...captures, { file, source }];
+    // Filed with the provenance that came out of the browser with the bytes:
+    // the moment, the viewport, the agent string and the digest. Recorded here
+    // rather than at the capture sites because this is where the picture is
+    // named, and a name without its provenance is a filename.
+    record.captures = [
+      ...captures,
+      { file, source, ...captureRecord(shot) },
+    ];
     if (!record.screenshot) {
       record.screenshot = file;
       record.captureSource = source;
@@ -607,11 +620,11 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // probe measures, not what decision the visitor has made.
     consentProbe = await probeConsent(entry.url, {
       cookies: [...entry.cookies, ...originSessionPairs(entry.url)],
-      onCapture: (bytes, state) =>
+      onCapture: (shot, state) =>
         attachCapture(
           entry.url,
           state === "before" ? "consent" : "consent-reject",
-          bytes,
+          shot,
         ),
     });
     ledger.add("consent-probe", entry.url, consentProbe);
@@ -642,7 +655,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   if (browserEnabled()) {
     progress("accessibility", 0.4, "Running automated WCAG 2.2 AA checks");
     axeScan = await scanAccessibility(landing.url, {
-      onCapture: (bytes) => attachCapture(landing.url, "a11y", bytes),
+      onCapture: (shot) => attachCapture(landing.url, "a11y", shot),
     });
   }
   const accessibility = analyseAccessibility(pages, axeScan);

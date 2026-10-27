@@ -103,6 +103,23 @@ export const config = {
   },
 
   /**
+   * What the evidence filing does to the evidence.
+   *
+   * A capture is a photograph of somebody's page, taken while signed in as
+   * nobody, and a consent banner or a contact form can put an address, a phone
+   * number or an account number into it. `REDACT_CAPTURES=1` blurs those before
+   * the bytes are taken, and the record then says so — a dossier whose pictures
+   * have been sanitised claims no less than one that also states it.
+   *
+   * Off by default, because the audit is read by the operator and the person
+   * being audited: a blurred picture is weaker evidence of a layout defect than
+   * a sharp one, and turning it on is a choice about who else will see the file.
+   */
+  evidence: {
+    redactCaptures: envBool("REDACT_CAPTURES", false),
+  },
+
+  /**
    * Who may call this API, and from where.
    *
    * `apiToken` empty is the local single-operator case: it works, and

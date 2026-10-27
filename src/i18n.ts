@@ -305,6 +305,12 @@ const en: Dict = {
   "captures.note":
     "What the browser actually painted, taken during the crawl. Only pages read through a real browser produce one.",
   "captures.alt": "Rendered page capture",
+  "captures.provenance":
+    "Taken {when} · {size} CSS px · sha256 {hash}",
+  "captures.undated": "time not recorded",
+  "captures.unmeasured": "viewport not measured",
+  "captures.redacted":
+    "Personal data blurred before the shot ({count} mark(s))",
   "section.infrastructure": "Hosting infrastructure",
   "section.frameworks": "Instruments assessed",
   "section.findings": "Findings",
@@ -1245,6 +1251,12 @@ const tr: Dict = {
   "captures.note":
     "Tarayıcının gerçekten çizdiği görüntü, tarama sırasında alındı. Yalnızca gerçek tarayıcıyla okunan sayfalar bir görüntü üretir.",
   "captures.alt": "Sayfanın render edilmiş görüntüsü",
+  "captures.provenance":
+    "Çekildi {when} · {size} CSS px · sha256 {hash}",
+  "captures.undated": "saat kaydedilmedi",
+  "captures.unmeasured": "görüntü alanı ölçülmedi",
+  "captures.redacted":
+    "Kişisel veriler çekimden önce bulanıklaştırıldı ({count} işaret)",
   "section.infrastructure": "Barındırma altyapısı",
   "section.frameworks": "Değerlendirilen mevzuat",
   "section.findings": "Bulgular",
@@ -2189,6 +2201,12 @@ const de: Dict = {
   "captures.note":
     "Was der Browser tatsächlich gerendert hat, während der Durchsuchung aufgenommen. Nur über einen echten Browser gelesene Seiten erzeugen eine.",
   "captures.alt": "Gerenderte Seitenaufnahme",
+  "captures.provenance":
+    "Aufgenommen {when} · {size} CSS px · sha256 {hash}",
+  "captures.undated": "Zeitpunkt nicht aufgezeichnet",
+  "captures.unmeasured": "Viewport nicht gemessen",
+  "captures.redacted":
+    "Personenbezogene Daten vor der Aufnahme unkenntlich gemacht ({count} Stelle(n))",
   "section.infrastructure": "Hosting-Infrastruktur",
   "section.frameworks": "Geprüfte Rechtsakte",
   "section.findings": "Befunde",
@@ -3149,6 +3167,12 @@ const fr: Dict = {
   "captures.note":
     "Ce que le navigateur a réellement affiché, capturé pendant l'exploration. Seules les pages lues via un vrai navigateur en produisent une.",
   "captures.alt": "Capture de page rendue",
+  "captures.provenance":
+    "Prise {when} · {size} px CSS · sha256 {hash}",
+  "captures.undated": "heure non enregistrée",
+  "captures.unmeasured": "fenêtre non mesurée",
+  "captures.redacted":
+    "Données personnelles floutées avant la prise ({count} marque(s))",
   "section.infrastructure": "Infrastructure d'hébergement",
   "section.frameworks": "Textes évalués",
   "section.findings": "Constats",

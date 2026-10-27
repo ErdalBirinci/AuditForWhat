@@ -22,6 +22,8 @@
  * the site's own pre-consent behaviour.
  */
 import { browserEnabled, withIsolatedPage } from "../util/browser.js";
+import { shoot } from "../util/capture.js";
+import type { CaptureShot } from "../util/capture.js";
 import { config } from "../config.js";
 import {
   identifyVendor,
@@ -417,13 +419,15 @@ async function waitForConsentControl(
  * pressed and the page reloaded, which is the only picture that answers whether
  * a refusal was applied rather than merely recorded — a banner that is still
  * standing there is the finding, not a rendering fault. Handed out rather than
- * returned, so the bytes never enter the observation the dossier stores.
+ * returned, so the bytes never enter the observation the dossier stores, and
+ * handed out as a `CaptureShot` rather than as bare bytes so the time, the
+ * viewport and the digest travel with them to where the evidence is filed.
  */
 export async function probeConsent(
   url: string,
   opts: {
     cookies?: string[];
-    onCapture?: (bytes: Uint8Array, state: "before" | "after-reject") => void;
+    onCapture?: (shot: CaptureShot, state: "before" | "after-reject") => void;
   } = {},
 ): Promise<ConsentProbeResult> {
   const empty = (): ConsentProbeResult => ({
@@ -481,10 +485,8 @@ export async function probeConsent(
         // is the banner as a visitor meets it - above the fold or not, with the
         // decline control the markup claims, on the page as rendered.
         if (opts.onCapture) {
-          const capture = await tab
-            .screenshot({ type: "png", encoding: "binary" })
-            .catch(() => null);
-          if (capture) opts.onCapture(capture, "before");
+          const shot = await shoot(tab);
+          if (shot) opts.onCapture(shot, "before");
         }
 
         // Dismiss the banner the way a person does: by clicking the accept control.
@@ -653,10 +655,8 @@ export async function probeConsent(
           // gone and no request released is one finding, a banner still there
           // is another, and the picture is what tells them apart.
           if (opts.onCapture) {
-            const capture = await tab
-              .screenshot({ type: "png", encoding: "binary" })
-              .catch(() => null);
-            if (capture) opts.onCapture(capture, "after-reject");
+            const shot = await shoot(tab);
+            if (shot) opts.onCapture(shot, "after-reject");
           }
 
           const after = await readState(tab);

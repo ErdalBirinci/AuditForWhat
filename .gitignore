@@ -1,6 +1,9 @@
 node_modules
 # A downloaded tunnel binary lives here; it is a tool, not source.
 .tools
+# Dossiers and screenshots pulled out of the engine while checking a change.
+# They are the output of the audit, not the audit.
+evidence
 dist
 dist-server
 data

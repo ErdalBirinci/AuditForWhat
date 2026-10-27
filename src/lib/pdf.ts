@@ -1,6 +1,10 @@
 import qrcodeFactory from "qrcode-generator";
 import type { AuditResult, PageCapture } from "../types";
-import { capturesOf } from "../shared/captures";
+import {
+  capturesOf,
+  captureProvenanceLine,
+  captureRedactionLine,
+} from "../shared/captures";
 import {
   FRAMEWORK_SHORT,
   severityLabel,
@@ -1456,6 +1460,25 @@ async function buildDossier(
       w.y += 12;
       captureLine(page.url, 7.6, [150, 150, 155]);
       captureLine(provenanceOf(capture.source), 8.5, [70, 70, 74]);
+      /*
+       * When the picture was taken, in what layout, and the digest of the bytes
+       * behind it.
+       *
+       * Everything else in this dossier is checkable — the ledger is
+       * digest-chained and the seal re-verifies — and a photograph that carried
+       * no such claim would be the one unaccountable thing on the page. The hash
+       * is printed short and whole-hash-addressable (`sha256sum` on the file the
+       * engine holds), because a full digest is eight lines of hex nobody reads
+       * and the point is that the reader *can* check, not that the page proves
+       * it for them.
+       */
+      const provenance = captureProvenanceLine(capture, locale, t);
+      if (provenance) captureLine(provenance, 7.4, [150, 150, 155]);
+      // Said out loud, because a blurred picture a reader does not know was
+      // blurred is a picture they will read as unreadable rather than as
+      // sanitised.
+      const blurred = captureRedactionLine(capture, t);
+      if (blurred) captureLine(blurred, 8.2, [70, 70, 74]);
       if (capture.source === "consent-reject") {
         // The control as the page words it, so a reader can find the same
         // button in the picture above.

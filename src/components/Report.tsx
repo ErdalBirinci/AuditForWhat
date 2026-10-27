@@ -898,7 +898,7 @@ export function Report({
 
       {hasCaptures && (
         <Section title={t("section.captures")} description={t("captures.note")}>
-          <EvidenceCaptures result={result} t={t} />
+          <EvidenceCaptures result={result} locale={locale} t={t} />
         </Section>
       )}
 

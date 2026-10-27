@@ -2,6 +2,8 @@ import * as cheerio from "cheerio";
 import type { CrawlPage, RobotsReport } from "../types.js";
 import { saveScreenshot } from "../store.js";
 import { config } from "../config.js";
+import { captureRecord } from "../util/capture.js";
+import type { CaptureShot } from "../util/capture.js";
 import {
   mapLimit,
   request,
@@ -45,7 +47,7 @@ export interface PageArtifact {
    */
   requests?: string[];
   /** Only ever set by the browser transport: the fetch path cannot paint. */
-  screenshot?: Uint8Array | null;
+  screenshot?: CaptureShot | null;
 }
 
 export interface CrawlOutcome {
@@ -602,7 +604,7 @@ export async function crawl(
       let finalUrl = res.finalUrl;
       let transport: PageArtifact["transport"] = "http";
       let challengeCleared = false;
-      let screenshot: Uint8Array | null = null;
+      let screenshot: CaptureShot | null = null;
       // Undefined until the browser transport fills it in, and undefined for
       // every page the plain fetch served: no one observed, which is not the
       // same as nothing having been asked for.
@@ -763,12 +765,9 @@ export async function crawl(
       const head = artifact.$ ? (artifact.$("head").html() ?? "") : "";
       // Filed under the audit it belongs to, and skipped entirely when the
       // operator turned persistence off — a capture is client evidence too.
-      const capture = artifact.screenshot
-        ? saveScreenshot(
-            opts.auditId ?? "",
-            records.length,
-            artifact.screenshot,
-          )
+      const shot = artifact.screenshot ?? null;
+      const capture = shot
+        ? saveScreenshot(opts.auditId ?? "", records.length, shot.bytes)
         : null;
       records.push({
         url: artifact.url,
@@ -786,10 +785,12 @@ export async function crawl(
         // The transport that read the page also painted the picture, so the
         // capture is of the page as served. The dossier reads this to say what
         // the image is evidence of rather than leaving the reader to assume.
-        ...(capture
+        ...(capture && shot
           ? {
               captureSource: "crawl" as const,
-              captures: [{ file: capture, source: "crawl" as const }],
+              captures: [
+                { file: capture, source: "crawl" as const, ...captureRecord(shot) },
+              ],
             }
           : {}),
         signature: head.replace(/\s+/g, " ").slice(0, 2400),

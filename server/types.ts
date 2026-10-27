@@ -267,6 +267,35 @@ export interface PageCapture {
   /** Filename under the operator's store. The bytes are never in this record. */
   file: string;
   source: "crawl" | "consent" | "consent-reject" | "a11y";
+  /**
+   * When the browser took it, ISO 8601.
+   *
+   * Optional because every capture filed before this field existed has no
+   * answer, and a picture with no time is not a picture taken at midnight.
+   */
+  capturedAt?: string;
+  /** The layout it was painted in, in CSS pixels. */
+  viewport?: { width: number; height: number };
+  /** The agent string the site was shown for this render. */
+  userAgent?: string;
+  /**
+   * sha256 of the PNG bytes.
+   *
+   * The one field that lets a reader check the copy they hold against the copy
+   * the audit filed, without trusting the host that stored it: hash the file
+   * and compare. Absent on older records, and on nothing else.
+   */
+  sha256?: string;
+  /**
+   * Whether personal data was blurred before the bytes were taken.
+   *
+   * Both fields are absent when the redaction pass did not run, present when it
+   * did — `{ redacted: false, redactions: 0 }` then means "looked, and this page
+   * carried none", which is a different statement from silence.
+   */
+  redacted?: boolean;
+  /** How many elements were blurred. */
+  redactions?: number;
 }
 
 export interface CrawlPage {

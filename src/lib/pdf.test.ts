@@ -385,6 +385,55 @@ describe("dossier captures", () => {
       engine.restore();
     }
   });
+
+  /**
+   * The picture's provenance, on the page under the picture.
+   *
+   * Asserted by the size of the finished document rather than by searching its
+   * text, and that is not laziness: the fonts are subset-embedded, so the words
+   * a reader sees are glyph codes and a search for "sha256" would pass on a
+   * document that never printed it. Two runs of the same record, one with
+   * provenance and one without, differ by exactly those lines — so the growth is
+   * the print, and a line dropped is a line's worth of bytes missing.
+   *
+   * What the line *says* is tested where it is built, in captures.test.ts, by
+   * the same function the console uses. The two surfaces disagreeing about one
+   * file is the failure this pair of tests is aimed at.
+   */
+  it("prints the provenance of a capture under it", async () => {
+    const provenance = {
+      capturedAt: "2026-04-01T09:30:00.000Z",
+      viewport: { width: 1440, height: 900 },
+      userAgent: "Example/1.0",
+      sha256: "a".repeat(64),
+      redacted: true,
+      redactions: 3,
+    };
+    const bare = captured();
+    const barePage = bare.crawl.pages[0];
+    if (!barePage) throw new Error("the sample audit has no page to capture");
+    barePage.captures = [{ file: FILE, source: "consent" }];
+
+    const evidenced = captured();
+    const evidencedPage = evidenced.crawl.pages[0];
+    if (!evidencedPage)
+      throw new Error("the sample audit has no page to capture");
+    evidencedPage.captures = [
+      { file: FILE, source: "consent", ...provenance },
+    ];
+
+    const engine = stubEngine(true);
+    try {
+      const without = await dossierAttachment(bare, "en");
+      const withProvenance = await dossierAttachment(evidenced, "en");
+      assert.ok(
+        withProvenance.base64.length > without.base64.length + 100,
+        "the capture was printed with no word about when it was taken, in what viewport, or what a reader can check it against",
+      );
+    } finally {
+      engine.restore();
+    }
+  });
 });
 
 /**

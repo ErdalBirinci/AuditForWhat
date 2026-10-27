@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { config } from "../config.js";
 import { browserEnabled, withIsolatedPage } from "../util/browser.js";
+import { shoot } from "../util/capture.js";
+import type { CaptureShot } from "../util/capture.js";
 
 /* The evaluate() callback below is serialised and executed inside the browser
    tab, not in Node. The one global it touches is therefore declared here
@@ -93,7 +95,7 @@ const WCAG_TAGS = new Set([
  */
 export async function scanAccessibility(
   url: string,
-  opts: { onCapture?: (bytes: Uint8Array) => void } = {},
+  opts: { onCapture?: (shot: CaptureShot) => void } = {},
 ): Promise<AxeScanResult> {
   const empty = (): AxeScanResult => ({
     ran: false,
@@ -130,11 +132,12 @@ export async function scanAccessibility(
         // returned: the bytes are evidence filed against the audit, and a
         // result record that carried them would put a few hundred kilobytes of
         // image into every stored audit and into the evidence chain's digest.
+        // The shot carries its own provenance — when, in what viewport, as
+        // what, and the digest — because none of that can be reconstructed
+        // later by whoever reads the file.
         if (opts.onCapture) {
-          const capture = await tab
-            .screenshot({ type: "png", encoding: "binary" })
-            .catch(() => null);
-          if (capture) opts.onCapture(capture);
+          const shot = await shoot(tab);
+          if (shot) opts.onCapture(shot);
         }
 
         const axeSource = readFileSync(

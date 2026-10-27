@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import type { AuditResult } from "../types";
-import type { T } from "../i18n";
+import type { Locale, T } from "../i18n";
 import { endpoint } from "../api";
 import { authorizationHeader } from "../lib/token";
-import { capturesOf } from "../shared/captures";
+import {
+  capturesOf,
+  captureProvenanceLine,
+  captureRedactionLine,
+} from "../shared/captures";
 
 /**
  * The crawled pages as the browser actually painted them.
@@ -27,8 +31,21 @@ import { capturesOf } from "../shared/captures";
  * handler below was the only thing that ran. A fetch carries the token, and the
  * object URL it hands back is local to the page and revoked when the report
  * closes.
+ *
+ * Under each picture: when it was taken, in what viewport, what the digest of
+ * the bytes is — and, when the engine was configured to blur personal data out,
+ * that it did. Provenance is printed by the same helpers the dossier uses, so
+ * the screen and the paper cannot end up telling two stories about one file.
  */
-export function EvidenceCaptures({ result, t }: { result: AuditResult; t: T }) {
+export function EvidenceCaptures({
+  result,
+  locale,
+  t,
+}: {
+  result: AuditResult;
+  locale: Locale;
+  t: T;
+}) {
   const [sources, setSources] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
 
@@ -74,6 +91,7 @@ export function EvidenceCaptures({ result, t }: { result: AuditResult; t: T }) {
     capturesOf(page)
       .filter((capture) => !failed.has(capture.file))
       .map((capture) => ({
+        capture,
         file: capture.file,
         source: capture.source,
         url: page.url,
@@ -84,7 +102,10 @@ export function EvidenceCaptures({ result, t }: { result: AuditResult; t: T }) {
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2" role="list">
-      {captures.map((capture) => (
+      {captures.map((capture) => {
+        const provenance = captureProvenanceLine(capture.capture, locale, t);
+        const blurred = captureRedactionLine(capture.capture, t);
+        return (
         <li
           key={capture.file}
           className="overflow-hidden rounded-[var(--r-control)] border border-line-soft bg-surface"
@@ -113,9 +134,23 @@ export function EvidenceCaptures({ result, t }: { result: AuditResult; t: T }) {
                 ? ` · ${t("consent.reject")}`
                 : ""}
             </p>
+            {provenance && (
+              <p
+                className="tabular mt-1 break-all text-[11px] text-ink-4"
+                title={capture.capture.sha256}
+              >
+                {provenance}
+              </p>
+            )}
+            {blurred && (
+              <p className="mt-1 text-[11px] font-medium text-ink-2">
+                {blurred}
+              </p>
+            )}
           </div>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
