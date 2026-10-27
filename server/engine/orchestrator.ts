@@ -38,6 +38,7 @@ import { analyseDarkPatterns } from "./darkPatterns.js";
 import { analyseAiAct } from "./aiAct.js";
 import { analyseImpressum, IMPRESSUM_LINK } from "./impressum.js";
 import { analyseTransparency, PRIVACY_LINK } from "./transparency.js";
+import { inspectDeep } from "./inspection.js";
 import {
   evalSecurity,
   evalConsent,
@@ -66,6 +67,8 @@ const PHASE_ORDER: PhaseId[] = [
   "scripts",
   "consent",
   "accessibility",
+  "services",
+  "inspection",
   "regulatory",
   "intelligence",
   "seal",
@@ -669,6 +672,52 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   });
   finishPhase("services", describeSurface(surface));
 
+  // ------------------------------------------------------------ inspection
+  // The comparison layer: what the notice promised, what the forms ask for,
+  // and what the transport would protect. Everything here is derived from
+  // artefacts already in hand — the rendered markup, the response headers, the
+  // tracker inventory and one TLS handshake — so the phase adds depth without
+  // adding a crawl.
+  startPhase("inspection");
+  progress("inspection", 0.4, "Comparing the notice with observed behaviour");
+  const deepInspection = await inspectDeep({
+    target,
+    pages,
+    legalPages,
+    trackers,
+    cookies: allCookies,
+    consent,
+    frameOptionsPresent: securityHeaders.xFrameOptions.present,
+  });
+  ledger.add("deep-inspection", target.hostname, {
+    claims: deepInspection.claims.map((claim) => ({
+      id: claim.id,
+      status: claim.status,
+    })),
+    forms: deepInspection.forms.length,
+    cspGrade: deepInspection.csp.grade,
+    cookieTable: deepInspection.cookieTable
+      ? {
+          declared: deepInspection.cookieTable.declaredCount,
+          observed: deepInspection.cookieTable.observedCount,
+          undeclared: deepInspection.cookieTable.undeclared,
+          duration: deepInspection.cookieTable.durationMismatches,
+          purpose: deepInspection.cookieTable.purposeMismatches,
+        }
+      : null,
+    certificate: deepInspection.certificate
+      ? {
+          issuer: deepInspection.certificate.issuer,
+          validTo: deepInspection.certificate.validTo,
+        }
+      : null,
+    certificateError: deepInspection.certificateError,
+  });
+  finishPhase(
+    "inspection",
+    `${deepInspection.claims.length} notice claim(s) checked, ${deepInspection.summary.contradicted} contradicted, ${deepInspection.summary.cookieDiscrepancies} cookie discrepanc(ies), CSP ${deepInspection.csp.grade}, ${deepInspection.forms.length} form(s)`,
+  );
+
   // ------------------------------------------------------------ regulatory
   startPhase("regulatory");
   progress("regulatory", 0.2, "Applying the territoriality matrix");
@@ -1003,6 +1052,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     impressum,
     transparency,
     serviceSurface: surface,
+    deepInspection,
     frameworks,
     scorecard,
     ledger: ledger.list,

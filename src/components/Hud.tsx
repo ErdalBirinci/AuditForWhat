@@ -5,8 +5,18 @@ import type { T } from "../i18n";
 import { Meter } from "./ui";
 
 const PHASES: PhaseId[] = [
-  "resolve", "robots", "headers", "crawl", "scripts", "consent",
-  "accessibility", "regulatory", "intelligence", "seal",
+  "resolve",
+  "robots",
+  "headers",
+  "crawl",
+  "scripts",
+  "consent",
+  "accessibility",
+  "services",
+  "inspection",
+  "regulatory",
+  "intelligence",
+  "seal",
 ];
 
 const PHASE_GLYPH: Record<PhaseRecord["status"], string> = {
@@ -40,7 +50,13 @@ function outcomeTone(outcome: TimelineEntry["outcome"]): string {
  * in the header, and the content never depends on the motion).
  */
 export function Hud({
-  phases, timeline, target, startedAt, logs, onCancel, t,
+  phases,
+  timeline,
+  target,
+  startedAt,
+  logs,
+  onCancel,
+  t,
 }: {
   phases: PhaseRecord[];
   timeline: TimelineEntry[];
@@ -54,7 +70,10 @@ export function Hud({
   const timelineRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setElapsed(Date.now() - startedAt), 200);
+    const timer = window.setInterval(
+      () => setElapsed(Date.now() - startedAt),
+      200,
+    );
     return () => window.clearInterval(timer);
   }, [startedAt]);
 
@@ -67,7 +86,9 @@ export function Hud({
     if (!phases.length) return 0;
     const done = phases.filter((p) => p.status === "done").length;
     const running = phases.find((p) => p.status === "running");
-    return Math.round(((done + (running?.progress ?? 0)) / phases.length) * 100);
+    return Math.round(
+      ((done + (running?.progress ?? 0)) / phases.length) * 100,
+    );
   }, [phases]);
 
   const totals = useMemo(
@@ -90,7 +111,10 @@ export function Hud({
           aria-hidden
         />
         <span className="flex items-center gap-2 text-[13px] font-medium">
-          <span className="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+          <span
+            className="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-accent"
+            aria-hidden
+          />
           {t("action.running")}
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2">
@@ -100,7 +124,11 @@ export function Hud({
         <span className="tabular ml-auto text-[13px] text-ink-2">
           {(elapsed / 1000).toFixed(1)}s {t("hud.elapsed")}
         </span>
-        <button type="button" onClick={onCancel} className="btn btn-quiet !min-h-[32px] !px-3 text-[13px]">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="btn btn-quiet !min-h-[32px] !px-3 text-[13px]"
+        >
           <CircleStop size={14} aria-hidden />
           {t("action.cancel")}
         </button>
@@ -115,7 +143,11 @@ export function Hud({
           </div>
           <Meter value={overall} tone="neutral" />
 
-          <ol className="mt-4 space-y-0.5" aria-live="polite" aria-atomic="false">
+          <ol
+            className="mt-4 space-y-0.5"
+            aria-live="polite"
+            aria-atomic="false"
+          >
             {PHASES.map((id) => {
               const phase = phases.find((p) => p.id === id);
               const status = phase?.status ?? "pending";
@@ -124,21 +156,34 @@ export function Hud({
                 <li
                   key={id}
                   className={`flex items-center gap-2.5 rounded-[var(--r-inner)] px-2 py-1.5 text-[13px] ${
-                    isCurrent ? "bg-surface-2 font-medium" : status === "pending" ? "text-ink-3" : ""
+                    isCurrent
+                      ? "bg-surface-2 font-medium"
+                      : status === "pending"
+                        ? "text-ink-3"
+                        : ""
                   }`}
                 >
                   <span
                     className={`w-3 text-center ${
-                      status === "done" ? "text-pass" : status === "running" ? "text-accent" :
-                      status === "failed" ? "text-fail" : "text-ink-3"
+                      status === "done"
+                        ? "text-pass"
+                        : status === "running"
+                          ? "text-accent"
+                          : status === "failed"
+                            ? "text-fail"
+                            : "text-ink-3"
                     }`}
                     aria-hidden
                   >
                     {PHASE_GLYPH[status]}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{t(`phase.${id}`)}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {t(`phase.${id}`)}
+                  </span>
                   <span className="shrink-0 text-[11px] text-ink-3">
-                    {status === "running" ? `${Math.round((phase?.progress ?? 0) * 100)}%` : t(`phase.${status}`)}
+                    {status === "running"
+                      ? `${Math.round((phase?.progress ?? 0) * 100)}%`
+                      : t(`phase.${status}`)}
                   </span>
                 </li>
               );
@@ -148,7 +193,8 @@ export function Hud({
           <div className="mt-4 flex items-center gap-4 border-t border-line-soft pt-3 text-[12px] text-ink-2">
             <span className="flex items-center gap-1.5">
               <Activity size={12} aria-hidden />
-              <span className="tabular">{totals.requests}</span> {t("hud.blocks")}
+              <span className="tabular">{totals.requests}</span>{" "}
+              {t("hud.blocks")}
             </span>
             <span className="tabular">{formatBytes(totals.bytes)}</span>
             {totals.blocked > 0 && (
@@ -157,7 +203,10 @@ export function Hud({
           </div>
 
           {lastLog && (
-            <p className="mt-2 truncate text-[12px] text-ink-3" aria-live="polite">
+            <p
+              className="mt-2 truncate text-[12px] text-ink-3"
+              aria-live="polite"
+            >
               {lastLog.message}
             </p>
           )}
@@ -174,19 +223,33 @@ export function Hud({
             className="scroll-fade h-[320px] overflow-y-auto rounded-[var(--r-control)] border border-line-soft bg-surface-2"
           >
             {timeline.length === 0 ? (
-              <p className="p-4 text-[12.5px] text-ink-3">{t("hud.noRequests")}</p>
+              <p className="p-4 text-[12.5px] text-ink-3">
+                {t("hud.noRequests")}
+              </p>
             ) : (
               <ul className="divide-y divide-line-soft">
                 {timeline.map((entry) => (
-                  <li key={entry.seq} className="flex items-center gap-3 px-3 py-1.5 font-mono text-[11.5px]">
-                    <span className="tabular w-8 shrink-0 text-ink-3">{entry.ms}ms</span>
-                    <span className={`tabular w-9 shrink-0 ${entry.status && entry.status >= 400 ? "text-fail" : "text-ink-2"}`}>
+                  <li
+                    key={entry.seq}
+                    className="flex items-center gap-3 px-3 py-1.5 font-mono text-[11.5px]"
+                  >
+                    <span className="tabular w-8 shrink-0 text-ink-3">
+                      {entry.ms}ms
+                    </span>
+                    <span
+                      className={`tabular w-9 shrink-0 ${entry.status && entry.status >= 400 ? "text-fail" : "text-ink-2"}`}
+                    >
                       {entry.status ?? "—"}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-ink-2" title={entry.url}>
+                    <span
+                      className="min-w-0 flex-1 truncate text-ink-2"
+                      title={entry.url}
+                    >
                       {entry.url}
                     </span>
-                    <span className={`shrink-0 ${outcomeTone(entry.outcome)}`}>{entry.outcome}</span>
+                    <span className={`shrink-0 ${outcomeTone(entry.outcome)}`}>
+                      {entry.outcome}
+                    </span>
                   </li>
                 ))}
               </ul>

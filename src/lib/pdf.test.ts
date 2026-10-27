@@ -5,12 +5,13 @@ import {
   coverageOf,
   dossierAttachment,
   isAbort,
+  kvColumns,
   namesPage,
   pngSize,
   rejectVerdict,
 } from "./pdf";
 import { LOCALES, translate } from "../i18n";
-import type { AuditResult } from "../types";
+import type { AuditResult, CategoryParity } from "../types";
 
 /**
  * Regression tests for the outcome the export reports, which used to be the
@@ -508,6 +509,217 @@ describe("namesPage", () => {
       ),
       false,
     );
+  });
+});
+
+/**
+ * The category block, which no other surface in the suite builds.
+ *
+ * The frozen sample predates the deep-inspection layer entirely, so every
+ * line of that section is exercised only by constructing it here. What is
+ * worth asserting is not that some string appears — the streams are compressed
+ * — but that the block *draws*: a parity with findings must put more on the
+ * page than the same record with none, and the largest list it will ever be
+ * handed must still fit a document rather than wrapping forever.
+ */
+describe("declared categories in the dossier", () => {
+  const sample = (): AuditResult =>
+    JSON.parse(
+      readFileSync(new URL("../sample/audit.json", import.meta.url), "utf8"),
+    ) as AuditResult;
+
+  const withInspection = (
+    categories?: Omit<CategoryParity, "issues">,
+    issues = 3,
+  ): AuditResult => {
+    const audit = sample();
+    audit.deepInspection = {
+      claims: [],
+      forms: [],
+      cookieTable: {
+        tablesRead: 2,
+        declaredCount: 12,
+        observedCount: 3,
+        issues: [],
+        undeclared: 1,
+        durationMismatches: 0,
+        purposeMismatches: 0,
+        unverified: 9,
+        notes: [],
+        categories: categories
+          ? {
+              ...categories,
+              issues: Array.from({ length: issues }, (_, index) => ({
+                category: "advertising" as const,
+                kind: "not-offered" as const,
+                declared: "2 cookie(s)",
+                offered: "no key",
+                detail: `Finding ${index}: the table puts 2 cookie(s) in the advertising category, but the banner offers no key for that purpose, and the cookies the notice itself describes cannot be refused on their own.`,
+              })),
+              notOffered: issues,
+            }
+          : undefined,
+      },
+      csp: {
+        present: false,
+        enforced: false,
+        reportOnly: false,
+        grade: "F",
+        score: 0,
+        directives: [],
+        defects: [],
+        nonceOrHash: false,
+        strictDynamic: false,
+      },
+      integrity: {
+        externalScripts: 0,
+        scriptsWithSri: 0,
+        externalStyles: 0,
+        stylesWithSri: 0,
+        unprotectedHosts: [],
+      },
+      mixedContent: [],
+      certificate: null,
+      certificateError: null,
+      summary: {
+        claimsChecked: 0,
+        contradicted: 0,
+        forms: 0,
+        sensitiveForms: 0,
+        cookieDiscrepancies: 1,
+        cspGrade: "F",
+      },
+    };
+    return audit;
+  };
+
+  const measured: Omit<CategoryParity, "issues"> = {
+    declared: ["analytics", "advertising"],
+    offered: ["essential", "analytics"],
+    labels: ["Strictly necessary", "Analytics"],
+    source: "rendered",
+    compared: true,
+    notOffered: 1,
+    unusedKeys: 0,
+    observedWithoutKey: 0,
+    notes: [],
+  };
+
+  const bytesOf = async (audit: AuditResult) => {
+    const { base64 } = await dossierAttachment(audit, "en");
+    const buffer = Buffer.from(base64, "base64");
+    const text = buffer.toString("latin1");
+    return {
+      bytes: buffer.length,
+      pages: (text.match(/\/Type\s*\/Page[^s]/g) ?? []).length,
+    };
+  };
+
+  it("draws the comparison when both sides were read", async () => {
+    const unmeasured = await bytesOf(withInspection(undefined));
+    const compared = await bytesOf(withInspection({ ...measured }, 0));
+    const withFindings = await bytesOf(withInspection({ ...measured }, 3));
+
+    assert.ok(
+      compared.bytes > unmeasured.bytes,
+      "the category block drew nothing: a record that carries the comparison is no longer than one that does not",
+    );
+    assert.ok(
+      withFindings.bytes > compared.bytes,
+      "the findings drew nothing: three disagreements came out the length of none",
+    );
+    assert.ok(withFindings.pages >= compared.pages);
+  });
+
+  it("claims nothing when a side was never read", async () => {
+    // The banner's keys could not be read, so the record carries a note and no
+    // verdict: the clean sentence must not be printed for a comparison that
+    // never ran.
+    const notCompared = await bytesOf(
+      withInspection(
+        {
+          ...measured,
+          offered: [],
+          labels: [],
+          source: null,
+          compared: false,
+          notOffered: 0,
+          notes: [
+            "The banner's category keys could not be read, so the notice's categories are not compared with the interface.",
+          ],
+        },
+        0,
+      ),
+    );
+    const clean = await bytesOf(withInspection({ ...measured }, 0));
+
+    assert.ok(
+      notCompared.bytes < clean.bytes,
+      "a record whose comparison never ran was drawn as long as one that passed: the verdict is still being printed",
+    );
+  });
+
+  it("fits the longest list it can be handed", async () => {
+    // The engine caps the comparison, and this is the cap: a wrap that never
+    // stops would ship a dossier that is nothing but this table.
+    const { pages } = await bytesOf(withInspection({ ...measured }, 40));
+    assert.ok(pages <= 60, `PDF reports ${pages} pages for one block`);
+  });
+});
+
+/**
+ * The key/value block used to draw its key on one unwrapped line at the left
+ * margin while the value started 150pt in. Any key wider than that column —
+ * "Plain-HTTP subresources on an HTTPS page" is one, and the German copy is
+ * longer — printed straight through its value, and the two were unreadable on
+ * the page. The geometry is asserted here rather than on the drawn PDF because
+ * the dossier's text is subset-encoded and cannot be read back out.
+ */
+describe("key/value rows", () => {
+  /** A stand-in for jsPDF's measurer: greedy wrapping at ~4pt per glyph, which
+   *  is what 9pt Lato averages, so the widths mean something. */
+  const measure = {
+    splitTextToSize: (text: string, width: number): string[] => {
+      const perLine = Math.max(1, Math.floor(width / 4));
+      return text.length <= perLine
+        ? [text]
+        : (text.match(/.{1,5}/g) ?? [text]);
+    },
+  };
+
+  it("wraps a long key inside its own column", () => {
+    const key = "Plain-HTTP subresources on an HTTPS page";
+    const columns = kvColumns(measure, key, "None");
+
+    assert.ok(
+      columns.keys.length > 1,
+      `the key stayed on one line (${columns.keys.join(" | ")}): it will print over the value`,
+    );
+    assert.deepEqual(columns.values, ["None"]);
+    for (const line of columns.keys) {
+      assert.ok(
+        line.length * 4 <= columns.keyWidth,
+        `"${line}" is wider than the ${columns.keyWidth}pt key column`,
+      );
+    }
+  });
+
+  it("keeps a short row on one line and leaves room for the value", () => {
+    const columns = kvColumns(measure, "TLS version", "TLSv1.3");
+    assert.deepEqual(columns.keys, ["TLS version"]);
+    assert.deepEqual(columns.values, ["TLSv1.3"]);
+    assert.ok(columns.keyWidth + 12 <= 595.28 - 48 * 2);
+  });
+
+  it("wraps a long value rather than running off the page", () => {
+    const long = "x".repeat(400);
+    const columns = kvColumns(measure, "Policy", long);
+    const total = columns.values.reduce((sum, line) => sum + line.length, 0);
+    assert.equal(total, long.length);
+    assert.ok(columns.values.length > 1);
+    for (const line of columns.values) {
+      assert.ok(line.length * 4 <= columns.valueWidth + 4);
+    }
   });
 });
 

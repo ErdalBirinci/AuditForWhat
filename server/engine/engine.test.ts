@@ -744,6 +744,7 @@ describe("consent timing evidence", () => {
       probe: {
         ran: true,
         reason: null,
+        bannerCategories: null,
         bannerVisibleBefore: true,
         before: { cookies: [], requests: [] },
         after: { cookies: [], requests: [] },
@@ -779,6 +780,7 @@ describe("consent timing evidence", () => {
       probe: {
         ran: true,
         reason: null,
+        bannerCategories: null,
         bannerVisibleBefore: null,
         before: { cookies: [], requests: [] },
         after: null,

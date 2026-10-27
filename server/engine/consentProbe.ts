@@ -43,18 +43,141 @@ type OnScreen = Clickable & {
 };
 
 /* The evaluate() callbacks below are serialised and executed inside the
-   browser tab, not in Node. The one DOM global they touch is therefore
-   declared here structurally, instead of pulling the whole DOM lib into the
-   server build. */
+   browser tab, not in Node. The DOM globals they touch are therefore declared
+   here structurally, instead of pulling the whole DOM lib into the server
+   build. */
 declare const document: {
+  documentElement: unknown;
+  body: unknown;
   querySelectorAll<E>(selector: string): ArrayLike<E> & Iterable<E>;
 };
+
+/**
+ * Read the category keys a rendered banner offers.
+ *
+ * Two readings are layered, because a banner has two ways of naming its
+ * purposes: attributes and vendor class names (`data-cookiecategory`,
+ * `.ot-cat-header`) that say what a key is, and plain labelled checkboxes whose
+ * text says it. The second reading is the risky one — a newsletter opt-in
+ * inside a container that merely calls itself a consent form would be read as a
+ * marketing key — so both are scoped to containers that talk about cookies, and
+ * the engine classifies only the labels it recognises as a category at all.
+ *
+ * Read without opening anything: the preferences panel of most consent
+ * platforms is in the document after load even while it is hidden, and clicking
+ * into it would change the state the two passes exist to compare.
+ *
+ * The callback is deliberately a flat expression that only reads the DOM and
+ * pushes strings into an array. Anything named inside it — a helper arrow in a
+ * `const`, a nested function — is rewritten by the bundler with its name-keeping
+ * helper, and that helper is not defined in the page: the whole scan then throws
+ * on the first call and a swallowed error reads exactly like a banner that
+ * offers no keys. Normalising and de-duplicating the text happens on this side,
+ * where a mistake is visible, rather than inside a function nobody can debug.
+ */
+async function readBannerCategoryLabels(tab: {
+  evaluate<T>(
+    fn: (spec: CategoryScanSpec) => T,
+    spec: CategoryScanSpec,
+  ): Promise<T>;
+}): Promise<string[]> {
+  const raw = await tab
+    .evaluate((spec: CategoryScanSpec) => {
+      const panel = new RegExp(spec.panel, "i");
+      const out: string[] = [];
+      for (const node of document.querySelectorAll<ScanElement>(
+        spec.container,
+      )) {
+        if (out.length >= 120) break;
+        // The document itself is not a panel. A page whose `<html>` or `<body>`
+        // carries a consent class — mozilla.org does — would otherwise be read
+        // as one, and its newsletter opt-in would arrive as a category key.
+        if (node === document.documentElement || node === document.body)
+          continue;
+        const text = node.textContent ?? "";
+        // A container holding the whole page is a wrapper, not a panel.
+        if (text.length > spec.maxText) continue;
+        // A container that never mentions cookies is a form, not a panel.
+        if (!panel.test(text.slice(0, 2000))) continue;
+        for (const el of node.querySelectorAll<ScanElement>(spec.control)) {
+          const label = el.closest("label");
+          out.push(
+            el.getAttribute("data-cookiecategory") ?? "",
+            el.getAttribute("data-cmp-category") ?? "",
+            el.getAttribute("data-cookie-category") ?? "",
+            el.getAttribute("aria-label") ?? "",
+            // The element's own text: a vendor's key is often a span labelled
+            // by its contents, with no attribute and no wrapping label at all.
+            el.textContent ?? "",
+            label ? (label.textContent ?? "") : "",
+          );
+        }
+        for (const el of node.querySelectorAll<ScanElement>(
+          "input[type=checkbox], input[type=radio], [role=switch]",
+        )) {
+          const label = el.closest("label");
+          const row = el.parentElement;
+          // A row like `<div><input><span>Marketing</span></div>` labels its
+          // toggle by proximity, and the parent is the only place that text is.
+          // Read only when the parent is small enough to be a row: the parent
+          // of a control in a one-line banner is the panel itself, and its text
+          // is the whole notice rather than a key.
+          const rowText =
+            row && row.children.length <= 2 ? (row.textContent ?? "") : "";
+          out.push(
+            el.getAttribute("aria-label") ?? "",
+            label ? (label.textContent ?? "") : "",
+            rowText,
+          );
+        }
+      }
+      return out;
+    }, CATEGORY_SCAN_SPEC)
+    // A scan that throws is an absence of keys, and an absence of keys is what
+    // a banner with no categories also looks like. The operator's log is the
+    // only place the two can be told apart after the fact.
+    .catch((error: unknown) => {
+      console.error(
+        "[consent] category scan failed:",
+        error instanceof Error ? error.message : String(error),
+      );
+      return [];
+    });
+
+  const found: string[] = [];
+  const seen = new Set<string>();
+  for (const value of raw as string[]) {
+    const text = value
+      .replace(/\u00a0/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/^[\s"'`“”‘’]+|[\s"'`“”‘’]+$/g, "")
+      .trim()
+      .slice(0, 60);
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    found.push(text);
+    if (found.length >= 40) break;
+  }
+  return found;
+}
 declare const getComputedStyle: (element: unknown) => {
   visibility: string;
   display: string;
 };
 declare const innerHeight: number;
 import { ACCEPT_LABEL, REJECT } from "./consent.js";
+import { CATEGORY_SCAN_SPEC, type CategoryScanSpec } from "./cookieTable.js";
+
+/** What a key scan needs of one node, stated structurally. */
+type ScanElement = {
+  textContent: string | null;
+  getAttribute(name: string): string | null;
+  closest(selector: string): ScanElement | null;
+  parentElement: (ScanElement & { children: { length: number } }) | null;
+  querySelectorAll<E>(selector: string): ArrayLike<E> & Iterable<E>;
+};
 
 /** A vendor that exists to serve ads, measure behaviour, or embed a social widget.
  *  Consent-management, CDN and essential assets are excluded: they are the
@@ -76,6 +199,15 @@ export interface ConsentProbeResult {
   ran: boolean;
   /** Why it did not run, when it did not. Reported rather than swallowed. */
   reason: string | null;
+  /**
+   * The category keys the rendered banner offers, as the interface words them.
+   *
+   * Null when the probe did not run. An empty list means it ran and the
+   * document held no key — which is what a consent platform that builds its
+   * preferences panel only when it is opened looks like from here, and why the
+   * engine treats an empty list as "not read" rather than as "no keys".
+   */
+  bannerCategories: string[] | null;
   /**
    * Whether a consent control was painted inside the viewport on the untouched
    * first visit. Null when it could not be measured.
@@ -297,6 +429,7 @@ export async function probeConsent(
   const empty = (): ConsentProbeResult => ({
     ran: false,
     reason: null,
+    bannerCategories: null,
     bannerVisibleBefore: null,
     before: { cookies: [], requests: [] },
     after: null,
@@ -332,6 +465,9 @@ export async function probeConsent(
           };
 
         await settle(tab);
+        // Read before anything is clicked: the keys are part of the state the
+        // banner was found in, not of the state the click leaves behind.
+        const bannerCategories = await readBannerCategoryLabels(tab);
         const before = await readState(tab);
         // Measured before the capture and before the click: this is the state
         // the picture is about to show. Given the full window to appear, so a
@@ -394,6 +530,7 @@ export async function probeConsent(
         const result: ConsentProbeResult = {
           ...empty(),
           ran: true,
+          bannerCategories,
           bannerVisibleBefore,
           before,
           after,

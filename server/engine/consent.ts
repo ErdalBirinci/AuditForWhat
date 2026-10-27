@@ -8,6 +8,7 @@ import {
   isConsentManagerCookie,
 } from "./trackers.js";
 import type { ConsentProbeResult } from "./consentProbe.js";
+import { readMarkupCategoryLabels } from "./cookieTable.js";
 
 const CMP_SIGNATURES: { id: RegExp; name: string }[] = [
   { id: /optanon|onetrust/i, name: "OneTrust" },
@@ -167,6 +168,32 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
         fullText,
       )
     : false;
+
+  /*
+   * The banner's category keys.
+   *
+   * Read from the rendered interface where the probe ran, because that is the
+   * banner a visitor meets, and from the served markup otherwise. The markup
+   * read is skipped entirely when the rendered one found keys: it costs a DOM
+   * walk and could only add a weaker duplicate of what is already in hand.
+   *
+   * An empty result is recorded as null rather than as an empty list. A banner
+   * with no readable key is not a banner with no categories, and the comparison
+   * downstream must say "not measured" instead of holding a site to a list the
+   * audit was unable to read.
+   */
+  const renderedCategories =
+    input.probe?.ran === true ? (input.probe.bannerCategories ?? []) : [];
+  const markupCategories =
+    renderedCategories.length > 0 ? [] : readMarkupCategoryLabels(input.pages);
+  const bannerCategories =
+    renderedCategories.length > 0 ? renderedCategories : markupCategories;
+  const bannerCategoriesSource: "rendered" | "markup" | null =
+    renderedCategories.length > 0
+      ? "rendered"
+      : markupCategories.length > 0
+        ? "markup"
+        : null;
 
   const withdrawalMechanism =
     WITHDRAW.test(fullText) ||
@@ -389,6 +416,8 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
     preConsentTrackers: [...new Set(preConsentTrackers)].slice(0, 20),
     withdrawalMechanism,
     granularCategories,
+    bannerCategories: bannerCategories.length > 0 ? bannerCategories : null,
+    bannerCategoriesSource,
     cookiePolicyLink,
     consentRecordedProof,
     gpcSupported,

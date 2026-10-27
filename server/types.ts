@@ -149,6 +149,7 @@ export type PhaseId =
   | "regulatory"
   | "intelligence"
   | "services"
+  | "inspection"
   | "seal";
 
 export type PhaseStatus = "pending" | "running" | "done" | "skipped" | "failed";
@@ -405,6 +406,23 @@ export interface ConsentObservation {
   preConsentTrackers: string[];
   withdrawalMechanism: boolean;
   granularCategories: boolean;
+  /**
+   * The category keys the banner's own interface offers, verbatim, when they
+   * could be read.
+   *
+   * Optional, and null when they could not: a banner can be detected and still
+   * expose no key to read — a consent platform that builds its preferences
+   * panel only when it is opened — and an empty list would then be read as "the
+   * interface offers no categories", which is the opposite of the truth.
+   */
+  bannerCategories?: string[] | null;
+  /**
+   * Where those keys were read.
+   *
+   * `rendered` is the banner as a browser painted it; `markup` is the served
+   * HTML, which is a weaker reading and says so in the report.
+   */
+  bannerCategoriesSource?: "rendered" | "markup" | null;
   cookiePolicyLink: boolean;
   consentRecordedProof: boolean;
   gpcSupported: boolean;
@@ -702,6 +720,291 @@ export interface Scorecard {
   manualReview: number;
 }
 
+/**
+ * One sentence the published notice wrote, held against what the crawl and the
+ * browser measured.
+ *
+ * A privacy notice is a representation about behaviour, and the only way to
+ * audit it is to compare the two. "We do not share data with third parties" is
+ * a claim that can be checked against the third-party requests the page made,
+ * and a report that lists each promises the site made beside the measurement
+ * that supports or contradicts it is doing something a checklist cannot.
+ *
+ * `status` is deliberately allowed to be `unclear`: a site that says it honours
+ * Global Privacy Control has made a promise the audit can confirm only in the
+ * affirmative case, and calling the absence of a detection a failure would be
+ * asserting something the measurement does not support.
+ */
+export interface ClaimCheck {
+  /** Stable identifier, so a comparison between two audits can follow it. */
+  id: string;
+  /** The sentence as the notice words it, capped. */
+  claim: string;
+  /** Where the sentence was found, so a reader can go and read it in context. */
+  sourceUrl: string | null;
+  /** What the audit measured, in its own words and numbers. */
+  measured: string;
+  status: "contradicted" | "consistent" | "unclear";
+  severity: Severity;
+}
+
+/** One class of data a form field asks for. */
+export type FieldClass =
+  | "identity"
+  | "contact"
+  | "credential"
+  | "payment"
+  | "government-id"
+  | "health"
+  | "birthdate"
+  | "address"
+  | "free-text"
+  | "choice"
+  | "hidden"
+  | "other";
+
+export interface FormFieldFact {
+  name: string;
+  /** `input` type, or the tag name for select/textarea. */
+  type: string;
+  classification: FieldClass;
+  autocomplete: string | null;
+  required: boolean;
+}
+
+/**
+ * A form as the rendered document declares it: what it asks for, and where the
+ * answer would be sent.
+ *
+ * Nothing here is submitted. The audit reads the declared action and the field
+ * names, which is exactly the information layer a visitor gets before typing,
+ * and the layer a privacy notice is supposed to describe. Whether the
+ * submission is encrypted is decided by the action's own scheme, not by the
+ * page's.
+ */
+export interface FormFact {
+  pageUrl: string;
+  action: string | null;
+  actionOrigin: string | null;
+  /** True when the action resolves to a host the audited site does not own. */
+  thirdParty: boolean;
+  method: string;
+  /** Whether the typed data would travel over TLS, from the action's scheme. */
+  secure: boolean | null;
+  fields: FormFieldFact[];
+  /** Distinct sensitive classifications the form asks for. */
+  sensitive: FieldClass[];
+  /** A consent or privacy acknowledgement control exists inside the form. */
+  consentControl: boolean;
+  /** Captcha vendor found in the form's markup, where one was. */
+  captcha: string | null;
+  notes: string[];
+}
+
+/** One way a Content-Security-Policy is weaker than it reads. */
+export interface CspDefect {
+  /** The directive the defect belongs to, or `policy` for the document. */
+  directive: string;
+  issue: string;
+  severity: Severity;
+}
+
+/**
+ * A Content-Security-Policy graded directive by directive.
+ *
+ * Presence is the measurement the header score already made; this answers the
+ * next question, which is whether the policy that is present would stop a
+ * script injection. A policy containing 'unsafe-inline' and a wildcard source
+ * is present and nearly inert, and reporting only "CSP: yes" is the kind of
+ * half-answer this layer exists to replace.
+ */
+export interface CspPosture {
+  present: boolean;
+  /** An enforcing policy, not only a report-only one. */
+  enforced: boolean;
+  reportOnly: boolean;
+  grade: "A" | "B" | "C" | "D" | "F";
+  score: number;
+  directives: string[];
+  defects: CspDefect[];
+  /** A nonce or hash is used, which is what makes a strict policy deployable. */
+  nonceOrHash: boolean;
+  strictDynamic: boolean;
+}
+
+/** Subresource integrity coverage over what the pages actually load. */
+export interface IntegrityPosture {
+  /** Cross-origin scripts declared by the pages read. */
+  externalScripts: number;
+  scriptsWithSri: number;
+  externalStyles: number;
+  stylesWithSri: number;
+  /** Hosts serving at least one script with no integrity attribute. */
+  unprotectedHosts: string[];
+}
+
+/** The certificate the origin served, as a TLS client saw it. */
+export interface CertificateFact {
+  issuer: string | null;
+  subject: string | null;
+  validFrom: string | null;
+  validTo: string | null;
+  daysRemaining: number | null;
+  /** TLS version negotiated, e.g. TLSv1.3. */
+  protocol: string | null;
+  cipher: string | null;
+  altNames: number;
+  selfSigned: boolean;
+}
+
+/** One declared cookie and how it compares with what the responses set. */
+export interface CookieTableIssue {
+  name: string;
+  /** What kind of disagreement this row records. */
+  kind: "undeclared" | "duration" | "purpose";
+  /** The declaration as the notice words it, or "not declared". */
+  declared: string;
+  /** What the response headers showed, or "not observed". */
+  observed: string;
+  /** One sentence a reader can act on, in the audit's own words. */
+  detail: string;
+}
+
+/**
+ * The cookie table a notice publishes, held against the cookies the responses
+ * actually set.
+ *
+ * A cookie notice's table is a representation about storage, and the audit can
+ * check three of its columns without opening anything: the name, the lifetime
+ * and the purpose. The fourth — the provider — is only observable when the
+ * cookie is third-party, which a response header cannot show, so it is not
+ * checked here rather than guessed at.
+ */
+export interface CookieTableCheck {
+  /** Tables whose columns were identifiable as a cookie inventory. */
+  tablesRead: number;
+  declaredCount: number;
+  observedCount: number;
+  issues: CookieTableIssue[];
+  undeclared: number;
+  durationMismatches: number;
+  purposeMismatches: number;
+  unverified: number;
+  /** Why the comparison could not run, when it could not. */
+  notes: string[];
+  /**
+   * The notice's categories held against the banner's own keys.
+   *
+   * Optional: records written before this comparison carry none, and the
+   * renderer treats the absence as "not measured" rather than "nothing found".
+   */
+  categories?: CategoryParity;
+}
+
+/** The four buckets a purpose is reduced to on both sides of the comparison. */
+export type CookieCategoryBucket =
+  "essential" | "analytics" | "advertising" | "other";
+
+/** One category the notice's table declares, held against the banner's keys. */
+export interface CategoryParityIssue {
+  /** The bucket the disagreement is about. */
+  category: CookieCategoryBucket;
+  /**
+   * What kind of disagreement this row records.
+   *
+   * `not-offered` is a purpose the notice describes that the interface gives
+   * the visitor no key for; `unused-key` is the reverse, a key for a purpose
+   * the notice never describes; `observed-without-key` is storage that was
+   * seen in a category neither the notice nor the banner names, so there was
+   * nothing to consent to and nothing to refuse.
+   */
+  kind: "not-offered" | "unused-key" | "observed-without-key";
+  /** The declaration side, as the comparison read it. */
+  declared: string;
+  /** The interface side, as the comparison read it. */
+  offered: string;
+  /** One sentence a reader can act on, in the audit's own words. */
+  detail: string;
+}
+
+/**
+ * What the notice's cookie table calls its categories, against the categories
+ * the consent banner actually offers a key for.
+ *
+ * The two documents are written by different people for different purposes,
+ * and the disagreement between them is the finding: a notice can describe
+ * analytics and advertising cookies in detail while its banner offers a single
+ * accept button, and a banner can brandish a "Marketing" toggle on a site whose
+ * notice has never mentioned one. Neither document alone shows that.
+ *
+ * The keys are read from the rendered banner where a browser ran, and from the
+ * served markup otherwise; which one it was is recorded, because a consent
+ * platform that builds its preferences panel only when it is opened lists no
+ * keys in either place before the click.
+ */
+export interface CategoryParity {
+  /** Buckets the notice's own table puts at least one cookie into. */
+  declared: CookieCategoryBucket[];
+  /** Buckets the consent banner offers a key for. */
+  offered: CookieCategoryBucket[];
+  /** The banner's keys as the interface itself words them, verbatim. */
+  labels: string[];
+  /** Where the keys were read. `null` when they could not be read at all. */
+  source: "rendered" | "markup" | null;
+  /**
+   * Whether the two sides were actually held against each other.
+   *
+   * False when a side was missing — no table, no banner, no key the audit could
+   * place in a bucket — and the record then carries a note instead of a verdict.
+   * Without this, an empty `issues` list reads the same whether the comparison
+   * found no disagreement or never ran, and the renderer would print a clean
+   * result for a comparison that never happened.
+   *
+   * Absent on records written before the flag existed. A renderer must not
+   * treat that as `false` for the issue list — an old record that carries
+   * findings still has them — but must not print a clean verdict either.
+   */
+  compared?: boolean;
+  issues: CategoryParityIssue[];
+  notOffered: number;
+  unusedKeys: number;
+  observedWithoutKey: number;
+  /** Why the comparison could not run, when it could not. */
+  notes: string[];
+}
+
+/**
+ * The third layer of the audit: what the site promises, what it asks for, and
+ * how it protects the answers.
+ *
+ * Everything here is derived from artefacts the audit already holds — the
+ * notice text, the rendered markup, the response headers and one TLS
+ * handshake — so it adds no crawl. That is deliberate: depth that doubles the
+ * audit's runtime is depth nobody schedules.
+ */
+export interface DeepInspection {
+  claims: ClaimCheck[];
+  forms: FormFact[];
+  /** Optional: records written before the comparison existed carry none. */
+  cookieTable?: CookieTableCheck;
+  csp: CspPosture;
+  integrity: IntegrityPosture;
+  /** Third-party resources requested over plain HTTP from an HTTPS page. */
+  mixedContent: string[];
+  certificate: CertificateFact | null;
+  /** Why the certificate was not read, when it was not. */
+  certificateError: string | null;
+  summary: {
+    claimsChecked: number;
+    contradicted: number;
+    forms: number;
+    sensitiveForms: number;
+    /** Undeclared, longer-lived or differently-purposed cookies. */
+    cookieDiscrepancies: number;
+    cspGrade: CspPosture["grade"];
+  };
+}
+
 export interface AuditResult {
   id: string;
   version: string;
@@ -747,6 +1050,12 @@ export interface AuditResult {
    * than dropping a field off an object it was promised.
    */
   serviceSurface?: ServiceSurface;
+  /**
+   * The claim, collection and transport layers, added after the first records
+   * were frozen. Optional for the same reason as `serviceSurface`: a record
+   * written before the layer existed says "not measured", not "nothing found".
+   */
+  deepInspection?: DeepInspection;
   frameworks: FrameworkAssessment[];
   scorecard: Scorecard;
   ledger: LedgerEntry[];

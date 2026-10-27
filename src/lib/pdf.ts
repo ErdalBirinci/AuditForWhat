@@ -21,6 +21,34 @@ type Doc = import("jspdf").jsPDF;
 
 type RGB = [number, number, number];
 
+/** The key/value columns' geometry, named so the layout can be asserted. */
+const KV = { keyWidth: 150, gap: 12, lineHeight: 12 };
+
+/**
+ * The two columns of a key/value row, wrapped to their own widths.
+ *
+ * Split out from the drawing code because the defect it replaces was invisible
+ * to every assertion this file had: the key was drawn on one unwrapped line at
+ * the left margin while the value began 150pt in, so a long key printed
+ * straight through its value. A pure function over a text measurer can be held
+ * to that rule by a test, which the drawing loop could not.
+ */
+export function kvColumns(
+  measure: { splitTextToSize(text: string, width: number): string[] },
+  key: string,
+  value: string,
+): { keys: string[]; values: string[]; keyWidth: number; valueWidth: number } {
+  return {
+    keys: measure.splitTextToSize(key, KV.keyWidth - KV.gap),
+    values: measure.splitTextToSize(
+      value,
+      PAGE.width - MARGIN * 2 - KV.keyWidth,
+    ),
+    keyWidth: KV.keyWidth,
+    valueWidth: PAGE.width - MARGIN * 2 - KV.keyWidth,
+  };
+}
+
 const INK: RGB = [29, 29, 31];
 const INK_2: RGB = [90, 90, 95];
 const LABEL: RGB = [120, 120, 126];
@@ -189,25 +217,47 @@ class Writer {
     this.y += 2.5;
   }
 
+  /**
+   * A two-column key/value block.
+   *
+   * Both columns wrap, and the row is as tall as the taller side. The key used
+   * to be drawn unwrapped on one line while the value began 150pt in, so a key
+   * wider than its column — "Plain-HTTP subresources on an HTTPS page" is one,
+   * and German is longer still — ran straight through the value and the two
+   * printed on top of each other. The row is measured and kept together, so a
+   * key is never left on one page with its value on the next.
+   */
   kv(rows: [string, string][]) {
     for (const [key, value] of rows) {
-      this.pageBreakIfNeeded(16);
       this.doc.setFont("Lato", "normal");
       this.doc.setFontSize(9);
-      this.doc.setTextColor(120, 120, 126);
-      this.doc.text(key, MARGIN, this.y);
-      this.doc.setFont("Lato", "normal");
-      this.doc.setTextColor(29, 29, 31);
-      const lines = this.doc.splitTextToSize(
-        value,
-        PAGE.width - MARGIN * 2 - 150,
-      ) as string[];
-      for (const [index, line] of lines.entries()) {
-        this.pageBreakIfNeeded(14);
-        this.doc.text(line, MARGIN + 150, this.y);
-        if (index < lines.length - 1) this.y += 12;
+      const columns = kvColumns(this.doc, key, value);
+      const height =
+        Math.max(columns.keys.length, columns.values.length) * KV.lineHeight;
+      this.pageBreakIfNeeded(height + 2);
+
+      for (
+        let line = 0;
+        line < columns.keys.length || line < columns.values.length;
+        line += 1
+      ) {
+        const keyLine = columns.keys[line];
+        if (keyLine !== undefined) {
+          this.doc.setFont("Lato", "normal");
+          this.doc.setFontSize(9);
+          this.doc.setTextColor(120, 120, 126);
+          this.doc.text(keyLine, MARGIN, this.y);
+        }
+        const valueLine = columns.values[line];
+        if (valueLine !== undefined) {
+          this.doc.setFont("Lato", "normal");
+          this.doc.setFontSize(9);
+          this.doc.setTextColor(29, 29, 31);
+          this.doc.text(valueLine, MARGIN + columns.keyWidth, this.y);
+        }
+        this.y += KV.lineHeight;
       }
-      this.y += 13;
+      this.y += 1;
     }
     this.y += 2;
   }
@@ -1740,6 +1790,238 @@ async function buildDossier(
   }
 
   /*
+   * Deep inspection: the notice's promises beside the measurement, the forms
+   * and their destinations, and the transport posture.
+   *
+   * This is the chapter a DPO reads with a marker in hand, so the quote is
+   * printed verbatim and the measured column carries numbers. A claim the
+   * audit could not decide is printed as undecided rather than dropped: the
+   * absence of a contradiction is not a confirmation.
+   */
+  const inspection = result.deepInspection;
+  if (inspection) {
+    w.rule();
+    w.heading(t("section.inspection"), 13);
+    mark(t("section.inspection"));
+    w.body(t("inspection.explainer"), 9.5, [70, 70, 74]);
+
+    if (inspection.claims.length) {
+      w.label(t("inspection.claims"));
+      w.table(
+        [
+          { label: t("inspection.claim"), width: 236 },
+          { label: t("inspection.measured"), width: 200 },
+          { label: t("inspection.status"), width: 74 },
+        ],
+        inspection.claims.map((claim) => [
+          `\u201c${claim.claim}\u201d`,
+          claim.measured,
+          t(`inspection.${claim.status}`),
+        ]),
+        8,
+      );
+    } else {
+      w.body(t("inspection.noClaims"), 9.5, [70, 70, 74]);
+    }
+
+    w.label(t("inspection.transport"));
+    w.kv([
+      [
+        t("inspection.cspGrade"),
+        inspection.csp.present
+          ? `${inspection.csp.grade} (${inspection.csp.score}/100, ${inspection.csp.defects.length} ${t("inspection.defects")})`
+          : t("inspection.cspNone"),
+      ],
+      [
+        t("inspection.integrity"),
+        `${inspection.integrity.scriptsWithSri}/${inspection.integrity.externalScripts} scripts · ${inspection.integrity.stylesWithSri}/${inspection.integrity.externalStyles} stylesheets`,
+      ],
+      [
+        t("inspection.unprotectedHosts"),
+        inspection.integrity.unprotectedHosts.join(", ") ||
+          t("inspection.none"),
+      ],
+      [
+        t("inspection.mixedContent"),
+        inspection.mixedContent.join(", ") || t("inspection.none"),
+      ],
+      [
+        t("inspection.certificate"),
+        inspection.certificate
+          ? `${inspection.certificate.issuer ?? "-"} / ${inspection.certificate.subject ?? "-"}`
+          : (inspection.certificateError ?? t("inspection.certMissing")),
+      ],
+      [
+        t("inspection.certValidTo"),
+        inspection.certificate
+          ? `${inspection.certificate.validTo ?? "-"} (${inspection.certificate.daysRemaining ?? "-"} ${t("inspection.daysShort")})`
+          : "-",
+      ],
+      [t("inspection.certProtocol"), inspection.certificate?.protocol ?? "-"],
+    ]);
+    for (const defect of inspection.csp.defects.slice(0, 8)) {
+      w.bullet(`${defect.directive}: ${defect.issue}`, 9);
+    }
+
+    w.label(t("inspection.forms"));
+    if (inspection.forms.length) {
+      const shownForms = inspection.forms.slice(0, 12);
+      w.table(
+        [
+          { label: t("inspection.form"), width: 150 },
+          { label: t("inspection.action"), width: 150 },
+          { label: t("inspection.fields"), width: 36, align: "right" },
+          { label: t("inspection.sensitive"), width: 86 },
+          { label: t("inspection.notes"), width: 88 },
+        ],
+        shownForms.map((form) => [
+          pathOf(form.pageUrl),
+          `${form.method} ${form.actionOrigin ?? form.action ?? "-"}`,
+          String(form.fields.length),
+          form.sensitive.join(", ") || t("inspection.none"),
+          form.notes.join(" ") ||
+            (form.consentControl ? t("inspection.consentControl") : "-"),
+        ]),
+        8,
+      );
+      if (inspection.forms.length > shownForms.length) {
+        w.body(
+          t("dossier.truncated")
+            .replace("{n}", String(shownForms.length))
+            .replace("{m}", String(inspection.forms.length)),
+          8.5,
+          [120, 120, 126],
+        );
+      }
+    } else {
+      w.body(t("inspection.noForms"), 9.5, [70, 70, 74]);
+    }
+
+    /*
+     * The notice's cookie inventory beside the Set-Cookie headers.
+     *
+     * Only names, lifetimes and purposes are compared: a first-party response
+     * cannot say which vendor's script wrote a cookie, so the provider column
+     * of the notice is printed and not checked. Rows are capped like every
+     * other list; the count above them is not.
+     */
+    w.label(t("inspection.cookieTable"));
+    if (!inspection.cookieTable) {
+      w.body(t("inspection.cookieTableUnmeasured"), 9.5, [70, 70, 74]);
+    } else if (inspection.cookieTable.declaredCount === 0) {
+      w.body(t("inspection.cookieTableMissing"), 9.5, [70, 70, 74]);
+    } else {
+      w.body(
+        `${inspection.cookieTable.declaredCount} ${t("inspection.cookieDeclared")} · ${inspection.cookieTable.observedCount} ${t("inspection.cookieObserved")} · ${inspection.cookieTable.undeclared} ${t("inspection.cookieUndeclared")} · ${inspection.cookieTable.durationMismatches} ${t("inspection.cookieDuration")} · ${inspection.cookieTable.purposeMismatches} ${t("inspection.cookiePurpose")} · ${inspection.cookieTable.unverified} ${t("inspection.cookieUnverified")}`,
+        9,
+        [70, 70, 74],
+      );
+      if (inspection.cookieTable.issues.length) {
+        w.table(
+          [
+            { label: t("inspection.cookie"), width: 110 },
+            { label: t("inspection.cookieDeclared"), width: 100 },
+            { label: t("inspection.cookieObserved"), width: 90 },
+            { label: t("inspection.cookieFinding"), width: 210 },
+          ],
+          inspection.cookieTable.issues.slice(0, 15).map((issue) => {
+            const kind = `inspection.cookie${issue.kind.charAt(0).toUpperCase()}${issue.kind.slice(1)}`;
+            return [
+              issue.name,
+              issue.declared,
+              issue.observed,
+              `${t(kind)}: ${issue.detail}`,
+            ];
+          }),
+          8,
+        );
+      } else {
+        w.body(t("inspection.cookieClean"), 9.5, [70, 70, 74]);
+      }
+
+      /*
+       * The notice's categories beside the banner's keys.
+       *
+       * The cookie table above answers "is this cookie described"; this answers
+       * "can this purpose be refused at all", which is a different document: a
+       * notice can list analytics and advertising cookies exhaustively while
+       * its banner offers one accept button. Keys and both sides of every
+       * disagreement are printed, so a reader can check the reading rather than
+       * take the count on trust.
+       */
+      const categories = inspection.cookieTable.categories;
+      w.label(t("inspection.categoryParity"));
+      if (!categories) {
+        w.body(t("inspection.categoryUnmeasured"), 9.5, [70, 70, 74]);
+      } else if (
+        categories.compared === false &&
+        categories.issues.length === 0
+      ) {
+        /* A side was missing, so there is no verdict to print: the counts would
+           read as "0 banner keys" and the empty issue list as "nothing wrong",
+           which is a clean bill of health for a comparison that never ran.
+           Findings, where an older record carries them, still print below. */
+        w.body(
+          categories.notes[0] ?? t("inspection.categoryUnmeasured"),
+          9.5,
+          [70, 70, 74],
+        );
+        if (categories.notes.length > 1) {
+          w.body(categories.notes.slice(1).join(" "), 8.5, [110, 110, 114]);
+        }
+      } else {
+        w.body(
+          `${categories.declared.length} ${t("inspection.categoryDeclared")} · ${categories.offered.length} ${t("inspection.categoryOffered")} · ${categories.notOffered} ${t("inspection.categoryNotOffered")} · ${categories.observedWithoutKey} ${t("inspection.categoryObserved")} · ${categories.unusedKeys} ${t("inspection.categoryUnusedKey")}`,
+          9,
+          [70, 70, 74],
+        );
+        if (categories.source) {
+          w.body(
+            `${t(
+              categories.source === "rendered"
+                ? "inspection.categorySourceRendered"
+                : "inspection.categorySourceMarkup",
+            )}${categories.labels.length > 0 ? ` (${categories.labels.slice(0, 10).join(", ")})` : ""}`,
+            8.5,
+            [110, 110, 114],
+          );
+        }
+        if (categories.issues.length) {
+          w.table(
+            [
+              { label: t("inspection.category"), width: 88 },
+              { label: t("inspection.categorySides"), width: 116 },
+              { label: t("inspection.cookieFinding"), width: 296 },
+            ],
+            categories.issues.map((issue) => [
+              `${issue.category} — ${t(
+                issue.kind === "not-offered"
+                  ? "inspection.categoryNotOffered"
+                  : issue.kind === "unused-key"
+                    ? "inspection.categoryUnusedKey"
+                    : "inspection.categoryObserved",
+              )}`,
+              `${issue.declared} · ${issue.offered}`,
+              issue.detail,
+            ]),
+            7.5,
+          );
+        } else {
+          w.body(t("inspection.categoryClean"), 9.5, [70, 70, 74]);
+        }
+        if (categories.notes.length > 0) {
+          w.body(categories.notes[0] as string, 8.5, [110, 110, 114]);
+        }
+      }
+    }
+  } else {
+    w.rule();
+    w.heading(t("section.inspection"), 13);
+    mark(t("section.inspection"));
+    w.body(t("inspection.notMeasured"), 9.5, [70, 70, 74]);
+  }
+
+  /*
    * Dark patterns, drawn as nine meters.
    *
    * A single composite score hides the thing an operator needs: which of the
@@ -2450,7 +2732,10 @@ export type SaveOutcome =
  * stale) falls through to the anchor rather than losing the file: an
  * unverifiable download is still a better outcome than no download.
  */
-async function saveBlob(blob: Blob, filename: string): Promise<SaveOutcome> {
+export async function saveBlob(
+  blob: Blob,
+  filename: string,
+): Promise<SaveOutcome> {
   // Server transport first, but only when there is a server.
   //
   // Against a static host this would POST to an endpoint that does not exist,

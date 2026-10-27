@@ -255,6 +255,7 @@ export function Report({
     territoriality,
     transparency,
     serviceSurface: surface,
+    deepInspection: inspection,
   } = result;
   // Per-page marker readings. Records written before the markers were reduced
   // across the crawl have none, and the table is hidden for them rather than
@@ -1131,6 +1132,459 @@ export function Report({
                 </tbody>
               </table>
             </div>
+          </>
+        )}
+      </Section>
+
+      <Section
+        title={t("section.inspection")}
+        description={t("inspection.explainer")}
+      >
+        {inspection === undefined ? (
+          <p className="py-6 text-center text-[13px] text-ink-2">
+            {t("inspection.notMeasured")}
+          </p>
+        ) : (
+          <>
+            {/* The comparison, not the checklist: the notice's own sentence
+                beside the measurement that supports or contradicts it. The
+                quote is printed verbatim so a reader can go and read the line
+                the audit read, which is what makes a contradiction arguable
+                rather than asserted. */}
+            <p className="label mb-2">{t("inspection.claims")}</p>
+            {inspection.claims.length === 0 ? (
+              <p className="pb-4 text-[13px] text-ink-2">
+                {t("inspection.noClaims")}
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+                <table className="w-full border-collapse text-[13px]">
+                  <thead>
+                    <tr className="border-b border-line-soft bg-surface-2 text-left">
+                      <th scope="col" className="px-4 py-2.5 font-medium">
+                        {t("inspection.claim")}
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">
+                        {t("inspection.measured")}
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">
+                        {t("inspection.status")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line-soft">
+                    {inspection.claims.map((claim) => (
+                      <tr key={claim.id} className="align-top">
+                        <td className="max-w-[42ch] px-4 py-3">
+                          <q className="block text-ink-2">{claim.claim}</q>
+                          {claim.sourceUrl && (
+                            <span className="mt-1 block break-all font-mono text-[11px] text-ink-3">
+                              {claim.sourceUrl}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-ink-2">
+                          {claim.measured}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={
+                              claim.status === "contradicted"
+                                ? "text-fail"
+                                : claim.status === "consistent"
+                                  ? "text-pass"
+                                  : "text-warn"
+                            }
+                          >
+                            {t(`inspection.${claim.status}`)}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* The notice's inventory beside the headers. Only the three
+                columns the audit can actually measure are compared; the
+                provider column is not in the table because a first-party
+                response cannot say which vendor's script wrote a cookie. */}
+            <p className="label mt-6 mb-2">{t("inspection.cookieTable")}</p>
+            {inspection.cookieTable === undefined ? (
+              <p className="pb-4 text-[13px] text-ink-2">
+                {t("inspection.cookieTableUnmeasured")}
+              </p>
+            ) : inspection.cookieTable.declaredCount === 0 ? (
+              <p className="pb-4 text-[13px] text-ink-2">
+                {t("inspection.cookieTableMissing")}
+              </p>
+            ) : (
+              <>
+                <p className="mb-2 text-[13px] text-ink-2">
+                  {inspection.cookieTable.declaredCount}{" "}
+                  {t("inspection.cookieDeclared")} ·{" "}
+                  {inspection.cookieTable.observedCount}{" "}
+                  {t("inspection.cookieObserved")} ·{" "}
+                  {inspection.cookieTable.undeclared}{" "}
+                  {t("inspection.cookieUndeclared")} ·{" "}
+                  {inspection.cookieTable.durationMismatches}{" "}
+                  {t("inspection.cookieDuration")} ·{" "}
+                  {inspection.cookieTable.purposeMismatches}{" "}
+                  {t("inspection.cookiePurpose")} ·{" "}
+                  {inspection.cookieTable.unverified}{" "}
+                  {t("inspection.cookieUnverified")}
+                </p>
+                {inspection.cookieTable.issues.length === 0 ? (
+                  <p className="pb-4 text-[13px] text-ink-2">
+                    {t("inspection.cookieClean")}
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+                    <table className="w-full border-collapse text-[13px]">
+                      <thead>
+                        <tr className="border-b border-line-soft bg-surface-2 text-left">
+                          <th scope="col" className="px-4 py-2.5 font-medium">
+                            {t("inspection.cookie")}
+                          </th>
+                          <th scope="col" className="px-4 py-2.5 font-medium">
+                            {t("inspection.cookieDeclared")}
+                          </th>
+                          <th scope="col" className="px-4 py-2.5 font-medium">
+                            {t("inspection.cookieObserved")}
+                          </th>
+                          <th scope="col" className="px-4 py-2.5 font-medium">
+                            {t("inspection.cookieFinding")}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line-soft">
+                        {inspection.cookieTable.issues
+                          .slice(0, 20)
+                          .map((issue) => (
+                            <tr
+                              key={`${issue.kind}:${issue.name}`}
+                              className="align-top"
+                            >
+                              <td className="px-4 py-3 font-mono text-[12px]">
+                                {issue.name}
+                                <span
+                                  className={`mt-1 block text-[11px] capitalize ${
+                                    issue.kind === "undeclared" ||
+                                    issue.kind === "duration" ||
+                                    issue.kind === "purpose"
+                                      ? "text-warn"
+                                      : "text-ink-3"
+                                  }`}
+                                >
+                                  {t(
+                                    `inspection.cookie${issue.kind[0]?.toUpperCase()}${issue.kind.slice(1)}`,
+                                  )}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-ink-2">
+                                {issue.declared}
+                              </td>
+                              <td className="px-4 py-3 text-ink-2">
+                                {issue.observed}
+                              </td>
+                              <td className="max-w-[46ch] px-4 py-3 text-[12px] text-ink-2">
+                                {issue.detail}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {inspection.cookieTable.notes.length > 0 && (
+                  <p className="mt-2 text-[12px] text-ink-3">
+                    {inspection.cookieTable.notes[0]}
+                  </p>
+                )}
+
+                {/* The two documents beside each other: the categories the
+                    notice's own table describes, and the keys the banner puts
+                    in front of the visitor. A notice can declare analytics and
+                    advertising in detail while the banner offers a single
+                    accept button, and only the pair shows that. Absent on
+                    records written before this comparison ran, which is said
+                    rather than rendered as a clean result. */}
+                <p className="label mt-6 mb-2">
+                  {t("inspection.categoryParity")}
+                </p>
+                {inspection.cookieTable.categories === undefined ? (
+                  <p className="pb-4 text-[13px] text-ink-2">
+                    {t("inspection.categoryUnmeasured")}
+                  </p>
+                ) : (
+                  <>
+                    {/* Nothing is claimed when a side was missing. An empty
+                        issue list means "no disagreement" only if the two
+                        sides were held against each other at all; on a record
+                        where the banner's keys were never read, printing the
+                        clean sentence would report a comparison that did not
+                        happen. The note below says which side was missing.
+                        `compared` is absent on older records, so only an
+                        explicit true earns the clean verdict; findings are
+                        printed whenever they exist. */}
+                    {inspection.cookieTable.categories.compared !== false && (
+                      <p className="mb-2 text-[13px] text-ink-2">
+                        {inspection.cookieTable.categories.declared.length}{" "}
+                        {t("inspection.categoryDeclared")} ·{" "}
+                        {inspection.cookieTable.categories.offered.length}{" "}
+                        {t("inspection.categoryOffered")} ·{" "}
+                        {inspection.cookieTable.categories.notOffered}{" "}
+                        {t("inspection.categoryNotOffered")} ·{" "}
+                        {inspection.cookieTable.categories.observedWithoutKey}{" "}
+                        {t("inspection.categoryObserved")} ·{" "}
+                        {inspection.cookieTable.categories.unusedKeys}{" "}
+                        {t("inspection.categoryUnusedKey")}
+                        {inspection.cookieTable.categories.source && (
+                          <span className="block text-[11.5px] text-ink-3">
+                            {t(
+                              inspection.cookieTable.categories.source ===
+                                "rendered"
+                                ? "inspection.categorySourceRendered"
+                                : "inspection.categorySourceMarkup",
+                            )}
+                            {inspection.cookieTable.categories.labels.length >
+                              0 &&
+                              ` (${inspection.cookieTable.categories.labels
+                                .slice(0, 8)
+                                .join(", ")})`}
+                          </span>
+                        )}
+                      </p>
+                    )}
+                    {inspection.cookieTable.categories.issues.length > 0 ? (
+                      <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+                        <table className="w-full border-collapse text-[13px]">
+                          <thead>
+                            <tr className="border-b border-line-soft bg-surface-2 text-left">
+                              <th
+                                scope="col"
+                                className="px-4 py-2.5 font-medium"
+                              >
+                                {t("inspection.category")}
+                              </th>
+                              <th
+                                scope="col"
+                                className="px-4 py-2.5 font-medium"
+                              >
+                                {t("inspection.categorySides")}
+                              </th>
+                              <th
+                                scope="col"
+                                className="px-4 py-2.5 font-medium"
+                              >
+                                {t("inspection.cookieFinding")}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-line-soft">
+                            {inspection.cookieTable.categories.issues.map(
+                              (issue) => (
+                                <tr
+                                  key={`${issue.kind}:${issue.category}`}
+                                  className="align-top"
+                                >
+                                  <td className="px-4 py-3">
+                                    <span className="capitalize">
+                                      {issue.category}
+                                    </span>
+                                    <span className="mt-1 block text-[11px] text-warn">
+                                      {t(
+                                        `inspection.category${issue.kind === "not-offered" ? "NotOffered" : issue.kind === "unused-key" ? "UnusedKey" : "Observed"}`,
+                                      )}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-ink-2">
+                                    {issue.declared} · {issue.offered}
+                                  </td>
+                                  <td className="max-w-[46ch] px-4 py-3 text-[12px] text-ink-2">
+                                    {issue.detail}
+                                  </td>
+                                </tr>
+                              ),
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : inspection.cookieTable.categories.compared === true ? (
+                      <p className="pb-4 text-[13px] text-ink-2">
+                        {t("inspection.categoryClean")}
+                      </p>
+                    ) : null}
+                    {inspection.cookieTable.categories.notes.length > 0 && (
+                      <p className="mt-2 text-[12px] text-ink-3">
+                        {inspection.cookieTable.categories.notes[0]}
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
+            {/* Three posture readings side by side. The grade is comparative,
+                the defect list beside it is the explanation. */}
+            <p className="label mt-6 mb-2">{t("inspection.transport")}</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-[var(--r-control)] border border-line-soft p-4">
+                <span className="label block">{t("inspection.cspGrade")}</span>
+                <span className="mt-1 block font-mono text-[22px]">
+                  {inspection.csp.present ? inspection.csp.grade : "—"}
+                </span>
+                <span className="mt-1 block text-[12px] text-ink-3">
+                  {inspection.csp.present
+                    ? `${inspection.csp.score}/100 · ${inspection.csp.defects.length} ${t("inspection.defects")}`
+                    : t("inspection.cspNone")}
+                </span>
+              </div>
+              <div className="rounded-[var(--r-control)] border border-line-soft p-4">
+                <span className="label block">{t("inspection.integrity")}</span>
+                <span className="mt-1 block font-mono text-[22px]">
+                  {inspection.integrity.scriptsWithSri}/
+                  {inspection.integrity.externalScripts}
+                </span>
+                <span className="mt-1 block text-[12px] text-ink-3">
+                  {t("inspection.scripts")} ·{" "}
+                  {inspection.integrity.stylesWithSri}/
+                  {inspection.integrity.externalStyles}{" "}
+                  {t("inspection.stylesheets")}
+                </span>
+              </div>
+              <div className="rounded-[var(--r-control)] border border-line-soft p-4">
+                <span className="label block">
+                  {t("inspection.certificate")}
+                </span>
+                <span className="mt-1 block text-[13px] text-ink-2">
+                  {inspection.certificate
+                    ? (inspection.certificate.issuer ?? "—")
+                    : (inspection.certificateError ??
+                      t("inspection.certMissing"))}
+                </span>
+                {inspection.certificate && (
+                  <span className="mt-1 block text-[12px] text-ink-3">
+                    {inspection.certificate.protocol ?? "—"} ·{" "}
+                    {inspection.certificate.daysRemaining ?? "—"}{" "}
+                    {t("inspection.daysShort")}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {inspection.csp.defects.length > 0 && (
+              <ul className="mt-4 space-y-1.5 text-[12.5px] leading-relaxed text-ink-2">
+                {inspection.csp.defects.map((defect) => (
+                  <li key={`${defect.directive}:${defect.issue}`}>
+                    <span className="font-mono text-[11px] text-ink-3">
+                      {defect.directive}
+                    </span>
+                    {" — "}
+                    {defect.issue}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {inspection.integrity.unprotectedHosts.length > 0 && (
+              <p className="mt-3 text-[12.5px] text-ink-2">
+                {t("inspection.unprotectedHosts")}{" "}
+                <span className="font-mono text-[11.5px] text-ink-3">
+                  {inspection.integrity.unprotectedHosts.join(", ")}
+                </span>
+              </p>
+            )}
+
+            <p className="mt-3 text-[12.5px] text-ink-2">
+              {t("inspection.mixedContent")}{" "}
+              {inspection.mixedContent.length === 0
+                ? t("inspection.none")
+                : inspection.mixedContent.join(", ")}
+            </p>
+
+            <p className="label mt-6 mb-2">{t("inspection.forms")}</p>
+            {inspection.forms.length === 0 ? (
+              <p className="pb-4 text-[13px] text-ink-2">
+                {t("inspection.noForms")}
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+                <table className="w-full border-collapse text-[13px]">
+                  <thead>
+                    <tr className="border-b border-line-soft bg-surface-2 text-left">
+                      <th scope="col" className="px-4 py-2.5 font-medium">
+                        {t("inspection.form")}
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">
+                        {t("inspection.sensitive")}
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-2.5 text-right font-medium"
+                      >
+                        {t("inspection.fields")}
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">
+                        {t("inspection.notes")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line-soft">
+                    {inspection.forms.slice(0, 20).map((form) => (
+                      <tr
+                        key={`${form.pageUrl}|${form.action ?? ""}|${form.fields.length}`}
+                        className="align-top"
+                      >
+                        <td className="max-w-[30ch] px-4 py-3">
+                          <span className="block font-mono text-[11.5px] text-ink-3">
+                            {form.pageUrl}
+                          </span>
+                          <span className="mt-1 block break-all font-mono text-[11px] text-ink-3">
+                            {form.method} {form.actionOrigin ?? form.action}
+                          </span>
+                          {form.thirdParty && (
+                            <span className="mt-1 block text-[11.5px] text-warn">
+                              {t("inspection.thirdPartyAction")}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-ink-2">
+                          {form.sensitive.length
+                            ? form.sensitive.join(", ")
+                            : t("inspection.none")}
+                          {form.captcha && (
+                            <span className="mt-1 block text-[11.5px] text-ink-3">
+                              {form.captcha}
+                            </span>
+                          )}
+                        </td>
+                        <td className="tabular px-4 py-3 text-right text-ink-2">
+                          {form.fields.length}
+                        </td>
+                        <td className="max-w-[40ch] px-4 py-3 text-[12px] text-ink-2">
+                          {form.notes.length ? (
+                            <ul className="space-y-1">
+                              {form.notes.map((note) => (
+                                <li key={note}>{note}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <span className="text-ink-3">—</span>
+                          )}
+                          {form.consentControl && (
+                            <span className="mt-1 block text-[11.5px] text-pass">
+                              {t("inspection.consentControl")}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </>
         )}
       </Section>
