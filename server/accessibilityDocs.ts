@@ -784,6 +784,37 @@ ${warnings}`,
   );
 }
 
+/**
+ * The feedback section, with the address as a real link and out of reach of
+ * the proxy's email rewriting.
+ *
+ * Cloudflare's email obfuscation is on by default for proxied HTML: it rewrites
+ * a plain address into a `cdn-cgi/l/email-protection` link. On a document that
+ * leaves the host — a file the operator saves and sends to a customer — that
+ * link is a dead end, and the one contact route an accessibility statement must
+ * offer arrives as "[email protected]". This was observed on the live tunnel,
+ * not imagined: the bytes the engine sent were correct and the bytes the
+ * browser saved were not.
+ *
+ * `email_off` is Cloudflare's documented opt-out and is an HTML comment to
+ * everything else, so the address survives the trip and the `mailto:` scheme
+ * does the linking itself.
+ */
+function feedbackHtml(paragraphs: string[], email: string): string {
+  return paragraphs
+    .map((paragraph) => {
+      const at = email ? paragraph.indexOf(email) : -1;
+      if (at < 0)
+        return `<p><!--email_off-->${escapeHtml(paragraph)}<!--/email_off--></p>`;
+      const before = paragraph.slice(0, at);
+      const after = paragraph.slice(at + email.length);
+      return `<p><!--email_off-->${escapeHtml(before)}<a href="mailto:${escapeHtml(
+        email,
+      )}">${escapeHtml(email)}</a>${escapeHtml(after)}<!--/email_off--></p>`;
+    })
+    .join("");
+}
+
 export function statementHtml(audit: AuditResult): string {
   const doc = buildStatement(audit);
   const nonAccessible =
@@ -821,7 +852,7 @@ ${nonAccessible}
 <ul>${doc.methodParagraphs.map((paragraph) => `<li>${escapeHtml(paragraph)}</li>`).join("")}</ul>
 <p>${escapeHtml(doc.coverage)}</p>
 <h2>Feedback and contact</h2>
-${doc.feedback.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}
+${feedbackHtml(doc.feedback, config.accessibility.contactEmail)}
 <h2>Enforcement procedure</h2>
 ${doc.enforcement.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}
 ${warnings}`,

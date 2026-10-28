@@ -9,7 +9,35 @@ import {
   statementHtml,
   statementMarkdown,
 } from "./accessibilityDocs.js";
+import { config } from "./config.js";
 import type { A11yObservation, AuditResult } from "./types.js";
+
+/**
+ * The three configured fields, set for one test and put back afterwards.
+ *
+ * They are read from the environment at import time and the suite has to see
+ * both states — an operator who filled them in, and one who did not — so the
+ * values are swapped on the object rather than reloaded from the process.
+ */
+function withContact(
+  values: { organisation?: string; email?: string; enforcement?: string },
+  run: () => void,
+): void {
+  const target = config.accessibility as unknown as {
+    organisation: string;
+    contactEmail: string;
+    enforcementBody: string;
+  };
+  const previous = { ...target };
+  target.organisation = values.organisation ?? "";
+  target.contactEmail = values.email ?? "";
+  target.enforcementBody = values.enforcement ?? "";
+  try {
+    run();
+  } finally {
+    Object.assign(target, previous);
+  }
+}
 
 /**
  * The claim these documents make is the deliverable, so the tests are about
@@ -285,5 +313,47 @@ describe("accessibility statement", () => {
   it("escapes the provider name in the HTML title", () => {
     const html = statementHtml(audit());
     assert.match(html, /<title>Accessibility statement/);
+  });
+
+  it("links the feedback address and keeps it out of the proxy's rewriting", () => {
+    // Cloudflare rewrites a plain address in proxied HTML into a
+    // `cdn-cgi/l/email-protection` link, which is a dead end in a file the
+    // operator saves and sends on. The address has to survive as an address.
+    withContact(
+      { organisation: "Codeforwhat", email: "info@example.org" },
+      () => {
+        const html = statementHtml(audit());
+        assert.match(
+          html,
+          /<a href="mailto:info@example\.org">info@example\.org<\/a>/,
+        );
+        assert.match(html, /<!--email_off-->/);
+        assert.match(html, /<!--\/email_off-->/);
+        assert.equal(
+          (html.match(/<!--email_off-->/g) ?? []).length,
+          (html.match(/<!--\/email_off-->/g) ?? []).length,
+        );
+      },
+    );
+  });
+
+  it("publishes the configured provider and enforcement route instead of placeholders", () => {
+    withContact(
+      {
+        organisation: "Codeforwhat",
+        email: "info@example.org",
+        enforcement: "The market surveillance authority of your member state.",
+      },
+      () => {
+        const html = statementHtml(audit());
+        assert.match(html, /<h1>Accessibility statement — Codeforwhat<\/h1>/);
+        assert.match(
+          html,
+          /The market surveillance authority of your member state\./,
+        );
+        assert.doesNotMatch(html, /TO BE COMPLETED/);
+        assert.doesNotMatch(html, /Before this statement is published/);
+      },
+    );
   });
 });
