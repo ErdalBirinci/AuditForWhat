@@ -12,7 +12,12 @@ import { requireOperator, tokenConfigured } from "./auth.js";
 import { driftBetween, notifyDrift, previousAudit } from "./alerts.js";
 import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
 import { parseProvider } from "./provider.js";
-import { deletionCount, listDeletions, recordDeletion } from "./deletions.js";
+import {
+  deletionCount,
+  listDeletions,
+  recordDeletion,
+  recordDeletions,
+} from "./deletions.js";
 import {
   cookieKnowledge,
   cookiesCsv,
@@ -582,14 +587,39 @@ export function buildApp(): express.Express {
    * the files were written.
    */
   app.delete("/api/audits", writeLimiter, (_req, res) => {
+    /*
+     * One trail entry per record, written before anything is unlinked.
+     *
+     * This is the most destructive route the API has, and it used to leave no
+     * account at all: after a wipe, "we never audited that site" and "the store
+     * was cleared on the twelfth" were the same answer. The summaries carry what
+     * the trail needs except the operator, which is read from the record itself
+     * while it can still be read — for a sealed record that was evicted from
+     * the cache, the operator is the one field that is lost, and it is lost as
+     * null rather than guessed.
+     */
+    const doomed = listAudits();
+    recordDeletions(
+      doomed.map((summary) => ({
+        id: summary.id,
+        target: summary.target,
+        finishedAt: summary.finishedAt,
+        score: summary.score,
+        operator: getAudit(summary.id)?.operator ?? null,
+      })),
+    );
     // The decisions about those audits go with them. A note about an audit this
     // host no longer holds is not evidence of anything, and leaving it behind
     // would keep the client's name and the operator's remarks on disk after the
     // operator asked for the store to be cleared.
-    const cleared = listAudits().map((audit) => audit.id);
+    const cleared = doomed.map((audit) => audit.id);
     const removed = clearAudits();
     for (const id of cleared) forgetAudit(id);
-    res.json({ cleared: removed, persisted: persistenceEnabled() });
+    res.json({
+      cleared: removed,
+      recorded: doomed.length,
+      persisted: persistenceEnabled(),
+    });
   });
 
   /**

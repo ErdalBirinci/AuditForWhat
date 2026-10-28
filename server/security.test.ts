@@ -431,4 +431,48 @@ describe("record removal", () => {
       await close();
     }
   });
+
+  it("writes a line for every record when the whole store is cleared", async () => {
+    // A wipe is the operation whose trail matters most: "we deleted 46 records"
+    // answers nobody's question about one site, so each record gets its own.
+    const { base, close } = await serve();
+    try {
+      const { saveAudit } = await import("./store.js");
+      saveAudit(fakeAudit("audit_bulk_1"));
+      saveAudit(fakeAudit("audit_bulk_2"));
+
+      const res = await fetch(`${base}/api/audits`, {
+        method: "DELETE",
+        headers: { authorization: TOKEN },
+      });
+      const body = (await res.json()) as {
+        cleared?: number;
+        recorded?: number;
+      };
+      assert.equal(res.status, 200);
+      assert.ok((body.recorded ?? 0) >= 2);
+      assert.ok((body.cleared ?? 0) >= 2);
+
+      const trail = await fetch(`${base}/api/audits/deleted`, {
+        headers: { authorization: TOKEN },
+      });
+      const listed = (await trail.json()) as {
+        deletions: { id: string; operator?: string | null }[];
+      };
+      const ids = listed.deletions.map((entry) => entry.id);
+      assert.ok(ids.includes("audit_bulk_1"));
+      assert.ok(ids.includes("audit_bulk_2"));
+
+      const remaining = await fetch(`${base}/api/audits`, {
+        headers: { authorization: TOKEN },
+      });
+      const rows = (await remaining.json()) as { id: string }[];
+      assert.equal(
+        rows.some((row) => row.id.startsWith("audit_bulk_")),
+        false,
+      );
+    } finally {
+      await close();
+    }
+  });
 });

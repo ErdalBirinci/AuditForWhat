@@ -81,34 +81,52 @@ function load(): void {
 load();
 
 /**
- * Record a removal.
+ * Record one or more removals.
  *
- * The entry is kept in memory even when persistence is off, so this process
- * still answers for what it deleted; it is simply not written anywhere.
+ * A bulk clear removes every record the store holds, and it is the operation
+ * whose trail matters most — one press gone wrong and the whole history of a
+ * customer relationship is in the bin. So it writes a line per audit, not one
+ * line saying "everything"; "we deleted 46 records" answers nobody's question
+ * about a particular site.
+ *
+ * The batch lands in a single append, and the entries are kept in memory even
+ * when persistence is off, so this process still answers for what it deleted.
  */
-export function recordDeletion(
-  input: Omit<DeletionRecord, "deletedAt"> & { deletedAt?: string },
-): DeletionRecord {
-  const entry: DeletionRecord = {
+export function recordDeletions(
+  inputs: (Omit<DeletionRecord, "deletedAt"> & { deletedAt?: string })[],
+): DeletionRecord[] {
+  const deletedAt = new Date().toISOString();
+  const written: DeletionRecord[] = inputs.map((input) => ({
     id: input.id,
     target: input.target,
     finishedAt: input.finishedAt,
     score: input.score,
     operator: input.operator ?? null,
-    deletedAt: input.deletedAt ?? new Date().toISOString(),
-  };
-  entries.push(entry);
+    deletedAt: input.deletedAt ?? deletedAt,
+  }));
+  if (written.length === 0) return written;
+  entries.push(...written);
   if (persisted) {
     try {
       mkdirSync(dirname(file), { recursive: true });
-      appendFileSync(file, `${JSON.stringify(entry)}\n`);
+      appendFileSync(
+        file,
+        written.map((entry) => `${JSON.stringify(entry)}\n`).join(""),
+      );
     } catch {
       // The removal itself has already happened; a log that will not append
-      // must not turn it into a failed request. The entry stays in memory for
+      // must not turn it into a failed request. The entries stay in memory for
       // the life of this process.
     }
   }
-  return entry;
+  return written;
+}
+
+/** One removal. Thin wrapper over the batch, so both paths share one writer. */
+export function recordDeletion(
+  input: Omit<DeletionRecord, "deletedAt"> & { deletedAt?: string },
+): DeletionRecord {
+  return recordDeletions([input])[0] as DeletionRecord;
 }
 
 /** Newest first, capped — a trail read as a list, not as an archive. */

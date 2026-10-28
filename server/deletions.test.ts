@@ -17,8 +17,7 @@ const root = mkdtempSync(join(tmpdir(), "deletions-"));
 const file = join(root, "deletions.jsonl");
 process.env.SA_PERSIST = "1";
 process.env.SA_DELETIONS_FILE = file;
-
-const { recordDeletion, listDeletions, deletionCount } =
+const { recordDeletion, recordDeletions, listDeletions, deletionCount } =
   await import("./deletions.js");
 
 const sample = (id: string, deletedAt: string) => ({
@@ -67,6 +66,42 @@ describe("deletion trail", () => {
     assert.equal(deletionCount(), 3);
   });
 
+  it("writes a batch in one append, in the order it was handed", () => {
+    const before = readFileSync(file, "utf8")
+      .split("\n")
+      .filter(Boolean).length;
+    const written = recordDeletions([
+      {
+        id: "audit_bulk_1",
+        target: "a.example",
+        finishedAt: "2026-01-01T00:00:00.000Z",
+        score: 11,
+        operator: null,
+      },
+      {
+        id: "audit_bulk_2",
+        target: "b.example",
+        finishedAt: "2026-01-01T00:01:00.000Z",
+        score: 12,
+        operator: "operator@example.org",
+      },
+    ]);
+    assert.deepEqual(
+      written.map((entry) => entry.id),
+      ["audit_bulk_1", "audit_bulk_2"],
+    );
+    const lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
+    assert.equal(lines.length, before + 2);
+    // One timestamp for the whole batch: a wipe is one act, not two.
+    assert.equal(written[0]?.deletedAt, written[1]?.deletedAt);
+  });
+
+  it("takes an empty batch without touching the file", () => {
+    const before = readFileSync(file, "utf8");
+    assert.deepEqual(recordDeletions([]), []);
+    assert.equal(readFileSync(file, "utf8"), before);
+  });
+
   it("defaults the deletion time rather than trusting the caller", () => {
     const before = Date.now();
     const entry = recordDeletion({
@@ -84,12 +119,13 @@ describe("deletion trail", () => {
     // A process killed mid-append leaves half a line. The reload is a fresh
     // module instance, because the first one has already read this file.
     const { appendFileSync } = await import("node:fs");
+    const expected = deletionCount();
     appendFileSync(file, '{"id":"audit_trunc","tar\n');
     // A distinct specifier, because the module under test has already read the
     // file once and would otherwise hand back that instance.
     const fresh = "./deletions.js?damaged";
     const reloaded = (await import(fresh)) as typeof import("./deletions.js");
-    assert.equal(reloaded.deletionCount(), 4);
+    assert.equal(reloaded.deletionCount(), expected);
     assert.deepEqual(
       reloaded.listDeletions(1).map((entry) => entry.id),
       ["audit_d"],
