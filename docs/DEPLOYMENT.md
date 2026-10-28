@@ -40,6 +40,18 @@ content types, its CDN, and the path the site is really mounted at. A failure
 there names the Pages side rather than the bundle, since the bundle was loaded
 from `dist/` minutes earlier with every check green.
 
+That live run also asks the console to prove its engine is there, because
+"unlocked" and "connected" are different states and only one of them is
+visible on the screen. `SMOKE_ENGINE_ORIGIN` is set to `ORDER_API_ORIGIN` — the
+same value the build baked in as `VITE_API_BASE` — and with it the smoke lets
+that origin's `/api/` traffic through, then requires three things after the
+passphrase opens the console: a request to `/api/audits`, a 200 answer (the
+engine only serves that route to the token the unlock derives, so a 401 here
+means one half of the shared secret was rotated and the other was not), and the
+audits that answer listed rendered in the history rail. Without the variable
+the engine stays blocked as before: a render check that goes red whenever a
+tunnel lapses would be muted, so this half runs only when it is asked for.
+
 ## Why it is two repositories
 
 GitHub Pages will not publish from a private repository on the current plan:

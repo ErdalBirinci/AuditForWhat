@@ -40,6 +40,20 @@
  * app's own `/api/` probe is not counted as a missing file — on a static host a
  * 404 there is the expected answer, not a defect.
  *
+ * The one exception is opt-in, and it checks the opposite thing. With
+ * `SMOKE_ENGINE_ORIGIN` set to the address the bundle was built to call, that
+ * origin's `/api/` traffic is let through and the console has to prove it is
+ * connected, not merely unlocked: after the passphrase opens it, it must have
+ * asked `/api/audits`, been answered 200 — which the engine only does for the
+ * token the unlock derives — and drawn what that answer listed in its history
+ * rail. A 64-character token in storage says the browser is *ready* to talk to
+ * an engine; this says one answered.
+ *
+ * Without the variable none of that runs and the engine stays blocked, on
+ * purpose: a render check that goes red because somebody's tunnel lapsed would
+ * be muted within a week, while "the console is published and cannot reach the
+ * engine" is a failure worth having when it is asked for explicitly.
+ *
  * Usage: node scripts/smoke-site.mjs [dist] [base]
  *   base defaults to SITE_BASE_PATH, then "/" — the same value the build was
  *   given as VITE_BASE, so the pages are mounted where they will really live.
@@ -49,6 +63,10 @@
  *   `dist` is not read. It is the same test, pointed at the thing that is
  *   actually published — the only way to catch a host that serves the bundle
  *   differently from the disk it came from.
+ *
+ *   SMOKE_ENGINE_ORIGIN=https://engine.example lets that origin's `/api/`
+ *   traffic through and requires the console to list what it holds; see the
+ *   note above about why that half is opt-in.
  */
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -95,6 +113,23 @@ const PASSPHRASE = process.env.SMOKE_MPR_PASSPHRASE ?? "";
 
 /** Both workflows set this: a missing secret must fail rather than skip. */
 const REQUIRE_UNLOCK = process.env.SMOKE_REQUIRE_UNLOCK === "1";
+
+/**
+ * The engine this run is allowed to reach, if any.
+ *
+ * It is the API origin baked into the bundle at build time (`VITE_API_BASE`),
+ * given here rather than read back out of the bundle: a caller that has to name
+ * the engine cannot accidentally verify somebody else's.
+ */
+const ENGINE = (process.env.SMOKE_ENGINE_ORIGIN ?? "").replace(/\/+$/, "");
+const ENGINE_ORIGIN = ENGINE ? new URL(ENGINE).origin : "";
+
+/** Is this request to the engine's API rather than to the bundle? */
+function isEngineCall(target) {
+  if (!ENGINE) return false;
+  const url = new URL(target);
+  return url.origin === ENGINE_ORIGIN && url.pathname.startsWith("/api/");
+}
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -301,10 +336,14 @@ async function unlockConsole(tab, spec) {
     return null;
   }
 
+  // The shell mounts before it is filled: it reaches for the engine as it
+  // mounts, so the text below the floor for a moment is normal and the text
+  // below it after this wait is not. Waiting on the floor rather than sleeping
+  // keeps the check honest in both directions.
   await tab
     .waitForFunction(
       (floor) => (document.body?.innerText.trim().length ?? 0) >= floor,
-      { timeout: 15_000 },
+      { timeout: 30_000 },
       spec.unlockedMinText,
     )
     .catch(() => undefined);
@@ -328,6 +367,103 @@ async function unlockConsole(tab, spec) {
   return unlocked;
 }
 
+/**
+ * Does the console list what the engine holds?
+ *
+ * The unlock proves the browser *can* authenticate — it derived the operator
+ * token and stored it. That is preparation, not a connection. This reads the
+ * traffic the console made once its shell mounted: the list call and the answer
+ * to it, and then looks for the audits that answer named in the page itself.
+ *
+ * The engine requires the operator token on `/api/audits`, so a 200 here also
+ * says the derived token is the one the server was configured with. A 401 is the
+ * mismatched-halves case: one side was rotated and the other was not.
+ */
+async function verifyEngineList(tab, spec, calls) {
+  // The list request leaves after the gate closes, and a cross-origin call costs
+  // a preflight first, so this waits for the answer rather than looking for one
+  // that has already arrived. Reading at a single instant reports "never asked"
+  // for a console that was a second away from asking.
+  const deadline = Date.now() + 25_000;
+  let list = null;
+  for (;;) {
+    const answered = calls.filter(
+      (call) => call.path === "/api/audits" && call.status === 200,
+    );
+    list = answered[answered.length - 1] ?? null;
+    if (list || Date.now() > deadline) break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  if (!list) {
+    const refused = [...calls]
+      .reverse()
+      .find((call) => call.path === "/api/audits");
+    if (!refused) {
+      note(
+        spec.name,
+        `the console never asked ${ENGINE}/api/audits, so nothing is behind it but the interface`,
+      );
+    } else {
+      note(
+        spec.name,
+        `the engine answered ${refused.status} to /api/audits — the unlock's derived token is not the one this server accepts, or the store is unreachable`,
+      );
+    }
+    return null;
+  }
+
+  let audits = null;
+  try {
+    audits = JSON.parse(await list.response.text());
+  } catch {
+    audits = null;
+  }
+  if (!Array.isArray(audits)) {
+    note(
+      spec.name,
+      "/api/audits answered with something that is not a list of audits",
+    );
+    return null;
+  }
+  if (audits.length === 0) {
+    note(
+      spec.name,
+      "the engine holds no audits, so there is nothing for the console to list — run one, then ask again",
+    );
+    return 0;
+  }
+
+  // The history rail names each audit by its target, and the label is what an
+  // operator clicks. Matching on that is matching on what the engine sent, not
+  // on how the rail is styled.
+  const targets = audits
+    .map((audit) => audit?.target ?? audit?.canonicalUrl)
+    .filter((value) => typeof value === "string");
+
+  const countShown = () =>
+    tab.evaluate(
+      (wanted) =>
+        [...document.querySelectorAll("button[title]")]
+          .map((button) => button.getAttribute("title"))
+          .filter((title) => title && wanted.includes(title)).length,
+      targets,
+    );
+  let shown = await countShown();
+  const railDeadline = Date.now() + 15_000;
+  while (shown === 0 && Date.now() < railDeadline) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    shown = await countShown();
+  }
+  if (shown === 0) {
+    note(
+      spec.name,
+      `the engine listed ${audits.length} audit(s) and the console showed none of them`,
+    );
+  }
+  return audits.length;
+}
+
 try {
   browser = await puppeteer.launch({
     executablePath: chrome,
@@ -339,6 +475,7 @@ try {
   });
 
   const reports = [];
+  let engineRecords = 0;
   for (const spec of PAGES) {
     const url = `${origin}${BASE}${spec.path}`;
     const tab = await browser.newPage();
@@ -346,13 +483,22 @@ try {
     // file, and reporting it twice makes a one-line problem look systemic.
     const reported = new Set();
 
+    // Engine traffic, kept for the post-unlock check: the console's list call and
+    // the answer to it are the evidence that an engine — not just a token in
+    // storage — is behind this screen.
+    const engineCalls = [];
+
     // Everything outside this origin is blocked before it leaves: see the note
     // at the top. `pageerror` and the app's own console output still surface,
     // so a page that cannot cope with a missing engine is still caught.
     await tab.setRequestInterception(true);
     tab.on("request", (request) => {
       const target = request.url();
-      if (target.startsWith(origin) || target.startsWith("data:")) {
+      if (
+        target.startsWith(origin) ||
+        isEngineCall(target) ||
+        target.startsWith("data:")
+      ) {
         request.continue().catch(() => undefined);
       } else {
         request.abort("blockedbyclient").catch(() => undefined);
@@ -383,6 +529,14 @@ try {
     });
     tab.on("response", (response) => {
       const target = response.url();
+      if (isEngineCall(target)) {
+        engineCalls.push({
+          path: new URL(target).pathname,
+          status: response.status(),
+          response,
+        });
+        return;
+      }
       if (response.status() < 400) return;
       if (!isBundleResource(target)) return;
       reported.add(target);
@@ -408,6 +562,19 @@ try {
         )
         .then(() => true)
         .catch(() => false);
+
+      // The floor again, this time as a wait: a page that is still fetching
+      // before its first paint looks exactly like a page that will never paint,
+      // and one of those is a race in this script while the other is the outage.
+      // The numbers below are read after this wait either way, so a genuinely
+      // empty page is still reported with what it actually contained.
+      await tab
+        .waitForFunction(
+          (floor) => (document.body?.innerText.trim().length ?? 0) >= floor,
+          { timeout: 15_000 },
+          spec.minText,
+        )
+        .catch(() => undefined);
 
       const shape = await tab.evaluate(() => ({
         rootChildren: document.querySelector("#root")?.childElementCount ?? 0,
@@ -441,6 +608,13 @@ try {
         suffix = unlocked
           ? `, ${String(unlocked.textLength).padStart(5)} unlocked`
           : ", unlock not verified";
+        if (unlocked && ENGINE) {
+          const listed = await verifyEngineList(tab, spec, engineCalls);
+          if (listed !== null) {
+            suffix += `, ${listed} audit(s) from the engine`;
+            engineRecords += listed;
+          }
+        }
       }
 
       reports.push(
@@ -453,7 +627,7 @@ try {
 
   if (failures.length > 0) {
     process.stderr.write(
-      `smoke: ${remote ? remote + BASE : `the bundle at ${ROOT}`} does not render as a site.\n`,
+      `smoke: ${remote ? remote + BASE : `the bundle at ${ROOT}`} failed.\n`,
     );
     for (const failure of failures) process.stderr.write(`  - ${failure}\n`);
     process.exitCode = 1;
@@ -464,6 +638,15 @@ try {
     if (!PASSPHRASE && PAGES.some((page) => page.unlock)) {
       process.stdout.write(
         "  console unlock not checked: SMOKE_MPR_PASSPHRASE is empty\n",
+      );
+    }
+    if (ENGINE) {
+      process.stdout.write(
+        `  engine: ${engineRecords} audit(s) listed from ${ENGINE}\n`,
+      );
+    } else if (PASSPHRASE) {
+      process.stdout.write(
+        "  engine not checked: SMOKE_ENGINE_ORIGIN is empty, so off-origin calls stay blocked\n",
       );
     }
   }

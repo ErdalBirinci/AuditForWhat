@@ -186,9 +186,20 @@ jobs:
         # bundle loads from the host, at the path it is really mounted at, with
         # the content types Pages chooses and the CDN in the way. The local run
         # proves the files are good; this one proves the deployment is.
+        #
+        # It also opens the console and asks it to prove the engine is there.
+        # `ORDER_API_ORIGIN` is the same value the build baked in as
+        # `VITE_API_BASE`, so this checks the address the published bundle
+        # actually calls: the console has to list the audits that address holds,
+        # with the token the unlock derives. A green gate over a console whose
+        # engine is offline is the failure this exists to catch — the screen
+        # opens, says "Restricted console", and offers nothing behind it. When
+        # the variable is empty the engine half is skipped, because a build with
+        # no engine configured has none to check.
         env:
           SITE_REPO: ${{ vars.SITE_REPO }}
           SITE_BASE_PATH: ${{ vars.SITE_BASE_PATH || '/' }}
+          SMOKE_ENGINE_ORIGIN: ${{ vars.ORDER_API_ORIGIN }}
           SMOKE_MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
           SMOKE_REQUIRE_UNLOCK: "1"
         run: |
