@@ -14,7 +14,15 @@
  * Three pages, because a broken shared chunk takes down whichever of them
  * imports it, and the two behind the sales page are the ones nobody looks at
  * until a customer does: the sales page itself, the recorded demo, and the
- * operator console's passphrase gate.
+ * operator console.
+ *
+ * The console is checked through its lock rather than at it: a wrong passphrase
+ * has to be refused, and the operator passphrase has to open the console behind
+ * it. A gate that renders is not a gate that works, and the screen past it is
+ * the one an operator sees every day. The passphrase arrives in
+ * `SMOKE_MPR_PASSPHRASE` — a repository secret in CI — and is never printed.
+ * Without it the console is checked at the gate only; `SMOKE_REQUIRE_UNLOCK=1`
+ * (what both workflows set) turns that into a failure instead of a quiet gap.
  *
  * What counts as a failure, per page:
  *   - the document does not answer 200;
@@ -25,11 +33,12 @@
  *   - a bundle file that failed or answered 4xx/5xx, except the browser's own
  *     `/favicon.ico` probe, which is not the site's business.
  *
- * What is deliberately out of scope: requests to anywhere but this origin.
- * The published bundle points at an audit engine whose address is baked in at
- * build time, and a smoke test that fails when somebody's tunnel is down is a
- * test that gets muted. Every off-origin request is blocked here instead, so
- * the run measures the bundle and nothing behind it.
+ * What is deliberately out of scope: requests to anything but this bundle's own
+ * files. The published bundle points at an audit engine whose address is baked
+ * in at build time, and a smoke test that fails when somebody's tunnel is down
+ * is a test that gets muted: every off-origin request is blocked here, and the
+ * app's own `/api/` probe is not counted as a missing file — on a static host a
+ * 404 there is the expected answer, not a defect.
  *
  * Usage: node scripts/smoke-site.mjs [dist] [base]
  *   base defaults to SITE_BASE_PATH, then "/" — the same value the build was
@@ -62,8 +71,24 @@ const BASE = (process.argv[3] ?? process.env.SITE_BASE_PATH ?? "/").replace(
 const PAGES = [
   { path: "", name: "landing", minText: 500 },
   { path: "demo/", name: "demo", minText: 200 },
-  { path: "MPR/", name: "console", minText: 150 },
+  {
+    path: "MPR/",
+    name: "console",
+    minText: 150,
+    // Past the gate the console mounts the application shell, which says more
+    // than the prompt does: 554 characters with an empty session when this was
+    // written, against 335 for the gate. The floor sits between the two so the
+    // prompt cannot pass for the console.
+    unlockedMinText: 400,
+    unlock: true,
+  },
 ];
+
+/** The operator passphrase, when this run is allowed to hold it. Never logged. */
+const PASSPHRASE = process.env.SMOKE_MPR_PASSPHRASE ?? "";
+
+/** Both workflows set this: a missing secret must fail rather than skip. */
+const REQUIRE_UNLOCK = process.env.SMOKE_REQUIRE_UNLOCK === "1";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -171,6 +196,16 @@ if (!chrome) {
   process.exit(1);
 }
 
+if (PAGES.some((page) => page.unlock) && !PASSPHRASE && REQUIRE_UNLOCK) {
+  process.stderr.write(
+    "smoke: the console is only half checked without its passphrase, and " +
+      "SMOKE_MPR_PASSPHRASE is empty.\n" +
+      "  Set the MPR_PASSPHRASE repository secret (or export SMOKE_MPR_PASSPHRASE for a local run),\n" +
+      "  or set SMOKE_REQUIRE_UNLOCK=0 to accept a gate-only check.\n",
+  );
+  process.exit(1);
+}
+
 const server = await serve();
 const { port } = server.address();
 const origin = `http://127.0.0.1:${port}`;
@@ -180,6 +215,108 @@ let browser = null;
 /** A failure is reported with the page it happened on, not just as a message. */
 function note(page, message) {
   failures.push(`${page}: ${message}`);
+}
+
+/**
+ * Is this request one of the bundle's own files?
+ *
+ * Same origin, inside the mount, and not the app's `/api/` probe. That probe is
+ * answered 404 by a static host by design — the console and the demo are built
+ * to run without an engine behind them — so counting it would report the
+ * deployment's shape as a missing file, and the check would fail for a reason
+ * nobody can fix in the bundle.
+ */
+function isBundleResource(target) {
+  if (!target.startsWith(origin)) return false;
+  const path = new URL(target).pathname;
+  if (!path.startsWith(BASE)) return false;
+  if (path.startsWith(`${BASE}api/`)) return false;
+  // The browser asks for its own favicon; the site never named that file.
+  if (path.endsWith("/favicon.ico")) return false;
+  return true;
+}
+
+/**
+ * Open the console the way an operator does: through the passphrase.
+ *
+ * A gate that renders is not a gate that works, so this does both halves. First
+ * a passphrase that is not the console's, which must be refused and must leave
+ * the gate standing. Then the real one, typed rather than injected, and the
+ * screen behind it — the application shell an operator uses every day, plus the
+ * operator token the unlock derives for the engine.
+ *
+ * The passphrase is never written to stdout, stderr or an error message here;
+ * only whether it was accepted is reported.
+ */
+async function unlockConsole(tab, spec) {
+  if (!(await tab.$("#mpr-passphrase"))) {
+    note(
+      spec.name,
+      "the passphrase gate is missing, so there is nothing to open",
+    );
+    return null;
+  }
+
+  await tab.type("#mpr-passphrase", "smoke-not-the-passphrase", { delay: 2 });
+  await tab.keyboard.press("Enter");
+  const refused = await tab
+    .waitForFunction(
+      () =>
+        (document.querySelector('[role="alert"]')?.textContent?.trim().length ??
+          0) > 0,
+      { timeout: 20_000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+  if (!refused) note(spec.name, "a wrong passphrase was not refused");
+  if (!(await tab.$("#mpr-passphrase"))) {
+    note(
+      spec.name,
+      "the gate opened for a passphrase that is not the console's",
+    );
+    return null;
+  }
+
+  await tab.click("#mpr-passphrase").catch(() => undefined);
+  await tab.type("#mpr-passphrase", PASSPHRASE, { delay: 2 });
+  await tab.keyboard.press("Enter");
+
+  const opened = await tab
+    .waitForFunction(() => !document.querySelector("#mpr-passphrase"), {
+      timeout: 30_000,
+    })
+    .then(() => true)
+    .catch(() => false);
+  if (!opened) {
+    note(spec.name, "the operator passphrase did not open the console");
+    return null;
+  }
+
+  await tab
+    .waitForFunction(
+      (floor) => (document.body?.innerText.trim().length ?? 0) >= floor,
+      { timeout: 15_000 },
+      spec.unlockedMinText,
+    )
+    .catch(() => undefined);
+
+  const unlocked = await tab.evaluate(() => ({
+    textLength: document.body?.innerText.trim().length ?? 0,
+    token: window.localStorage.getItem("sa.operatorToken") ?? "",
+  }));
+  if (unlocked.textLength < spec.unlockedMinText) {
+    note(
+      spec.name,
+      `the unlocked console carries ${unlocked.textLength} character(s) of text — the gate opened onto nothing`,
+    );
+  }
+  if (!/^[0-9a-f]{64}$/.test(unlocked.token)) {
+    note(
+      spec.name,
+      "unlocking left no derived operator token, so the console cannot authenticate to the engine",
+    );
+  }
+  return unlocked;
 }
 
 try {
@@ -227,9 +364,7 @@ try {
     });
     tab.on("requestfailed", (request) => {
       const target = request.url();
-      // Aborted by this script, or the browser's own `/favicon.ico` probe.
-      if (!target.startsWith(origin)) return;
-      if (new URL(target).pathname.endsWith("/favicon.ico")) return;
+      if (!isBundleResource(target)) return;
       if (reported.has(target)) return;
       reported.add(target);
       note(
@@ -239,9 +374,8 @@ try {
     });
     tab.on("response", (response) => {
       const target = response.url();
-      if (!target.startsWith(origin)) return;
       if (response.status() < 400) return;
-      if (new URL(target).pathname.endsWith("/favicon.ico")) return;
+      if (!isBundleResource(target)) return;
       reported.add(target);
       note(spec.name, `${response.status()} ${target}`);
     });
@@ -292,8 +426,16 @@ try {
         );
       }
 
+      let suffix = "";
+      if (spec.unlock) {
+        const unlocked = PASSPHRASE ? await unlockConsole(tab, spec) : null;
+        suffix = unlocked
+          ? `, ${String(unlocked.textLength).padStart(5)} unlocked`
+          : ", unlock not verified";
+      }
+
       reports.push(
-        `  ${spec.name.padEnd(8)} ${String(shape.textLength).padStart(5)} characters  ${shape.heading}`,
+        `  ${spec.name.padEnd(8)} ${String(shape.textLength).padStart(5)} characters${suffix}  ${shape.heading}`,
       );
     }
 
@@ -310,6 +452,11 @@ try {
     process.stdout.write(`smoke OK: ${origin}${BASE}\n`);
     for (const report of reports) process.stdout.write(`${report}\n`);
     process.stdout.write("  console errors: 0, failed bundle requests: 0\n");
+    if (!PASSPHRASE && PAGES.some((page) => page.unlock)) {
+      process.stdout.write(
+        "  console unlock not checked: SMOKE_MPR_PASSPHRASE is empty\n",
+      );
+    }
   }
 } finally {
   await browser?.close().catch(() => undefined);

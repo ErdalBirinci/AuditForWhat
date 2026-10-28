@@ -102,6 +102,14 @@ jobs:
         #
         # This build is mounted at "/" (see the Build step), so the page is
         # served from the root, which is also the script's default.
+        #
+        # `MPR_PASSPHRASE` is the console's own passphrase. It is needed to check
+        # the screen behind the gate, and it is a secret rather than a variable
+        # for the same reason the gate exists: nothing in this repository states
+        # it in the clear. `SMOKE_REQUIRE_UNLOCK` makes a missing secret a
+        # failure, so the console is never checked at its door only.
         env:
           SITE_BASE_PATH: /
+          SMOKE_MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
+          SMOKE_REQUIRE_UNLOCK: "1"
         run: npm run smoke:site

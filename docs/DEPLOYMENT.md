@@ -19,8 +19,12 @@ though, and a file that throws is still a valid file: that is how a landing page
 which died at import reached the public repository with every check green. The
 publish workflow also runs `scripts/smoke-site.mjs`, which serves `dist/` at the
 path the site is mounted at and opens each page that ships — the sales page,
-the demo and the console's passphrase gate — in Chrome, failing on a page
-error, a console error, a missing bundle file or an empty `#root`.
+the demo and the console — in Chrome, failing on a page error, a console error,
+a missing bundle file or an empty `#root`. The console is checked through its
+lock, not at it: a wrong passphrase has to be refused, then the screen behind
+the gate has to open. That passphrase is the `MPR_PASSPHRASE` repository
+secret; the workflow sets `SMOKE_REQUIRE_UNLOCK=1` so a missing secret fails
+the step instead of quietly checking only the door.
 
 ## Why it is two repositories
 

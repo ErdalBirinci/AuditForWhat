@@ -21,7 +21,10 @@ name: Publish the public site
 #   variable SITE_REPO         the public repository, e.g. ErdalBirinci/codeforwhat
 #   variable SITE_BASE_PATH    the path the site is mounted at: "/codeforwhat/"
 #                              for a project page, "/" for a user page
-#   variable ORDER_API_ORIGIN  optional; where the checkout endpoint is deployed
+#   secret MPR_PASSPHRASE      the operator console's passphrase. Used only by
+#                              the smoke step, to open the screen behind the
+#                              gate; without it that step fails rather than
+#                              checking the door and calling it a house
 #
 # The deploy key is preferred for a reason that is not cosmetic: it is scoped
 # to one repository, it cannot read this one, it expires by absence of use
@@ -90,8 +93,13 @@ jobs:
         # that throws while a module is evaluated is a valid file — which is why
         # one shipped and took the landing page down with the build, the
         # type-check and the file checks all green.
+        # `MPR_PASSPHRASE` is the console's own passphrase, used to open the
+        # screen behind the gate as an operator would. A missing secret is a
+        # failure, not a skip: a gate that renders is not a gate that works.
         env:
           SITE_BASE_PATH: ${{ vars.SITE_BASE_PATH || '/' }}
+          SMOKE_MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
+          SMOKE_REQUIRE_UNLOCK: "1"
         run: npm run smoke:site
 
       - name: Push the bundle to the public repository
