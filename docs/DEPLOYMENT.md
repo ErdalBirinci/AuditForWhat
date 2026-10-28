@@ -14,7 +14,12 @@ Nothing about the engine ships in the public bundle, because the engine is
 server-side: the browser receives a report, never the rules that produced it.
 `scripts/check-public-bundle.mjs` is what keeps that true — it runs as part of
 `npm run build` and refuses a bundle containing source maps, TypeScript, `.env`
-files, anything under `server/`, or a secret-shaped string.
+files, anything under `server/`, or a secret-shaped string. It reads files,
+though, and a file that throws is still a valid file: that is how a landing page
+which died at import reached the public repository with every check green. The
+publish workflow also runs `scripts/smoke-site.mjs`, which serves `dist/` at the
+path the page is mounted at, opens it in Chrome, and fails on a page error, a
+console error, a failed request or an empty `#root`.
 
 ## Why it is two repositories
 
@@ -138,10 +143,11 @@ Push to `main`, or run the workflow by hand:
 gh workflow run site.yml
 ```
 
-It installs, type-checks, lints, tests, builds, runs the bundle guard, and then
-replaces the contents of the public repository with `dist/`. The step that
-fails, fails loudly: a missing token, a bundle that contains a map file, or a
-missing `404.html` stops the publish rather than shipping it.
+It installs, type-checks, lints, tests, builds, runs the bundle guard, opens the
+bundle in a real browser, and then replaces the contents of the public
+repository with `dist/`. The step that fails, fails loudly: a missing token, a
+bundle that contains a map file, a missing `404.html`, or a page that renders
+nothing stops the publish rather than shipping it.
 
 ## What the public repository holds
 
