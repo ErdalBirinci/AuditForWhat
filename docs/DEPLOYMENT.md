@@ -26,6 +26,20 @@ the gate has to open. That passphrase is the `MPR_PASSPHRASE` repository
 secret; the workflow sets `SMOKE_REQUIRE_UNLOCK=1` so a missing secret fails
 the step instead of quietly checking only the door.
 
+After the push, the same script runs again against the live address, because
+publishing is not pushing: the public repository's Pages build is a separate
+step on GitHub's clock, and until it lands the address answers 200 with the
+*previous* bundle. So the step does not sleep for a guessed minute. It reads
+the asset names out of `dist/index.html` and waits — up to five minutes — until
+the published page references exactly those files and the host answers all of
+them 200. A publish that changed nothing matches at once, since the site
+already serves those hashes; a page still serving the old bundle cannot match,
+because its hashes are the old ones. Only then are the three pages loaded from
+Pages itself, which is the one thing the pre-push run could not see: the host's
+content types, its CDN, and the path the site is really mounted at. A failure
+there names the Pages side rather than the bundle, since the bundle was loaded
+from `dist/` minutes earlier with every check green.
+
 ## Why it is two repositories
 
 GitHub Pages will not publish from a private repository on the current plan:

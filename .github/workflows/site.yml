@@ -22,8 +22,8 @@ name: Publish the public site
 #   variable SITE_BASE_PATH    the path the site is mounted at: "/codeforwhat/"
 #                              for a project page, "/" for a user page
 #   secret MPR_PASSPHRASE      the operator console's passphrase. Used only by
-#                              the smoke step, to open the screen behind the
-#                              gate; without it that step fails rather than
+#                              the smoke steps, to open the screen behind the
+#                              gate; without it those steps fail rather than
 #                              checking the door and calling it a house
 #
 # The deploy key is preferred for a reason that is not cosmetic: it is scoped
@@ -170,3 +170,124 @@ jobs:
           fi
           git commit -m "site: publish $(date -u +%Y-%m-%dT%H:%MZ)"
           git push
+
+      - name: Smoke the live site once Pages serves this build
+        # The push above is not the publication. GitHub Pages builds the public
+        # repository on its own clock and then puts the new tree behind a CDN,
+        # and until it does the address answers 200 with the *previous* bundle:
+        # a page that renders perfectly and describes a commit that is not
+        # this one. Sleeping for a fixed minute would sometimes be right and
+        # would report success over the old build the rest of the time, so the
+        # wait is for the asset names this build actually produced: the
+        # published page has to reference exactly those, and the host has to
+        # answer every one of them.
+        #
+        # What it proves, and what the local run before the push cannot: the
+        # bundle loads from the host, at the path it is really mounted at, with
+        # the content types Pages chooses and the CDN in the way. The local run
+        # proves the files are good; this one proves the deployment is.
+        env:
+          SITE_REPO: ${{ vars.SITE_REPO }}
+          SITE_BASE_PATH: ${{ vars.SITE_BASE_PATH || '/' }}
+          SMOKE_MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
+          SMOKE_REQUIRE_UNLOCK: "1"
+        run: |
+          set -euo pipefail
+
+          if [ -z "${SITE_REPO}" ]; then
+            echo "::error::SITE_REPO is not set, so there is no address to check. Add the public repository as a repository variable."
+            exit 1
+          fi
+
+          # A project page is served from the account's Pages domain, not from
+          # the repository's, so the owner is the public repository's owner —
+          # the same "owner or bare name" rule the push step follows, because
+          # the two have to agree about where the site lives.
+          case "${SITE_REPO}" in
+            */*) SITE_OWNER="${SITE_REPO%%/*}" ;;
+            *)   SITE_OWNER="${GITHUB_REPOSITORY_OWNER}" ;;
+          esac
+
+          ORIGIN="https://${SITE_OWNER,,}.github.io"
+          PAGE="${ORIGIN}${SITE_BASE_PATH}"
+
+          # Everything index.html loads, as one comparable string. Two builds
+          # differ in their asset hashes, so "the live page references exactly
+          # the files this build produced" is the question to ask — and it stays
+          # true for a publish that changed nothing, where those hashes are the
+          # ones already served.
+          #
+          # Asking it of one file would be the trap here: the page's first
+          # module is the shared `rolldown-runtime` chunk, whose hash survives
+          # most edits. Waiting on that one would pass while the previous
+          # bundle was still being served — a green light for code this run
+          # never published.
+          fingerprint() {
+            node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              const html = readFileSync(process.argv[1], "utf8");
+              const files = [...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)]
+                .map((match) => match[1])
+                .sort();
+              process.stdout.write(files.join(" "));
+            ' "$1"
+          }
+
+          # Present and answering 200, all of them: a CDN that has taken the
+          # new HTML but not yet every file it names would load a page whose
+          # imports 404, which is exactly the blank screen this is here to
+          # catch — and it would be caught at the host instead of in CI.
+          assets_answer() {
+            for path in $1; do
+              case "${path}" in
+                /*) url="${ORIGIN}${path}" ;;
+                *)  url="${PAGE%/}/${path}" ;;
+              esac
+              code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "${url}" || true)
+              if [ "${code}" != "200" ]; then
+                return 1
+              fi
+            done
+            return 0
+          }
+
+          WANT=$(fingerprint dist/index.html)
+          if [ -z "${WANT}" ]; then
+            echo "::error::dist/index.html references no assets, so there is nothing to compare against. The build output is not a bundle."
+            exit 1
+          fi
+          set -- ${WANT}
+          echo "Waiting for ${PAGE} to serve this build: $# asset(s)."
+
+          live=$(mktemp)
+          published=""
+          for attempt in $(seq 1 30); do
+            # The query string is not decoration: Pages answers from a CDN that
+            # will return the HTML it cached before this build, and a URL
+            # nobody has asked for yet is the only one it has to go and read.
+            rm -f "${live}"
+            curl -s -m 15 -o "${live}" "${PAGE}?cb=${attempt}" || true
+            got=$(fingerprint "${live}" 2>/dev/null || true)
+            if [ -n "${got}" ] && [ "${got}" = "${WANT}" ] && assets_answer "${WANT}"; then
+              echo "Pages is serving this build after ~$(( (attempt - 1) * 10 ))s: ${PAGE} references the same assets and the host answers all of them."
+              published=1
+              break
+            fi
+            if [ "${got}" = "${WANT}" ]; then
+              echo "  ${attempt}/30 — the page lists this build's assets, but not all of them answer 200 yet"
+            else
+              echo "  ${attempt}/30 — still the previous build"
+            fi
+            sleep 10
+          done
+
+          if [ -z "${published}" ]; then
+            echo "::error::${PAGE} did not serve this build within five minutes. The push succeeded, so the problem is on the Pages side: check the public repository's Actions tab for its build, and Settings -> Pages for the source branch."
+            exit 1
+          fi
+
+          # Same script, same three pages, same passphrase checks as the run
+          # before the push; `SMOKE_ORIGIN` is what points it at the host
+          # instead of at `dist/`. Nothing else about it changes, which is the
+          # reason to run it here rather than write a second, live-only test.
+          SMOKE_ORIGIN="${ORIGIN}" npm run smoke:site
