@@ -111,6 +111,7 @@ describe("captureRecord", () => {
     sha256: "a".repeat(64),
     redacted: false,
     redactions: null,
+    unseenFrames: null,
     ...over,
   });
 
@@ -135,6 +136,10 @@ describe("captureRecord", () => {
     const record = captureRecord(shot());
     assert.ok(!("redacted" in record));
     assert.ok(!("redactions" in record));
+    assert.ok(
+      !("unseenFrames" in record),
+      "a pass that never ran cannot say how much of the page it could not read",
+    );
   });
 
   it("states a cleared pass differently from an unrun one", () => {
@@ -144,6 +149,30 @@ describe("captureRecord", () => {
     assert.ok(
       "redactions" in record,
       "looked and found none is not the same statement as never having looked",
+    );
+  });
+
+  /**
+   * The half of the pass that is about what it could not do. A page whose only
+   * personal data sits in a frame from another origin yields no marks at all,
+   * and the record would then read exactly like a page that carried no personal
+   * data — the one confusion that makes a redaction pass worse than none, because
+   * it is the report itself that vouches for the picture.
+   */
+  it("carries how many frames the pass could not read", () => {
+    const record = captureRecord(
+      shot({ redacted: false, redactions: 0, unseenFrames: 2 }),
+    );
+    assert.equal(record.unseenFrames, 2);
+    assert.equal(record.redacted, false, "nothing was blurred, and that is not a frame count");
+  });
+
+  it("says zero rather than nothing when every frame was readable", () => {
+    const record = captureRecord(shot({ redacted: true, redactions: 1, unseenFrames: 0 }));
+    assert.equal(
+      record.unseenFrames,
+      0,
+      "the pass looked and every frame handed its document over",
     );
   });
 });

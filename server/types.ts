@@ -296,6 +296,23 @@ export interface PageCapture {
   redacted?: boolean;
   /** How many elements were blurred. */
   redactions?: number;
+  /**
+   * Frames whose text the redaction pass could not read, and in which nothing is
+   * therefore blurred.
+   *
+   * A frame from another origin — or a sandboxed one without
+   * `allow-same-origin` — is painted into the picture like any other part of the
+   * page, and no script on that page can look inside it. Counting them is the
+   * difference between "this page carried no personal data" and "this page
+   * carried personal data this pass never saw", which the record could not
+   * otherwise tell apart.
+   *
+   * A closed shadow root is the same blind spot and is deliberately *not*
+   * counted: nothing in the DOM reports that one exists, so a number here is
+   * always a floor rather than a total. Present exactly when the pass ran, like
+   * the two fields above.
+   */
+  unseenFrames?: number;
 }
 
 export interface CrawlPage {

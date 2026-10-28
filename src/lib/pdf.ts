@@ -4,6 +4,7 @@ import {
   capturesOf,
   captureProvenanceLine,
   captureRedactionLine,
+  captureUnseenLine,
 } from "../shared/captures";
 import {
   FRAMEWORK_SHORT,
@@ -1479,6 +1480,14 @@ async function buildDossier(
       // sanitised.
       const blurred = captureRedactionLine(capture, t);
       if (blurred) captureLine(blurred, 8.2, [70, 70, 74]);
+      /*
+       * And where the pass could not look, because that is the other half of the
+       * same claim. A frame from another origin is painted into this picture,
+       * no part of it is blurred, and a reader who is told only how many marks
+       * were blurred will read the absence as a page that carried nothing.
+       */
+      const unread = captureUnseenLine(capture, t);
+      if (unread) captureLine(unread, 8.2, [70, 70, 74]);
       if (capture.source === "consent-reject") {
         // The control as the page words it, so a reader can find the same
         // button in the picture above.

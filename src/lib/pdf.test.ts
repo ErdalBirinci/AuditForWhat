@@ -434,6 +434,49 @@ describe("dossier captures", () => {
       engine.restore();
     }
   });
+
+  /**
+   * The part of the page the pass could not read, under the picture.
+   *
+   * Measured the same way and for the same reason as the provenance above: the
+   * embedded fonts make the words glyph codes, so a search for "frame" would
+   * pass on a document that never printed the line. A page whose only personal
+   * data sits in a frame from another origin is the case this line exists for,
+   * and it is the case with no blur count beside it — so the two records here
+   * differ by that one line and nothing else.
+   */
+  it("prints the frames the pass could not read under the capture", async () => {
+    const read = (unseenFrames: number) => {
+      const audit = captured();
+      const page = audit.crawl.pages[0];
+      if (!page) throw new Error("the sample audit has no page to capture");
+      page.captures = [
+        {
+          file: FILE,
+          source: "consent",
+          capturedAt: "2026-04-01T09:30:00.000Z",
+          viewport: { width: 1440, height: 900 },
+          sha256: "a".repeat(64),
+          redacted: false,
+          redactions: 0,
+          unseenFrames,
+        },
+      ];
+      return audit;
+    };
+
+    const engine = stubEngine(true);
+    try {
+      const clean = await dossierAttachment(read(0), "en");
+      const withFrame = await dossierAttachment(read(1), "en");
+      assert.ok(
+        withFrame.base64.length > clean.base64.length + 40,
+        "a picture holding a frame nothing could be blurred in was printed with no word about it",
+      );
+    } finally {
+      engine.restore();
+    }
+  });
 });
 
 /**

@@ -14,11 +14,33 @@ interface BlurTarget {
   value?: string;
   contains(other: BlurTarget): boolean;
   style: { filter: string; removeProperty(name: string): void };
+  /** The open shadow root this element hosts, when it hosts one. */
+  shadowRoot?: BlurRoot | null;
+  /** The document inside a frame, when the browser will hand it over. */
+  contentDocument?: BlurRoot | null;
+  /** The tree this element lives in: the document or a shadow root. */
+  getRootNode(): BlurRoot;
 }
 
-declare const document: {
+/**
+ * Somewhere text can be found.
+ *
+ * The page a visitor reads is three kinds of tree at once: the document, the
+ * shadow roots components attach to it, and the documents of its frames. A
+ * consent interface that draws itself inside a shadow root, or a policy
+ * embedded in a frame, is text in the photograph and text this pass has to
+ * reach — the top document alone both misses it and then reports a page with
+ * nothing to blur.
+ */
+interface BlurRoot {
   querySelectorAll<E>(selector: string): ArrayLike<E> & Iterable<E>;
-};
+  /** Present on a shadow root, naming the element it hangs off. */
+  host?: BlurTarget;
+  /** Present on a document, which is where a `body` scoped selector works. */
+  body?: unknown;
+}
+
+declare const document: BlurRoot;
 declare const window: {
   __cfwhatBlurred?: Array<{ el: BlurTarget; previous: string }>;
 };
@@ -50,6 +72,16 @@ export interface CaptureShot {
   redacted: boolean;
   /** Marks blurred, or null when the redaction pass did not run. */
   redactions: number | null;
+  /**
+   * Frames whose text the pass could not read, or null when it did not run.
+   *
+   * Zero is a statement, not a blank: the picture was taken with the pass
+   * looking and every frame in it handed its document over. A number above zero
+   * is the area the pass photographed without being able to read, and nothing
+   * in it is blurred — which is a different fact about a page from carrying no
+   * personal data at all.
+   */
+  unseenFrames: number | null;
 }
 
 /**
@@ -162,12 +194,78 @@ export async function shoot(
         height: innerHeight,
         userAgent: navigator.userAgent,
         marks: 0,
+        unseen: 0,
       };
       if (!s.redact) return out;
 
-      const targets = Array.from(
-        document.querySelectorAll<BlurTarget>(s.selector),
-      ).concat(Array.from(document.querySelectorAll<BlurTarget>("input, textarea")));
+      /*
+       * Every tree the page is made of, walked in the order it is discovered,
+       * with the elements found in each kept in that order.
+       *
+       * Breadth first, so a frame or a shadow root is reached before the pass
+       * starts blurring, and deepest-last: the reverse walk below then meets the
+       * content of a nested tree before the element that carries it.
+       */
+      const roots: BlurRoot[] = [document];
+      const walked: BlurRoot[] = [document];
+      const targets: BlurTarget[] = [];
+      let unseen = 0;
+
+      for (let r = 0; r < roots.length; r++) {
+        const root = roots[r];
+        if (!root) continue;
+        /*
+         * A shadow root has no `body` to descend from, so the selector that
+         * keeps this off the page's own `<html>` would match nothing at all
+         * inside one. Everywhere a body exists the body-scoped form is used,
+         * which is the whole point of it: blurring the body blurs the page and
+         * files a grey rectangle as evidence.
+         */
+        const selector = root.body ? s.selector : s.selector.replace(/^body\s+/, "");
+        const found = Array.from(
+          root.querySelectorAll<BlurTarget>(selector),
+        ).concat(
+          Array.from(root.querySelectorAll<BlurTarget>("input, textarea")),
+        );
+        for (let f = 0; f < found.length; f++) {
+          const element = found[f];
+          if (element) targets.push(element);
+        }
+
+        /*
+         * A frame the browser did not hand over: another origin, a sandbox
+         * without `allow-same-origin`, or one that has not finished loading.
+         * Its text is painted into the photograph like any other, and no script
+         * on this page can read it, let alone blur it — so it is counted, and
+         * the record says how many such areas the picture has.
+         */
+        const frames = Array.from(
+          root.querySelectorAll<BlurTarget>("iframe, frame"),
+        );
+        for (let f = 0; f < frames.length; f++) {
+          const frame = frames[f];
+          if (!frame) continue;
+          const inside = frame.contentDocument ?? null;
+          if (!inside) {
+            unseen += 1;
+            continue;
+          }
+          if (walked.indexOf(inside) === -1) {
+            walked.push(inside);
+            roots.push(inside);
+          }
+        }
+
+        for (let f = 0; f < found.length; f++) {
+          const element = found[f];
+          const shadow = element ? (element.shadowRoot ?? null) : null;
+          if (shadow && walked.indexOf(shadow) === -1) {
+            walked.push(shadow);
+            roots.push(shadow);
+          }
+        }
+      }
+
       const blurred: Array<{ el: BlurTarget; previous: string }> = [];
 
       /*
@@ -189,10 +287,48 @@ export async function shoot(
           if (source) carries = new RegExp(source, "i").test(text);
         }
         if (!carries) continue;
+        /*
+         * Whether a blur already covers this element: blurring it again would
+         * be a second grey area where the page has one piece of data.
+         *
+         * Inside one tree this is `contains`. The walk out through the hosts is
+         * for an element that lives in a shadow root, because `contains` is
+         * specified over the node tree and browsers do not agree on whether a
+         * shadow descendant counts as inside its host — asking the question the
+         * same way in both worlds is what makes the answer independent of that.
+         *
+         * A frame's document has no host, so a blur inside a frame is not
+         * matched against an ancestor of the frame. That can cost a redundant
+         * mark when a section *and* a frame inside it carry the same datum, and
+         * never a missed one, which is the direction this pass may be wrong in.
+         *
+         * Written out here rather than as a helper for a reason that is not
+         * style: this whole callback is serialised into the page, and a
+         * function defined inside it is emitted with a name-preserving wrapper
+         * — `__name(...)` — that exists in this process and not in the browser,
+         * so the pass would throw on its first line and be read as a page with
+         * nothing to blur. Found by running it against a real browser, which is
+         * the only place it can be found.
+         */
         let covered = false;
         for (let b = 0; b < blurred.length && !covered; b++) {
           const blur = blurred[b];
-          if (blur) covered = element.contains(blur.el);
+          if (!blur) continue;
+          const other = blur.el;
+          if (element === other || element.contains(other)) {
+            covered = true;
+            break;
+          }
+          let node: BlurRoot | undefined = other.getRootNode();
+          while (node) {
+            const owner: BlurTarget | undefined = node.host;
+            if (!owner) break;
+            if (owner === element || element.contains(owner)) {
+              covered = true;
+              break;
+            }
+            node = owner.getRootNode();
+          }
         }
         if (covered) continue;
         blurred.push({ el: element, previous: element.style.filter || "" });
@@ -200,7 +336,7 @@ export async function shoot(
       }
 
       window.__cfwhatBlurred = blurred;
-      return { ...out, marks: blurred.length };
+      return { ...out, marks: blurred.length, unseen };
     }, spec)
     .catch(() => null);
 
@@ -218,14 +354,24 @@ export async function shoot(
       ? { width: Math.round(info.width), height: Math.round(info.height) }
       : null;
 
+  /*
+   * What the pass itself reported, or null when it never ran. One local rather
+   * than the same `redact && info` test written twice, because the three fields
+   * below are one statement about one pass: a capture that says how many marks
+   * it blurred while saying nothing about the frames it could not read would be
+   * the same half-truth this field exists to stop.
+   */
+  const counts = redact ? info : null;
+
   return {
     bytes,
     capturedAt: new Date().toISOString(),
     viewport: sized,
     userAgent: info?.userAgent ? info.userAgent : null,
     sha256: digestOf(bytes),
-    redacted: redact && info ? info.marks > 0 : false,
-    redactions: redact && info ? info.marks : null,
+    redacted: counts !== null && counts.marks > 0,
+    redactions: counts ? counts.marks : null,
+    unseenFrames: counts ? counts.unseen : null,
   };
 }
 
@@ -291,6 +437,10 @@ export function captureRecord(
     ...(shot.userAgent ? { userAgent: shot.userAgent } : {}),
     ...(shot.redactions === null
       ? {}
-      : { redacted: shot.redacted, redactions: shot.redactions }),
+      : {
+          redacted: shot.redacted,
+          redactions: shot.redactions,
+          unseenFrames: shot.unseenFrames ?? 0,
+        }),
   };
 }

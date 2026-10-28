@@ -7,6 +7,7 @@ import {
   capturesOf,
   captureProvenanceLine,
   captureRedactionLine,
+  captureUnseenLine,
 } from "../shared/captures";
 
 /**
@@ -105,6 +106,7 @@ export function EvidenceCaptures({
       {captures.map((capture) => {
         const provenance = captureProvenanceLine(capture.capture, locale, t);
         const blurred = captureRedactionLine(capture.capture, t);
+        const unread = captureUnseenLine(capture.capture, t);
         return (
         <li
           key={capture.file}
@@ -145,6 +147,11 @@ export function EvidenceCaptures({
             {blurred && (
               <p className="mt-1 text-[11px] font-medium text-ink-2">
                 {blurred}
+              </p>
+            )}
+            {unread && (
+              <p className="mt-1 text-[11px] font-medium text-ink-2">
+                {unread}
               </p>
             )}
           </div>

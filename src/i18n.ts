@@ -311,6 +311,8 @@ const en: Dict = {
   "captures.unmeasured": "viewport not measured",
   "captures.redacted":
     "Personal data blurred before the shot ({count} mark(s))",
+  "captures.unseen":
+    "Not blurred: the text of {count} frame(s) could not be read",
   "section.infrastructure": "Hosting infrastructure",
   "section.frameworks": "Instruments assessed",
   "section.findings": "Findings",
@@ -1257,6 +1259,8 @@ const tr: Dict = {
   "captures.unmeasured": "görüntü alanı ölçülmedi",
   "captures.redacted":
     "Kişisel veriler çekimden önce bulanıklaştırıldı ({count} işaret)",
+  "captures.unseen":
+    "Bulanıklaştırılmadı: {count} çerçevenin metni okunamadı",
   "section.infrastructure": "Barındırma altyapısı",
   "section.frameworks": "Değerlendirilen mevzuat",
   "section.findings": "Bulgular",
@@ -2207,6 +2211,8 @@ const de: Dict = {
   "captures.unmeasured": "Viewport nicht gemessen",
   "captures.redacted":
     "Personenbezogene Daten vor der Aufnahme unkenntlich gemacht ({count} Stelle(n))",
+  "captures.unseen":
+    "Nicht unkenntlich gemacht: Der Text von {count} Frame(s) war nicht lesbar",
   "section.infrastructure": "Hosting-Infrastruktur",
   "section.frameworks": "Geprüfte Rechtsakte",
   "section.findings": "Befunde",
@@ -3173,6 +3179,8 @@ const fr: Dict = {
   "captures.unmeasured": "fenêtre non mesurée",
   "captures.redacted":
     "Données personnelles floutées avant la prise ({count} marque(s))",
+  "captures.unseen":
+    "Non flouté : le texte de {count} cadre(s) n'a pas pu être lu",
   "section.infrastructure": "Infrastructure d'hébergement",
   "section.frameworks": "Textes évalués",
   "section.findings": "Constats",

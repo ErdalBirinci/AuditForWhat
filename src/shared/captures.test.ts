@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   captureProvenanceLine,
   captureRedactionLine,
+  captureUnseenLine,
   capturesOf,
 } from "./captures";
 import { translate, type T } from "../i18n";
@@ -131,5 +132,34 @@ describe("captureProvenanceLine", () => {
       captureRedactionLine({ redacted: true, redactions: 3 }, t) ?? "",
       /\(3 mark\(s\)\)/,
     );
+  });
+});
+
+/**
+ * The line that keeps a redacted page from reading as a clean one.
+ *
+ * A frame from another origin is photographed and cannot be read, so a page
+ * whose only personal data sits in one of them produces no blur count at all.
+ * Without this line the caption of that picture is identical to the caption of a
+ * page that carried nothing, and the report — not the site — is what said so.
+ */
+describe("captureUnseenLine", () => {
+  const t: T = (key) => translate("en", key);
+
+  it("names the frames the pass could not read", () => {
+    const line = captureUnseenLine({ unseenFrames: 2 }, t);
+    assert.ok(line, "a picture with unreadable frames has something to declare");
+    assert.match(line, /2 frame\(s\)/);
+    assert.ok(!line.includes("{count}"));
+    assert.match(
+      line,
+      /[Nn]ot blurred/,
+      "the one word that makes it a statement about the picture and not a statistic",
+    );
+  });
+
+  it("says nothing when every frame was readable", () => {
+    assert.equal(captureUnseenLine({}, t), null, "an older record makes no claim");
+    assert.equal(captureUnseenLine({ unseenFrames: 0 }, t), null);
   });
 });

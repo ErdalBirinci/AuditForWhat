@@ -78,3 +78,28 @@ export function captureRedactionLine(
     String(capture.redactions ?? 0),
   );
 }
+
+/**
+ * The note under a capture that carries areas the pass could not read.
+ *
+ * Printed beside the blur count rather than instead of it, because the two
+ * answer different questions: how much personal data was taken out of the
+ * picture, and whether any part of the picture was never looked at. A page whose
+ * only personal data sits inside a frame from another origin produces this line
+ * and not the other one — and a reader shown neither would read the silence as a
+ * page that carried nothing, which is exactly the claim this line exists to
+ * stop the report from making by accident.
+ *
+ * Nothing is printed when the count is zero or absent. Zero means the pass ran
+ * and every frame in the picture handed its document over, which is not news a
+ * caption has to carry; absent means an older record, which never made a claim
+ * about frames at all.
+ */
+export function captureUnseenLine(
+  capture: Pick<PageCapture, "unseenFrames">,
+  t: T,
+): string | null {
+  const count = capture.unseenFrames ?? 0;
+  if (count <= 0) return null;
+  return t("captures.unseen").replace("{count}", String(count));
+}
