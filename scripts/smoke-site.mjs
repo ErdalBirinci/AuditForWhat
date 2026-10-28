@@ -479,8 +479,15 @@ async function verifyEngineList(tab, spec, calls) {
   return audits;
 }
 
-/** How many rows one run will open while looking for a comparable cookie table. */
-const MAX_ROWS_OPENED = 12;
+/**
+ * How many rows one run will open while looking for a comparable cookie table.
+ *
+ * Sized from the store this publishes against: 47 records over 24 distinct
+ * targets, and the first one whose notice published a table sits at row 19. A
+ * smaller cap reported "nothing to compare" on a store that had ten records to
+ * compare, which is a check that talks itself out of doing its job.
+ */
+const MAX_ROWS_OPENED = 24;
 
 /** The findings of the instruments that bind, in the record's own order. */
 function bindingFindings(payload) {
@@ -601,7 +608,9 @@ async function openRow(tab, spec, calls, row) {
       .slice(from)
       .filter((call) => wanted(call))
       .pop();
-    if (refused && refused.status !== 200) {
+    // Only a 4xx/5xx is the engine refusing the record; a 304 is the browser's
+    // own cache answering for it, which the run disables but does not assume.
+    if (refused && refused.status >= 400) {
       note(
         spec.name,
         `opening "${tagged}" was answered ${refused.status} — the record is listed but not readable`,
@@ -932,6 +941,12 @@ try {
   for (const spec of PAGES) {
     const url = `${origin}${BASE}${spec.path}`;
     const tab = await browser.newPage();
+    // Off, because the console revisits a record it opened earlier in the run
+    // (the rail is walked until a record with a cookie table turns up). A
+    // conditional request answered 304 is a cache hit, not a refusal, but the
+    // body it stands for is not on the wire, so the record could not be read
+    // back and the check would report a readable record as unreadable.
+    await tab.setCacheEnabled(false);
     // A resource that answers 404 and then ends as `ERR_ABORTED` is one broken
     // file, and reporting it twice makes a one-line problem look systemic.
     const reported = new Set();
