@@ -49,6 +49,13 @@
  * rail. A 64-character token in storage says the browser is *ready* to talk to
  * an engine; this says one answered.
  *
+ * A list on the screen is still only the index. So one row is then opened, the
+ * way an operator opens it: the record the console asks the engine for is read
+ * back, and the report on screen has to be that record — its document id, its
+ * target, its overall score, and a finding from its own body. A rail that
+ * renders and a report that renders are both compatible with an engine that
+ * answered nothing; a report whose numbers came out of the answer is not.
+ *
  * Without the variable none of that runs and the engine stays blocked, on
  * purpose: a render check that goes red because somebody's tunnel lapsed would
  * be muted within a week, while "the console is published and cannot reach the
@@ -65,8 +72,9 @@
  *   differently from the disk it came from.
  *
  *   SMOKE_ENGINE_ORIGIN=https://engine.example lets that origin's `/api/`
- *   traffic through and requires the console to list what it holds; see the
- *   note above about why that half is opt-in.
+ *   traffic through and requires the console to list what it holds, then to
+ *   open one of those records and show that record's own numbers; see the note
+ *   above about why that half is opt-in.
  */
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -256,6 +264,8 @@ const origin = remote || `http://127.0.0.1:${server.address().port}`;
 const failures = [];
 let browser = null;
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** A failure is reported with the page it happened on, not just as a message. */
 function note(page, message) {
   failures.push(`${page}: ${message}`);
@@ -378,6 +388,9 @@ async function unlockConsole(tab, spec) {
  * The engine requires the operator token on `/api/audits`, so a 200 here also
  * says the derived token is the one the server was configured with. A 401 is the
  * mismatched-halves case: one side was rotated and the other was not.
+ *
+ * Returns the records it was answered with, so the next check can open one; null
+ * when the console is not listing what the engine holds.
  */
 async function verifyEngineList(tab, spec, calls) {
   // The list request leaves after the gate closes, and a cross-origin call costs
@@ -461,7 +474,232 @@ async function verifyEngineList(tab, spec, calls) {
       `the engine listed ${audits.length} audit(s) and the console showed none of them`,
     );
   }
-  return audits.length;
+  return audits;
+}
+
+/**
+ * Open one listed record and check the report is drawn from the engine's answer.
+ *
+ * The rail lists what the engine sent, but a rail is an index: it says nothing
+ * about the screen behind a click. So this clicks a row and then compares the
+ * report against the record the console asked for.
+ *
+ * The record is identified by the request itself rather than by a second fetch
+ * of this script's own: `/api/audits/<id>` answered 200 on the wire is the
+ * engine's own copy, and the page has to agree with it in four places — the
+ * document id on the letterhead, the target, the overall score in the gauge,
+ * and at least one finding title from the record's body. The id is what makes
+ * the check specific: any report at all would match a score of 70.
+ *
+ * The row is chosen from targets that name exactly one record, because the rail
+ * only carries a target — a target listed twice would leave it open which of the
+ * two a click opened, and an ambiguity is not evidence.
+ *
+ * A baseline load complicates this: opening a record makes the report ask for
+ * the previous audit of the same site too, so more than one `/api/audits/<id>`
+ * leaves after the click. Every one of them is read, and the check looks for the
+ * id the clicked row stands for instead of taking whichever answered last.
+ */
+async function verifyEngineRecord(tab, spec, calls, audits) {
+  const rows = audits
+    .filter((audit) => typeof audit?.id === "string" && audit.id.length > 0)
+    .filter(
+      (audit) => typeof audit?.target === "string" && audit.target.length > 0,
+    );
+  if (rows.length === 0) {
+    note(
+      spec.name,
+      "the engine listed no record with both an id and a target, so nothing can be opened",
+    );
+    return null;
+  }
+
+  // Counted over every row, not just the usable ones: a duplicate target is a
+  // duplicate whether or not both records are complete.
+  const occurrences = new Map();
+  for (const audit of audits) {
+    if (typeof audit?.target !== "string") continue;
+    occurrences.set(audit.target, (occurrences.get(audit.target) ?? 0) + 1);
+  }
+  const unique = rows.filter((audit) => occurrences.get(audit.target) === 1);
+  const chosen = (unique.length > 0 ? unique : rows)[0];
+  const wanted =
+    unique.length > 0 ? [chosen.target] : rows.map((a) => a.target);
+
+  const from = calls.length;
+
+  // Tagged rather than clicked by position: two lists on this screen can name
+  // the same target — the rail and the start form's own history — and either is
+  // a real way in, so the first one found is the one to click.
+  const tagged = await tab.evaluate((targets) => {
+    const buttons = [...document.querySelectorAll("button[title]")];
+    const match = buttons.find((button) =>
+      targets.includes(button.getAttribute("title") ?? ""),
+    );
+    if (!match) return null;
+    match.setAttribute("data-smoke-row", "1");
+    return match.getAttribute("title");
+  }, wanted);
+
+  if (!tagged) {
+    note(
+      spec.name,
+      `the engine listed "${chosen.target}" and the console drew no row for it`,
+    );
+    return null;
+  }
+
+  const clicked = await tab
+    .click('[data-smoke-row="1"]')
+    .then(() => true)
+    .catch(() => false);
+  if (!clicked) {
+    note(spec.name, `the row for "${tagged}" could not be clicked`);
+    return null;
+  }
+
+  // The record's own id, so a wrong row is diagnosed as a wrong row rather than
+  // as a console that never asked.
+  const expected = rows.find((audit) => audit.target === tagged)?.id ?? null;
+  const detailPath = expected
+    ? `/api/audits/${encodeURIComponent(expected)}`
+    : null;
+
+  const deadline = Date.now() + 25_000;
+  let opened = null;
+  const others = new Set();
+  for (;;) {
+    const asked = calls
+      .slice(from)
+      .filter((call) => /^\/api\/audits\/[^/]+$/.test(call.path));
+    for (const call of asked) {
+      if (call.status !== 200) continue;
+      let body = null;
+      try {
+        body = JSON.parse(await call.response.text());
+      } catch {
+        body = null;
+      }
+      if (!body || typeof body !== "object") continue;
+      if (expected && body.id === expected) opened = body;
+      else others.add(String(body.id ?? call.path));
+    }
+    if (opened || Date.now() > deadline) break;
+    await sleep(250);
+  }
+
+  if (!opened) {
+    const refused = calls
+      .slice(from)
+      .filter((call) => call.path === detailPath)
+      .pop();
+    if (refused && refused.status !== 200) {
+      note(
+        spec.name,
+        `opening "${tagged}" was answered ${refused.status} for ${detailPath} — the record is listed but not readable`,
+      );
+    } else if (others.size > 0) {
+      note(
+        spec.name,
+        `the row labelled "${tagged}" opened ${[...others].join(", ")} instead of ${expected}`,
+      );
+    } else {
+      note(
+        spec.name,
+        `clicking "${tagged}" asked the engine for no record, so the report behind the rail is not the engine's`,
+      );
+    }
+    return null;
+  }
+
+  const id = String(opened.id);
+  const target = typeof opened.target === "string" ? opened.target : "";
+  const score = opened.scorecard?.overall;
+
+  if (target !== tagged) {
+    note(
+      spec.name,
+      `the row labelled "${tagged}" holds the record for "${target}" — the rail opens a different site than it names`,
+    );
+  }
+
+  // The report is what has to agree with the record, and it mounts before it is
+  // filled: it asks the engine for a baseline on the way. Waiting for the id and
+  // the target to appear is waiting for that record's screen specifically.
+  const drawn = await tab
+    .waitForFunction(
+      (wantedId, wantedTarget) => {
+        const text = document.body?.innerText ?? "";
+        return text.includes(wantedId) && text.includes(wantedTarget);
+      },
+      { timeout: 25_000 },
+      id,
+      target,
+    )
+    .then(() => true)
+    .catch(() => false);
+
+  if (!drawn) {
+    const seen = await tab.evaluate(() => ({
+      length: document.body?.innerText.trim().length ?? 0,
+      heading: document.querySelector("h1")?.textContent?.trim() ?? "",
+    }));
+    note(
+      spec.name,
+      `the engine answered with record ${id} and the screen never showed it (${seen.length} character(s), heading "${seen.heading}")`,
+    );
+    return opened;
+  }
+
+  // The score, read off the gauge rather than the text: the same figure appears
+  // in bars and tables, while the hero ring is the one number that labels
+  // itself as the overall score.
+  const gauges = await tab.evaluate(() =>
+    [...document.querySelectorAll('[role="img"][aria-label]')].map(
+      (node) => node.getAttribute("aria-label") ?? "",
+    ),
+  );
+  if (typeof score !== "number") {
+    note(spec.name, `record ${id} carries no overall score to compare`);
+  } else if (
+    !gauges.some((label) => label.trim().endsWith(`: ${score} / 100`))
+  ) {
+    note(
+      spec.name,
+      `record ${id} scores ${score} and no gauge on the report reads ${score} / 100 (gauges: ${gauges.join(" | ") || "none"})`,
+    );
+  }
+
+  // One finding from the record's own body, because a letterhead can be filled
+  // from a summary while the body is drawn from somewhere else.
+  const findings = (Array.isArray(opened.frameworks) ? opened.frameworks : [])
+    .filter((framework) => framework?.binding)
+    .flatMap((framework) =>
+      Array.isArray(framework.findings) ? framework.findings : [],
+    );
+  const probe = findings.find(
+    (finding) =>
+      typeof finding?.title === "string" && finding.title.trim().length >= 12,
+  );
+
+  if (probe) {
+    const shown = await tab
+      .waitForFunction(
+        (title) => (document.body?.innerText ?? "").includes(title),
+        { timeout: 15_000 },
+        probe.title,
+      )
+      .then(() => true)
+      .catch(() => false);
+    if (!shown) {
+      note(
+        spec.name,
+        `record ${id} carries the finding "${probe.title}" and the report does not show it`,
+      );
+    }
+  }
+
+  return { id, target, score, findings: findings.length };
 }
 
 try {
@@ -476,6 +714,7 @@ try {
 
   const reports = [];
   let engineRecords = 0;
+  let engineOpened = null;
   for (const spec of PAGES) {
     const url = `${origin}${BASE}${spec.path}`;
     const tab = await browser.newPage();
@@ -611,8 +850,18 @@ try {
         if (unlocked && ENGINE) {
           const listed = await verifyEngineList(tab, spec, engineCalls);
           if (listed !== null) {
-            suffix += `, ${listed} audit(s) from the engine`;
-            engineRecords += listed;
+            suffix += `, ${listed.length} audit(s) from the engine`;
+            engineRecords += listed.length;
+            const opened = await verifyEngineRecord(
+              tab,
+              spec,
+              engineCalls,
+              listed,
+            );
+            if (opened) {
+              suffix += `, opened ${opened.id.slice(0, 14)}… at ${opened.score ?? "?"}/100 (${opened.findings} finding(s))`;
+              engineOpened = opened.id;
+            }
           }
         }
       }
@@ -642,7 +891,10 @@ try {
     }
     if (ENGINE) {
       process.stdout.write(
-        `  engine: ${engineRecords} audit(s) listed from ${ENGINE}\n`,
+        `  engine: ${engineRecords} audit(s) listed from ${ENGINE}` +
+          (engineOpened
+            ? `, opened ${engineOpened} and matched its report against the answer\n`
+            : ", no record opened\n"),
       );
     } else if (PASSPHRASE) {
       process.stdout.write(
