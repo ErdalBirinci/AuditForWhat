@@ -365,6 +365,44 @@ export const api = {
       { method: "DELETE" },
     ),
 
+  /**
+   * The whole store as one JSON file.
+   *
+   * Fetched rather than linked: the endpoint wants the operator token, and an
+   * `<a href>` cannot send a header. The reply is read as a blob and handed to
+   * the browser's own save path, so a 16 MB store is never held as a string in
+   * this page.
+   */
+  backupStore: async (): Promise<{ blob: Blob; filename: string }> => {
+    if ((await probeRuntime()) === "static") throw new ApiError("static");
+    let response: Response;
+    try {
+      response = await fetch(endpoint("/api/audits/export"), {
+        headers: authorizationHeader(),
+      });
+    } catch {
+      throw new ApiError("network");
+    }
+    if (response.status === 401) {
+      announceUnauthorized();
+      throw new ApiError("unauthorized", 401);
+    }
+    if (!response.ok) {
+      let message = `HTTP ${response.status}`;
+      try {
+        const body = (await response.json()) as { error?: string };
+        if (body.error) message = body.error;
+      } catch {
+        /* not JSON */
+      }
+      throw new ApiError(message, response.status);
+    }
+    const disposition = response.headers.get("content-disposition") ?? "";
+    const filename =
+      /filename="([^"]+)"/.exec(disposition)?.[1] ?? "codeforwhat-store.json";
+    return { blob: await response.blob(), filename };
+  },
+
   listDeletions: () =>
     serverOnly<{ count: number; deletions: DeletionEntry[] }>(
       "/api/audits/deleted",

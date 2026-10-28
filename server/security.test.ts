@@ -422,6 +422,55 @@ describe("record removal", () => {
     }
   });
 
+  it("exports the store as one file, named and complete", async () => {
+    const { base, close } = await serve();
+    try {
+      const { saveAudit } = await import("./store.js");
+      saveAudit(fakeAudit("audit_export_1"));
+
+      const res = await fetch(`${base}/api/audits/export`, {
+        headers: { authorization: TOKEN },
+      });
+      assert.equal(res.status, 200);
+      assert.match(
+        res.headers.get("content-type") ?? "",
+        /application\/json/,
+      );
+      assert.match(
+        res.headers.get("content-disposition") ?? "",
+        /attachment; filename="codeforwhat-store-\d{4}-\d{2}-\d{2}\.json"/,
+      );
+
+      const body = (await res.json()) as {
+        version?: number;
+        count?: number;
+        records?: { id: string; seal?: unknown }[];
+      };
+      // The count is the number of records actually in the file, and it is the
+      // library's own record — not a summary this endpoint rebuilt.
+      assert.equal(body.count, body.records?.length);
+      assert.ok((body.count ?? 0) >= 1);
+      assert.equal(
+        body.records?.some((record) => record.id === "audit_export_1"),
+        true,
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("keeps the export and the trail behind the operator token", async () => {
+    const { base, close } = await serve();
+    try {
+      for (const path of ["/api/audits/export", "/api/audits/deleted"]) {
+        const res = await fetch(`${base}${path}`);
+        assert.equal(res.status, 401, `${path} must refuse an anonymous caller`);
+      }
+    } finally {
+      await close();
+    }
+  });
+
   it("keeps the trail behind the operator token", async () => {
     const { base, close } = await serve();
     try {

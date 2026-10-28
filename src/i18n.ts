@@ -328,6 +328,9 @@ const en: Dict = {
   "store.title": "Store",
   "store.description":
     "Emptying the store removes every audit, its captures and its seal. The deletion trail keeps one line per record; the audits themselves cannot be restored.",
+  "store.backup": "Download a backup ({n} records)",
+  "store.backupWorking": "Preparing the file…",
+  "store.backupSaved": "Saved {file}.",
   "store.clear": "Clear the store ({n} records)",
   "store.confirm":
     "Delete all {n} records? Every audit, its captures and its seal are removed from the engine and cannot be restored.",
@@ -1359,6 +1362,9 @@ const tr: Dict = {
   "store.title": "Mağaza",
   "store.description":
     "Mağazayı boşaltmak her denetimi, ekran görüntülerini ve mührü kaldırır. Silme günlüğü kayıt başına bir satır tutar; denetimlerin kendisi geri getirilemez.",
+  "store.backup": "Yedek indir ({n} kayıt)",
+  "store.backupWorking": "Dosya hazırlanıyor…",
+  "store.backupSaved": "{file} kaydedildi.",
   "store.clear": "Mağazayı boşalt ({n} kayıt)",
   "store.confirm":
     "{n} kaydın tamamı silinsin mi? Her denetim, ekran görüntüleri ve mührü motordan kaldırılır ve geri alınamaz.",
@@ -2389,6 +2395,9 @@ const de: Dict = {
   "store.title": "Speicher",
   "store.description":
     "Den Speicher zu leeren entfernt jeden Audit, seine Aufnahmen und sein Siegel. Das Löschprotokoll behält eine Zeile pro Datensatz; die Audits selbst lassen sich nicht wiederherstellen.",
+  "store.backup": "Sicherung herunterladen ({n} Datensätze)",
+  "store.backupWorking": "Datei wird vorbereitet…",
+  "store.backupSaved": "{file} gespeichert.",
   "store.clear": "Speicher leeren ({n} Datensätze)",
   "store.confirm":
     "Alle {n} Datensätze löschen? Jeder Audit, seine Aufnahmen und sein Siegel werden vom Prüfsystem entfernt und lassen sich nicht wiederherstellen.",
@@ -3438,6 +3447,9 @@ const fr: Dict = {
   "store.title": "Stockage",
   "store.description":
     "Vider le stockage retire chaque audit, ses captures et son sceau. Le journal des suppressions conserve une ligne par enregistrement ; les audits eux-mêmes ne peuvent pas être restaurés.",
+  "store.backup": "Télécharger une sauvegarde ({n} enregistrements)",
+  "store.backupWorking": "Préparation du fichier…",
+  "store.backupSaved": "{file} enregistré.",
   "store.clear": "Vider le stockage ({n} enregistrements)",
   "store.confirm":
     "Supprimer les {n} enregistrements ? Chaque audit, ses captures et son sceau sont retirés du moteur et ne peuvent pas être restaurés.",

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { api } from "../api";
 import type { T } from "../i18n";
 import { Section } from "./ui";
@@ -33,6 +33,14 @@ export function ClearStore({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removed, setRemoved] = useState<number | null>(null);
+  /*
+   * The backup sits next to the delete on purpose: the moment an operator
+   * decides to empty the store is the moment they should be able to keep it,
+   * and finding that control on another screen is how a backup stops existing.
+   */
+  const [savingBackup, setSavingBackup] = useState(false);
+  const [backupSaved, setBackupSaved] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!armed || busy) return;
@@ -42,9 +50,58 @@ export function ClearStore({
 
   const n = Math.trunc(count);
 
+  const saveBackup = () => {
+    setSavingBackup(true);
+    setBackupError(null);
+    setBackupSaved(null);
+    api
+      .backupStore()
+      .then(({ blob, filename }) => {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        // One tick after the click: revoking synchronously can cancel the save
+        // in some browsers, which reads as a backup that vanished.
+        window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        setSavingBackup(false);
+        setBackupSaved(filename);
+      })
+      .catch((err: unknown) => {
+        setSavingBackup(false);
+        setBackupError(err instanceof Error ? err.message : String(err));
+      });
+  };
+
   return (
     <div className="mt-5">
       <Section title={t("store.title")} description={t("store.description")}>
+        {n > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={savingBackup || busy}
+              onClick={saveBackup}
+            >
+              <Download size={14} aria-hidden />
+              {savingBackup
+                ? t("store.backupWorking")
+                : t("store.backup").replace("{n}", String(n))}
+            </button>
+            {backupSaved && (
+              <span className="text-[12.5px] text-pass break-all">
+                {t("store.backupSaved").replace("{file}", backupSaved)}
+              </span>
+            )}
+            {backupError && (
+              <span className="text-[12.5px] text-fail">{backupError}</span>
+            )}
+          </div>
+        )}
         {removed !== null ? (
           <p className="text-[12.5px] text-pass">
             {t("store.cleared").replace("{n}", String(removed))}

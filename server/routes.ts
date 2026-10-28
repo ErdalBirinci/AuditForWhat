@@ -579,6 +579,55 @@ export function buildApp(): express.Express {
   });
 
   /**
+   * The whole store as one file, before it is emptied or moved.
+   *
+   * A store that can be wiped from one button needs a way to keep what is in
+   * it, and the alternative — copying `data/audits` out of a container nobody
+   * can shell into — is not a way. The file is the records themselves, sealed
+   * as they were stored, so a later reader can verify a dossier against its
+   * own ledger without this engine.
+   *
+   * Written record by record rather than assembled first: the store is bounded
+   * at 500 audits and a full one is far more than a single Node string should
+   * hold, so each record is serialised, flushed, and released. `count` comes
+   * last for the same reason it can be trusted — it is the number of records
+   * actually written, not the number the list promised.
+   *
+   * Registered before `/api/audits/:id` so "export" is not read as an id.
+   */
+  app.get("/api/audits/export", (_req, res) => {
+    const summaries = listAudits();
+    const day = new Date().toISOString().slice(0, 10);
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader(
+      "content-disposition",
+      `attachment; filename="codeforwhat-store-${day}.json"`,
+    );
+    res.setHeader("cache-control", "no-store");
+
+    let closed = false;
+    res.on("close", () => {
+      closed = true;
+    });
+
+    res.write(
+      `{"version":1,"exportedAt":${JSON.stringify(new Date().toISOString())},` +
+        `"engine":${JSON.stringify(config.version)},"records":[`,
+    );
+    let written = 0;
+    for (const summary of summaries) {
+      if (closed) return; // the operator cancelled the download
+      const record = getAudit(summary.id);
+      // A record that left the store mid-export is simply not in the file; the
+      // count at the end says how many were, so the file never overstates it.
+      if (!record) continue;
+      res.write(`${written === 0 ? "" : ","}${JSON.stringify(record)}`);
+      written += 1;
+    }
+    res.end(`],"count":${written}}`);
+  });
+
+  /**
    * Forget every stored audit.
    *
    * Persistence exists so an auditor can compare a re-run against its
