@@ -38,12 +38,22 @@ function filenameFor(disposition: string | null, fallback: string): string {
 export function AccessibilityDocs({
   auditId,
   slug,
+  provider,
   enabled,
   t,
 }: {
   auditId: string;
   /** The target, for the filename when the header does not carry one. */
   slug: string;
+  /**
+   * The organisation the two documents will name, as the record carries it.
+   *
+   * Shown because it is the one thing the operator cannot check from the
+   * download alone: the file is generated on the server, and a statement filed
+   * under the wrong party looks exactly like one filed under the right one
+   * until somebody reads the header.
+   */
+  provider: string | null;
   enabled: boolean;
   t: T;
 }) {
@@ -97,6 +107,11 @@ export function AccessibilityDocs({
       title={t("a11yDocs.title")}
       description={t("a11yDocs.description")}
     >
+      <p className="mb-3 text-[12.5px] text-ink-2" data-testid="a11y-provider">
+        {provider
+          ? t("a11yDocs.filedBy").replace("{name}", provider)
+          : t("a11yDocs.filedByDefault")}
+      </p>
       <ul className="space-y-3" role="list">
         {DOCS.map((doc) => (
           <li

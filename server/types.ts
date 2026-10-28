@@ -1120,12 +1120,36 @@ export interface DeepInspection {
   };
 }
 
+/**
+ * Who the accessibility documents are filed by.
+ *
+ * The reader of a statement wants to know which organisation stands behind the
+ * service, and that organisation owns the audited site — not the operator who
+ * ran the crawl. One engine serves many customers, so the party on the document
+ * is a fact about the audit, not about the process: naming the auditor as the
+ * provider would make every statement about the wrong party. It is carried on
+ * the record for that reason, and the engine's own `A11Y_ORGANISATION` is only
+ * the default for records that name nobody.
+ */
+export interface ProviderIdentity {
+  /** The organisation, as it should be published on the document. */
+  name: string;
+  /** Where a reader reports a barrier. Null means "use the operator's". */
+  contactEmail: string | null;
+}
+
 export interface AuditResult {
   id: string;
   version: string;
   target: string;
   canonicalUrl: string;
   operator: string | null;
+  /**
+   * The organisation the accessibility documents are filed by. Optional because
+   * records written before this existed carry none — and because an audit of
+   * the operator's own site does not need to repeat it.
+   */
+  provider?: ProviderIdentity | null;
   startedAt: string;
   finishedAt: string;
   durationMs: number;

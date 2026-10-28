@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Resend } from "resend";
-import type { Schedule } from "./types.js";
+import type { ProviderIdentity, Schedule } from "./types.js";
 import { runAudit } from "./engine/orchestrator.js";
 import { auditQueue } from "./queue.js";
 import { getAudit, listAudits, saveAudit } from "./store.js";
@@ -285,6 +285,26 @@ export function startScheduler(tickMs = 60_000): () => void {
   return () => clearInterval(timer);
 }
 
+/**
+ * The party the last record for this target named.
+ *
+ * A scheduled run has no form in front of it, and filing a customer's recurring
+ * audit under the operator's own name would put the wrong organisation on every
+ * statement it generates. So each run inherits the provider from the newest
+ * record for the same target — the one the operator filed by hand, or the one
+ * this loop wrote last, which then carries it forward indefinitely. A target
+ * nobody has filed by hand has no provider, and the engine default applies,
+ * exactly as it did before this existed.
+ */
+function providerFor(target: string): ProviderIdentity | null {
+  const latest = listAudits()
+    .filter((audit) => audit.target === target)
+    .sort((a, b) => (a.finishedAt > b.finishedAt ? -1 : 1))[0];
+  if (!latest) return null;
+  // The summary is enough to find the record; the party is on the record.
+  return getAudit(latest.id)?.provider ?? null;
+}
+
 async function runSchedule(id: string): Promise<void> {
   const schedule = schedules.get(id);
   if (!schedule) return;
@@ -300,6 +320,7 @@ async function runSchedule(id: string): Promise<void> {
       runAudit({
         url: schedule.target,
         operator: schedule.operator,
+        provider: providerFor(schedule.target),
         emit: () => {
           /* no live HUD for an unattended run; the record is the audience */
         },

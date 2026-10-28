@@ -11,6 +11,7 @@ import { findBrowser } from "./util/browser.js";
 import { requireOperator, tokenConfigured } from "./auth.js";
 import { driftBetween, notifyDrift, previousAudit } from "./alerts.js";
 import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
+import { parseProvider } from "./provider.js";
 import {
   cookieKnowledge,
   cookiesCsv,
@@ -406,7 +407,6 @@ export function buildApp(): express.Express {
       typeof req.body?.operator === "string"
         ? req.body.operator.trim().slice(0, 120)
         : null;
-
     if (!target) {
       res.status(400).json({ error: "A target URL is required." });
       return;
@@ -427,6 +427,20 @@ export function buildApp(): express.Express {
         .json({ error: `"${target}" is not a valid host or URL.` });
       return;
     }
+
+    /*
+     * Whose documents this audit will produce.
+     *
+     * Refused rather than dropped when it is malformed: an audit that silently
+     * filed under the engine's own name would publish a statement about the
+     * wrong party, and the operator would only find out after sending it.
+     */
+    const parsedProvider = parseProvider(req.body?.provider);
+    if (parsedProvider.error) {
+      res.status(400).json({ error: parsedProvider.error });
+      return;
+    }
+    const provider = parsedProvider.provider;
 
     /**
      * Before any stream is opened: is this address something an audit may
@@ -509,6 +523,7 @@ export function buildApp(): express.Express {
         return runAudit({
           url: target,
           operator,
+          provider,
           emit: write,
           signal: controller.signal,
         });
@@ -617,7 +632,8 @@ export function buildApp(): express.Express {
       const state = req.body?.state;
       if (!isTriageState(state)) {
         res.status(400).json({
-          error: "A triage state must be open, accepted, fixed or false-positive.",
+          error:
+            "A triage state must be open, accepted, fixed or false-positive.",
         });
         return;
       }
@@ -702,7 +718,8 @@ export function buildApp(): express.Express {
     const docId = req.params.doc;
     if (docId !== "vpat" && docId !== "statement") {
       res.status(404).json({
-        error: "Unknown document. Ask for `vpat` (the Accessibility Conformance Report) or `statement` (the accessibility statement).",
+        error:
+          "Unknown document. Ask for `vpat` (the Accessibility Conformance Report) or `statement` (the accessibility statement).",
       });
       return;
     }
@@ -727,7 +744,10 @@ export function buildApp(): express.Express {
     );
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="${doc.filename}-${audit.canonicalUrl.replace(/^https?:\/\//, "").replace(/[^a-z0-9.-]+/gi, "-").replace(/-+$/, "")}-${audit.finishedAt.slice(0, 10)}.${extension}"`,
+      `attachment; filename="${doc.filename}-${audit.canonicalUrl
+        .replace(/^https?:\/\//, "")
+        .replace(/[^a-z0-9.-]+/gi, "-")
+        .replace(/-+$/, "")}-${audit.finishedAt.slice(0, 10)}.${extension}"`,
     );
     // The document names a person's site and its defects: private, every time.
     res.setHeader("Cache-Control", "private, no-store");

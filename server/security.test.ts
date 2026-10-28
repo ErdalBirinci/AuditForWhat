@@ -73,6 +73,25 @@ describe("audit targets", () => {
     }
   });
 
+  it("refuses an audit whose provider is malformed instead of dropping it", async () => {
+    const { base, close } = await serve();
+    try {
+      // The target is fine; only the party is wrong. Ignoring it would file the
+      // customer's statement under the auditor's own name, and nobody would see
+      // that until the document had been sent.
+      const res = await fetch(`${base}/api/audits`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: TOKEN },
+        body: JSON.stringify({ url: "example.com", provider: { name: "  " } }),
+      });
+      const body = (await res.json()) as { error?: string };
+      assert.equal(res.status, 400);
+      assert.match(body.error ?? "", /provider\.name/);
+    } finally {
+      await close();
+    }
+  });
+
   it("refuses a private address written as a hostname", async () => {
     const { base, close } = await serve();
     try {
@@ -174,7 +193,10 @@ describe("CORS", () => {
    * table rather than a copy of it.
    */
   it("names a method for every verb the routes register", async () => {
-    const source = readFileSync(new URL("./routes.ts", import.meta.url), "utf8");
+    const source = readFileSync(
+      new URL("./routes.ts", import.meta.url),
+      "utf8",
+    );
     const registered = new Set(
       [...source.matchAll(/app\.(get|post|put|patch|delete)\(/g)].map((match) =>
         (match[1] ?? "").toUpperCase(),

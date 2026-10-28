@@ -22,6 +22,12 @@ const en: Dict = {
   "field.target.hint": "A host such as example.eu, or a full https:// address.",
   "field.operator": "Auditor",
   "field.operator.hint": "Recorded on the evidence seal. Optional.",
+  "field.provider": "Provider",
+  "field.provider.hint":
+    "The organisation the accessibility documents are filed by. Empty files them under the engine's own name.",
+  "field.providerContact": "Provider contact",
+  "field.providerContact.hint":
+    "Where a reader reports a barrier on the provider's site. Empty uses the auditor's address.",
   "field.placeholder": "https://example.eu",
   "action.audit": "Run audit",
   "action.running": "Auditing",
@@ -300,6 +306,9 @@ const en: Dict = {
   "drift.removed": "removed",
   "drift.changed": "changed",
   "a11yDocs.title": "Accessibility documents",
+  "a11yDocs.filedBy": "Filed by {name}.",
+  "a11yDocs.filedByDefault":
+    "Filed by the engine's own organisation — this record names no provider.",
   "a11yDocs.description":
     "Generated from this audit's own measurements rather than written by hand: a VPAT-style conformance report and a publishable accessibility statement.",
   "a11yDocs.vpat": "Accessibility Conformance Report (VPAT)",
@@ -330,8 +339,7 @@ const en: Dict = {
   "captures.note":
     "What the browser actually painted, taken during the crawl. Only pages read through a real browser produce one.",
   "captures.alt": "Rendered page capture",
-  "captures.provenance":
-    "Taken {when} · {size} CSS px · sha256 {hash}",
+  "captures.provenance": "Taken {when} · {size} CSS px · sha256 {hash}",
   "captures.undated": "time not recorded",
   "captures.unmeasured": "viewport not measured",
   "captures.redacted":
@@ -622,7 +630,8 @@ const en: Dict = {
   "triage.due": "Due by",
   "triage.save": "Record decision",
   "triage.cancel": "Cancel",
-  "triage.failed": "The decision was not recorded. Check the engine and try again.",
+  "triage.failed":
+    "The decision was not recorded. Check the engine and try again.",
 
   "evidence.entries": "entries",
   "evidence.chainEntries": "Chain entries",
@@ -1021,6 +1030,12 @@ const tr: Dict = {
     "example.eu gibi bir alan adı ya da tam bir https:// adresi.",
   "field.operator": "Denetçi",
   "field.operator.hint": "Kanıt mührüne işlenir. İsteğe bağlı.",
+  "field.provider": "Sağlayıcı",
+  "field.provider.hint":
+    "Erişilebilirlik belgelerinin adına düzenleneceği kuruluş. Boş bırakılırsa motorun kendi adına düzenlenir.",
+  "field.providerContact": "Sağlayıcı iletişimi",
+  "field.providerContact.hint":
+    "Okuyucunun sağlayıcının sitesindeki bir engeli bildireceği adres. Boş bırakılırsa denetçinin adresi kullanılır.",
   "field.placeholder": "https://ornek.com.tr",
   "action.audit": "Denetimi başlat",
   "action.running": "Denetiliyor",
@@ -1295,6 +1310,9 @@ const tr: Dict = {
   "drift.removed": "kaldırıldı",
   "drift.changed": "değişti",
   "a11yDocs.title": "Erişilebilirlik belgeleri",
+  "a11yDocs.filedBy": "Düzenleyen: {name}.",
+  "a11yDocs.filedByDefault":
+    "Motorun kendi kuruluşu adına düzenleniyor — bu kayıtta sağlayıcı belirtilmemiş.",
   "a11yDocs.description":
     "Bu denetimin kendi ölçümlerinden üretilir, elle yazılmaz: VPAT biçiminde bir uygunluk raporu ve yayınlanabilir bir erişilebilirlik beyanı.",
   "a11yDocs.vpat": "Erişilebilirlik Uygunluk Raporu (VPAT)",
@@ -1326,14 +1344,12 @@ const tr: Dict = {
   "captures.note":
     "Tarayıcının gerçekten çizdiği görüntü, tarama sırasında alındı. Yalnızca gerçek tarayıcıyla okunan sayfalar bir görüntü üretir.",
   "captures.alt": "Sayfanın render edilmiş görüntüsü",
-  "captures.provenance":
-    "Çekildi {when} · {size} CSS px · sha256 {hash}",
+  "captures.provenance": "Çekildi {when} · {size} CSS px · sha256 {hash}",
   "captures.undated": "saat kaydedilmedi",
   "captures.unmeasured": "görüntü alanı ölçülmedi",
   "captures.redacted":
     "Kişisel veriler çekimden önce bulanıklaştırıldı ({count} işaret)",
-  "captures.unseen":
-    "Bulanıklaştırılmadı: {count} çerçevenin metni okunamadı",
+  "captures.unseen": "Bulanıklaştırılmadı: {count} çerçevenin metni okunamadı",
   // Turkish does not mark the plural after a numeral, so both counts read the
   // same sentence — spelled out anyway, because a missing key renders as itself.
   "captures.unseen.one":
@@ -2012,6 +2028,12 @@ const de: Dict = {
     "Ein Host wie example.de oder eine vollständige https://-Adresse.",
   "field.operator": "Prüfer",
   "field.operator.hint": "Wird im Beweismittel-Siegel festgehalten. Optional.",
+  "field.provider": "Anbieter",
+  "field.provider.hint":
+    "Die Organisation, in deren Namen die Barrierefreiheits-Dokumente ausgestellt werden. Leer bedeutet: im Namen des Prüfsystems.",
+  "field.providerContact": "Kontakt des Anbieters",
+  "field.providerContact.hint":
+    "Wohin eine Leserin eine Barriere auf der Seite des Anbieters meldet. Leer verwendet die Adresse des Prüfers.",
   "field.placeholder": "https://example.de",
   "action.audit": "Prüfung starten",
   "action.running": "Prüfung läuft",
@@ -2278,7 +2300,8 @@ const de: Dict = {
   "drift.title": "Was sich auf der Website geändert hat",
   "drift.description":
     "Gelesen aus den Beobachtungen, nicht aus den Kontrollwerten: ein neu geladener Tracker, eine entfernte Kopfzeile, ein Banner mit umbenanntem Ablehnungs-Button.",
-  "drift.none": "Zwischen diesen beiden Audits hat sich keine Beobachtung geändert.",
+  "drift.none":
+    "Zwischen diesen beiden Audits hat sich keine Beobachtung geändert.",
   "drift.more": "{n} weitere Änderung(en) nicht aufgeführt",
   "drift.area.score": "Punktzahl",
   "drift.area.tracker": "Tracker",
@@ -2290,6 +2313,9 @@ const de: Dict = {
   "drift.removed": "entfernt",
   "drift.changed": "geändert",
   "a11yDocs.title": "Barrierefreiheits-Dokumente",
+  "a11yDocs.filedBy": "Ausgestellt im Namen von {name}.",
+  "a11yDocs.filedByDefault":
+    "Ausgestellt im Namen des Prüfsystems — dieser Datensatz nennt keinen Anbieter.",
   "a11yDocs.description":
     "Aus den Messungen dieses Audits erzeugt statt von Hand geschrieben: ein Konformitätsbericht im VPAT-Format und eine veröffentlichbare Erklärung zur Barrierefreiheit.",
   "a11yDocs.vpat": "Konformitätsbericht (VPAT)",
@@ -2323,8 +2349,7 @@ const de: Dict = {
   "captures.note":
     "Was der Browser tatsächlich gerendert hat, während der Durchsuchung aufgenommen. Nur über einen echten Browser gelesene Seiten erzeugen eine.",
   "captures.alt": "Gerenderte Seitenaufnahme",
-  "captures.provenance":
-    "Aufgenommen {when} · {size} CSS px · sha256 {hash}",
+  "captures.provenance": "Aufgenommen {when} · {size} CSS px · sha256 {hash}",
   "captures.undated": "Zeitpunkt nicht aufgezeichnet",
   "captures.unmeasured": "Viewport nicht gemessen",
   "captures.redacted":
@@ -2619,7 +2644,8 @@ const de: Dict = {
   "triage.due": "Fällig bis",
   "triage.save": "Entscheidung speichern",
   "triage.cancel": "Abbrechen",
-  "triage.failed": "Die Entscheidung wurde nicht gespeichert. Engine prüfen und erneut versuchen.",
+  "triage.failed":
+    "Die Entscheidung wurde nicht gespeichert. Engine prüfen und erneut versuchen.",
 
   "evidence.entries": "Einträge",
   "evidence.chainEntries": "Ketteneinträge",
@@ -3025,6 +3051,12 @@ const fr: Dict = {
     "Un hôte comme example.fr, ou une adresse https:// complète.",
   "field.operator": "Auditeur",
   "field.operator.hint": "Inscrit sur le sceau de preuve. Facultatif.",
+  "field.provider": "Fournisseur",
+  "field.provider.hint":
+    "L'organisation au nom de laquelle les documents d'accessibilité sont établis. Vide : au nom du moteur.",
+  "field.providerContact": "Contact du fournisseur",
+  "field.providerContact.hint":
+    "Où signaler un obstacle sur le site du fournisseur. Vide : l'adresse de l'auditeur.",
   "field.placeholder": "https://example.fr",
   "action.audit": "Lancer l'audit",
   "action.running": "Analyse en cours",
@@ -3302,6 +3334,9 @@ const fr: Dict = {
   "drift.removed": "supprimé",
   "drift.changed": "modifié",
   "a11yDocs.title": "Documents d'accessibilité",
+  "a11yDocs.filedBy": "Établis au nom de {name}.",
+  "a11yDocs.filedByDefault":
+    "Établis au nom du moteur — cet enregistrement ne nomme aucun fournisseur.",
   "a11yDocs.description":
     "Produits à partir des mesures de cet audit, non rédigés à la main : un rapport de conformité au format VPAT et une déclaration d'accessibilité publiable.",
   "a11yDocs.vpat": "Rapport de conformité (VPAT)",
@@ -3334,8 +3369,7 @@ const fr: Dict = {
   "captures.note":
     "Ce que le navigateur a réellement affiché, capturé pendant l'exploration. Seules les pages lues via un vrai navigateur en produisent une.",
   "captures.alt": "Capture de page rendue",
-  "captures.provenance":
-    "Prise {when} · {size} px CSS · sha256 {hash}",
+  "captures.provenance": "Prise {when} · {size} px CSS · sha256 {hash}",
   "captures.undated": "heure non enregistrée",
   "captures.unmeasured": "fenêtre non mesurée",
   "captures.redacted":
@@ -3629,7 +3663,8 @@ const fr: Dict = {
   "triage.due": "Échéance",
   "triage.save": "Enregistrer la décision",
   "triage.cancel": "Annuler",
-  "triage.failed": "La décision n'a pas été enregistrée. Vérifiez le moteur et réessayez.",
+  "triage.failed":
+    "La décision n'a pas été enregistrée. Vérifiez le moteur et réessayez.",
 
   "evidence.entries": "entrées",
   "evidence.chainEntries": "Entrées de la chaîne",

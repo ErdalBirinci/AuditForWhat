@@ -57,6 +57,10 @@ export function App() {
   const consoleMode = isConsolePath();
   const [target, setTarget] = useState("");
   const [operator, setOperator] = useState("");
+  /* Whose statement this audit will file. Empty means "the engine's own", which
+     is right when the operator audits its own site and wrong for a customer's. */
+  const [providerName, setProviderName] = useState("");
+  const [providerContact, setProviderContact] = useState("");
   const [phases, setPhases] = useState<PhaseRecord[]>([]);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [logs, setLogs] = useState<{ level: string; message: string }[]>([]);
@@ -194,7 +198,13 @@ export function App() {
     setStage("scanning");
 
     try {
-      await api.runAudit(value, operator.trim() || null, {
+      const provider = providerName.trim()
+        ? {
+            name: providerName.trim(),
+            contactEmail: providerContact.trim() || null,
+          }
+        : null;
+      await api.runAudit(value, operator.trim() || null, provider, {
         locale,
         signal: controller.signal,
         onEvent: (event: AuditEvent) => {
@@ -559,6 +569,49 @@ export function App() {
                     className="mt-1.5 text-[12.5px] text-ink-3"
                   >
                     {t("field.operator.hint")}
+                  </p>
+                </div>
+
+                <div className="mt-4 border-t border-line-soft pt-4">
+                  <label htmlFor="provider" className="label mb-1.5 block">
+                    {t("field.provider")}
+                  </label>
+                  <input
+                    id="provider"
+                    name="provider"
+                    className="field !min-h-[38px] !py-1.5 text-[14px]"
+                    value={providerName}
+                    onChange={(event) => setProviderName(event.target.value)}
+                    disabled={stage === "scanning"}
+                    aria-describedby="provider-hint"
+                  />
+                  <p
+                    id="provider-hint"
+                    className="mt-1.5 text-[12.5px] text-ink-3"
+                  >
+                    {t("field.provider.hint")}
+                  </p>
+                  <label
+                    htmlFor="provider-contact"
+                    className="label mt-3 mb-1.5 block"
+                  >
+                    {t("field.providerContact")}
+                  </label>
+                  <input
+                    id="provider-contact"
+                    name="provider-contact"
+                    type="email"
+                    className="field !min-h-[38px] !py-1.5 text-[14px]"
+                    value={providerContact}
+                    onChange={(event) => setProviderContact(event.target.value)}
+                    disabled={stage === "scanning"}
+                    aria-describedby="provider-contact-hint"
+                  />
+                  <p
+                    id="provider-contact-hint"
+                    className="mt-1.5 text-[12.5px] text-ink-3"
+                  >
+                    {t("field.providerContact.hint")}
                   </p>
                 </div>
               </form>

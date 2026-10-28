@@ -7,6 +7,7 @@ import type {
   Infrastructure,
   PhaseId,
   PhaseRecord,
+  ProviderIdentity,
   Territoriality,
   TimelineEntry,
 } from "../types.js";
@@ -96,6 +97,8 @@ export function openPhases(phases: PhaseRecord[]): PhaseId[] {
 export interface AuditOptions {
   url: string;
   operator?: string | null;
+  /** Who the accessibility documents are filed by; the engine default when absent. */
+  provider?: ProviderIdentity | null;
   emit: (event: AuditEvent) => void;
   signal?: AbortSignal;
 }
@@ -433,10 +436,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // the moment, the viewport, the agent string and the digest. Recorded here
     // rather than at the capture sites because this is where the picture is
     // named, and a name without its provenance is a filename.
-    record.captures = [
-      ...captures,
-      { file, source, ...captureRecord(shot) },
-    ];
+    record.captures = [...captures, { file, source, ...captureRecord(shot) }];
     if (!record.screenshot) {
       record.screenshot = file;
       record.captureSource = source;
@@ -1068,6 +1068,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     target: options.url,
     canonicalUrl: landing.url,
     operator: options.operator ?? null,
+    provider: options.provider ?? null,
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),
     durationMs: Math.round(performance.now() - t0),

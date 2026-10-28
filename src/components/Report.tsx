@@ -597,6 +597,7 @@ export function Report({
       <AccessibilityDocs
         auditId={result.id}
         slug={a11ySlug}
+        provider={result.provider?.name ?? null}
         enabled={canDeliver}
         t={t}
       />

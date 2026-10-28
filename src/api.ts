@@ -382,6 +382,14 @@ export const api = {
   async runAudit(
     url: string,
     operator: string | null,
+    /**
+     * Whose accessibility documents this audit will produce.
+     *
+     * Sent with the request rather than entered afterwards because it is a fact
+     * about the audit: the record carries it, the sealed dossier is built from
+     * the record, and a statement generated a month later reads it from there.
+     */
+    provider: { name: string; contactEmail: string | null } | null,
     handlers: {
       onEvent: (event: AuditEvent) => void;
       signal?: AbortSignal;
@@ -399,7 +407,7 @@ export const api = {
           "accept-language": handlers.locale,
           ...authorizationHeader(),
         },
-        body: JSON.stringify({ url, operator }),
+        body: JSON.stringify({ url, operator, provider }),
         signal: handlers.signal,
       });
     } catch (err) {
