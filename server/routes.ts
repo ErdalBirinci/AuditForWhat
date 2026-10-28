@@ -12,6 +12,7 @@ import { requireOperator, tokenConfigured } from "./auth.js";
 import { driftBetween, notifyDrift, previousAudit } from "./alerts.js";
 import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
 import { parseProvider } from "./provider.js";
+import { deletionCount, listDeletions, recordDeletion } from "./deletions.js";
 import {
   cookieKnowledge,
   cookiesCsv,
@@ -27,6 +28,7 @@ import { EvidenceLedger, operatorKeyMaterial } from "./engine/ledger.js";
 import { generate } from "./engine/remediation.js";
 import {
   clearAudits,
+  deleteAudit,
   getAudit,
   listAudits,
   persistenceEnabled,
@@ -589,6 +591,50 @@ export function buildApp(): express.Express {
     for (const id of cleared) forgetAudit(id);
     res.json({ cleared: removed, persisted: persistenceEnabled() });
   });
+
+  /**
+   * What this engine has deleted, newest first.
+   *
+   * Registered before `/api/audits/:id`, because "deleted" is a word the router
+   * would otherwise read as an id and answer 404 for. The trail is the only
+   * account of a removal that survives it: the record, its captures and its
+   * seal are gone by design, and "we never had it" and "it was deleted on the
+   * 12th" would otherwise look the same to the next reader.
+   */
+  app.get("/api/audits/deleted", (_req, res) => {
+    res.json({ count: deletionCount(), deletions: listDeletions(100) });
+  });
+
+  /**
+   * Remove one audit, and write down that it was removed.
+   *
+   * The entry is appended before the record is unlinked: if the process dies
+   * between the two, a trail entry for a record that still exists is correctable
+   * by hand, while a record gone with no entry is a hole in the account nobody
+   * can reconstruct. The operator's decisions about its findings go with it, for
+   * the same reason the bulk clear drops them.
+   */
+  app.delete(
+    "/api/audits/:id",
+    writeLimiter,
+    (req: Request<{ id: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res.status(404).json({ error: "That audit is not in this process." });
+        return;
+      }
+      const entry = recordDeletion({
+        id: audit.id,
+        target: audit.target,
+        finishedAt: audit.finishedAt,
+        score: audit.scorecard.overall,
+        operator: audit.operator,
+      });
+      const removed = deleteAudit(audit.id);
+      forgetAudit(audit.id);
+      res.json({ deleted: removed, id: audit.id, entry });
+    },
+  );
 
   /**
    * What was decided about each finding of one audit.

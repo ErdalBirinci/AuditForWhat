@@ -36,6 +36,23 @@ export interface AuditSummary {
   engine: AuditResult["engine"]["primary"];
 }
 
+/**
+ * One removal, as the trail on the engine records it.
+ *
+ * The record it names is gone, so this is all the console can show: what it was
+ * about, when it was taken, its score, and when it went. Deliberately not the
+ * findings — an operator deleting a customer's audit is usually doing it so
+ * those stop existing.
+ */
+export interface DeletionEntry {
+  id: string;
+  target: string;
+  finishedAt: string;
+  score: number;
+  operator: string | null;
+  deletedAt: string;
+}
+
 export interface RemediationSection {
   heading: string;
   body: string[];
@@ -322,6 +339,23 @@ export const api = {
     serve(
       sampleOrMiss(id, () => sampleAudit as unknown as AuditResult),
       () => json<AuditResult>(`/api/audits/${encodeURIComponent(id)}`),
+    ),
+
+  /**
+   * Remove one audit, and keep the engine's entry saying it happened.
+   *
+   * Not frozen for the demo: a static host has no store to remove a record
+   * from, and the frozen sample is the only record it has.
+   */
+  deleteAudit: (id: string) =>
+    serverOnly<{ deleted: boolean; id: string; entry: DeletionEntry }>(
+      `/api/audits/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    ),
+
+  listDeletions: () =>
+    serverOnly<{ count: number; deletions: DeletionEntry[] }>(
+      "/api/audits/deleted",
     ),
 
   verifyEvidence: (id: string) =>

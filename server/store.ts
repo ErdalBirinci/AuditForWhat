@@ -243,6 +243,46 @@ export function saveAudit(result: AuditResult): void {
   }
 }
 
+/**
+ * Remove one audit, in memory and on disk, with its captures.
+ *
+ * The store had only an all-or-nothing clear, which is the wrong instrument for
+ * the ordinary reasons to remove a single record: a crawl aimed at the wrong
+ * target, a test run against a placeholder host, a customer asking to be
+ * forgotten. Clearing the whole store to drop one row is not a choice anybody
+ * should have to make, and the alternative — leaving it there — is worse.
+ *
+ * The seal goes with the record it seals. A hash of a deleted page is the page
+ * in another form, and a chain that no longer has an entry to check proves
+ * nothing about a document nobody can open.
+ *
+ * Returns whether anything was actually removed, so the caller can answer 404
+ * for an id that was already gone rather than reporting a deletion it did not do.
+ */
+export function deleteAudit(id: string): boolean {
+  if (!SAFE_ID.test(id)) return false;
+  const known = summaries.delete(id);
+  resident.delete(id);
+  if (!persisted) return known;
+
+  let removed = known;
+  for (const file of [auditFile(id), summaryFile(id)]) {
+    try {
+      rmSync(file);
+      removed = true;
+    } catch {
+      // Already gone, or a read-only directory. The memory drop above stands,
+      // and the caller still learns what happened.
+    }
+  }
+  try {
+    rmSync(join(screenshotRoot(), id), { recursive: true, force: true });
+  } catch {
+    // A capture directory that will not go is not a reason to keep the record.
+  }
+  return removed;
+}
+
 /** Wipe every stored audit, in memory and on disk, and every capture with it. */
 export function clearAudits(): number {
   const count = summaries.size;

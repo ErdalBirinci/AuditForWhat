@@ -346,3 +346,89 @@ describe("operator token", () => {
     }
   });
 });
+
+/**
+ * Removing a record is the one operation that destroys evidence, so it is
+ * tested through the route table: an unknown id must not be reported as a
+ * deletion, the trail has to hold what was removed, and the trail itself is
+ * operator-only — a public list of the targets somebody asked to forget would
+ * be worse than the record it replaced.
+ */
+describe("record removal", () => {
+  const fakeAudit = (id: string) =>
+    ({
+      id,
+      version: "1.0.0",
+      target: "https://removal.example/",
+      canonicalUrl: "https://removal.example/",
+      operator: "operator@example.org",
+      startedAt: "2026-01-01T00:00:00.000Z",
+      finishedAt: "2026-01-01T00:01:00.000Z",
+      durationMs: 60_000,
+      engine: { primary: "local" },
+      territoriality: { hostingRegion: "DE", binding: [] },
+      scorecard: { overall: 42, verdict: "fail" },
+      audits: undefined,
+    }) as unknown as Parameters<(typeof import("./store.js"))["saveAudit"]>[0];
+
+  it("answers 404 for an id it does not hold", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits/audit_not_here`, {
+        method: "DELETE",
+        headers: { authorization: TOKEN },
+      });
+      assert.equal(res.status, 404);
+    } finally {
+      await close();
+    }
+  });
+
+  it("removes the record, and keeps an entry naming what went", async () => {
+    const { base, close } = await serve();
+    try {
+      const { saveAudit } = await import("./store.js");
+      saveAudit(fakeAudit("audit_removal_1"));
+
+      const removed = await fetch(`${base}/api/audits/audit_removal_1`, {
+        method: "DELETE",
+        headers: { authorization: TOKEN },
+      });
+      const body = (await removed.json()) as {
+        deleted?: boolean;
+        entry?: { target?: string; score?: number };
+      };
+      assert.equal(removed.status, 200);
+      assert.equal(body.deleted, true);
+      assert.equal(body.entry?.target, "https://removal.example/");
+      assert.equal(body.entry?.score, 42);
+
+      const gone = await fetch(`${base}/api/audits/audit_removal_1`, {
+        headers: { authorization: TOKEN },
+      });
+      assert.equal(gone.status, 404);
+
+      const trail = await fetch(`${base}/api/audits/deleted`, {
+        headers: { authorization: TOKEN },
+      });
+      const listed = (await trail.json()) as {
+        count: number;
+        deletions: { id: string }[];
+      };
+      assert.ok(listed.count >= 1);
+      assert.equal(listed.deletions[0]?.id, "audit_removal_1");
+    } finally {
+      await close();
+    }
+  });
+
+  it("keeps the trail behind the operator token", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits/deleted`);
+      assert.equal(res.status, 401);
+    } finally {
+      await close();
+    }
+  });
+});

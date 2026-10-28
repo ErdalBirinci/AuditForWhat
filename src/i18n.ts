@@ -309,6 +309,22 @@ const en: Dict = {
   "a11yDocs.filedBy": "Filed by {name}.",
   "a11yDocs.filedByDefault":
     "Filed by the engine's own organisation — this record names no provider.",
+  "action.deleteRecord": "Delete this record",
+  "delete.confirm":
+    "Delete this audit? The record, its captures and its seal are removed from the engine and cannot be restored.",
+  "delete.action": "Delete permanently",
+  "delete.cancel": "Keep it",
+  "delete.working": "Deleting…",
+  "deleted.title": "Deleted records",
+  "deleted.description":
+    "What this engine has removed, newest first. The record, its captures and its seal are gone; this list is the only account of what went.",
+  "deleted.empty": "Nothing has been deleted on this engine.",
+  "deleted.unavailable":
+    "The deletion trail could not be read. That is not the same as an empty trail.",
+  "deleted.target": "Target",
+  "deleted.score": "Score",
+  "deleted.taken": "Audited",
+  "deleted.when": "Deleted",
   "a11yDocs.description":
     "Generated from this audit's own measurements rather than written by hand: a VPAT-style conformance report and a publishable accessibility statement.",
   "a11yDocs.vpat": "Accessibility Conformance Report (VPAT)",
@@ -1313,6 +1329,22 @@ const tr: Dict = {
   "a11yDocs.filedBy": "Düzenleyen: {name}.",
   "a11yDocs.filedByDefault":
     "Motorun kendi kuruluşu adına düzenleniyor — bu kayıtta sağlayıcı belirtilmemiş.",
+  "action.deleteRecord": "Bu kaydı sil",
+  "delete.confirm":
+    "Bu denetim silinsin mi? Kayıt, ekran görüntüleri ve mührü motordan kaldırılır ve geri alınamaz.",
+  "delete.action": "Kalıcı olarak sil",
+  "delete.cancel": "Vazgeç",
+  "delete.working": "Siliniyor…",
+  "deleted.title": "Silinen kayıtlar",
+  "deleted.description":
+    "Bu motorun kaldırdığı kayıtlar, en yenisi başta. Kayıt, ekran görüntüleri ve mühürü artık yok; ne gittiğinin tek kaydı bu liste.",
+  "deleted.empty": "Bu motorda hiç kayıt silinmedi.",
+  "deleted.unavailable":
+    "Silme günlüğü okunamadı. Bu, günlüğün boş olduğu anlamına gelmez.",
+  "deleted.target": "Hedef",
+  "deleted.score": "Puan",
+  "deleted.taken": "Denetim",
+  "deleted.when": "Silinme",
   "a11yDocs.description":
     "Bu denetimin kendi ölçümlerinden üretilir, elle yazılmaz: VPAT biçiminde bir uygunluk raporu ve yayınlanabilir bir erişilebilirlik beyanı.",
   "a11yDocs.vpat": "Erişilebilirlik Uygunluk Raporu (VPAT)",
@@ -2316,6 +2348,22 @@ const de: Dict = {
   "a11yDocs.filedBy": "Ausgestellt im Namen von {name}.",
   "a11yDocs.filedByDefault":
     "Ausgestellt im Namen des Prüfsystems — dieser Datensatz nennt keinen Anbieter.",
+  "action.deleteRecord": "Diesen Datensatz löschen",
+  "delete.confirm":
+    "Diesen Audit löschen? Datensatz, Aufnahmen und Siegel werden vom Prüfsystem entfernt und lassen sich nicht wiederherstellen.",
+  "delete.action": "Endgültig löschen",
+  "delete.cancel": "Behalten",
+  "delete.working": "Wird gelöscht…",
+  "deleted.title": "Gelöschte Datensätze",
+  "deleted.description":
+    "Was dieses Prüfsystem entfernt hat, neueste zuerst. Datensatz, Aufnahmen und Siegel sind fort; diese Liste ist der einzige Nachweis darüber.",
+  "deleted.empty": "Auf diesem Prüfsystem wurde nichts gelöscht.",
+  "deleted.unavailable":
+    "Das Löschprotokoll konnte nicht gelesen werden. Das ist nicht dasselbe wie ein leeres Protokoll.",
+  "deleted.target": "Ziel",
+  "deleted.score": "Bewertung",
+  "deleted.taken": "Geprüft",
+  "deleted.when": "Gelöscht",
   "a11yDocs.description":
     "Aus den Messungen dieses Audits erzeugt statt von Hand geschrieben: ein Konformitätsbericht im VPAT-Format und eine veröffentlichbare Erklärung zur Barrierefreiheit.",
   "a11yDocs.vpat": "Konformitätsbericht (VPAT)",
@@ -3337,6 +3385,22 @@ const fr: Dict = {
   "a11yDocs.filedBy": "Établis au nom de {name}.",
   "a11yDocs.filedByDefault":
     "Établis au nom du moteur — cet enregistrement ne nomme aucun fournisseur.",
+  "action.deleteRecord": "Supprimer cet enregistrement",
+  "delete.confirm":
+    "Supprimer cet audit ? L'enregistrement, ses captures et son sceau sont retirés du moteur et ne peuvent pas être restaurés.",
+  "delete.action": "Supprimer définitivement",
+  "delete.cancel": "Conserver",
+  "delete.working": "Suppression…",
+  "deleted.title": "Enregistrements supprimés",
+  "deleted.description":
+    "Ce que ce moteur a retiré, du plus récent au plus ancien. L'enregistrement, ses captures et son sceau ont disparu ; cette liste en est le seul témoignage.",
+  "deleted.empty": "Rien n'a été supprimé sur ce moteur.",
+  "deleted.unavailable":
+    "Le journal des suppressions n'a pas pu être lu. Ce n'est pas la même chose qu'un journal vide.",
+  "deleted.target": "Cible",
+  "deleted.score": "Score",
+  "deleted.taken": "Audité",
+  "deleted.when": "Supprimé",
   "a11yDocs.description":
     "Produits à partir des mesures de cet audit, non rédigés à la main : un rapport de conformité au format VPAT et une déclaration d'accessibilité publiable.",
   "a11yDocs.vpat": "Rapport de conformité (VPAT)",

@@ -12,6 +12,7 @@ import type { Schedule } from "../types";
 import { verdictLabel, type Locale, type T } from "../i18n";
 import { Delta, Sparkline } from "./charts";
 import { Empty, Section, VerdictBadge } from "./ui";
+import { DeletedRecords } from "./DeletedRecords";
 
 /**
  * The portfolio view: one row per target, newest movement first.
@@ -217,229 +218,244 @@ export function Trends({
     });
 
   if (rows.length === 0) {
-    return <Empty title={t("trends.title")} body={t("trends.empty")} />;
+    return (
+      <>
+        <Empty title={t("trends.title")} body={t("trends.empty")} />
+        {/* The trail outlives the audits it names, so it is shown even when
+            there is no target left to draw a row for. */}
+        <DeletedRecords locale={locale} t={t} live={live} />
+      </>
+    );
   }
 
   return (
-    <Section title={t("trends.title")}>
-      <ul className="divide-y divide-line-soft">
-        {rows.map((row) => {
-          const previous =
-            row.audits.length > 1 ? row.audits[row.audits.length - 2] : null;
-          const draft = drafts[row.key] ?? row.schedule?.intervalHours ?? 24;
-          const error = rowErrors[row.key];
+    <>
+      <Section title={t("trends.title")}>
+        <ul className="divide-y divide-line-soft">
+          {rows.map((row) => {
+            const previous =
+              row.audits.length > 1 ? row.audits[row.audits.length - 2] : null;
+            const draft = drafts[row.key] ?? row.schedule?.intervalHours ?? 24;
+            const error = rowErrors[row.key];
 
-          return (
-            <li
-              key={row.key}
-              className={`grid gap-x-6 gap-y-4 py-4 first:pt-0 ${
-                live
-                  ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,340px)]"
-                  : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
-              }`}
-            >
-              {/* Identity: which site, how it stands, when it was last seen. */}
-              <div className="min-w-0">
-                <button
-                  type="button"
-                  onClick={() => row.latest && onOpenAudit(row.latest.id)}
-                  disabled={!row.latest}
-                  title={row.latest ? t("trends.open") : undefined}
-                  aria-label={
-                    row.latest ? `${row.host} — ${t("trends.open")}` : row.host
-                  }
-                  className="block max-w-full truncate text-left text-[15.5px] font-semibold tracking-[-0.01em] hover:underline disabled:cursor-default disabled:hover:no-underline"
-                >
-                  {row.host}
-                </button>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
-                  {row.latest ? (
-                    <VerdictBadge
-                      verdict={row.latest.verdict}
-                      label={verdictLabel(locale, row.latest.verdict)}
-                    />
-                  ) : null}
-                  <span className="tabular">
-                    {row.audits.length} {t("trends.runs")}
-                  </span>
-                  {row.latest && (
-                    <>
-                      <span aria-hidden>·</span>
-                      <span>{stamp(row.latest.finishedAt)}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Movement: the number, its direction, and its shape. */}
-              <div className="min-w-0">
-                {row.latest ? (
-                  <>
-                    <p className="flex items-baseline gap-2">
-                      <span className="tabular text-[28px] font-semibold leading-none tracking-[-0.03em]">
-                        {row.latest.score}
-                      </span>
-                      {previous && (
-                        <Delta from={previous.score} to={row.latest.score} />
-                      )}
-                    </p>
-                    {row.audits.length > 1 && (
-                      <div className="mt-3">
-                        <Sparkline
-                          points={row.audits.map((audit) => ({
-                            label: new Date(
-                              audit.finishedAt,
-                            ).toLocaleDateString(locale, {
-                              day: "2-digit",
-                              month: "short",
-                            }),
-                            value: audit.score,
-                          }))}
-                          label={`${t("trends.title")}: ${row.host}`}
-                        />
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  /* The schedule outlived its evidence: the obligation is
-                     still real, so the row stays with the score it cannot
-                     show rather than vanishing. */
-                  <p className="tabular text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink-3">
-                    —
-                  </p>
-                )}
-              </div>
-
-              {/* Standing instruction: arm it, retune it, or take it back. */}
-              {live && (
+            return (
+              <li
+                key={row.key}
+                className={`grid gap-x-6 gap-y-4 py-4 first:pt-0 ${
+                  live
+                    ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,340px)]"
+                    : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
+                }`}
+              >
+                {/* Identity: which site, how it stands, when it was last seen. */}
                 <div className="min-w-0">
-                  <label
-                    htmlFor={`interval-${row.key}`}
-                    className="label mb-1.5 block"
+                  <button
+                    type="button"
+                    onClick={() => row.latest && onOpenAudit(row.latest.id)}
+                    disabled={!row.latest}
+                    title={row.latest ? t("trends.open") : undefined}
+                    aria-label={
+                      row.latest
+                        ? `${row.host} — ${t("trends.open")}`
+                        : row.host
+                    }
+                    className="block max-w-full truncate text-left text-[15.5px] font-semibold tracking-[-0.01em] hover:underline disabled:cursor-default disabled:hover:no-underline"
                   >
-                    {t("trends.interval")}
-                  </label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      id={`interval-${row.key}`}
-                      className="field !min-h-[36px] !py-1 text-[13px]"
-                      value={draft}
-                      disabled={busy === row.key}
-                      onChange={(event) => {
-                        const hours = Number(event.target.value);
-                        setDrafts((current) => ({
-                          ...current,
-                          [row.key]: hours,
-                        }));
-                        // A retuned schedule takes effect immediately; making
-                        // the operator press a second button to confirm a
-                        // value they just chose is a formality that only
-                        // creates a way to forget it.
-                        if (row.schedule)
-                          void patch(row, { intervalHours: hours });
-                      }}
-                    >
-                      {INTERVALS.map((option) => (
-                        <option key={option.hours} value={option.hours}>
-                          {t(option.key)}
-                        </option>
-                      ))}
-                    </select>
-
-                    {row.schedule ? (
+                    {row.host}
+                  </button>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
+                    {row.latest ? (
+                      <VerdictBadge
+                        verdict={row.latest.verdict}
+                        label={verdictLabel(locale, row.latest.verdict)}
+                      />
+                    ) : null}
+                    <span className="tabular">
+                      {row.audits.length} {t("trends.runs")}
+                    </span>
+                    {row.latest && (
                       <>
-                        <button
-                          type="button"
-                          className="btn btn-secondary !min-h-[36px] !px-3 text-[13px]"
-                          disabled={busy === row.key}
-                          onClick={() =>
-                            void patch(row, { enabled: !row.schedule?.enabled })
-                          }
-                        >
-                          {row.schedule.enabled ? (
-                            <Pause size={13} aria-hidden />
-                          ) : (
-                            <Play size={13} aria-hidden />
-                          )}
-                          {row.schedule.enabled
-                            ? t("trends.pause")
-                            : t("trends.resume")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-quiet !min-h-[36px] !px-3"
-                          disabled={busy === row.key}
-                          onClick={() => void remove(row)}
-                          title={t("trends.remove")}
-                          aria-label={`${t("trends.remove")}: ${row.host}`}
-                        >
-                          <Trash2 size={14} aria-hidden />
-                        </button>
+                        <span aria-hidden>·</span>
+                        <span>{stamp(row.latest.finishedAt)}</span>
                       </>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-primary !min-h-[36px] !px-3 text-[13px]"
-                        disabled={busy === row.key}
-                        onClick={() => void arm(row)}
-                      >
-                        <Plus size={14} aria-hidden />
-                        {t("trends.schedule")}
-                      </button>
                     )}
                   </div>
+                </div>
 
-                  {row.schedule && (
-                    <div className="mt-2 space-y-0.5 text-[12.5px] text-ink-3">
-                      <p className="flex items-center gap-1.5">
-                        <CalendarClock size={12} aria-hidden />
-                        {row.schedule.enabled
-                          ? `${t("trends.next")}: ${stamp(row.schedule.nextRunAt)}`
-                          : t("trends.paused")}
+                {/* Movement: the number, its direction, and its shape. */}
+                <div className="min-w-0">
+                  {row.latest ? (
+                    <>
+                      <p className="flex items-baseline gap-2">
+                        <span className="tabular text-[28px] font-semibold leading-none tracking-[-0.03em]">
+                          {row.latest.score}
+                        </span>
+                        {previous && (
+                          <Delta from={previous.score} to={row.latest.score} />
+                        )}
                       </p>
-                      <p className="tabular">
-                        {t("trends.last")}:{" "}
-                        {row.schedule.lastRunAt
-                          ? `${stamp(row.schedule.lastRunAt)}${
-                              row.schedule.lastResultId
-                                ? ` · ${row.schedule.lastResultId.slice(6, 14)}`
-                                : ""
-                            }`
-                          : "—"}
-                      </p>
-                      {row.schedule.lastOutcome === "failed" && (
-                        <p
-                          className="flex items-start gap-1.5"
-                          style={{ color: "var(--color-fail)" }}
-                        >
-                          <span className="mt-0.5 shrink-0">
-                            <AlertCircle size={12} aria-hidden />
-                          </span>
-                          <span>
-                            {t("trends.failed")}
-                            {row.schedule.lastError
-                              ? `: ${row.schedule.lastError}`
-                              : ""}
-                          </span>
-                        </p>
+                      {row.audits.length > 1 && (
+                        <div className="mt-3">
+                          <Sparkline
+                            points={row.audits.map((audit) => ({
+                              label: new Date(
+                                audit.finishedAt,
+                              ).toLocaleDateString(locale, {
+                                day: "2-digit",
+                                month: "short",
+                              }),
+                              value: audit.score,
+                            }))}
+                            label={`${t("trends.title")}: ${row.host}`}
+                          />
+                        </div>
                       )}
-                    </div>
-                  )}
-
-                  {error && (
-                    <p
-                      className="mt-2 text-[12.5px]"
-                      style={{ color: "var(--color-fail)" }}
-                    >
-                      {error}
+                    </>
+                  ) : (
+                    /* The schedule outlived its evidence: the obligation is
+                     still real, so the row stays with the score it cannot
+                     show rather than vanishing. */
+                    <p className="tabular text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink-3">
+                      —
                     </p>
                   )}
                 </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </Section>
+
+                {/* Standing instruction: arm it, retune it, or take it back. */}
+                {live && (
+                  <div className="min-w-0">
+                    <label
+                      htmlFor={`interval-${row.key}`}
+                      className="label mb-1.5 block"
+                    >
+                      {t("trends.interval")}
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        id={`interval-${row.key}`}
+                        className="field !min-h-[36px] !py-1 text-[13px]"
+                        value={draft}
+                        disabled={busy === row.key}
+                        onChange={(event) => {
+                          const hours = Number(event.target.value);
+                          setDrafts((current) => ({
+                            ...current,
+                            [row.key]: hours,
+                          }));
+                          // A retuned schedule takes effect immediately; making
+                          // the operator press a second button to confirm a
+                          // value they just chose is a formality that only
+                          // creates a way to forget it.
+                          if (row.schedule)
+                            void patch(row, { intervalHours: hours });
+                        }}
+                      >
+                        {INTERVALS.map((option) => (
+                          <option key={option.hours} value={option.hours}>
+                            {t(option.key)}
+                          </option>
+                        ))}
+                      </select>
+
+                      {row.schedule ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-secondary !min-h-[36px] !px-3 text-[13px]"
+                            disabled={busy === row.key}
+                            onClick={() =>
+                              void patch(row, {
+                                enabled: !row.schedule?.enabled,
+                              })
+                            }
+                          >
+                            {row.schedule.enabled ? (
+                              <Pause size={13} aria-hidden />
+                            ) : (
+                              <Play size={13} aria-hidden />
+                            )}
+                            {row.schedule.enabled
+                              ? t("trends.pause")
+                              : t("trends.resume")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-quiet !min-h-[36px] !px-3"
+                            disabled={busy === row.key}
+                            onClick={() => void remove(row)}
+                            title={t("trends.remove")}
+                            aria-label={`${t("trends.remove")}: ${row.host}`}
+                          >
+                            <Trash2 size={14} aria-hidden />
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-primary !min-h-[36px] !px-3 text-[13px]"
+                          disabled={busy === row.key}
+                          onClick={() => void arm(row)}
+                        >
+                          <Plus size={14} aria-hidden />
+                          {t("trends.schedule")}
+                        </button>
+                      )}
+                    </div>
+
+                    {row.schedule && (
+                      <div className="mt-2 space-y-0.5 text-[12.5px] text-ink-3">
+                        <p className="flex items-center gap-1.5">
+                          <CalendarClock size={12} aria-hidden />
+                          {row.schedule.enabled
+                            ? `${t("trends.next")}: ${stamp(row.schedule.nextRunAt)}`
+                            : t("trends.paused")}
+                        </p>
+                        <p className="tabular">
+                          {t("trends.last")}:{" "}
+                          {row.schedule.lastRunAt
+                            ? `${stamp(row.schedule.lastRunAt)}${
+                                row.schedule.lastResultId
+                                  ? ` · ${row.schedule.lastResultId.slice(6, 14)}`
+                                  : ""
+                              }`
+                            : "—"}
+                        </p>
+                        {row.schedule.lastOutcome === "failed" && (
+                          <p
+                            className="flex items-start gap-1.5"
+                            style={{ color: "var(--color-fail)" }}
+                          >
+                            <span className="mt-0.5 shrink-0">
+                              <AlertCircle size={12} aria-hidden />
+                            </span>
+                            <span>
+                              {t("trends.failed")}
+                              {row.schedule.lastError
+                                ? `: ${row.schedule.lastError}`
+                                : ""}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {error && (
+                      <p
+                        className="mt-2 text-[12.5px]"
+                        style={{ color: "var(--color-fail)" }}
+                      >
+                        {error}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Section>
+
+      <DeletedRecords locale={locale} t={t} live={live} />
+    </>
   );
 }

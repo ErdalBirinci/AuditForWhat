@@ -19,6 +19,7 @@ import {
   Radar,
   ScrollText,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 import type { AuditResult } from "../types";
 import { api } from "../api";
@@ -237,12 +238,20 @@ export function Report({
   locale,
   t,
   onNewAudit,
+  onDeleted,
   baseline,
   series,
 }: {
   result: AuditResult;
   locale: Locale;
   t: T;
+  /**
+   * Called once the engine has removed this record, so the console can drop it
+   * from the rail and leave the report — the page it is showing no longer exists
+   * behind it, and staying on it would offer exports of a record that answers
+   * 404.
+   */
+  onDeleted?: (id: string) => void;
   onNewAudit?: () => void;
   /** The most recent earlier audit of the same target, when one exists. */
   baseline?: AuditResult | null;
@@ -281,6 +290,25 @@ export function Report({
    * hoping.
    */
   const [saved, setSaved] = useState<SaveOutcome | null>(null);
+  /*
+   * Deleting the record is the one control on this page that destroys evidence,
+   * so it takes two presses: the first arms it, the second does it, and an armed
+   * button disarms itself after ten seconds. A single press next to "Export
+   * PDF" is a misclick away from an audit that cannot be recovered, and the
+   * record is sealed precisely so that nothing can put it back.
+   */
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // An armed button that nobody pressed puts itself away, so an operator who
+  // walked away from a half-finished delete does not come back to a live one
+  // button away from deleting the record they were reading.
+  useEffect(() => {
+    if (!confirmingDelete || deleting) return;
+    const timer = window.setTimeout(() => setConfirmingDelete(false), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [confirmingDelete, deleting]);
   // The one outcome where the page still owns the byte source is a URL it has
   // to give back, so it is tracked outside render to be revocable on unmount
   // or when a later export supersedes it.
@@ -694,6 +722,69 @@ export function Report({
           </button>
         )}
       </div>
+
+      {/* Apart from the exports, and behind its own confirmation: this is the
+          only control on the page that removes the record rather than reading
+          it, and the engine keeps the deletion in its trail either way. */}
+      {onDeleted && canDeliver && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-3">
+          {!confirmingDelete ? (
+            <button
+              type="button"
+              className="btn btn-quiet text-fail"
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmingDelete(true);
+              }}
+            >
+              <Trash2 size={14} aria-hidden />
+              {t("action.deleteRecord")}
+            </button>
+          ) : (
+            <>
+              <span className="text-[12.5px] text-ink-2">
+                {t("delete.confirm")}
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={deleting}
+                onClick={() => {
+                  setDeleting(true);
+                  setDeleteError(null);
+                  api
+                    .deleteAudit(result.id)
+                    .then(() => {
+                      setDeleting(false);
+                      setConfirmingDelete(false);
+                      onDeleted(result.id);
+                    })
+                    .catch((err: unknown) => {
+                      setDeleting(false);
+                      setDeleteError(
+                        err instanceof Error ? err.message : String(err),
+                      );
+                    });
+                }}
+              >
+                <Trash2 size={14} aria-hidden />
+                {deleting ? t("delete.working") : t("delete.action")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                disabled={deleting}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                {t("delete.cancel")}
+              </button>
+            </>
+          )}
+          {deleteError && (
+            <span className="text-[12.5px] text-fail">{deleteError}</span>
+          )}
+        </div>
+      )}
 
       {/* The share link, once created: what it grants, how to take it back. The
           warning is part of the control, not a footnote — a link that opens a

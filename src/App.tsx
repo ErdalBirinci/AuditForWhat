@@ -341,6 +341,21 @@ export function App() {
   }, []);
 
   /**
+   * The record is gone from the engine, so it goes from this session too.
+   *
+   * Leaving the report open would keep offering exports, a share link and a
+   * dossier for an id that now answers 404 — and the rail would list a row that
+   * opens onto nothing. The engine's own trail is where the fact lives now.
+   */
+  const handleDeleted = useCallback(
+    (id: string) => {
+      setHistory((current) => current.filter((item) => item.id !== id));
+      goHome();
+    },
+    [goHome],
+  );
+
+  /**
    * The trends destination: every target's score movement, and the standing
    * instructions armed against them.
    *
@@ -651,6 +666,7 @@ export function App() {
               locale={locale}
               t={t}
               onNewAudit={goHome}
+              onDeleted={handleDeleted}
               baseline={baseline}
               series={series}
             />

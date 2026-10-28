@@ -1,0 +1,123 @@
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+/**
+ * What was removed, after it was removed.
+ *
+ * A deleted audit is gone: the record, its captures and its seal. That is the
+ * point — the operator asked for it, sometimes on a customer's behalf — but a
+ * console that can delete evidence needs a trace that the deletion happened, or
+ * the store becomes something that quietly shrinks. So the entry is written
+ * before the record is unlinked, and it is written down to facts that survive
+ * the record: what the audit was about, when it was taken, its score, who asked
+ * for it, and when it went.
+ *
+ * What it deliberately does not carry is anything the operator might have been
+ * asked to forget. A target and a date are what an operator needs to answer
+ * "did we delete this, and when"; the findings, the captures and the consent
+ * evidence are the reason for the deletion and go with it.
+ *
+ * Append-only JSON lines, because this is a log rather than a store: it is read
+ * newest-first, never rewritten, and a corrupt line costs one entry instead of
+ * the whole trail.
+ *
+ *   SA_PERSIST=0        entries live in memory only
+ *   data/deletions.jsonl beside the audit directory
+ */
+
+export interface DeletionRecord {
+  id: string;
+  target: string;
+  /** When the audit itself finished, so the entry dates the record it removed. */
+  finishedAt: string;
+  score: number;
+  /** The operator address recorded on the audit, when it carried one. */
+  operator: string | null;
+  deletedAt: string;
+}
+
+const persisted = process.env.SA_PERSIST !== "0";
+const auditDirectory =
+  process.env.SA_PERSIST_DIR ?? join(process.cwd(), "data", "audits");
+const file =
+  process.env.SA_DELETIONS_FILE ??
+  join(dirname(auditDirectory), "deletions.jsonl");
+
+/** The whole trail is kept in memory: it is small, it is read on every console
+ *  load, and a header line on disk that will not parse must not empty it. */
+const entries: DeletionRecord[] = [];
+
+function isDeletion(value: unknown): value is DeletionRecord {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Partial<DeletionRecord>;
+  return (
+    typeof row.id === "string" &&
+    typeof row.target === "string" &&
+    typeof row.finishedAt === "string" &&
+    typeof row.score === "number" &&
+    typeof row.deletedAt === "string"
+  );
+}
+
+function load(): void {
+  if (!persisted) return;
+  let raw: string;
+  try {
+    raw = readFileSync(file, "utf8");
+  } catch {
+    return; // nothing removed yet
+  }
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const parsed: unknown = JSON.parse(line);
+      if (isDeletion(parsed)) entries.push(parsed);
+    } catch {
+      // One truncated line — a process killed mid-append — costs that entry.
+    }
+  }
+}
+
+load();
+
+/**
+ * Record a removal.
+ *
+ * The entry is kept in memory even when persistence is off, so this process
+ * still answers for what it deleted; it is simply not written anywhere.
+ */
+export function recordDeletion(
+  input: Omit<DeletionRecord, "deletedAt"> & { deletedAt?: string },
+): DeletionRecord {
+  const entry: DeletionRecord = {
+    id: input.id,
+    target: input.target,
+    finishedAt: input.finishedAt,
+    score: input.score,
+    operator: input.operator ?? null,
+    deletedAt: input.deletedAt ?? new Date().toISOString(),
+  };
+  entries.push(entry);
+  if (persisted) {
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      appendFileSync(file, `${JSON.stringify(entry)}\n`);
+    } catch {
+      // The removal itself has already happened; a log that will not append
+      // must not turn it into a failed request. The entry stays in memory for
+      // the life of this process.
+    }
+  }
+  return entry;
+}
+
+/** Newest first, capped — a trail read as a list, not as an archive. */
+export function listDeletions(limit = 50): DeletionRecord[] {
+  const size = Number.isFinite(limit) ? Math.max(0, Math.trunc(limit)) : 50;
+  return [...entries].reverse().slice(0, size);
+}
+
+/** How many records this engine has removed since its trail began. */
+export function deletionCount(): number {
+  return entries.length;
+}
