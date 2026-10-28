@@ -82,6 +82,17 @@ jobs:
         # name the step it happened in.
         run: node scripts/check-public-bundle.mjs dist
 
+      - name: Smoke the bundle in a real browser
+        # Everything above reads files. This loads them: the page is opened in
+        # the runner's Chrome, served at the path it will really be mounted at,
+        # and the step fails on a page error, a console error, a failed request
+        # or an empty `#root`. A bundle that throws while a module is evaluated
+        # is a valid file — which is why one shipped and took the landing page
+        # down with the build, the type-check and the file checks all green.
+        env:
+          SITE_BASE_PATH: ${{ vars.SITE_BASE_PATH || '/' }}
+        run: npm run smoke:site
+
       - name: Push the bundle to the public repository
         env:
           DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}

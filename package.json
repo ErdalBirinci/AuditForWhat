@@ -21,7 +21,8 @@
     "token:derive": "node --import tsx scripts/mpr-token.ts",
     "engine:live": "node scripts/engine-live.mjs",
     "verify": "node --import tsx scripts/verify-seal.ts",
-    "build:site": "vite build && node scripts/check-public-bundle.mjs dist"
+    "build:site": "vite build && node scripts/check-public-bundle.mjs dist",
+    "smoke:site": "node scripts/smoke-site.mjs dist"
   },
   "dependencies": {
     "@fontsource/manrope": "^5.3.0",
