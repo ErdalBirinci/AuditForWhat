@@ -22,10 +22,14 @@ export function DeletedRecords({
   locale,
   t,
   live,
+  refreshToken = 0,
 }: {
   locale: Locale;
   t: T;
   live: boolean;
+  /** Bumped by the caller when something was deleted while this screen was
+   *  open, so the list is not a snapshot of the moment it mounted. */
+  refreshToken?: number;
 }) {
   const [entries, setEntries] = useState<DeletionEntry[]>([]);
   const [failed, setFailed] = useState(false);
@@ -51,7 +55,7 @@ export function DeletedRecords({
     return () => {
       cancelled = true;
     };
-  }, [live]);
+  }, [live, refreshToken]);
 
   if (!live) return null;
 

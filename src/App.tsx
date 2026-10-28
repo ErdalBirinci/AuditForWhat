@@ -356,6 +356,18 @@ export function App() {
   );
 
   /**
+   * Every record is gone, so every row and the open report go with them.
+   *
+   * The view stays on the trends screen: the operator just emptied the store
+   * from there, and the trail beneath it is what they are about to read.
+   */
+  const handleStoreCleared = useCallback(() => {
+    setHistory([]);
+    setResult(null);
+    setStage("idle");
+  }, []);
+
+  /**
    * The trends destination: every target's score movement, and the standing
    * instructions armed against them.
    *
@@ -487,6 +499,7 @@ export function App() {
               t={t}
               onOpenAudit={loadFromHistory}
               live={runtime === "live"}
+              onStoreCleared={handleStoreCleared}
             />
           </div>
         )}

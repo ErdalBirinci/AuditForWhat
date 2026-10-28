@@ -13,6 +13,7 @@ import { verdictLabel, type Locale, type T } from "../i18n";
 import { Delta, Sparkline } from "./charts";
 import { Empty, Section, VerdictBadge } from "./ui";
 import { DeletedRecords } from "./DeletedRecords";
+import { ClearStore } from "./ClearStore";
 
 /**
  * The portfolio view: one row per target, newest movement first.
@@ -104,14 +105,21 @@ export function Trends({
   t,
   onOpenAudit,
   live,
+  onStoreCleared,
 }: {
   history: AuditSummary[];
   locale: Locale;
   t: T;
   onOpenAudit: (id: string) => void;
   live: boolean;
+  /** Emptying the store removes every row this screen draws, so the caller
+   *  drops the history it holds rather than leaving stale rows behind. */
+  onStoreCleared?: () => void;
 }) {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
+  /* Bumped after a wipe so the trail — which is fetched, not passed in — reads
+     again; it is the one thing on this screen that outlives what was removed. */
+  const [trailKey, setTrailKey] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, number>>({});
@@ -223,7 +231,20 @@ export function Trends({
         <Empty title={t("trends.title")} body={t("trends.empty")} />
         {/* The trail outlives the audits it names, so it is shown even when
             there is no target left to draw a row for. */}
-        <DeletedRecords locale={locale} t={t} live={live} />
+        <DeletedRecords
+          locale={locale}
+          t={t}
+          live={live}
+          refreshToken={trailKey}
+        />
+        <ClearStore
+          count={history.length}
+          t={t}
+          onCleared={() => {
+            setTrailKey((current) => current + 1);
+            onStoreCleared?.();
+          }}
+        />
       </>
     );
   }
@@ -455,7 +476,21 @@ export function Trends({
         </ul>
       </Section>
 
-      <DeletedRecords locale={locale} t={t} live={live} />
+      <DeletedRecords
+        locale={locale}
+        t={t}
+        live={live}
+        refreshToken={trailKey}
+      />
+
+      <ClearStore
+        count={history.length}
+        t={t}
+        onCleared={() => {
+          setTrailKey((current) => current + 1);
+          onStoreCleared?.();
+        }}
+      />
     </>
   );
 }

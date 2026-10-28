@@ -325,6 +325,17 @@ const en: Dict = {
   "deleted.score": "Score",
   "deleted.taken": "Audited",
   "deleted.when": "Deleted",
+  "store.title": "Store",
+  "store.description":
+    "Emptying the store removes every audit, its captures and its seal. The deletion trail keeps one line per record; the audits themselves cannot be restored.",
+  "store.clear": "Clear the store ({n} records)",
+  "store.confirm":
+    "Delete all {n} records? Every audit, its captures and its seal are removed from the engine and cannot be restored.",
+  "store.action": "Delete all {n} records",
+  "store.cancel": "Keep them",
+  "store.working": "Clearing…",
+  "store.cleared": "{n} records removed. The trail below lists each of them.",
+  "store.empty": "The store is empty; there is nothing to clear.",
   "a11yDocs.description":
     "Generated from this audit's own measurements rather than written by hand: a VPAT-style conformance report and a publishable accessibility statement.",
   "a11yDocs.vpat": "Accessibility Conformance Report (VPAT)",
@@ -1345,6 +1356,17 @@ const tr: Dict = {
   "deleted.score": "Puan",
   "deleted.taken": "Denetim",
   "deleted.when": "Silinme",
+  "store.title": "Mağaza",
+  "store.description":
+    "Mağazayı boşaltmak her denetimi, ekran görüntülerini ve mührü kaldırır. Silme günlüğü kayıt başına bir satır tutar; denetimlerin kendisi geri getirilemez.",
+  "store.clear": "Mağazayı boşalt ({n} kayıt)",
+  "store.confirm":
+    "{n} kaydın tamamı silinsin mi? Her denetim, ekran görüntüleri ve mührü motordan kaldırılır ve geri alınamaz.",
+  "store.action": "{n} kaydın tamamını sil",
+  "store.cancel": "Vazgeç",
+  "store.working": "Boşaltılıyor…",
+  "store.cleared": "{n} kayıt silindi. Aşağıdaki günlük her birini listeliyor.",
+  "store.empty": "Mağaza boş; boşaltılacak bir şey yok.",
   "a11yDocs.description":
     "Bu denetimin kendi ölçümlerinden üretilir, elle yazılmaz: VPAT biçiminde bir uygunluk raporu ve yayınlanabilir bir erişilebilirlik beyanı.",
   "a11yDocs.vpat": "Erişilebilirlik Uygunluk Raporu (VPAT)",
@@ -2364,6 +2386,18 @@ const de: Dict = {
   "deleted.score": "Bewertung",
   "deleted.taken": "Geprüft",
   "deleted.when": "Gelöscht",
+  "store.title": "Speicher",
+  "store.description":
+    "Den Speicher zu leeren entfernt jeden Audit, seine Aufnahmen und sein Siegel. Das Löschprotokoll behält eine Zeile pro Datensatz; die Audits selbst lassen sich nicht wiederherstellen.",
+  "store.clear": "Speicher leeren ({n} Datensätze)",
+  "store.confirm":
+    "Alle {n} Datensätze löschen? Jeder Audit, seine Aufnahmen und sein Siegel werden vom Prüfsystem entfernt und lassen sich nicht wiederherstellen.",
+  "store.action": "Alle {n} Datensätze löschen",
+  "store.cancel": "Behalten",
+  "store.working": "Wird geleert…",
+  "store.cleared":
+    "{n} Datensätze entfernt. Das Protokoll unten listet jeden einzelnen.",
+  "store.empty": "Der Speicher ist leer; es gibt nichts zu leeren.",
   "a11yDocs.description":
     "Aus den Messungen dieses Audits erzeugt statt von Hand geschrieben: ein Konformitätsbericht im VPAT-Format und eine veröffentlichbare Erklärung zur Barrierefreiheit.",
   "a11yDocs.vpat": "Konformitätsbericht (VPAT)",
@@ -3401,6 +3435,18 @@ const fr: Dict = {
   "deleted.score": "Score",
   "deleted.taken": "Audité",
   "deleted.when": "Supprimé",
+  "store.title": "Stockage",
+  "store.description":
+    "Vider le stockage retire chaque audit, ses captures et son sceau. Le journal des suppressions conserve une ligne par enregistrement ; les audits eux-mêmes ne peuvent pas être restaurés.",
+  "store.clear": "Vider le stockage ({n} enregistrements)",
+  "store.confirm":
+    "Supprimer les {n} enregistrements ? Chaque audit, ses captures et son sceau sont retirés du moteur et ne peuvent pas être restaurés.",
+  "store.action": "Supprimer les {n} enregistrements",
+  "store.cancel": "Les conserver",
+  "store.working": "Vidage…",
+  "store.cleared":
+    "{n} enregistrements supprimés. Le journal ci-dessous les liste tous.",
+  "store.empty": "Le stockage est vide ; il n'y a rien à vider.",
   "a11yDocs.description":
     "Produits à partir des mesures de cet audit, non rédigés à la main : un rapport de conformité au format VPAT et une déclaration d'accessibilité publiable.",
   "a11yDocs.vpat": "Rapport de conformité (VPAT)",

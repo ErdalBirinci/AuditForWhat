@@ -353,6 +353,18 @@ export const api = {
       { method: "DELETE" },
     ),
 
+  /**
+   * Empty the store.
+   *
+   * The engine writes one trail line per record before removing anything, so the
+   * count that comes back is also the number of lines the trail gained.
+   */
+  clearAudits: () =>
+    serverOnly<{ cleared: number; recorded: number; persisted: boolean }>(
+      "/api/audits",
+      { method: "DELETE" },
+    ),
+
   listDeletions: () =>
     serverOnly<{ count: number; deletions: DeletionEntry[] }>(
       "/api/audits/deleted",
