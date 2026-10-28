@@ -18,8 +18,9 @@ files, anything under `server/`, or a secret-shaped string. It reads files,
 though, and a file that throws is still a valid file: that is how a landing page
 which died at import reached the public repository with every check green. The
 publish workflow also runs `scripts/smoke-site.mjs`, which serves `dist/` at the
-path the page is mounted at, opens it in Chrome, and fails on a page error, a
-console error, a failed request or an empty `#root`.
+path the site is mounted at and opens each page that ships — the sales page,
+the demo and the console's passphrase gate — in Chrome, failing on a page
+error, a console error, a missing bundle file or an empty `#root`.
 
 ## Why it is two repositories
 

@@ -1,6 +1,6 @@
 /*
  * Load the bundle that is about to be published, in a real browser, and fail
- * if it does not become a page.
+ * if any of its pages does not become a page.
  *
  * This exists because of an outage that every other check in the pipeline
  * passed. The landing page imported the engine's framework register, a sha256
@@ -9,19 +9,31 @@
  * The build was green, the type-check was green, and `check-public-bundle.mjs`
  * was green: all three read files, and a file that throws is still a valid
  * file. Loading it as JavaScript is the only check that can see the difference,
- * so the publish workflow does that here, before anything leaves the machine.
+ * so this runs before anything leaves the machine.
  *
- * What counts as a failure:
+ * Three pages, because a broken shared chunk takes down whichever of them
+ * imports it, and the two behind the sales page are the ones nobody looks at
+ * until a customer does: the sales page itself, the recorded demo, and the
+ * operator console's passphrase gate.
+ *
+ * What counts as a failure, per page:
  *   - the document does not answer 200;
- *   - `#root` never fills, or the heading is empty — the shape the outage took;
+ *   - `#root` never fills, or the page carries almost no text — the shape the
+ *     outage took;
  *   - a page error (an uncaught exception, exactly what happened);
  *   - a console error that the app logged itself;
- *   - a request that failed or answered 4xx/5xx, except the browser's own
+ *   - a bundle file that failed or answered 4xx/5xx, except the browser's own
  *     `/favicon.ico` probe, which is not the site's business.
+ *
+ * What is deliberately out of scope: requests to anywhere but this origin.
+ * The published bundle points at an audit engine whose address is baked in at
+ * build time, and a smoke test that fails when somebody's tunnel is down is a
+ * test that gets muted. Every off-origin request is blocked here instead, so
+ * the run measures the bundle and nothing behind it.
  *
  * Usage: node scripts/smoke-site.mjs [dist] [base]
  *   base defaults to SITE_BASE_PATH, then "/" — the same value the build was
- *   given as VITE_BASE, so the page is mounted where it will really live.
+ *   given as VITE_BASE, so the pages are mounted where they will really live.
  */
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -37,6 +49,21 @@ const BASE = (process.argv[3] ?? process.env.SITE_BASE_PATH ?? "/").replace(
   /\/*$/,
   "/",
 );
+
+/**
+ * The pages that ship, and the least each one has to say.
+ *
+ * A threshold rather than an exact count on purpose: the copy changes, and a
+ * test that has to be edited whenever a sentence is reworded is a test that
+ * gets edited without being read. The numbers below are far under what each
+ * page renders today (9872, 719 and 335 characters) and far above an empty
+ * shell, which is what they are there to catch.
+ */
+const PAGES = [
+  { path: "", name: "landing", minText: 500 },
+  { path: "demo/", name: "demo", minText: 200 },
+  { path: "MPR/", name: "console", minText: 150 },
+];
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -90,15 +117,6 @@ function findChrome() {
   return null;
 }
 
-/** The browser's own `/favicon.ico` probe is not a page failure. */
-function isBrowserNoise(url) {
-  try {
-    return new URL(url).pathname.endsWith("/favicon.ico");
-  } catch {
-    return false;
-  }
-}
-
 /** Where a request for `pathname` reads from on disk, or null outside the mount. */
 function fileFor(pathname) {
   if (!pathname.startsWith(BASE)) return null;
@@ -138,32 +156,31 @@ function serve() {
   });
 }
 
-function fail(message, failures) {
-  process.stderr.write(`smoke: ${message}\n`);
-  for (const failure of failures) process.stderr.write(`  - ${failure}\n`);
-  process.exit(1);
-}
-
 if (!existsSync(join(ROOT, "index.html"))) {
-  fail(`${ROOT} has no index.html. Build first.`, []);
+  process.stderr.write(`smoke: ${ROOT} has no index.html. Build first.\n`);
+  process.exit(1);
 }
 
 const chrome = findChrome();
 if (!chrome) {
-  fail(
-    "no Chrome on this machine. Set CHROME_PATH to its executable; candidates tried:\n    " +
-      CHROME_CANDIDATES.join("\n    "),
-    [],
+  process.stderr.write(
+    "smoke: no Chrome on this machine. Set CHROME_PATH to its executable; candidates tried:\n    " +
+      CHROME_CANDIDATES.join("\n    ") +
+      "\n",
   );
+  process.exit(1);
 }
 
 const server = await serve();
 const { port } = server.address();
 const origin = `http://127.0.0.1:${port}`;
-const url = `${origin}${BASE}`;
-
 const failures = [];
 let browser = null;
+
+/** A failure is reported with the page it happened on, not just as a message. */
+function note(page, message) {
+  failures.push(`${page}: ${message}`);
+}
 
 try {
   browser = await puppeteer.launch({
@@ -174,84 +191,126 @@ try {
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
     defaultViewport: { width: 1440, height: 900 },
   });
-  const page = await browser.newPage();
 
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    const text = message.text();
-    // The URL is only in the response listener, which reports the same failure
-    // with the resource named; counting it here as well would report one
-    // missing file twice and, worse, make the favicon exemption impossible.
-    if (/^Failed to load resource/i.test(text)) return;
-    failures.push(`console: ${text}`);
-  });
-  page.on("pageerror", (error) => {
-    failures.push(`page error: ${error.message}`);
-  });
-  page.on("requestfailed", (request) => {
-    if (isBrowserNoise(request.url())) return;
-    failures.push(
-      `request failed: ${request.url()} (${request.failure()?.errorText ?? "unknown"})`,
-    );
-  });
-  page.on("response", (response) => {
-    if (response.status() < 400) return;
-    if (isBrowserNoise(response.url())) return;
-    failures.push(`${response.status()} ${response.url()}`);
-  });
+  const reports = [];
+  for (const spec of PAGES) {
+    const url = `${origin}${BASE}${spec.path}`;
+    const tab = await browser.newPage();
+    // A resource that answers 404 and then ends as `ERR_ABORTED` is one broken
+    // file, and reporting it twice makes a one-line problem look systemic.
+    const reported = new Set();
 
-  const document = await page
-    .goto(url, { waitUntil: "networkidle2", timeout: 30_000 })
-    .catch((error) => {
-      failures.push(`navigation: ${error.message}`);
-      return null;
+    // Everything outside this origin is blocked before it leaves: see the note
+    // at the top. `pageerror` and the app's own console output still surface,
+    // so a page that cannot cope with a missing engine is still caught.
+    await tab.setRequestInterception(true);
+    tab.on("request", (request) => {
+      const target = request.url();
+      if (target.startsWith(origin) || target.startsWith("data:")) {
+        request.continue().catch(() => undefined);
+      } else {
+        request.abort("blockedbyclient").catch(() => undefined);
+      }
     });
 
-  if (!document)
-    fail(`the landing page at ${url} could not be loaded.`, failures);
-  if (document.status() !== 200) {
-    failures.push(`document answered ${document.status()}, not 200`);
-  }
+    tab.on("console", (message) => {
+      if (message.type() !== "error") return;
+      const text = message.text();
+      // The URL is only in the response listener, which reports the same
+      // failure with the resource named; counting it here as well would report
+      // one missing file twice and make the favicon exemption impossible.
+      if (/^Failed to load resource/i.test(text)) return;
+      note(spec.name, `console: ${text}`);
+    });
+    tab.on("pageerror", (error) => {
+      note(spec.name, `page error: ${error.message}`);
+    });
+    tab.on("requestfailed", (request) => {
+      const target = request.url();
+      // Aborted by this script, or the browser's own `/favicon.ico` probe.
+      if (!target.startsWith(origin)) return;
+      if (new URL(target).pathname.endsWith("/favicon.ico")) return;
+      if (reported.has(target)) return;
+      reported.add(target);
+      note(
+        spec.name,
+        `request failed: ${target} (${request.failure()?.errorText ?? "unknown"})`,
+      );
+    });
+    tab.on("response", (response) => {
+      const target = response.url();
+      if (!target.startsWith(origin)) return;
+      if (response.status() < 400) return;
+      if (new URL(target).pathname.endsWith("/favicon.ico")) return;
+      reported.add(target);
+      note(spec.name, `${response.status()} ${target}`);
+    });
 
-  const rendered = await page
-    .waitForFunction(
-      () => (document.querySelector("#root")?.childElementCount ?? 0) > 0,
-      { timeout: 15_000 },
-    )
-    .then(() => true)
-    .catch(() => false);
+    const document = await tab
+      .goto(url, { waitUntil: "networkidle2", timeout: 30_000 })
+      .catch((error) => {
+        note(spec.name, `navigation: ${error.message}`);
+        return null;
+      });
 
-  const shape = await page.evaluate(() => ({
-    rootChildren: document.querySelector("#root")?.childElementCount ?? 0,
-    heading: document.querySelector("h1")?.textContent?.trim() ?? "",
-    textLength: document.body?.innerText.trim().length ?? 0,
-    title: document.title,
-  }));
+    if (document) {
+      if (document.status() !== 200) {
+        note(spec.name, `document answered ${document.status()}, not 200`);
+      }
 
-  // The outage this test was written for left `#root` empty with a working
-  // document behind it, so the shell is checked separately from the errors:
-  // a page can render nothing without logging anything a listener hears.
-  if (!rendered) {
-    failures.push(
-      `#root never filled (${shape.rootChildren} child element(s), ${shape.textLength} character(s) of text)`,
-    );
-  }
-  if (shape.heading.length === 0) {
-    failures.push("the page renders without a heading");
-  }
-  if (shape.textLength < 500) {
-    failures.push(
-      `the page carries ${shape.textLength} character(s) of text — an empty shell, not a sales page`,
-    );
+      const rendered = await tab
+        .waitForFunction(
+          () => (document.querySelector("#root")?.childElementCount ?? 0) > 0,
+          { timeout: 15_000 },
+        )
+        .then(() => true)
+        .catch(() => false);
+
+      const shape = await tab.evaluate(() => ({
+        rootChildren: document.querySelector("#root")?.childElementCount ?? 0,
+        heading: document.querySelector("h1")?.textContent?.trim() ?? "",
+        textLength: document.body?.innerText.trim().length ?? 0,
+        title: document.title,
+      }));
+
+      // The outage left `#root` empty with a working document behind it, so
+      // the shell is checked separately from the errors: a page can render
+      // nothing without logging anything a listener hears.
+      if (!rendered) {
+        note(
+          spec.name,
+          `#root never filled (${shape.rootChildren} child element(s), ${shape.textLength} character(s) of text)`,
+        );
+      }
+      if (shape.heading.length === 0) {
+        note(spec.name, "the page renders without a heading");
+      }
+      if (shape.textLength < spec.minText) {
+        note(
+          spec.name,
+          `the page carries ${shape.textLength} character(s) of text — an empty shell, not a page`,
+        );
+      }
+
+      reports.push(
+        `  ${spec.name.padEnd(8)} ${String(shape.textLength).padStart(5)} characters  ${shape.heading}`,
+      );
+    }
+
+    await tab.close().catch(() => undefined);
   }
 
   if (failures.length > 0) {
-    fail(`the bundle at ${ROOT} does not render as a page.`, failures);
+    process.stderr.write(
+      `smoke: the bundle at ${ROOT} does not render as a site.\n`,
+    );
+    for (const failure of failures) process.stderr.write(`  - ${failure}\n`);
+    process.exitCode = 1;
+  } else {
+    process.stdout.write(`smoke OK: ${origin}${BASE}\n`);
+    for (const report of reports) process.stdout.write(`${report}\n`);
+    process.stdout.write("  console errors: 0, failed bundle requests: 0\n");
   }
-
-  process.stdout.write(
-    `smoke OK: ${url}\n  heading: ${shape.heading}\n  title: ${shape.title}\n  text: ${shape.textLength} characters\n  console errors: 0, failed requests: 0\n`,
-  );
 } finally {
   await browser?.close().catch(() => undefined);
   await new Promise((resolve) => server.close(resolve));
