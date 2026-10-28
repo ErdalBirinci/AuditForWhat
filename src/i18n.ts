@@ -311,8 +311,15 @@ const en: Dict = {
   "captures.unmeasured": "viewport not measured",
   "captures.redacted":
     "Personal data blurred before the shot ({count} mark(s))",
+  /* A sentence that counts something has two forms, not one with brackets:
+     `<key>` is the plural and `<key>.one` the singular, because English,
+     German and French inflect and Turkish does not. Written out here rather
+     than assembled at the call site, so the agreement lives with the language
+     it belongs to and a translator sees both sentences side by side. */
   "captures.unseen":
-    "Not blurred: the text of {count} frame(s) could not be read",
+    "Not blurred: the text of {count} frames could not be read",
+  "captures.unseen.one":
+    "Not blurred: the text of {count} frame could not be read",
   "section.infrastructure": "Hosting infrastructure",
   "section.frameworks": "Instruments assessed",
   "section.findings": "Findings",
@@ -1260,6 +1267,10 @@ const tr: Dict = {
   "captures.redacted":
     "Kişisel veriler çekimden önce bulanıklaştırıldı ({count} işaret)",
   "captures.unseen":
+    "Bulanıklaştırılmadı: {count} çerçevenin metni okunamadı",
+  // Turkish does not mark the plural after a numeral, so both counts read the
+  // same sentence — spelled out anyway, because a missing key renders as itself.
+  "captures.unseen.one":
     "Bulanıklaştırılmadı: {count} çerçevenin metni okunamadı",
   "section.infrastructure": "Barındırma altyapısı",
   "section.frameworks": "Değerlendirilen mevzuat",
@@ -2212,7 +2223,9 @@ const de: Dict = {
   "captures.redacted":
     "Personenbezogene Daten vor der Aufnahme unkenntlich gemacht ({count} Stelle(n))",
   "captures.unseen":
-    "Nicht unkenntlich gemacht: Der Text von {count} Frame(s) war nicht lesbar",
+    "Nicht unkenntlich gemacht: Der Text von {count} Frames war nicht lesbar",
+  "captures.unseen.one":
+    "Nicht unkenntlich gemacht: Der Text von {count} Frame war nicht lesbar",
   "section.infrastructure": "Hosting-Infrastruktur",
   "section.frameworks": "Geprüfte Rechtsakte",
   "section.findings": "Befunde",
@@ -3180,7 +3193,9 @@ const fr: Dict = {
   "captures.redacted":
     "Données personnelles floutées avant la prise ({count} marque(s))",
   "captures.unseen":
-    "Non flouté : le texte de {count} cadre(s) n'a pas pu être lu",
+    "Non flouté : le texte de {count} cadres n'a pas pu être lu",
+  "captures.unseen.one":
+    "Non flouté : le texte de {count} cadre n'a pas pu être lu",
   "section.infrastructure": "Infrastructure d'hébergement",
   "section.frameworks": "Textes évalués",
   "section.findings": "Constats",

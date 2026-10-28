@@ -101,5 +101,12 @@ export function captureUnseenLine(
 ): string | null {
   const count = capture.unseenFrames ?? 0;
   if (count <= 0) return null;
-  return t("captures.unseen").replace("{count}", String(count));
+  /*
+   * The count is the subject of the sentence, so the sentence has to agree with
+   * it: "1 frame(s)" is the shape a template left behind, not a plural. The
+   * singular lives under `<key>.one` beside the plural key, because whether a
+   * language inflects is a property of the language rather than of the count.
+   */
+  const key = count === 1 ? "captures.unseen.one" : "captures.unseen";
+  return t(key).replace("{count}", String(count));
 }

@@ -6,7 +6,7 @@ import {
   captureUnseenLine,
   capturesOf,
 } from "./captures";
-import { translate, type T } from "../i18n";
+import { LOCALES, translate, type T } from "../i18n";
 import type { CrawlPage } from "../../server/types.js";
 
 /**
@@ -149,13 +149,49 @@ describe("captureUnseenLine", () => {
   it("names the frames the pass could not read", () => {
     const line = captureUnseenLine({ unseenFrames: 2 }, t);
     assert.ok(line, "a picture with unreadable frames has something to declare");
-    assert.match(line, /2 frame\(s\)/);
+    assert.match(line, /2 frames/);
     assert.ok(!line.includes("{count}"));
+    assert.ok(
+      !line.includes("(s)"),
+      "a number nobody is guessing at is written as a number, not as a bracket to fill in",
+    );
     assert.match(
       line,
       /[Nn]ot blurred/,
       "the one word that makes it a statement about the picture and not a statistic",
     );
+  });
+
+  /**
+   * One unreadable frame is the case the published dossier actually showed, and
+   * it is where the bracket shape is most visible: a reader sees "1 frame(s)"
+   * and cannot tell whether the report knows how many frames it means.
+   */
+  it("agrees with a count of one", () => {
+    const line = captureUnseenLine({ unseenFrames: 1 }, t);
+    assert.ok(line);
+    assert.match(line, /\b1 frame\b/);
+    assert.ok(
+      !/\b1 frames\b/.test(line),
+      "the plural of one is not the plural",
+    );
+    assert.ok(!line.includes("(s)"));
+  });
+
+  it("keeps both forms in every language, since one of them does not inflect", () => {
+    for (const locale of LOCALES) {
+      const singular = translate(locale.id, "captures.unseen.one");
+      assert.notEqual(
+        singular,
+        "captures.unseen.one",
+        `${locale.id} would print the key itself where the sentence belongs`,
+      );
+      assert.match(
+        singular,
+        /\{count\}/,
+        `${locale.id} lost the count the sentence is about`,
+      );
+    }
   });
 
   it("says nothing when every frame was readable", () => {
