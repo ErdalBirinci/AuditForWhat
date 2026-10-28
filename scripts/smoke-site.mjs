@@ -43,6 +43,12 @@
  * Usage: node scripts/smoke-site.mjs [dist] [base]
  *   base defaults to SITE_BASE_PATH, then "/" — the same value the build was
  *   given as VITE_BASE, so the pages are mounted where they will really live.
+ *
+ *   SMOKE_ORIGIN=https://example.github.io runs the same checks against a
+ *   deployed site instead of a local directory: no server is started and
+ *   `dist` is not read. It is the same test, pointed at the thing that is
+ *   actually published — the only way to catch a host that serves the bundle
+ *   differently from the disk it came from.
  */
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -181,7 +187,11 @@ function serve() {
   });
 }
 
-if (!existsSync(join(ROOT, "index.html"))) {
+/* A remote run reads nothing from disk, so the local bundle only has to exist
+   when the pages are going to be served from it. */
+const remote = (process.env.SMOKE_ORIGIN ?? "").replace(/\/+$/, "");
+
+if (!remote && !existsSync(join(ROOT, "index.html"))) {
   process.stderr.write(`smoke: ${ROOT} has no index.html. Build first.\n`);
   process.exit(1);
 }
@@ -206,9 +216,8 @@ if (PAGES.some((page) => page.unlock) && !PASSPHRASE && REQUIRE_UNLOCK) {
   process.exit(1);
 }
 
-const server = await serve();
-const { port } = server.address();
-const origin = `http://127.0.0.1:${port}`;
+const server = remote ? null : await serve();
+const origin = remote || `http://127.0.0.1:${server.address().port}`;
 const failures = [];
 let browser = null;
 
@@ -444,7 +453,7 @@ try {
 
   if (failures.length > 0) {
     process.stderr.write(
-      `smoke: the bundle at ${ROOT} does not render as a site.\n`,
+      `smoke: ${remote ? remote + BASE : `the bundle at ${ROOT}`} does not render as a site.\n`,
     );
     for (const failure of failures) process.stderr.write(`  - ${failure}\n`);
     process.exitCode = 1;
@@ -460,5 +469,5 @@ try {
   }
 } finally {
   await browser?.close().catch(() => undefined);
-  await new Promise((resolve) => server.close(resolve));
+  if (server) await new Promise((resolve) => server.close(resolve));
 }
