@@ -190,8 +190,14 @@ export function Sidebar({
   onOpenInvoices,
   invoicesOpen = false,
 }: SidebarProps) {
+  // `lg:overflow-y-auto` on the pane because it is taller than a laptop window
+  // once a report is open: the contents rail, the new-audit button and the recent
+  // list together measure ~1230px, and against a fixed 900px box the recent list
+  // sat below the fold with nothing to scroll it into — reachable by the keyboard
+  // and by nothing else. The pane scrolls rather than the page, so a reader who is
+  // eighty findings deep keeps the navigation where they left it.
   return (
-    <aside className="nav-safe bg-nav-bg text-nav-ink z-40 flex w-full flex-col border-b border-nav-line lg:fixed lg:inset-y-0 lg:left-0 lg:w-[280px] lg:border-b-0 lg:border-r">
+    <aside className="nav-safe bg-nav-bg text-nav-ink z-40 flex w-full flex-col border-b border-nav-line lg:fixed lg:inset-y-0 lg:left-0 lg:w-[280px] lg:overflow-y-auto lg:border-b-0 lg:border-r">
       <div className="flex items-center gap-2.5 px-5 pt-4 lg:px-6 lg:pt-7">
         {/* The mark is neutral on purpose. A filled accent tile would spend the
             product's one accent on decoration, leaving the primary action to
