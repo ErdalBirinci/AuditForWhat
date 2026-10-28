@@ -52,9 +52,11 @@
  * A list on the screen is still only the index. So one row is then opened, the
  * way an operator opens it: the record the console asks the engine for is read
  * back, and the report on screen has to be that record — its document id, its
- * target, its overall score, and a finding from its own body. A rail that
- * renders and a report that renders are both compatible with an engine that
- * answered nothing; a report whose numbers came out of the answer is not.
+ * target, its overall score, a finding from its own body, every binding
+ * framework's score in its tile, and the cookie table's counts and conflict
+ * rows. A rail that renders and a report that renders are both compatible with
+ * an engine that answered nothing; a report whose numbers came out of the
+ * answer is not.
  *
  * Without the variable none of that runs and the engine stays blocked, on
  * purpose: a render check that goes red because somebody's tunnel lapsed would
@@ -477,77 +479,82 @@ async function verifyEngineList(tab, spec, calls) {
   return audits;
 }
 
+/** How many rows one run will open while looking for a comparable cookie table. */
+const MAX_ROWS_OPENED = 12;
+
+/** The findings of the instruments that bind, in the record's own order. */
+function bindingFindings(payload) {
+  return (Array.isArray(payload?.frameworks) ? payload.frameworks : [])
+    .filter((framework) => framework?.binding)
+    .flatMap((framework) =>
+      Array.isArray(framework.findings) ? framework.findings : [],
+    );
+}
+
 /**
- * Open one listed record and check the report is drawn from the engine's answer.
+ * Click one row and read back the record the console asked the engine for.
  *
  * The rail lists what the engine sent, but a rail is an index: it says nothing
- * about the screen behind a click. So this clicks a row and then compares the
- * report against the record the console asked for.
- *
- * The record is identified by the request itself rather than by a second fetch
- * of this script's own: `/api/audits/<id>` answered 200 on the wire is the
- * engine's own copy, and the page has to agree with it in four places — the
- * document id on the letterhead, the target, the overall score in the gauge,
- * and at least one finding title from the record's body. The id is what makes
- * the check specific: any report at all would match a score of 70.
- *
- * The row is chosen from targets that name exactly one record, because the rail
- * only carries a target — a target listed twice would leave it open which of the
- * two a click opened, and an ambiguity is not evidence.
+ * about the screen behind a click. So this clicks the row, waits for that
+ * record's own `/api/audits/<id>` answer, and then holds the report against it —
+ * the document id on the letterhead, the target, the overall score in the gauge,
+ * and a finding from the record's body. Any report at all would match a score of
+ * 70; the id is what makes the comparison specific.
  *
  * A baseline load complicates this: opening a record makes the report ask for
- * the previous audit of the same site too, so more than one `/api/audits/<id>`
- * leaves after the click. Every one of them is read, and the check looks for the
- * id the clicked row stands for instead of taking whichever answered last.
+ * the previous audit of the same site too, so more than one detail request
+ * leaves after the click. Every one of them is read and the one whose id the row
+ * stands for is the answer used — taking whichever answered last would compare
+ * against a different record on exactly the screens worth checking.
+ *
+ * Returns the record itself, so the caller can hold the rest of the report
+ * against it, or null after writing the note that explains why it could not.
  */
-async function verifyEngineRecord(tab, spec, calls, audits) {
-  const rows = audits
-    .filter((audit) => typeof audit?.id === "string" && audit.id.length > 0)
-    .filter(
-      (audit) => typeof audit?.target === "string" && audit.target.length > 0,
-    );
-  if (rows.length === 0) {
-    note(
-      spec.name,
-      "the engine listed no record with both an id and a target, so nothing can be opened",
-    );
-    return null;
-  }
-
-  // Counted over every row, not just the usable ones: a duplicate target is a
-  // duplicate whether or not both records are complete.
-  const occurrences = new Map();
-  for (const audit of audits) {
-    if (typeof audit?.target !== "string") continue;
-    occurrences.set(audit.target, (occurrences.get(audit.target) ?? 0) + 1);
-  }
-  const unique = rows.filter((audit) => occurrences.get(audit.target) === 1);
-  const chosen = (unique.length > 0 ? unique : rows)[0];
-  const wanted =
-    unique.length > 0 ? [chosen.target] : rows.map((a) => a.target);
-
+async function openRow(tab, spec, calls, row) {
   const from = calls.length;
 
   // Tagged rather than clicked by position: two lists on this screen can name
   // the same target — the rail and the start form's own history — and either is
   // a real way in, so the first one found is the one to click.
-  const tagged = await tab.evaluate((targets) => {
-    const buttons = [...document.querySelectorAll("button[title]")];
-    const match = buttons.find((button) =>
-      targets.includes(button.getAttribute("title") ?? ""),
-    );
-    if (!match) return null;
-    match.setAttribute("data-smoke-row", "1");
-    return match.getAttribute("title");
-  }, wanted);
+  // Any tag from the previous row is cleared first: React does not remove an
+  // attribute it never set, so a second row would be tagged beside the first and
+  // the click would take the earlier one — re-opening the record just left.
+  const tagged = await tab.evaluate(
+    (targets) => {
+      for (const stale of document.querySelectorAll("[data-smoke-row]")) {
+        stale.removeAttribute("data-smoke-row");
+      }
+      const buttons = [...document.querySelectorAll("button[title]")];
+      const match = buttons.find((button) =>
+        targets.includes(button.getAttribute("title") ?? ""),
+      );
+      if (!match) return null;
+      match.setAttribute("data-smoke-row", "1");
+      return match.getAttribute("title");
+    },
+    [row.target],
+  );
 
   if (!tagged) {
     note(
       spec.name,
-      `the engine listed "${chosen.target}" and the console drew no row for it`,
+      `the engine listed "${row.target}" and the console drew no row for it`,
     );
     return null;
   }
+
+  // The rail sits below the fold in a short window once a report is open, so an
+  // operator scrolls before clicking and so does this. Without the scroll the
+  // geometric click lands outside the viewport and fails on an element that is
+  // perfectly clickable by hand.
+  await tab
+    .evaluate(() => {
+      document
+        .querySelector('[data-smoke-row="1"]')
+        ?.scrollIntoView({ block: "center" });
+    })
+    .catch(() => undefined);
+  await sleep(150);
 
   const clicked = await tab
     .click('[data-smoke-row="1"]')
@@ -558,22 +565,21 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     return null;
   }
 
-  // The record's own id, so a wrong row is diagnosed as a wrong row rather than
-  // as a console that never asked.
-  const expected = rows.find((audit) => audit.target === tagged)?.id ?? null;
-  const detailPath = expected
-    ? `/api/audits/${encodeURIComponent(expected)}`
-    : null;
+  const wanted = (call) =>
+    [...row.ids].some(
+      (id) => call.path === `/api/audits/${encodeURIComponent(id)}`,
+    );
 
   const deadline = Date.now() + 25_000;
   let opened = null;
-  const others = new Set();
+  // Records that answered for another site. The baseline load answers for the
+  // same site and is not one of these, so a wrong row stays distinguishable from
+  // a comparison that was simply fetched too.
+  const elsewhere = new Set();
   for (;;) {
-    const asked = calls
-      .slice(from)
-      .filter((call) => /^\/api\/audits\/[^/]+$/.test(call.path));
-    for (const call of asked) {
+    for (const call of calls.slice(from)) {
       if (call.status !== 200) continue;
+      if (!/^\/api\/audits\/[^/]+$/.test(call.path)) continue;
       let body = null;
       try {
         body = JSON.parse(await call.response.text());
@@ -581,8 +587,10 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
         body = null;
       }
       if (!body || typeof body !== "object") continue;
-      if (expected && body.id === expected) opened = body;
-      else others.add(String(body.id ?? call.path));
+      if (row.ids.has(String(body.id))) opened = body;
+      else if (typeof body.target === "string" && body.target !== row.target) {
+        elsewhere.add(String(body.id));
+      }
     }
     if (opened || Date.now() > deadline) break;
     await sleep(250);
@@ -591,17 +599,17 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
   if (!opened) {
     const refused = calls
       .slice(from)
-      .filter((call) => call.path === detailPath)
+      .filter((call) => wanted(call))
       .pop();
     if (refused && refused.status !== 200) {
       note(
         spec.name,
-        `opening "${tagged}" was answered ${refused.status} for ${detailPath} — the record is listed but not readable`,
+        `opening "${tagged}" was answered ${refused.status} — the record is listed but not readable`,
       );
-    } else if (others.size > 0) {
+    } else if (elsewhere.size > 0) {
       note(
         spec.name,
-        `the row labelled "${tagged}" opened ${[...others].join(", ")} instead of ${expected}`,
+        `the row labelled "${tagged}" opened ${[...elsewhere].join(", ")} instead of ${[...row.ids].join(", ")}`,
       );
     } else {
       note(
@@ -614,7 +622,6 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
 
   const id = String(opened.id);
   const target = typeof opened.target === "string" ? opened.target : "";
-  const score = opened.scorecard?.overall;
 
   if (target !== tagged) {
     note(
@@ -648,12 +655,13 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
       spec.name,
       `the engine answered with record ${id} and the screen never showed it (${seen.length} character(s), heading "${seen.heading}")`,
     );
-    return opened;
+    return null;
   }
 
   // The score, read off the gauge rather than the text: the same figure appears
   // in bars and tables, while the hero ring is the one number that labels
   // itself as the overall score.
+  const score = opened.scorecard?.overall;
   const gauges = await tab.evaluate(() =>
     [...document.querySelectorAll('[role="img"][aria-label]')].map(
       (node) => node.getAttribute("aria-label") ?? "",
@@ -672,16 +680,10 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
 
   // One finding from the record's own body, because a letterhead can be filled
   // from a summary while the body is drawn from somewhere else.
-  const findings = (Array.isArray(opened.frameworks) ? opened.frameworks : [])
-    .filter((framework) => framework?.binding)
-    .flatMap((framework) =>
-      Array.isArray(framework.findings) ? framework.findings : [],
-    );
-  const probe = findings.find(
+  const probe = bindingFindings(opened).find(
     (finding) =>
       typeof finding?.title === "string" && finding.title.trim().length >= 12,
   );
-
   if (probe) {
     const shown = await tab
       .waitForFunction(
@@ -699,7 +701,218 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     }
   }
 
-  return { id, target, score, findings: findings.length };
+  return opened;
+}
+
+/**
+ * Hold the instrument tiles against the record's own scores.
+ *
+ * Each binding framework is drawn as a tile whose heading is the record's own
+ * `short` name and whose first tabular span is its score. Both come back from
+ * the same record, so a tile that reads 60 where the record says 62 is the
+ * failure this looks for — worse than a missing tile, because it looks right.
+ */
+async function verifyTiles(tab, spec, record) {
+  const id = String(record.id);
+  const frameworks = (Array.isArray(record.frameworks) ? record.frameworks : [])
+    .filter((framework) => framework?.binding)
+    .filter(
+      (framework) =>
+        typeof framework.short === "string" &&
+        framework.short.length > 0 &&
+        typeof framework.score === "number",
+    );
+
+  const tiles = await tab.evaluate(() =>
+    [...document.querySelectorAll("article")]
+      .map((article) => ({
+        name: article.querySelector("h3")?.textContent?.trim() ?? "",
+        score: article.querySelector("span.tabular")?.textContent?.trim() ?? "",
+      }))
+      .filter((tile) => tile.name.length > 0),
+  );
+
+  let drawn = 0;
+  for (const framework of frameworks) {
+    const tile = tiles.find((candidate) => candidate.name === framework.short);
+    if (!tile) {
+      note(
+        spec.name,
+        `record ${id} scores ${framework.short} at ${framework.score} and the report has no tile for it`,
+      );
+      continue;
+    }
+    if (tile.score !== String(framework.score)) {
+      note(
+        spec.name,
+        `record ${id} scores ${framework.short} at ${framework.score} and its tile reads ${tile.score || "nothing"}`,
+      );
+      continue;
+    }
+    drawn += 1;
+  }
+
+  return { drawn, total: frameworks.length };
+}
+
+/**
+ * Hold the cookie block against the record's own comparison.
+ *
+ * A notice's cookie table is a representation about storage, and the report sets
+ * the declared counts beside the observed ones and lists where the two
+ * disagree. The summary is one sentence of six counts in a fixed order, so it is
+ * matched as that order rather than by label: the labels are translated, the
+ * sequence is not. Rows are matched by exact cell text, because a cookie name is
+ * short enough to appear in prose by accident.
+ *
+ * Two absences are reported as absences, never as agreement: a record written
+ * before the comparison existed carries no table at all, and a notice that
+ * published none has nothing to hold the responses against.
+ */
+async function verifyCookies(tab, spec, record) {
+  const id = String(record.id);
+  const cookie = record.deepInspection?.cookieTable;
+
+  if (!cookie || typeof cookie.declaredCount !== "number") {
+    return { status: "unmeasured", declared: 0, observed: 0, rows: 0 };
+  }
+  if (cookie.declaredCount === 0) {
+    return {
+      status: "no-table",
+      declared: 0,
+      observed: Number(cookie.observedCount ?? 0),
+      rows: 0,
+    };
+  }
+
+  const counts = [
+    cookie.declaredCount,
+    cookie.observedCount,
+    cookie.undeclared,
+    cookie.durationMismatches,
+    cookie.purposeMismatches,
+    cookie.unverified,
+  ].map((value) => String(value ?? "?"));
+
+  // The counts in order, with only non-digits allowed between them: a translated
+  // label has letters in it, a different figure would have a digit there.
+  const sequence = counts.join("[^0-9]*");
+  const summary = await tab.evaluate((pattern) => {
+    const re = new RegExp(pattern);
+    return [...document.querySelectorAll("p")].some((node) =>
+      re.test((node.textContent ?? "").replace(/\s+/g, " ").trim()),
+    );
+  }, sequence);
+
+  if (!summary) {
+    note(
+      spec.name,
+      `record ${id} counts ${counts[0]} declared and ${counts[1]} observed cookie(s) and the report draws no such summary`,
+    );
+  }
+
+  const issues = Array.isArray(cookie.issues) ? cookie.issues : [];
+  if (issues.length > 0) {
+    const names = issues.slice(0, 5).map((issue) => issue.name);
+    // The name is the cell's own first text node; the kind label sits in a
+    // nested span, so the cell's whole text is the name with a category glued on
+    // and comparing against it would never match.
+    const cells = await tab.evaluate(() =>
+      [...document.querySelectorAll("td.font-mono")].map((cell) =>
+        (cell.firstChild?.textContent ?? cell.textContent ?? "").trim(),
+      ),
+    );
+    for (const name of names) {
+      if (!cells.includes(name)) {
+        note(
+          spec.name,
+          `record ${id} reports a cookie conflict for "${name}" and the table has no row for it`,
+        );
+      }
+    }
+  }
+
+  return {
+    status: "compared",
+    declared: cookie.declaredCount,
+    observed: Number(cookie.observedCount ?? 0),
+    rows: issues.length,
+  };
+}
+
+/**
+ * Open listed records until one of them carries something to compare.
+ *
+ * Every record opened is checked the same way — its report against its own
+ * answer — but the cookie block only exists on records whose notice published a
+ * table, and only one in five of a real store does. Stopping at the first row
+ * would leave that block unproven, so rows are opened in turn until one reaches
+ * the comparison, bounded so a store without a single declared table cannot turn
+ * one run into forty.
+ *
+ * Targets that name exactly one record come first: those are the rows whose
+ * click means one thing.
+ */
+async function verifyEngineRecord(tab, spec, calls, audits) {
+  const byTarget = new Map();
+  for (const audit of audits) {
+    if (typeof audit?.id !== "string" || audit.id.length === 0) continue;
+    if (typeof audit?.target !== "string" || audit.target.length === 0)
+      continue;
+    if (!byTarget.has(audit.target)) byTarget.set(audit.target, new Set());
+    byTarget.get(audit.target).add(audit.id);
+  }
+  const rows = [...byTarget.entries()].map(([target, ids]) => ({
+    target,
+    ids,
+  }));
+
+  if (rows.length === 0) {
+    note(
+      spec.name,
+      "the engine listed no record with both an id and a target, so nothing can be opened",
+    );
+    return null;
+  }
+
+  const ordered = [
+    ...rows.filter((row) => row.ids.size === 1),
+    ...rows.filter((row) => row.ids.size > 1),
+  ].slice(0, MAX_ROWS_OPENED);
+
+  let head = null;
+  let tiles = null;
+  let cookies = null;
+  let attempts = 0;
+
+  for (const row of ordered) {
+    attempts += 1;
+    const record = await openRow(tab, spec, calls, row);
+    // Whatever went wrong has already been written down; opening the next row
+    // would only add to a pile the reader has to sort out.
+    if (!record) break;
+    if (!head) {
+      head = record;
+      tiles = await verifyTiles(tab, spec, record);
+    }
+    const check = await verifyCookies(tab, spec, record);
+    if (!cookies) cookies = { ...check, recordId: String(record.id) };
+    if (check.status === "compared") {
+      cookies = { ...check, recordId: String(record.id) };
+      break;
+    }
+  }
+
+  if (!head) return null;
+
+  return {
+    id: String(head.id),
+    score: head.scorecard?.overall,
+    findings: bindingFindings(head).length,
+    tiles,
+    cookies,
+    attempts,
+  };
 }
 
 try {
@@ -715,6 +928,7 @@ try {
   const reports = [];
   let engineRecords = 0;
   let engineOpened = null;
+  let engineSections = null;
   for (const spec of PAGES) {
     const url = `${origin}${BASE}${spec.path}`;
     const tab = await browser.newPage();
@@ -861,6 +1075,7 @@ try {
             if (opened) {
               suffix += `, opened ${opened.id.slice(0, 14)}… at ${opened.score ?? "?"}/100 (${opened.findings} finding(s))`;
               engineOpened = opened.id;
+              engineSections = opened;
             }
           }
         }
@@ -896,6 +1111,25 @@ try {
             ? `, opened ${engineOpened} and matched its report against the answer\n`
             : ", no record opened\n"),
       );
+      if (engineSections) {
+        const { drawn, total } = engineSections.tiles;
+        process.stdout.write(
+          `  sections: ${drawn} of ${total} framework score(s) drawn from the record\n`,
+        );
+        const { status, declared, observed, rows, recordId } =
+          engineSections.cookies;
+        const where =
+          recordId === engineSections.id
+            ? ""
+            : ` in ${recordId} (row ${engineSections.attempts} of the rail)`;
+        process.stdout.write(
+          status === "compared"
+            ? `  cookie table: ${declared} declared / ${observed} observed, ${rows} conflict row(s) verified${where}\n`
+            : status === "no-table"
+              ? `  cookie table: none of the ${engineSections.attempts} record(s) opened carries a declared table to compare\n`
+              : "  cookie table: not measured in the record opened\n",
+        );
+      }
     } else if (PASSPHRASE) {
       process.stdout.write(
         "  engine not checked: SMOKE_ENGINE_ORIGIN is empty, so off-origin calls stay blocked\n",
