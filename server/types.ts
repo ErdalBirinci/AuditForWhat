@@ -558,6 +558,25 @@ export interface ConsentObservation {
       /** Why the decline pass could not run, when it could not. */
       reason: string | null;
     };
+    /**
+     * The signal pass: what a visit releases when the browser announces an
+     * opt-out with `Sec-GPC: 1` and nothing is clicked.
+     *
+     * `gpcSupported` above is what the notice *says*; this is what the site
+     * *does* with the signal. A controller that publishes a promise it does not
+     * keep is the case worth reporting, and only the pair shows it. Null when
+     * the pass did not run — absence is not evidence either way.
+     */
+    gpc?: {
+      signalSent: boolean;
+      /** True when nothing non-essential was requested or written. */
+      honored: boolean;
+      /** Non-essential third-party requests still made with the signal set. */
+      requests: string[];
+      /** Non-essential cookies still written with the signal set. */
+      cookies: string[];
+      reason: string | null;
+    } | null;
   };
   score: number;
 }
@@ -630,6 +649,13 @@ export interface A11yObservation {
     ran: boolean;
     reason: string | null;
     violations: AxeViolation[];
+    /**
+     * The WCAG criteria axe actually applied a rule to, whether or not it found
+     * a violation. Absent on records written before it was captured: the
+     * conformance report then treats those criteria as not evaluated rather
+     * than as passes, because a missing list is not a clean one.
+     */
+    evaluated?: string[];
   };
   /**
    * One row per page read, worst first. Absent on records written before the

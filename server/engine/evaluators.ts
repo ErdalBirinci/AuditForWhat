@@ -300,8 +300,16 @@ export function evalConsent(c: ConsentObservation, region: string): EvalMap {
   // honours. A banner whose decline is recorded and ignored fails here even
   // where the two controls look identical.
   const decline = c.timing?.reject;
+  const gpc = c.timing?.gpc ?? null;
+  // A signal the site promised to honour and then ignored is the same defect as
+  // a decline button that records a choice: the visitor said no and the site
+  // carried on. Counted here rather than as a control of its own because it is
+  // the same question — does refusal change what the page does — asked through
+  // the one channel that needs no interface.
+  const gpcIgnored = Boolean(gpc && !gpc.honored && c.gpcSupported);
   const cosmeticDecline =
-    decline?.clicked === true && decline.firedAfterReject.length > 0;
+    (decline?.clicked === true && decline.firedAfterReject.length > 0) ||
+    gpcIgnored;
   const rejectVerdict: Verdict = !c.bannerDetected
     ? "unknown"
     : cosmeticDecline
@@ -331,6 +339,15 @@ export function evalConsent(c: ConsentObservation, region: string): EvalMap {
         : decline?.clicked
           ? ["Declined in the browser: no non-essential request ran"]
           : []),
+      ...(gpc
+        ? [
+            gpcIgnored
+              ? `Sec-GPC: 1 sent: ${gpc.requests.length} non-essential request(s) and ${gpc.cookies.length} cookie(s) despite the signal the notice promises to honour`
+              : gpc.honored
+                ? "Sec-GPC: 1 sent: no non-essential request or cookie followed"
+                : "Sec-GPC: 1 sent: the signal is not honoured on this site, which makes no promise to",
+          ]
+        : []),
     ],
   );
 

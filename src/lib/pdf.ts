@@ -1726,6 +1726,58 @@ async function buildDossier(
     ],
   ]);
 
+  /*
+   * The leakage readings, as three rows.
+   *
+   * One question asked through the three channels a visitor has: no
+   * interaction, the decline control, and the browser's own opt-out header. A
+   * dossier that printed only the channel the site passes would misrepresent
+   * the site, and a reader comparing two audits needs the same three rows in
+   * both.
+   */
+  if (result.consent.timing?.ran) {
+    const gpc = result.consent.timing.gpc ?? null;
+    const counted = (requests: number, cookies: number): string =>
+      [
+        requests
+          ? t("leak.requests").replace("{n}", String(requests))
+          : null,
+        cookies ? t("leak.cookies").replace("{n}", String(cookies)) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || t("leak.none");
+
+    w.heading(t("leak.heading"), 11);
+    w.kv([
+      [
+        t("leak.before"),
+        counted(
+          result.consent.timing.firedBeforeConsent.length,
+          result.consent.preConsentCookies.length,
+        ),
+      ],
+      [
+        t("leak.afterReject"),
+        result.consent.timing.reject?.clicked
+          ? counted(result.consent.timing.reject.firedAfterReject.length, 0)
+          : t("leak.unmeasured"),
+      ],
+      [
+        t("leak.gpc"),
+        !gpc
+          ? t("leak.unmeasured")
+          : gpc.honored
+            ? t("leak.gpcHonored")
+            : (result.consent.gpcSupported
+                ? t("leak.gpcIgnored")
+                : t("leak.gpcUnpromised")
+              )
+                .replace("{n}", String(gpc.requests.length))
+                .replace("{m}", String(gpc.cookies.length)),
+      ],
+    ]);
+  }
+
   /* The measured accessibility scan — the one part of the dossier that answers
      "what did a visitor's browser actually meet" with a measurement rather
      than a marker. Bounded like every other list in this document, and

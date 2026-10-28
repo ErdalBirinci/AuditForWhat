@@ -285,6 +285,31 @@ const en: Dict = {
   "compare.ruleDrift":
     "These two reports were decided by different rule tables, so part of the movement below belongs to the engine rather than to the site. Rule set",
   "compare.controlsChanged": "control(s) changed",
+  "drift.title": "What the site changed",
+  "drift.description":
+    "Read from the observations rather than from the control scores: a tracker that appeared, a header that was dropped, a banner whose decline control was relabelled.",
+  "drift.none": "No observation changed between these two audits.",
+  "drift.more": "{n} further change(s) not listed",
+  "drift.area.score": "Score",
+  "drift.area.tracker": "Tracker",
+  "drift.area.cookie": "Cookie",
+  "drift.area.header": "Header",
+  "drift.area.consent": "Consent",
+  "drift.area.accessibility": "Accessibility",
+  "drift.added": "added",
+  "drift.removed": "removed",
+  "drift.changed": "changed",
+  "a11yDocs.title": "Accessibility documents",
+  "a11yDocs.description":
+    "Generated from this audit's own measurements rather than written by hand: a VPAT-style conformance report and a publishable accessibility statement.",
+  "a11yDocs.vpat": "Accessibility Conformance Report (VPAT)",
+  "a11yDocs.vpatHint":
+    "Every WCAG 2.2 A/AA criterion with the verdict this audit measured, the evidence behind it, and an explicit Not Evaluated where nothing was measured. Prints to PDF from the browser.",
+  "a11yDocs.statement": "Accessibility statement",
+  "a11yDocs.statementHint":
+    "The publishable statement: compliance status, non-accessible content, how it was prepared, feedback and enforcement. Names every field the operator still has to fill.",
+  "a11yDocs.working": "Preparing…",
+  "a11yDocs.error": "The document could not be generated.",
   "theme.label": "Appearance",
   "theme.system": "System",
   "theme.light": "Light",
@@ -546,6 +571,22 @@ const en: Dict = {
   "consent.timingUnmeasured":
     "The pre-consent timing probe did not run, so the timing of these cookies is unverified rather than found compliant.",
   "consent.none": "No consent interface detected.",
+
+  "leak.heading": "Pre-consent leakage",
+  "leak.note":
+    "Three measurements of the same question: did the site do anything before it had permission? Each was taken in an isolated browser with no prior state.",
+  "leak.before": "Before any interaction",
+  "leak.afterReject": "After a refusal",
+  "leak.gpc": "With Sec-GPC: 1 set",
+  "leak.none": "Nothing non-essential",
+  "leak.requests": "{n} request(s)",
+  "leak.cookies": "{n} cookie(s)",
+  "leak.gpcHonored": "Nothing non-essential followed the signal",
+  "leak.gpcIgnored":
+    "The signal was ignored although the notice promises to honour it: {n} request(s) and {m} cookie(s).",
+  "leak.gpcUnpromised":
+    "The signal is not honoured here, and the notice makes no promise to honour it: {n} request(s) and {m} cookie(s).",
+  "leak.unmeasured": "Not measured in this record.",
 
   "trackers.vendors": "vendors",
   "trackers.transfers": "Transfer surfaces",
@@ -1239,6 +1280,31 @@ const tr: Dict = {
   "compare.ruleDrift":
     "Bu iki rapor farklı kural tablolarıyla kararlaştırıldı; aşağıdaki değişimin bir kısmı sitenin değil motorun. Kural kümesi",
   "compare.controlsChanged": "kontrol değişti",
+  "drift.title": "Sitede değişenler",
+  "drift.description":
+    "Kontrol puanlarından değil gözlemlerden okunur: ortaya çıkan bir izleyici, kaldırılan bir başlık, ret düğmesi yeniden adlandırılan bir onay afişi.",
+  "drift.none": "İki denetim arasında hiçbir gözlem değişmedi.",
+  "drift.more": "Listelenmeyen {n} değişiklik daha",
+  "drift.area.score": "Puan",
+  "drift.area.tracker": "İzleyici",
+  "drift.area.cookie": "Çerez",
+  "drift.area.header": "Başlık",
+  "drift.area.consent": "Onay",
+  "drift.area.accessibility": "Erişilebilirlik",
+  "drift.added": "eklendi",
+  "drift.removed": "kaldırıldı",
+  "drift.changed": "değişti",
+  "a11yDocs.title": "Erişilebilirlik belgeleri",
+  "a11yDocs.description":
+    "Bu denetimin kendi ölçümlerinden üretilir, elle yazılmaz: VPAT biçiminde bir uygunluk raporu ve yayınlanabilir bir erişilebilirlik beyanı.",
+  "a11yDocs.vpat": "Erişilebilirlik Uygunluk Raporu (VPAT)",
+  "a11yDocs.vpatHint":
+    "Her WCAG 2.2 A/AA ölçütü, bu denetimin ölçtüğü sonuçla, dayandığı kanıtla ve ölçülmeyen yerlerde açıkça “Değerlendirilmedi” notuyla. Tarayıcıdan PDF'e basılabilir.",
+  "a11yDocs.statement": "Erişilebilirlik beyanı",
+  "a11yDocs.statementHint":
+    "Yayınlanabilir beyan: uygunluk durumu, erişilemeyen içerik, nasıl hazırlandığı, geri bildirim ve yaptırım. Doldurulması gereken alanları adıyla söyler.",
+  "a11yDocs.working": "Hazırlanıyor…",
+  "a11yDocs.error": "Belge üretilemedi.",
   "theme.label": "Görünüm",
   "theme.system": "Sistem",
   "theme.light": "Açık",
@@ -1498,6 +1564,22 @@ const tr: Dict = {
   "consent.timingUnmeasured":
     "Onay öncesi zamanlama ölçümü yapılmadı; bu nedenle çerezlerin zamanlaması doğrulanmadı, uyumlu bulunmadı.",
   "consent.none": "Onay arayüzü bulunamadı.",
+
+  "leak.heading": "Onay öncesi sızıntı",
+  "leak.note":
+    "Aynı sorunun üç ölçümü: site izin almadan önce bir şey yaptı mı? Her ölçüm, geçmişi olmayan yalıtılmış bir tarayıcıda alındı.",
+  "leak.before": "Herhangi bir etkileşimden önce",
+  "leak.afterReject": "Ret sonrasında",
+  "leak.gpc": "Sec-GPC: 1 gönderildiğinde",
+  "leak.none": "Zorunlu olmayan hiçbir şey",
+  "leak.requests": "{n} istek",
+  "leak.cookies": "{n} çerez",
+  "leak.gpcHonored": "Sinyal sonrasında zorunlu olmayan hiçbir şey çalışmadı",
+  "leak.gpcIgnored":
+    "Sinyal yok sayıldı, oysa bildirim buna uyacağını söylüyor: {n} istek ve {m} çerez.",
+  "leak.gpcUnpromised":
+    "Sinyal burada dikkate alınmıyor ve bildirim de buna uyacağını söylemiyor: {n} istek ve {m} çerez.",
+  "leak.unmeasured": "Bu kayıtta ölçülmedi.",
 
   "trackers.vendors": "tedarikçi",
   "trackers.transfers": "Aktarım yüzeyleri",
@@ -2193,6 +2275,31 @@ const de: Dict = {
   "compare.ruleDrift":
     "Diese beiden Berichte wurden nach unterschiedlichen Regeltabellen entschieden; ein Teil der Veränderung unten gehört deshalb zur Engine und nicht zur Website. Regelsatz",
   "compare.controlsChanged": "Kontrolle(n) geändert",
+  "drift.title": "Was sich auf der Website geändert hat",
+  "drift.description":
+    "Gelesen aus den Beobachtungen, nicht aus den Kontrollwerten: ein neu geladener Tracker, eine entfernte Kopfzeile, ein Banner mit umbenanntem Ablehnungs-Button.",
+  "drift.none": "Zwischen diesen beiden Audits hat sich keine Beobachtung geändert.",
+  "drift.more": "{n} weitere Änderung(en) nicht aufgeführt",
+  "drift.area.score": "Punktzahl",
+  "drift.area.tracker": "Tracker",
+  "drift.area.cookie": "Cookie",
+  "drift.area.header": "Kopfzeile",
+  "drift.area.consent": "Einwilligung",
+  "drift.area.accessibility": "Barrierefreiheit",
+  "drift.added": "neu",
+  "drift.removed": "entfernt",
+  "drift.changed": "geändert",
+  "a11yDocs.title": "Barrierefreiheits-Dokumente",
+  "a11yDocs.description":
+    "Aus den Messungen dieses Audits erzeugt statt von Hand geschrieben: ein Konformitätsbericht im VPAT-Format und eine veröffentlichbare Erklärung zur Barrierefreiheit.",
+  "a11yDocs.vpat": "Konformitätsbericht (VPAT)",
+  "a11yDocs.vpatHint":
+    "Jedes WCAG-2.2-Kriterium der Stufen A und AA mit dem gemessenen Ergebnis, den Belegen dahinter und ausdrücklich „Nicht bewertet“, wo nichts gemessen wurde. Im Browser als PDF druckbar.",
+  "a11yDocs.statement": "Erklärung zur Barrierefreiheit",
+  "a11yDocs.statementHint":
+    "Die veröffentlichbare Erklärung: Konformitätsstatus, nicht barrierefreie Inhalte, Art der Prüfung, Rückmeldung und Durchsetzung. Benennt jedes Feld, das noch auszufüllen ist.",
+  "a11yDocs.working": "Wird erstellt…",
+  "a11yDocs.error": "Das Dokument konnte nicht erzeugt werden.",
   "theme.label": "Erscheinungsbild",
   "theme.system": "System",
   "theme.light": "Hell",
@@ -2461,6 +2568,22 @@ const de: Dict = {
   "consent.timingUnmeasured":
     "Die Messung des Zeitpunkts vor Einwilligung ist nicht gelaufen; der Zeitpunkt dieser Cookies ist damit ungeprüft, nicht als konform befunden.",
   "consent.none": "Keine Einwilligungsoberfläche erkannt.",
+
+  "leak.heading": "Abfluss vor Einwilligung",
+  "leak.note":
+    "Drei Messungen derselben Frage: Hat die Seite etwas getan, bevor sie die Erlaubnis hatte? Jede wurde in einem isolierten Browser ohne Vorgeschichte erhoben.",
+  "leak.before": "Vor jeder Interaktion",
+  "leak.afterReject": "Nach einer Ablehnung",
+  "leak.gpc": "Mit gesetztem Sec-GPC: 1",
+  "leak.none": "Nichts Unnötiges",
+  "leak.requests": "{n} Anfrage(n)",
+  "leak.cookies": "{n} Cookie(s)",
+  "leak.gpcHonored": "Auf das Signal folgte nichts Unnötiges",
+  "leak.gpcIgnored":
+    "Das Signal wurde ignoriert, obwohl die Erklärung verspricht, es zu befolgen: {n} Anfrage(n) und {m} Cookie(s).",
+  "leak.gpcUnpromised":
+    "Das Signal wird hier nicht befolgt, und die Erklärung verspricht es auch nicht: {n} Anfrage(n) und {m} Cookie(s).",
+  "leak.unmeasured": "In diesem Datensatz nicht gemessen.",
 
   "trackers.vendors": "Anbieter",
   "trackers.transfers": "Transferflächen",
@@ -3164,6 +3287,31 @@ const fr: Dict = {
   "compare.ruleDrift":
     "Ces deux rapports ont été décidés par des tables de règles différentes : une partie de l'évolution ci-dessous vient du moteur, pas du site. Jeu de règles",
   "compare.controlsChanged": "contrôle(s) modifié(s)",
+  "drift.title": "Ce que le site a changé",
+  "drift.description":
+    "Lu dans les observations, pas dans les scores de contrôle : un traceur apparu, un en-tête supprimé, une bannière dont le bouton de refus a été renommé.",
+  "drift.none": "Aucune observation n'a changé entre ces deux audits.",
+  "drift.more": "{n} autre(s) changement(s) non listé(s)",
+  "drift.area.score": "Score",
+  "drift.area.tracker": "Traceur",
+  "drift.area.cookie": "Cookie",
+  "drift.area.header": "En-tête",
+  "drift.area.consent": "Consentement",
+  "drift.area.accessibility": "Accessibilité",
+  "drift.added": "ajouté",
+  "drift.removed": "supprimé",
+  "drift.changed": "modifié",
+  "a11yDocs.title": "Documents d'accessibilité",
+  "a11yDocs.description":
+    "Produits à partir des mesures de cet audit, non rédigés à la main : un rapport de conformité au format VPAT et une déclaration d'accessibilité publiable.",
+  "a11yDocs.vpat": "Rapport de conformité (VPAT)",
+  "a11yDocs.vpatHint":
+    "Chaque critère WCAG 2.2 niveaux A et AA avec le verdict mesuré, les preuves correspondantes et la mention explicite « Non évalué » là où rien n'a été mesuré. Imprimable en PDF depuis le navigateur.",
+  "a11yDocs.statement": "Déclaration d'accessibilité",
+  "a11yDocs.statementHint":
+    "La déclaration publiable : état de conformité, contenus non accessibles, méthode d'évaluation, retour d'information et voie de recours. Nomme chaque champ qu'il reste à compléter.",
+  "a11yDocs.working": "Préparation…",
+  "a11yDocs.error": "Le document n'a pas pu être généré.",
   "theme.label": "Apparence",
   "theme.system": "Système",
   "theme.light": "Clair",
@@ -3430,6 +3578,22 @@ const fr: Dict = {
   "consent.timingUnmeasured":
     "La mesure du moment avant consentement n'a pas eu lieu : le moment de ces cookies n'est donc pas vérifié, et n'est pas jugé conforme.",
   "consent.none": "Aucune interface de consentement détectée.",
+
+  "leak.heading": "Fuites avant consentement",
+  "leak.note":
+    "Trois mesures de la même question : le site a-t-il agi avant d'avoir la permission ? Chacune a été prise dans un navigateur isolé, sans historique.",
+  "leak.before": "Avant toute interaction",
+  "leak.afterReject": "Après un refus",
+  "leak.gpc": "Avec Sec-GPC: 1",
+  "leak.none": "Rien de non essentiel",
+  "leak.requests": "{n} requête(s)",
+  "leak.cookies": "{n} cookie(s)",
+  "leak.gpcHonored": "Rien de non essentiel n'a suivi le signal",
+  "leak.gpcIgnored":
+    "Le signal a été ignoré alors que la notice promet de le respecter : {n} requête(s) et {m} cookie(s).",
+  "leak.gpcUnpromised":
+    "Le signal n'est pas respecté ici, et la notice ne promet pas de le faire : {n} requête(s) et {m} cookie(s).",
+  "leak.unmeasured": "Non mesuré dans cet enregistrement.",
 
   "trackers.vendors": "fournisseurs",
   "trackers.transfers": "Surfaces de transfert",

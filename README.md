@@ -148,6 +148,11 @@ is why the key belongs in the environment, not in the image.
 | `POST` | `/api/schedules` | Arm one |
 | `PATCH` | `/api/schedules/:id` | Pause, resume, change the interval |
 | `DELETE` | `/api/schedules/:id` | Disarm |
+| `GET` | `/api/knowledge` | The engine's vendor and cookie tables, as JSON. Open. |
+| `GET` | `/api/knowledge/trackers` · `.csv` | Every vendor the engine recognises, with its purpose, category, establishment country and match patterns. Open. |
+| `GET` | `/api/knowledge/cookies` · `.csv` | The cookie name-to-purpose table `classifyCookie` uses. Open. |
+| `GET` | `/api/audits/:id/changes` | What changed since the previous audit of the same target |
+| `GET` | `/api/audits/:id/accessibility/vpat` · `/statement` | The Accessibility Conformance Report and the accessibility statement, generated from this audit. `?format=md` for markdown; the default is a printable HTML file. |
 
 ### Who may call it
 
@@ -163,11 +168,17 @@ but `assertSafeBind` refuses to listen on anything but loopback, so an
 authenticated deployment cannot happen by forgetting one variable. The refusal
 is the design: a warning would be scrolled off the top of the log.
 
-Three routes stay open because their whole purpose is to be opened by somebody
+Five routes stay open because their whole purpose is to be opened by somebody
 who is not the operator: the customer checking a dossier (`/api/verify/:id`),
-the person handed a share link, and the dossier download, which is a form POST
-into a hidden frame — a form cannot set an Authorization header, and the
-endpoint only reflects bytes back to the caller.
+the person handed a share link, the dossier download (a form POST into a hidden
+frame — a form cannot set an Authorization header, and the endpoint only
+reflects bytes back to the caller), and the classification tables under
+`/api/knowledge`, which describe vendors rather than customers. A table a client
+cannot fetch is a table they cannot reconcile against their own CMP, so those
+are served as JSON and as CSV, without a token, and without reading a single
+audit.
+
+Two further routes are additive and worth knowing about: `/api/audits/:id/changes` returns the difference between this audit and the previous one of the same target, and `/api/audits/:id/accessibility/{vpat,statement}` returns the two accessibility documents generated from the record — a VPAT-format conformance table over WCAG 2.2 A/AA and a publishable accessibility statement. Both are operator routes, because both read a customer's audit.
 
 `ALLOWED_ORIGINS` is the browser half of the same question. It used to be
 `cors({ origin: true })`, which reflected every caller: any page the operator
@@ -205,6 +216,21 @@ The store keeps `SA_MAX_AUDITS` finished audits (default 500, previously a hard
 25) as `<id>.json` plus a small `<id>.summary.json`, and holds only
 `SA_CACHE_AUDITS` full records in memory. The list view reads the summaries; a
 report reads its file when it is opened.
+
+## What changed since the last time
+
+A verdict diff answers "which controls moved"; it cannot answer "what did the
+site start doing". A regression can ship under a green score — a new pixel from a
+vendor already failing the same control, a header quietly dropped, a decline
+button relabelled — so the engine also diffs the observations themselves:
+trackers by name, cookies, the five security headers, the consent interface's
+own promises, the Sec-GPC reading and the axe rule set. The result appears on
+the report, in `GET /api/audits/:id/changes`, and in the dossier.
+
+`ALERT_WEBHOOK_URL` turns the same diff into a notification. Only regressions
+are sent — a fix is visible in the report, a regression is the reason a
+scheduled re-run exists — and a webhook that is down is logged, never allowed to
+fail an audit that succeeded.
 
 ## Selling an audit
 
@@ -269,6 +295,52 @@ Stated in full in every dossier, because a tool that overstates its coverage is 
 - Territoriality rests on hosting infrastructure. It is a strong default, not a substitute for the controller's own establishment analysis.
 
 **An automated audit is evidence, not a legal opinion.** Every finding carries the observation it rests on, so a qualified reviewer can confirm or reject it.
+
+## Gating a pull request
+
+A site can be shipped by a pull request that no test in this repository can see:
+the code is unchanged and the deployed surface is not. So the engine runs as a
+CI gate of its own (`.github/actions/site-audit`, used by
+`.github/workflows/audit-gate.yml`), and it fails the check on two things:
+
+- the overall score is below `min-score` (default 60), or
+- a binding control at `fail-on` severity or above is outstanding (default
+  `critical`), or
+- anything the engine observes moved in the wrong direction since the baseline
+  — a tracker that appeared, a header that was dropped, a decline control whose
+  parity was lost, a Sec-GPC signal that stopped being honoured.
+
+The third is the useful one and the reason the baseline is a file: a score
+threshold alone is a number somebody tunes until the build goes green, while
+"this change added a third-party script" is a fact about the change. The first
+passing run writes the baseline; every later run compares against the most
+recent one from the Actions cache.
+
+```yaml
+- uses: actions/checkout@v4
+- uses: actions/setup-node@v4
+  with: { node-version: 22, cache: npm }
+- run: npm ci
+- uses: ./.github/actions/site-audit
+  with:
+    url: https://preview.example.com
+    min-score: "70"
+    fail-on: high
+```
+
+Or by hand, which is the same command the action runs:
+
+```bash
+node --import tsx scripts/audit-gate.ts https://example.com \
+  --min-score 70 --fail-on high --baseline .audit/baseline.json \
+  --write-baseline .audit/baseline.json --markdown .audit/report.md
+# exit 0 passed · 1 the gate failed · 2 the audit could not run
+```
+
+The report is markdown: score, floor, the outstanding controls by severity and
+the change set since the baseline. It is appended to the run summary and
+uploaded as an artefact whether the gate passed or failed, because the report of
+a failing run is the one somebody opens.
 
 ## Deploying it as a service
 

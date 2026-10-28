@@ -40,7 +40,14 @@ const OPEN_PATHS = new Set(["/api/health", "/api/download"]);
 /** Read-only, token-addressed routes that exist to be opened by someone who is
  *  not the operator: the customer checking a dossier, and the person a share
  *  link was handed to. Their secret is the id or the token itself. */
-const OPEN_PREFIXES = [/^\/api\/share\//, /^\/api\/verify\//];
+const OPEN_PREFIXES = [
+  /^\/api\/share\//,
+  /^\/api\/verify\//,
+  // The classification tables. They describe vendors, not customers: the same
+  // bytes for every caller, and the reason to publish them is that a client
+  // wants to diff them against their own allowlist without holding a token.
+  /^\/api\/knowledge(\/|$)/,
+];
 
 function digest(value: string): Buffer {
   return createHash("sha256").update(value, "utf8").digest();

@@ -238,6 +238,26 @@ export interface ConsentProbeResult {
    * consent interface to refuse.
    */
   reject: RejectProbeResult | null;
+  /**
+   * The signal pass: a fresh visit that announces the visitor's opt-out with
+   * `Sec-GPC: 1` and touches nothing.
+   *
+   * A site can publish a privacy notice that promises to honour the Global
+   * Privacy Control and still release every tracker to a browser that sends it.
+   * The only way to tell the two apart is to send the signal and count what
+   * fires, which is what this pass does — no click, no banner interaction, just
+   * the header every request carries.
+   */
+  gpc: GpcProbeResult | null;
+}
+
+export interface GpcProbeResult {
+  /** Non-essential third-party requests still made with the signal set. */
+  requests: string[];
+  /** Non-essential cookies still written with the signal set. */
+  cookies: string[];
+  /** Why the pass could not run, when it could not. */
+  reason: string | null;
 }
 
 export interface RejectProbeResult {
@@ -442,6 +462,7 @@ export async function probeConsent(
     releasedAfterConsent: [],
     cookiesBeforeConsent: [],
     reject: null,
+    gpc: null,
   });
 
   if (!browserEnabled())
@@ -678,7 +699,50 @@ export async function probeConsent(
       }));
     }
 
-    return { ...first, reject };
+    /* The signal pass. Nothing is clicked and no banner is dismissed: the
+       question is what a visit releases when the visitor has already said no in
+       the only way a browser can say it without an interface. Skipped when the
+       first pass found no document, like the refusal pass, because a host that
+       serves nothing has nothing to measure here either. */
+    let gpc: GpcProbeResult | null = null;
+    if (first.ran) {
+      gpc = await withIsolatedPage(
+        async (tab) => {
+          tab.setDefaultTimeout(config.crawl.browserTimeoutMs);
+          // The header is the whole experiment: set on every request the page
+          // makes, not only on the document, which is how a real browser that
+          // honours the setting sends it.
+          await tab.setExtraHTTPHeaders({ "Sec-GPC": "1" });
+          await tab
+            .goto(url, {
+              waitUntil: "domcontentloaded",
+              timeout: config.crawl.browserTimeoutMs,
+            })
+            .catch(() => null);
+          const html = await tab.content().catch(() => "");
+          if (html.length === 0)
+            return {
+              requests: [],
+              cookies: [],
+              reason: "the page produced no document in the isolated context",
+            };
+          await settle(tab);
+          const state = await readState(tab);
+          return {
+            requests: nonEssentialRequests(state.requests).slice(0, 40),
+            cookies: nonEssentialCookies(state.cookies).slice(0, 40),
+            reason: null,
+          };
+        },
+        { cookies: opts.cookies, url },
+      ).catch((err: Error) => ({
+        requests: [],
+        cookies: [],
+        reason: err.message,
+      }));
+    }
+
+    return { ...first, reject, gpc };
   } catch (err) {
     // A probe that half-ran is the same as one that did not. Saying so plainly
     // beats a report that quietly assumes a clean result.
@@ -707,6 +771,19 @@ export async function probeConsent(
  * acceptance pass — what a visitor gets — of the opposite button, and a
  * predicate with two opinions would measure two different things.
  */
+/**
+ * The cookies a reader would call non-essential: everything the consent
+ * manager did not write and the classifier does not call essential.
+ *
+ * Shared by the pre-consent reading and the signal pass, so "a cookie appeared
+ * although no consent was given" means the same thing in both.
+ */
+function nonEssentialCookies(cookies: string[]): string[] {
+  return cookies
+    .filter((c) => !isConsentManagerCookie(c.split("=")[0] ?? ""))
+    .filter((c) => classifyCookie(c.split("=")[0] ?? "") !== "essential");
+}
+
 function nonEssentialRequests(urls: string[]): string[] {
   const isNonEssential = (u: string): boolean => {
     const vendor = identifyVendor(u);
@@ -737,15 +814,7 @@ function diff(
   );
   const fired = nonEssentialRequests(before.requests);
 
-  const cookies = before.cookies
-    .filter((c) => !isConsentManagerCookie(c.split("=")[0] ?? ""))
-    .filter((c) => {
-      const purpose = classifyCookie(c.split("=")[0] ?? "");
-      if (purpose === "essential") return false;
-      // With no banner there is nothing to be pre-consent about, so this is a
-      // cookie written while no notice was shown at all.
-      return true;
-    });
+  const cookies = nonEssentialCookies(before.cookies);
 
   return {
     firedBeforeConsent: fired.slice(0, 40),

@@ -757,6 +757,7 @@ describe("consent timing evidence", () => {
         releasedAfterConsent: [],
         cookiesBeforeConsent: [],
         reject: null,
+        gpc: null,
       },
     });
 
@@ -772,6 +773,94 @@ describe("consent timing evidence", () => {
     assert.ok(
       result.score < 100,
       "a measured pre-consent transfer moves the score",
+    );
+  });
+
+  /**
+   * A banner whose notice promises to honour the Global Privacy Control. The
+   * promise is the whole point: the signal pass on its own says what the site
+   * does, and only the pair of them says whether it did what it said.
+   */
+  const promising = `
+    <html lang="en"><head><title>Home</title></head><body>
+      <div class="cc-banner">
+        <button class="cc-btn">Accept all</button>
+        <button class="cc-btn">Reject all</button>
+      </div>
+      <p>We honour the Global Privacy Control signal.</p>
+      <a href="/privacy">Privacy</a>
+    </body></html>`;
+
+  test("a signal the notice promises to honour and the site ignores is a failed refusal", () => {
+    const result = analyseConsent({
+      pages: [page(promising)],
+      cookiesFromHeaders: [],
+      resourcesByPage: [],
+      ownHostnames: own,
+      probe: {
+        ran: true,
+        reason: null,
+        bannerCategories: null,
+        bannerVisibleBefore: true,
+        before: { cookies: [], requests: [] },
+        after: null,
+        dismissedWith: null,
+        firedBeforeConsent: [],
+        releasedAfterConsent: [],
+        cookiesBeforeConsent: [],
+        reject: null,
+        gpc: {
+          requests: ["https://www.google-analytics.com/collect?v=1"],
+          cookies: ["_ga=GA1.1"],
+          reason: null,
+        },
+      },
+    });
+
+    assert.equal(
+      result.timing?.gpc?.honored,
+      false,
+      "the signal was sent and the site answered it with a tracker",
+    );
+    assert.equal(result.timing?.gpc?.requests.length, 1);
+    assert.equal(result.timing?.gpc?.cookies.length, 1);
+    assert.ok(
+      result.score <= 80,
+      "a promise contradicted by the measurement costs score",
+    );
+  });
+
+  test("honouring the signal costs nothing that ignoring it costs", () => {
+    const measure = (requests: string[]) =>
+      analyseConsent({
+        pages: [page(promising)],
+        cookiesFromHeaders: [],
+        resourcesByPage: [],
+        ownHostnames: own,
+        probe: {
+          ran: true,
+          reason: null,
+          bannerCategories: null,
+          bannerVisibleBefore: true,
+          before: { cookies: [], requests: [] },
+          after: null,
+          dismissedWith: null,
+          firedBeforeConsent: [],
+          releasedAfterConsent: [],
+          cookiesBeforeConsent: [],
+          reject: null,
+          gpc: { requests, cookies: [], reason: null },
+        },
+      });
+
+    const quiet = measure([]);
+    const ignored = measure(["https://www.google-analytics.com/collect?v=1"]);
+
+    assert.equal(quiet.timing?.gpc?.honored, true);
+    assert.equal(ignored.timing?.gpc?.honored, false);
+    assert.ok(
+      quiet.score > ignored.score,
+      "the same site must score better when it honours the signal",
     );
   });
 
@@ -793,6 +882,7 @@ describe("consent timing evidence", () => {
         releasedAfterConsent: ["https://example-social.test/widget.js"],
         cookiesBeforeConsent: [],
         reject: null,
+        gpc: null,
       },
     });
 

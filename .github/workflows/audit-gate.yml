@@ -1,0 +1,113 @@
+name: Audit gate
+
+# Audits the site a change deploys, and fails the run when it got worse.
+#
+# Why this exists separately from `ci.yml`: the CI job checks the code, and the
+# code can be perfect while the deployed site adds a tracker, drops HSTS or
+# relabels its decline button. That difference is invisible to a type-check and
+# is exactly what a compliance platform should catch about itself.
+#
+# Setup, once:
+#   variable AUDIT_TARGET_URL   the address to audit, e.g. the Pages site or a
+#                              preview deployment. Empty on a pull request means
+#                              the gate is skipped there rather than failed —
+#                              there is no address to audit until one exists.
+#   variable AUDIT_MIN_SCORE    optional, default 60
+#   variable AUDIT_FAIL_ON      optional, default critical
+#
+# The first run has no baseline and is compared against nothing; it writes one
+# when it passes. Every later run is compared against the most recent passing
+# run, so "this pull request introduced a third-party script" is a red check
+# even when the score itself did not move.
+
+on:
+  pull_request:
+  schedule:
+    # Monday, before anyone starts reading last week's reports.
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Address to audit. Defaults to the AUDIT_TARGET_URL variable.
+        required: false
+      min_score:
+        description: Score floor.
+        required: false
+        default: "60"
+      fail_on:
+        description: critical, high, medium, low, info or none.
+        required: false
+        default: "critical"
+
+concurrency:
+  group: audit-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # A pull request with no address configured is skipped, not failed: the
+    # variable is the setup step, and a red check for a missing variable trains
+    # people to ignore the check.
+    if: github.event_name != 'pull_request' || vars.AUDIT_TARGET_URL != ''
+    env:
+      TARGET: ${{ inputs.url || vars.AUDIT_TARGET_URL }}
+      FLOOR: ${{ inputs.min_score || vars.AUDIT_MIN_SCORE || '60' }}
+      FAIL_ON: ${{ inputs.fail_on || vars.AUDIT_FAIL_ON || 'critical' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: The baseline this run is compared against
+        # `actions/cache` cannot update its own entry, so each passing run
+        # writes a new one under its run id and restore picks the newest match.
+        # A cache that never expires is fine here: the baseline is a JSON
+        # document that the next run replaces by being newer.
+        uses: actions/cache/restore@v4
+        with:
+          path: .audit
+          key: audit-baseline-${{ env.TARGET }}-${{ github.run_id }}
+          restore-keys: audit-baseline-${{ env.TARGET }}-
+
+      - name: Audit and apply the gate
+        id: gate
+        uses: ./.github/actions/site-audit
+        with:
+          url: ${{ env.TARGET }}
+          min-score: ${{ env.FLOOR }}
+          fail-on: ${{ env.FAIL_ON }}
+          baseline: .audit/baseline.json
+          write-baseline: .audit/baseline.json
+          report: .audit/report.md
+
+      - name: Keep the new baseline
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: .audit
+          key: audit-baseline-${{ env.TARGET }}-${{ github.run_id }}
+
+      - name: Keep the report either way
+        # `if: always()` on purpose: the report of a failed gate is the artefact
+        # a reader wants, and a step that only uploads when green uploads
+        # exactly the runs nobody needs.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report
+          path: |
+            .audit/report.md
+            .audit/gate.log
+            .audit/audit.json
+          if-no-files-found: warn

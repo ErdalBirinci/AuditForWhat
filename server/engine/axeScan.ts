@@ -21,6 +21,8 @@ declare const window: {
         tags: string[];
         nodes: Array<{ target: string[] }>;
       }>;
+      passes: Array<{ tags: string[] }>;
+      incomplete: Array<{ tags: string[] }>;
     }>;
   };
 };
@@ -48,30 +50,19 @@ export interface AxeScanResult {
   /** Why it did not run, when it did not. Reported rather than swallowed. */
   reason: string | null;
   violations: AxeViolation[];
+  /**
+   * The WCAG criteria axe actually evaluated — every rule it applied, whether
+   * the rule found a violation or not, in `violations`, `passes` or
+   * `incomplete`.
+   *
+   * Without this, "axe reported nothing for 2.1.1" and "axe has no rule for
+   * 2.1.1" are the same string in the record, and a conformance report written
+   * from it would claim partial support for a criterion nobody tested — the one
+   * kind of overclaim an accessibility document must never make. Optional
+   * because audits filed before this was recorded do not carry it.
+   */
+  evaluated?: string[];
 }
-
-/** axe tags a rule with its conformance level as well as its criterion —
- *  "wcag2aa" is the level, "wcag143" the criterion. Not every rule has one;
- *  those report by rule id alone. */
-function criterionOf(tags: string[]): string {
-  for (const tag of tags) {
-    const digits = tag.replace(/^wcag/, "");
-    if (/^\d{3}$/.test(digits)) return `${digits[0]}.${digits[1]}.${digits[2]}`;
-  }
-  return "";
-}
-
-/** The conformance levels this control certifies. axe also runs best-practice
- *  rules — a missing main landmark, a missing h1 — and those are not WCAG A/AA
- *  failures: reporting them as conformance would overclaim what the control
- *  certifies, which is the one thing a dossier must never do. */
-const WCAG_TAGS = new Set([
-  "wcag2a",
-  "wcag2aa",
-  "wcag21a",
-  "wcag21aa",
-  "wcag22aa",
-]);
 
 /**
  * Run axe-core against the landing page in a real browser.
@@ -101,6 +92,7 @@ export async function scanAccessibility(
     ran: false,
     reason: null,
     violations: [],
+    evaluated: [],
   });
 
   if (!browserEnabled())
@@ -146,25 +138,88 @@ export async function scanAccessibility(
         );
         await tab.addScriptTag({ content: axeSource }).catch(() => null);
 
-        const violations = await tab
-          .evaluate(() => window.axe.run(document, {}))
-          .then((results) =>
-            results.violations
-              .filter((violation) =>
-                violation.tags.some((tag) => WCAG_TAGS.has(tag)),
-              )
-              .map((violation) => ({
-                rule: violation.id,
-                criterion: criterionOf(violation.tags),
-                impact: violation.impact as AxeViolation["impact"],
-                help: violation.help,
-                nodes: violation.nodes.length,
-                target: violation.nodes[0]?.target.join(" ") ?? "",
-              })),
-          )
-          .catch(() => []);
+        const scanned = await tab
+          .evaluate(() => {
+            // Everything this callback uses has to be defined inside it: the
+            // function is serialised and run in the page, so the module's own
+            // helpers are not in scope there.
+            //
+            // `CONFORMANCE` is the set of conformance levels this control
+            // certifies. axe also runs best-practice rules — a missing main
+            // landmark, a missing h1 — and those are not WCAG A/AA failures:
+            // counting them would overclaim what the control certifies, which
+            // is the one thing a dossier must never do.
+            const CONFORMANCE = [
+              "wcag2a",
+              "wcag2aa",
+              "wcag21a",
+              "wcag21aa",
+              "wcag22aa",
+            ];
+            // No helper function is declared in this callback on purpose: the
+            // serialiser in the build rewrites a named arrow with a `__name`
+            // call, and the page has no `__name`, so the whole scan fails with
+            // "__name is not defined" and would report an empty result instead.
+            return window.axe.run(document, {}).then((results) => {
+              // Passes and incomplete rules are read as well as violations:
+              // they are the evidence that a criterion was tested at all.
+              const evaluated = new Set<string>();
+              for (const rule of [
+                ...results.violations,
+                ...results.passes,
+                ...results.incomplete,
+              ]) {
+                if (!rule.tags.some((tag) => CONFORMANCE.includes(tag)))
+                  continue;
+                for (const tag of rule.tags) {
+                  const digits = tag.replace(/^wcag/, "");
+                  if (/^\d{3}$/.test(digits))
+                    evaluated.add(`${digits[0]}.${digits[1]}.${digits[2]}`);
+                }
+              }
+              const violations: AxeViolation[] = [];
+              for (const violation of results.violations) {
+                if (!violation.tags.some((tag) => CONFORMANCE.includes(tag)))
+                  continue;
+                let criterion = "";
+                for (const tag of violation.tags) {
+                  const digits = tag.replace(/^wcag/, "");
+                  if (/^\d{3}$/.test(digits))
+                    criterion = `${digits[0]}.${digits[1]}.${digits[2]}`;
+                }
+                violations.push({
+                  rule: violation.id,
+                  criterion,
+                  impact: violation.impact as AxeViolation["impact"],
+                  help: violation.help,
+                  nodes: violation.nodes.length,
+                  target: violation.nodes[0]?.target.join(" ") ?? "",
+                });
+              }
+              return {
+                violations,
+                evaluated: [...evaluated].sort(),
+              };
+            });
+          })
+          .catch((error: unknown) => {
+            // A scan that ran and then failed to report is not a clean scan.
+            // Logged rather than swallowed: the record below says `ran: true`
+            // with nothing behind it, and the log line is the only place that
+            // distinction survives.
+            console.error(
+              "[a11y] axe-core ran but the result could not be read",
+              error instanceof Error ? error.message : String(error),
+            );
+            return { violations: [], evaluated: [] };
+          });
 
-        return { ran: true, reason: null, violations: violations.slice(0, 40) };
+        return {
+          ran: true,
+          reason: null,
+          violations: scanned.violations.slice(0, 40),
+          evaluated: scanned.evaluated,
+        };
       },
       { url },
     );

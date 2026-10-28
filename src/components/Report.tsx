@@ -28,6 +28,9 @@ import type { SaveOutcome } from "../lib/pdf";
 import { endpoint, knownRuntime, probeRuntime } from "../api";
 import { authorizationHeader } from "../lib/token";
 import { compareAudits } from "../lib/compare";
+import { diffObservations } from "../shared/drift";
+import { AccessibilityDocs } from "./AccessibilityDocs";
+import { ObservationDrift } from "./Drift";
 import { Comparison } from "./Comparison";
 import { Findings } from "./Findings";
 import { FindingsMatrix } from "./FindingsMatrix";
@@ -388,6 +391,17 @@ export function Report({
         dateStyle: "long",
       })
     : "";
+  // The target, spelled the way a filename can carry it.
+  const a11ySlug = result.canonicalUrl
+    .replace(/^https?:\/\//, "")
+    .replace(/[^a-z0-9.-]+/gi, "-")
+    .replace(/-+$/, "");
+  // The same two records read a second time, at the level of what the site
+  // loads and sends rather than at the level of the controls: see Drift.tsx.
+  const observationDrift = useMemo(
+    () => (baseline ? diffObservations(baseline, result) : []),
+    [baseline, result],
+  );
   // Shown as its own section only when there is something in it. An empty
   // "captures" panel would read as a failure rather than as a switch being off.
   const hasCaptures = result.crawl.pages.some((page) => page.screenshot);
@@ -509,6 +523,54 @@ export function Report({
     },
   ];
 
+  /*
+   * The three leakage measurements, side by side.
+   *
+   * They ask one question — did the site act before it had permission — through
+   * the three channels a visitor can use: none, the decline control, and the
+   * browser's own opt-out header. Kept together because a site can pass one and
+   * fail the next, and a reader who sees only the passing one draws the wrong
+   * conclusion about the whole.
+   */
+  const gpcReading = consent.timing?.gpc ?? null;
+  const leakRows: {
+    label: string;
+    requests: string[];
+    cookies: string[];
+    note: string | null;
+  }[] = [
+    {
+      label: t("leak.before"),
+      requests: consent.timing?.firedBeforeConsent ?? [],
+      cookies: consent.preConsentCookies.map((cookie) => cookie.name),
+      note: null,
+    },
+    {
+      label: t("leak.afterReject"),
+      requests: consent.timing?.reject?.firedAfterReject ?? [],
+      cookies: [],
+      note:
+        consent.timing?.reject && consent.timing.reject.clicked === false
+          ? t("leak.unmeasured")
+          : null,
+    },
+    {
+      label: t("leak.gpc"),
+      requests: gpcReading?.requests ?? [],
+      cookies: gpcReading?.cookies ?? [],
+      note: !gpcReading
+        ? t("leak.unmeasured")
+        : gpcReading.honored
+          ? t("leak.gpcHonored")
+          : (consent.gpcSupported
+              ? t("leak.gpcIgnored")
+              : t("leak.gpcUnpromised")
+            )
+              .replace("{n}", String(gpcReading.requests.length))
+              .replace("{m}", String(gpcReading.cookies.length)),
+    },
+  ];
+
   return (
     <div className="space-y-5">
       <Masthead result={result} locale={locale} t={t} />
@@ -526,6 +588,18 @@ export function Report({
           t={t}
         />
       )}
+
+      {diff && <ObservationDrift entries={observationDrift} t={t} />}
+
+      {/* The two documents a customer publishes, from the same measurement.
+          Only where a server answers: the sample record has an audit, not an
+          engine to generate a conformance table from. */}
+      <AccessibilityDocs
+        auditId={result.id}
+        slug={a11ySlug}
+        enabled={canDeliver}
+        t={t}
+      />
 
       <div className="flex flex-wrap gap-2">
         <button
@@ -1877,6 +1951,79 @@ export function Report({
                 </span>
               )}
             </p>
+          )}
+          {consent.timing?.ran && (
+            <div className="mt-5">
+              <p className="label mb-1.5 flex items-center gap-1.5">
+                <Eye size={12} aria-hidden />
+                {t("leak.heading")}
+              </p>
+              <p className="mb-2.5 text-[12px] leading-relaxed text-ink-2">
+                {t("leak.note")}
+              </p>
+              <ul className="space-y-2.5">
+                {leakRows.map((row) => {
+                  const empty =
+                    row.requests.length === 0 && row.cookies.length === 0;
+                  const counts = [
+                    ...(row.requests.length
+                      ? [
+                          t("leak.requests").replace(
+                            "{n}",
+                            String(row.requests.length),
+                          ),
+                        ]
+                      : []),
+                    ...(row.cookies.length
+                      ? [
+                          t("leak.cookies").replace(
+                            "{n}",
+                            String(row.cookies.length),
+                          ),
+                        ]
+                      : []),
+                  ];
+                  return (
+                    <li
+                      key={row.label}
+                      className="border-t border-line-soft pt-2.5 first:border-t-0 first:pt-0"
+                    >
+                      <p className="text-[12.5px] font-medium text-ink">
+                        {row.label}
+                      </p>
+                      <p className="mt-0.5 text-[12.5px] leading-relaxed">
+                        {row.note ??
+                          (empty ? (
+                            <span className="text-pass">{t("leak.none")}</span>
+                          ) : (
+                            <span className="text-fail">
+                              {counts.join(" · ")}
+                            </span>
+                          ))}
+                      </p>
+                      {row.requests.length > 0 && (
+                        <ul className="mt-1 space-y-0.5">
+                          {row.requests.slice(0, 4).map((url) => (
+                            <li
+                              key={url}
+                              className="truncate font-mono text-[11px] text-ink-3"
+                              title={url}
+                            >
+                              {url}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {row.cookies.length > 0 && (
+                        <p className="mt-0.5 truncate font-mono text-[11px] text-ink-3">
+                          {row.cookies.slice(0, 8).join(", ")}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
           {consent.suspiciousPatterns.length > 0 && (
             <div className="mt-4">

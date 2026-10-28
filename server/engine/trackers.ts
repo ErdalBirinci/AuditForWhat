@@ -255,3 +255,4 @@ export function isConsentManagerCookie(name: string): boolean {
 }
 
 export { VENDORS as TRACKER_VENDORS };
+export { COOKIE_PURPOSE as COOKIE_PURPOSE_HINTS };

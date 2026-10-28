@@ -9,6 +9,15 @@ import { dossierFilename } from "../src/shared/dossierName.js";
 import { config, ROOT } from "./config.js";
 import { findBrowser } from "./util/browser.js";
 import { requireOperator, tokenConfigured } from "./auth.js";
+import { driftBetween, notifyDrift, previousAudit } from "./alerts.js";
+import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
+import {
+  cookieKnowledge,
+  cookiesCsv,
+  knowledgeIndex,
+  trackerKnowledge,
+  trackersCsv,
+} from "./knowledge.js";
 import { createRateLimiter } from "./ratelimit.js";
 import { auditQueue } from "./queue.js";
 import { BlockedTargetError, inspectTarget } from "./util/target.js";
@@ -334,6 +343,57 @@ export function buildApp(): express.Express {
   });
 
   /**
+   * The engine's classification tables, read-only and open.
+   *
+   * Every audit says a request was "Meta Pixel, US"; these are the tables that
+   * decided it, served as data so a customer can reconcile our reading of their
+   * cookie inventory against their CMP's list, and an engineer can diff the
+   * vendor set against an allowlist in CI. No audit is read, no crawl starts and
+   * nothing here is personal, so the operator token is not asked for: a table a
+   * customer cannot fetch is a table they cannot verify.
+   */
+  const knowledgeTables = [
+    {
+      path: "/api/knowledge/trackers",
+      csv: "/api/knowledge/trackers.csv",
+      file: "codeforwhat-trackers.csv",
+      rows: trackerKnowledge,
+      csvBody: trackersCsv,
+      key: "trackers" as const,
+    },
+    {
+      path: "/api/knowledge/cookies",
+      csv: "/api/knowledge/cookies.csv",
+      file: "codeforwhat-cookies.csv",
+      rows: cookieKnowledge,
+      csvBody: cookiesCsv,
+      key: "cookies" as const,
+    },
+  ];
+
+  app.get("/api/knowledge", (_req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.json(knowledgeIndex());
+  });
+
+  for (const table of knowledgeTables) {
+    app.get(table.path, (_req, res) => {
+      const items = table.rows();
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.json({ count: items.length, items });
+    });
+    app.get(table.csv, (_req, res) => {
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${table.file}"`,
+      );
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.send(table.csvBody());
+    });
+  }
+
+  /**
    * The audit stream.
    *
    * EventSource cannot POST, and an audit request carries a body, so the
@@ -453,7 +513,24 @@ export function buildApp(): express.Express {
           signal: controller.signal,
         });
       }, controller.signal);
+      // Read the predecessor before the new record joins the store: after the
+      // save, "the audit before this one" would have to exclude itself by id,
+      // which works today and breaks the day two audits share an id.
+      const previous = previousAudit(result);
       saveAudit(result);
+      // Fire and forget. The notification is a courtesy to the operator, not a
+      // step of the audit: the record is saved, the stream is about to close,
+      // and a webhook that is down must not turn a finished audit into a failed
+      // one.
+      void notifyDrift(result, previous).then((outcome) => {
+        if (outcome.sent)
+          write({
+            type: "log",
+            level: "info",
+            message: `Change notification sent to the configured webhook.`,
+            at: new Date().toISOString(),
+          });
+      });
       clearInterval(keepAlive);
       res.end();
     } catch (err) {
@@ -581,6 +658,81 @@ export function buildApp(): express.Express {
       });
     },
   );
+
+  /**
+   * What changed since the previous audit of the same site.
+   *
+   * Separate from the record because the record is sealed: its bytes are hashed
+   * into the evidence chain and every stored audit is a document, not a row
+   * that can grow a column. The diff is a reading of two documents, so it is
+   * computed on request from the pair that is already on disk.
+   */
+  app.get("/api/audits/:id/changes", (req, res) => {
+    const audit = getAudit(req.params.id);
+    if (!audit) {
+      res.status(404).json({ error: "That audit is not in this process." });
+      return;
+    }
+    const previous = previousAudit(audit);
+    const { changes, regressions: worse } = driftBetween(previous, audit);
+    res.json({
+      auditId: audit.id,
+      previous: previous
+        ? {
+            id: previous.id,
+            finishedAt: previous.finishedAt,
+            score: previous.scorecard.overall,
+          }
+        : null,
+      changes,
+      regressions: worse,
+    });
+  });
+
+  /**
+   * The two accessibility documents a customer publishes.
+   *
+   * Generated on request from the stored record rather than saved beside it,
+   * for the same reason the change set is: the record is sealed, and a document
+   * derived from it must be derived from the bytes that were signed. `format`
+   * selects markdown (for a repository, a wiki, a ticket) or HTML (one file that
+   * prints to PDF and can be published as a page).
+   */
+  app.get("/api/audits/:id/accessibility/:doc", (req, res) => {
+    const docId = req.params.doc;
+    if (docId !== "vpat" && docId !== "statement") {
+      res.status(404).json({
+        error: "Unknown document. Ask for `vpat` (the Accessibility Conformance Report) or `statement` (the accessibility statement).",
+      });
+      return;
+    }
+    const audit = getAudit(req.params.id);
+    if (!audit) {
+      res.status(404).json({
+        error: persistenceEnabled()
+          ? "That audit is not in this process. It may have been evicted, or the store was cleared."
+          : "That audit is not in this process's memory. Persistence is disabled (SA_PERSIST=0), so it is gone; export the dossier to keep it.",
+      });
+      return;
+    }
+    const format = req.query.format === "md" ? "markdown" : "html";
+    const doc = ACCESSIBILITY_DOCS[docId];
+    const body = doc[format](audit);
+    const extension = format === "markdown" ? "md" : "html";
+    res.setHeader(
+      "Content-Type",
+      format === "markdown"
+        ? "text/markdown; charset=utf-8"
+        : "text/html; charset=utf-8",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${doc.filename}-${audit.canonicalUrl.replace(/^https?:\/\//, "").replace(/[^a-z0-9.-]+/gi, "-").replace(/-+$/, "")}-${audit.finishedAt.slice(0, 10)}.${extension}"`,
+    );
+    // The document names a person's site and its defects: private, every time.
+    res.setHeader("Cache-Control", "private, no-store");
+    res.send(body);
+  });
 
   app.get("/api/audits/:id", (req, res) => {
     const audit = getAudit(req.params.id);

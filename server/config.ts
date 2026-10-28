@@ -120,6 +120,22 @@ export const config = {
   },
 
   /**
+   * Where a finished audit tells someone what changed.
+   *
+   * A scheduled re-run that finds a new tracker is worth a notification only if
+   * it reaches the person who can act on it, and this service should not have to
+   * hold an SMTP account to say so: a webhook is one POST to an address the
+   * operator already controls (a Slack incoming hook, a ticket endpoint, a small
+   * relay of their own). Empty means nothing is sent — the diff is still on the
+   * record and on the report.
+   */
+  alerts: {
+    webhook: (process.env.ALERT_WEBHOOK_URL ?? "").trim(),
+    /** Seconds. A slow endpoint must not hold an audit open. */
+    timeoutMs: envInt("ALERT_TIMEOUT_SECONDS", 8) * 1000,
+  },
+
+  /**
    * Who may call this API, and from where.
    *
    * `apiToken` empty is the local single-operator case: it works, and
@@ -129,6 +145,7 @@ export const config = {
    * caller, which let any page the operator visited read and delete the whole
    * audit store.
    */
+
   server: {
     apiToken: (process.env.SA_API_TOKEN ?? "").trim(),
     allowedOrigins: (
@@ -169,6 +186,23 @@ export const config = {
     maxAudits: envInt("SA_MAX_AUDITS", 500),
     /** Full audits held in memory for repeated reads; the rest are on disk. */
     cacheSize: envInt("SA_CACHE_AUDITS", 8),
+  },
+
+  /**
+   * Who signs the accessibility documents.
+   *
+   * An accessibility statement is a representation by the operator, and the two
+   * fields a reader acts on — a contact for feedback and the enforcement route —
+   * cannot be derived from an audit. They are configuration, and when they are
+   * empty the generated document says so in the place where they belong rather
+   * than omitting the paragraph: a statement without a feedback address is
+   * itself non-conformant, and silently leaving the section out would publish
+   * the defect as if it were a choice.
+   */
+  accessibility: {
+    organisation: (process.env.A11Y_ORGANISATION ?? "").trim(),
+    contactEmail: (process.env.A11Y_CONTACT_EMAIL ?? "").trim(),
+    enforcementBody: (process.env.A11Y_ENFORCEMENT_BODY ?? "").trim(),
   },
 
   geo: {

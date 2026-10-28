@@ -392,6 +392,25 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
   )
     score -= 5;
 
+  /* What the signal pass measured, when it ran. A site that writes the promise
+     and ignores the header is worse than one that never made the promise: the
+     visitor is given a control whose effect the site does not honour. Score is
+     only reduced for that contradiction, and only when there was something to
+     honour — a site with no non-essential uses is not a violation of anything. */
+  const gpcProbe = input.probe?.gpc ?? null;
+  const gpcReading = gpcProbe
+    ? {
+        signalSent: true,
+        honored:
+          gpcProbe.requests.length === 0 && gpcProbe.cookies.length === 0,
+        requests: gpcProbe.requests,
+        cookies: gpcProbe.cookies,
+        reason: gpcProbe.reason,
+      }
+    : null;
+  const gpcIgnored = Boolean(gpcReading && !gpcReading.honored && gpcSupported);
+  if (gpcIgnored) score -= 10;
+
   const consentRecordedProof =
     /consent.*(record|log|timestamp|speicherung|enregistrement|kayıt)|__tcfapi\(['"]getConsentData/i.test(
       html,
@@ -431,6 +450,7 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
           dismissedWith: input.probe.dismissedWith,
           bannerVisibleBefore: input.probe.bannerVisibleBefore,
           reject: decline ?? undefined,
+          gpc: gpcReading,
         }
       : undefined,
     score: Math.max(0, Math.min(100, score)),

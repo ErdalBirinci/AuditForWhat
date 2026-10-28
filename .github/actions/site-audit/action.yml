@@ -1,0 +1,79 @@
+name: Site audit gate
+description: Audit a URL with the Codeforwhat engine, and fail the step when the site is under the score floor or has regressed since the baseline.
+
+# Used from another workflow in this repository:
+#
+#   - uses: ./.github/actions/site-audit
+#     with:
+#       url: https://preview.example.com
+#       min-score: "70"
+#
+# The repository's dependencies must already be installed (`npm ci`) in the
+# calling job: this action does not install them, because a gate that spends
+# two minutes on `npm ci` on every pull request is a gate people disable.
+#
+# No browser is required. Without one the crawl is static, the audit says so in
+# its limitations and the gate still decides on what was measured — which is the
+# right trade for CI, where a deterministic run matters more than a rendered one.
+
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  url:
+    description: The address to audit. Required.
+    required: true
+  min-score:
+    description: Fail when the overall score is below this number.
+    required: false
+    default: "60"
+  fail-on:
+    description: Fail on an outstanding binding control at this severity or above. One of critical, high, medium, low, info, none.
+    required: false
+    default: "critical"
+  baseline:
+    description: Path to the previous run's audit JSON. Regressions against it fail the gate.
+    required: false
+    default: ".audit/baseline.json"
+  report:
+    description: Where to write the markdown report.
+    required: false
+    default: ".audit/report.md"
+  write-baseline:
+    description: Path to write this run's JSON for the next run to compare against. Written only when the gate passes.
+    required: false
+    default: ""
+
+outputs:
+  score:
+    description: The overall score this run measured.
+    value: ${{ steps.gate.outputs.score }}
+  verdict:
+    description: The scorecard verdict, as the engine worded it.
+    value: ${{ steps.gate.outputs.verdict }}
+  passed:
+    description: "'true' when the gate passed."
+    value: ${{ steps.gate.outputs.passed }}
+  regressions:
+    description: How many observable changes moved in the wrong direction since the baseline.
+    value: ${{ steps.gate.outputs.regressions }}
+
+runs:
+  using: composite
+  steps:
+    - id: gate
+      shell: bash
+      # `set -o pipefail` is not decoration: the report is teed to the log, and
+      # without it a failing gate would be masked by tee's own exit status.
+      run: |
+        set -euo pipefail
+        mkdir -p ".audit"
+        args=("${{ inputs.url }}" --min-score "${{ inputs.min-score }}" --fail-on "${{ inputs.fail-on }}" --markdown "${{ inputs.report }}" --json ".audit/audit.json")
+        if [ -n "${{ inputs.baseline }}" ] && [ -f "${{ inputs.baseline }}" ]; then
+          args+=(--baseline "${{ inputs.baseline }}")
+        fi
+        if [ -n "${{ inputs.write-baseline }}" ]; then
+          args+=(--write-baseline "${{ inputs.write-baseline }}")
+        fi
+        node --import tsx scripts/audit-gate.ts "${args[@]}" 2>&1 | tee ".audit/gate.log"
