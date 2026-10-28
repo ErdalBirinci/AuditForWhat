@@ -91,3 +91,17 @@ jobs:
         # The same check the publish workflow runs, here so a change that would
         # leak a map file or a secret fails review rather than the deploy.
         run: node scripts/check-public-bundle.mjs dist
+
+      - name: Smoke the bundle in a real browser
+        # The guard above reads files; this loads them. A bundle whose page
+        # throws while a module is evaluated is still a valid file — one did,
+        # and took the landing page down with the build, the type-check and
+        # the guard all green. Running it here as well as in the publish
+        # workflow means such a change fails the pull request instead of
+        # arriving on `main` already broken.
+        #
+        # This build is mounted at "/" (see the Build step), so the page is
+        # served from the root, which is also the script's default.
+        env:
+          SITE_BASE_PATH: /
+        run: npm run smoke:site
