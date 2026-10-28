@@ -59,7 +59,8 @@ import { EvidenceLedger } from "./ledger.js";
 import { saveScreenshot } from "../store.js";
 import { captureRecord } from "../util/capture.js";
 import type { CaptureShot } from "../util/capture.js";
-import { FRAMEWORKS, CONTROLS, CONTROLS_BY_ID, RULES_VERSION } from "./frameworks.js";
+import { FRAMEWORKS, CONTROLS, CONTROLS_BY_ID } from "./frameworks.js";
+import { RULES_VERSION } from "./rule-version.js";
 
 export const PHASE_ORDER: PhaseId[] = [
   "resolve",

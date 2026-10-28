@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type {
   ControlDef,
   FrameworkDef,
@@ -1745,42 +1744,12 @@ export const CONTROLS_BY_ID: Record<string, ControlDef> = Object.fromEntries(
   CONTROLS.map((c) => [c.id, c]),
 );
 
-/**
- * The identity of the control table an audit was decided by.
- *
- * A verdict is a function of two things: what the site did, and what the table
- * says about it. Re-run the same target after the table changes and the diff
- * shows movement that belongs to the engine rather than to the client — and
- * the comparison screen exists to answer "did my fixes work", so it would
- * credit a rule change to a fix or blame it as a regression. Stamping the
- * table is what makes the two causes separable, for the reader and for the
- * code that compares two audits.
- *
- * The hash covers the fields that decide a verdict, never the evaluator
- * bodies: hashing those would make every refactor look like a rule change to
- * everyone holding a dossier. Twelve hex characters, because a collision here
- * would be a labelling error rather than a security failure, and a stamp a
- * person can compare between two printed reports is worth more than a long one.
+/*
+ * The table's own version — `RULES_VERSION` — is not here: it is a sha256 over
+ * this table, and the hash needs `node:crypto`. This module is also read by the
+ * browser, which has neither. See `rule-version.ts` for why that distinction is
+ * load-bearing rather than tidy.
  */
-export function controlTableVersion(controls: ControlDef[]): string {
-  const canonical = controls
-    .map((control) =>
-      [
-        control.id,
-        control.framework,
-        control.article,
-        control.title,
-        control.severity,
-        control.manualOnly ? "manual" : "auto",
-      ].join("\u0000"),
-    )
-    .sort()
-    .join("\u001f");
-  return createHash("sha256").update(canonical).digest("hex").slice(0, 12);
-}
-
-/** The shipping table's own version, stamped on every audit it decides. */
-export const RULES_VERSION = controlTableVersion(CONTROLS);
 
 export function controlsFor(framework: FrameworkId): ControlDef[] {
   return CONTROLS.filter((c) => c.framework === framework);

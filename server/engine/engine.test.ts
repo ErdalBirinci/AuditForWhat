@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as cheerio from "cheerio";
 import { openPhases, PHASE_ORDER } from "./orchestrator.js";
-import { CONTROLS, RULES_VERSION, controlTableVersion } from "./frameworks.js";
+import { CONTROLS } from "./frameworks.js";
+import { RULES_VERSION, controlTableVersion } from "./rule-version.js";
 
 import {
   isSitemapIndex,
