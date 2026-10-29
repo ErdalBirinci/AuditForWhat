@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { LOCALES, type Locale } from "../i18n";
+import type { Locale } from "../i18n";
+import { readLocale, storeLocale } from "./localePreference";
 
 /**
  * The reader's language: stored, honoured, and reflected onto the document.
@@ -11,6 +12,10 @@ import { LOCALES, type Locale } from "../i18n";
  * opens the report to find it in English because the two implementations
  * read different storage keys.
  *
+ * The two storage calls live in `localePreference`, where they can be tested
+ * without rendering anything: a preference that survives a reload is the one
+ * promise this hook has to keep, and it was previously unverifiable.
+ *
  * Three sources, in order: what the reader chose before, what their browser
  * says they read, then English. The choice wins over the navigator because a
  * reader who picked one and then visited a machine configured differently has
@@ -20,19 +25,16 @@ import { LOCALES, type Locale } from "../i18n";
 export function useLocale(): [Locale, (next: Locale) => void] {
   const [locale, setLocale] = useState<Locale>(() => {
     if (typeof window === "undefined") return "en";
-    const stored = window.localStorage.getItem("cw_locale");
-    if (stored && LOCALES.some((l) => l.id === stored)) return stored as Locale;
-    const navigatorLocale = window.navigator.language.slice(0, 2);
-    return LOCALES.some((l) => l.id === navigatorLocale) ? (navigatorLocale as Locale) : "en";
+    return readLocale(window.localStorage, window.navigator.language);
   });
 
   const update = useCallback((next: Locale) => {
     setLocale(next);
-    try {
-      window.localStorage.setItem("cw_locale", next);
+    if (typeof window !== "undefined") {
+      // The document's language is set even where storage refuses the write:
+      // a screen reader and a translator are owed the right answer either way.
       document.documentElement.lang = next;
-    } catch {
-      /* storage unavailable */
+      storeLocale(window.localStorage, next);
     }
   }, []);
 
