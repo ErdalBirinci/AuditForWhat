@@ -255,7 +255,7 @@ test("names the observation that moved, in the reader's language", () => {
     site(40, []),
     en,
   );
-  assert.deepEqual(lines, ["Tracker · Meta Pixel: advertising → — (removed)"]);
+  assert.deepEqual(lines, ["Tracker · Meta Pixel: advertising -> — (removed)"]);
 });
 
 test("says so when nothing moved, rather than printing an empty list", () => {
@@ -271,7 +271,7 @@ test("adds the rule-table note under the movement it explains", () => {
     en,
   );
   assert.match(lines.at(-1) ?? "", /different rule tables/);
-  assert.match(lines.at(-1) ?? "", /aaaaaaaaaaaa → bbbbbbbbbbbb/);
+  assert.match(lines.at(-1) ?? "", /aaaaaaaaaaaa -> bbbbbbbbbbbb/);
 });
 
 /**
@@ -300,6 +300,19 @@ test("the labels this block prints use only glyphs the dossier's font carries", 
   const labels = [
     ...rows.map(([label]) => label),
     ...changeBullets(site(40, []), site(40, []), en),
+    // A bullet that actually moved, not only the stand-in sentence: the arrow
+    // lives in this branch, and testing the "nothing changed" line alone is how
+    // "47  45" reached a paid report.
+    ...changeBullets(
+      site(40, [{ name: "Meta Pixel", category: "advertising" }]),
+      site(40, []),
+      en,
+    ),
+    ...changeBullets(
+      stamped(site(40, []), "aaaaaaaaaaaa"),
+      stamped(site(40, []), "bbbbbbbbbbbb"),
+      en,
+    ),
   ];
   const missing = labels
     .flatMap((line) => [...line])

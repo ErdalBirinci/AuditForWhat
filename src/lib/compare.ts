@@ -214,6 +214,12 @@ export function changeRows(
  * finding about its vendor set, and the count of the rest is printed instead of
  * the list. The rule-table note rides at the end because it explains the
  * movement above it rather than describing the site.
+ *
+ * The arrow is ASCII here too, for the reason `changeRows` gives: the dossier's
+ * embedded faces carry no U+2192, so a moved observation printed as
+ * "47  45" on paper — two numbers with nothing between them. The middot and the
+ * em dash are in the subset, which is why the separators around it stay as they
+ * are.
  */
 export const CHANGE_LINES = 10;
 
@@ -227,7 +233,7 @@ export function changeBullets(
     .slice(0, CHANGE_LINES)
     .map(
       (entry) =>
-        `${t(`drift.area.${entry.area}`)} · ${entry.subject}: ${entry.before ?? "—"} → ${entry.after ?? "—"} (${t(`drift.${entry.kind}`)})`,
+        `${t(`drift.area.${entry.area}`)} · ${entry.subject}: ${entry.before ?? "—"} -> ${entry.after ?? "—"} (${t(`drift.${entry.kind}`)})`,
     );
   if (drift.length === 0) lines.push(t("drift.none"));
   else if (drift.length > CHANGE_LINES)
@@ -238,7 +244,7 @@ export function changeBullets(
   const { ruleDrift } = compareAudits(baseline, current);
   if (ruleDrift.changed)
     lines.push(
-      `${t("compare.ruleDrift")} ${ruleDrift.before} → ${ruleDrift.after}`,
+      `${t("compare.ruleDrift")} ${ruleDrift.before} -> ${ruleDrift.after}`,
     );
   return lines;
 }
