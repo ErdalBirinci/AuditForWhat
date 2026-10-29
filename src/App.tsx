@@ -368,6 +368,15 @@ export function App() {
   }, []);
 
   /**
+   * A restore adds rows this screen has never seen, so the list is re-read from
+   * the engine rather than merged from whatever the file claimed: the store is
+   * the authority on which records actually got in, and it skipped some.
+   */
+  const handleStoreRestored = useCallback(() => {
+    refreshHistory();
+  }, [refreshHistory]);
+
+  /**
    * The trends destination: every target's score movement, and the standing
    * instructions armed against them.
    *
@@ -500,6 +509,7 @@ export function App() {
               onOpenAudit={loadFromHistory}
               live={runtime === "live"}
               onStoreCleared={handleStoreCleared}
+              onStoreRestored={handleStoreRestored}
             />
           </div>
         )}

@@ -46,6 +46,23 @@ export function operatorKeyMaterial(): string | null {
 }
 
 /**
+ * The key id this process would seal under, computed without minting a key.
+ *
+ * A restored record carries the id of the key that sealed it, and comparing the
+ * two is how an import tells "sealed under a key this host does not hold" from
+ * "sealed under this key and altered since" — the first is a rebuild, the
+ * second is tampering, and they must not be reported as the same thing.
+ */
+export function operatorKeyId(): string | null {
+  const material = operatorKeyMaterial();
+  if (!material) return null;
+  return sha256(`codeforwhat/sovereign-auditor/keyid/v1/${material}`).slice(
+    0,
+    32,
+  );
+}
+
+/**
  * Tamper-evident append-only ledger.
  *
  * Each entry commits to the entry before it, so altering or removing any

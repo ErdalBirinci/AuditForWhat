@@ -53,6 +53,19 @@ export interface DeletionEntry {
   deletedAt: string;
 }
 
+/** What the engine made of a restored file, record by record. */
+export interface StoreImportResult {
+  imported: number;
+  skipped: number;
+  signature: { verified: number; notCheckable: number; mismatch: number };
+  records: {
+    id: string;
+    status: "imported" | "skipped";
+    reason: string | null;
+    signature: "verified" | "not-checkable" | "mismatch";
+  }[];
+}
+
 export interface RemediationSection {
   heading: string;
   body: string[];
@@ -401,6 +414,52 @@ export const api = {
     const filename =
       /filename="([^"]+)"/.exec(disposition)?.[1] ?? "codeforwhat-store.json";
     return { blob: await response.blob(), filename };
+  },
+
+  /**
+   * Restore records from a backup file.
+   *
+   * The file itself is the body, streamed as the browser reads it, so the store
+   * is not held in this page on the way back in. The engine verifies every seal
+   * before storing a record and reports what it skipped and why.
+   */
+  importStore: async (file: File): Promise<StoreImportResult> => {
+    if ((await probeRuntime()) === "static") throw new ApiError("static");
+    let response: Response;
+    try {
+      response = await fetch(endpoint("/api/audits/import"), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...authorizationHeader(),
+        },
+        body: file,
+      });
+    } catch {
+      throw new ApiError("network");
+    }
+    if (response.status === 401) {
+      announceUnauthorized();
+      throw new ApiError("unauthorized", 401);
+    }
+    const payload = (await response.json().catch(() => null)) as
+      (Partial<StoreImportResult> & { error?: string }) | null;
+    if (!response.ok) {
+      throw new ApiError(
+        payload?.error ?? `HTTP ${response.status}`,
+        response.status,
+      );
+    }
+    return {
+      imported: payload?.imported ?? 0,
+      skipped: payload?.skipped ?? 0,
+      signature: payload?.signature ?? {
+        verified: 0,
+        notCheckable: 0,
+        mismatch: 0,
+      },
+      records: payload?.records ?? [],
+    };
   },
 
   listDeletions: () =>

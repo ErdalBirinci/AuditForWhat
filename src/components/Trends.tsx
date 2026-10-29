@@ -106,6 +106,7 @@ export function Trends({
   onOpenAudit,
   live,
   onStoreCleared,
+  onStoreRestored,
 }: {
   history: AuditSummary[];
   locale: Locale;
@@ -115,6 +116,9 @@ export function Trends({
   /** Emptying the store removes every row this screen draws, so the caller
    *  drops the history it holds rather than leaving stale rows behind. */
   onStoreCleared?: () => void;
+  /** A restore adds rows this screen did not have, so the caller re-reads the
+   *  store rather than waiting for a reload. */
+  onStoreRestored?: () => void;
 }) {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   /* Bumped after a wipe so the trail — which is fetched, not passed in — reads
@@ -244,6 +248,7 @@ export function Trends({
             setTrailKey((current) => current + 1);
             onStoreCleared?.();
           }}
+          onRestored={onStoreRestored}
         />
       </>
     );
@@ -490,6 +495,7 @@ export function Trends({
           setTrailKey((current) => current + 1);
           onStoreCleared?.();
         }}
+        onRestored={onStoreRestored}
       />
     </>
   );

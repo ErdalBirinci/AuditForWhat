@@ -339,6 +339,13 @@ const en: Dict = {
   "store.working": "Clearing…",
   "store.cleared": "{n} records removed. The trail below lists each of them.",
   "store.empty": "The store is empty; there is nothing to clear.",
+  "store.restore": "Restore a backup",
+  "store.restoreWorking": "Restoring…",
+  "store.restoreHint":
+    "Each record is verified against its own seal before it is stored; anything that does not verify is skipped.",
+  "store.restored": "Restored {imported} · skipped {skipped}",
+  "store.restoreUncheckable":
+    "{n} records were sealed under a key this engine does not hold. Their chains verified, but their signatures cannot be checked here.",
   "a11yDocs.description":
     "Generated from this audit's own measurements rather than written by hand: a VPAT-style conformance report and a publishable accessibility statement.",
   "a11yDocs.vpat": "Accessibility Conformance Report (VPAT)",
@@ -1373,6 +1380,13 @@ const tr: Dict = {
   "store.working": "Boşaltılıyor…",
   "store.cleared": "{n} kayıt silindi. Aşağıdaki günlük her birini listeliyor.",
   "store.empty": "Mağaza boş; boşaltılacak bir şey yok.",
+  "store.restore": "Yedeği geri yükle",
+  "store.restoreWorking": "Geri yükleniyor…",
+  "store.restoreHint":
+    "Her kayıt, saklanmadan önce kendi mührüne karşı doğrulanır; doğrulamayı geçemeyen atlanır.",
+  "store.restored": "Geri yüklendi {imported} · atlandı {skipped}",
+  "store.restoreUncheckable":
+    "{n} kayıt bu motorun elinde olmayan bir anahtarla mühürlenmiş. Zincirleri doğrulandı ama imzaları burada denetlenemiyor.",
   "a11yDocs.description":
     "Bu denetimin kendi ölçümlerinden üretilir, elle yazılmaz: VPAT biçiminde bir uygunluk raporu ve yayınlanabilir bir erişilebilirlik beyanı.",
   "a11yDocs.vpat": "Erişilebilirlik Uygunluk Raporu (VPAT)",
@@ -2407,6 +2421,13 @@ const de: Dict = {
   "store.cleared":
     "{n} Datensätze entfernt. Das Protokoll unten listet jeden einzelnen.",
   "store.empty": "Der Speicher ist leer; es gibt nichts zu leeren.",
+  "store.restore": "Sicherung wiederherstellen",
+  "store.restoreWorking": "Wird wiederhergestellt…",
+  "store.restoreHint":
+    "Jeder Datensatz wird vor dem Speichern gegen sein eigenes Siegel geprüft; was die Prüfung nicht besteht, wird übersprungen.",
+  "store.restored": "Wiederhergestellt {imported} · übersprungen {skipped}",
+  "store.restoreUncheckable":
+    "{n} Datensätze wurden mit einem Schlüssel gesiegelt, den dieses Prüfsystem nicht besitzt. Ihre Ketten sind gültig, ihre Signaturen sind hier nicht prüfbar.",
   "a11yDocs.description":
     "Aus den Messungen dieses Audits erzeugt statt von Hand geschrieben: ein Konformitätsbericht im VPAT-Format und eine veröffentlichbare Erklärung zur Barrierefreiheit.",
   "a11yDocs.vpat": "Konformitätsbericht (VPAT)",
@@ -3459,6 +3480,13 @@ const fr: Dict = {
   "store.cleared":
     "{n} enregistrements supprimés. Le journal ci-dessous les liste tous.",
   "store.empty": "Le stockage est vide ; il n'y a rien à vider.",
+  "store.restore": "Restaurer une sauvegarde",
+  "store.restoreWorking": "Restauration…",
+  "store.restoreHint":
+    "Chaque enregistrement est vérifié contre son propre sceau avant d'être stocké ; ce qui ne passe pas est ignoré.",
+  "store.restored": "Restaurés {imported} · ignorés {skipped}",
+  "store.restoreUncheckable":
+    "{n} enregistrements ont été scellés avec une clé que ce moteur ne détient pas. Leurs chaînes sont valides, mais leurs signatures ne sont pas vérifiables ici.",
   "a11yDocs.description":
     "Produits à partir des mesures de cet audit, non rédigés à la main : un rapport de conformité au format VPAT et une déclaration d'accessibilité publiable.",
   "a11yDocs.vpat": "Rapport de conformité (VPAT)",

@@ -340,6 +340,16 @@
     border-radius: var(--r-inner);
   }
 
+  /* A button drawn as a label around a visually hidden input — the file picker
+     is the one control here that has to work that way. The input keeps focus,
+     so its own ring is clipped away with the rest of it and the operator would
+     see no focus at all; the ring is drawn on the visible label instead. */
+  label:has(> input:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--r-inner);
+  }
+
   ::selection {
     background: color-mix(in srgb, var(--color-accent) 22%, transparent);
   }

@@ -29,7 +29,16 @@ import { createRateLimiter } from "./ratelimit.js";
 import { auditQueue } from "./queue.js";
 import { BlockedTargetError, inspectTarget } from "./util/target.js";
 import { runAudit } from "./engine/orchestrator.js";
-import { EvidenceLedger, operatorKeyMaterial } from "./engine/ledger.js";
+import {
+  EvidenceLedger,
+  operatorKeyId,
+  operatorKeyMaterial,
+} from "./engine/ledger.js";
+import {
+  checkRestoredRecord,
+  streamExportRecords,
+  type ImportVerdict,
+} from "./importExport.js";
 import { generate } from "./engine/remediation.js";
 import {
   clearAudits,
@@ -278,6 +287,14 @@ export function buildApp(): express.Express {
    */
   app.use((req, res, next) => {
     if (req.path === "/api/download") {
+      next();
+      return;
+    }
+    /* An import is a whole store on the wire, so it is read as a stream and
+       never buffered: a parser with a limit would either refuse a real backup
+       or hold it all in memory, and this route does neither. It caps its own
+       bytes while reading. */
+    if (req.path === "/api/audits/import") {
       next();
       return;
     }
@@ -668,6 +685,82 @@ export function buildApp(): express.Express {
       cleared: removed,
       recorded: doomed.length,
       persisted: persistenceEnabled(),
+    });
+  });
+
+  /**
+   * Restore records from a backup file.
+   *
+   * The body is the file `/api/audits/export` produced, read as it arrives. Each
+   * record is verified against its own seal before it is stored — the chain must
+   * recompute, the root must be the last chain value, the entry count must match,
+   * and the signature must verify when this host holds the sealing key — because
+   * a restored audit is evidence, and an imported one that does not verify would
+   * be indistinguishable from one this engine produced.
+   *
+   * A record already in the store is left alone rather than overwritten: the
+   * stored copy is the one the engine has been treating as evidence, and a
+   * restore that silently replaced it would rewrite history from a file.
+   *
+   * Partial success is reported honestly. A file that breaks halfway leaves the
+   * records before the break in the store, and the response says how many, so
+   * the operator can decide whether to keep them.
+   */
+  app.post("/api/audits/import", writeLimiter, async (req, res) => {
+    const keyMaterial = operatorKeyMaterial();
+    const keyId = operatorKeyId();
+    const records: ImportVerdict[] = [];
+
+    try {
+      await streamExportRecords(req, (value) => {
+        const check = checkRestoredRecord(value, keyMaterial, keyId);
+        if (!check.ok) {
+          records.push({
+            id: check.id,
+            status: "skipped",
+            reason: check.reason,
+            signature: check.signature,
+          });
+          return;
+        }
+        if (getAudit(check.id)) {
+          records.push({
+            id: check.id,
+            status: "skipped",
+            reason:
+              "Already in the store; the stored copy was kept rather than replaced.",
+            signature: check.signature,
+          });
+          return;
+        }
+        saveAudit(value as AuditResult);
+        records.push({
+          id: check.id,
+          status: "imported",
+          reason: null,
+          signature: check.signature,
+        });
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      res.status(400).json({
+        error: message,
+        imported: records.filter((row) => row.status === "imported").length,
+        records,
+      });
+      return;
+    }
+
+    res.json({
+      imported: records.filter((row) => row.status === "imported").length,
+      skipped: records.filter((row) => row.status === "skipped").length,
+      signature: {
+        verified: records.filter((row) => row.signature === "verified").length,
+        notCheckable: records.filter((row) => row.signature === "not-checkable")
+          .length,
+        mismatch: records.filter((row) => row.signature === "mismatch").length,
+      },
+      records,
     });
   });
 
