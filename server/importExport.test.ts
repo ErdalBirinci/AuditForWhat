@@ -18,9 +18,13 @@ import { describe, it } from "node:test";
 process.env.SA_PERSIST = "0";
 process.env.SA_API_TOKEN = "test-operator-token";
 
-const { streamExportRecords, checkRestoredRecord, MAX_IMPORT_RECORDS } =
-  await import("./importExport.js");
-const { EvidenceLedger } = await import("./engine/ledger.js");
+const {
+  streamExportRecords,
+  checkRestoredRecord,
+  checkRestoredCapture,
+  MAX_IMPORT_RECORDS,
+} = await import("./importExport.js");
+const { EvidenceLedger, sha256 } = await import("./engine/ledger.js");
 const { serve } = await import("./testkit");
 const { clearAudits } = await import("./store.js");
 
@@ -28,11 +32,12 @@ const TOKEN = "Bearer test-operator-token";
 const KEY = "test-operator-key-material";
 
 /** An export document in the shape `/api/audits/export` writes it. */
-function exportDocument(records: unknown[]): string {
+function exportDocument(records: unknown[], captures: unknown[] = []): string {
   return (
-    `{"version":1,"exportedAt":"2026-10-28T10:00:00.000Z",` +
+    `{"version":${captures.length > 0 ? 2 : 1},"exportedAt":"2026-10-28T10:00:00.000Z",` +
     `"engine":"test","records":[${records.map((r) => JSON.stringify(r)).join(",")}],` +
-    `"count":${records.length}}`
+    `"captures":[${captures.map((c) => JSON.stringify(c)).join(",")}],` +
+    `"count":${records.length},"captureCount":${captures.length}}`
   );
 }
 
@@ -160,6 +165,71 @@ describe("streaming an export", () => {
     // The store is bounded at 500; a cap below that would refuse a full backup.
     assert.ok(MAX_IMPORT_RECORDS >= 500);
   });
+
+  it("hands over the pictures in the document's second list", async () => {
+    const doc = exportDocument(
+      [record("audit_a")],
+      [
+        { audit: "audit_a", file: "000-aaaaaaaa.png", data: "AAAA" },
+        { audit: "audit_a", file: "001-bbbbbbbb.png", data: "BBBB" },
+      ],
+    );
+    const records: string[] = [];
+    const captures: string[] = [];
+    const result = await streamExportRecords(
+      characters(doc, 7),
+      (value) => records.push((value as { id: string }).id),
+      { onCapture: (value) => captures.push((value as { file: string }).file) },
+    );
+    assert.deepEqual(records, ["audit_a"]);
+    assert.deepEqual(captures, ["000-aaaaaaaa.png", "001-bbbbbbbb.png"]);
+    assert.equal(result.captures, 2);
+    assert.equal(result.seen, 1);
+  });
+
+  it("reads a version 1 file, which carries no pictures at all", async () => {
+    // Backups taken before the pictures travelled have to keep working: the
+    // engine that reads them is the one that is already deployed.
+    const doc =
+      '{"version":1,"exportedAt":"2026-10-28T10:00:00.000Z","engine":"test",' +
+      `"records":[${JSON.stringify(record("audit_v1"))}],"count":1}`;
+    let handed = 0;
+    const result = await streamExportRecords(characters(doc, 11), () => {
+      handed += 1;
+    });
+    assert.equal(handed, 1);
+    assert.equal(result.captures, 0);
+  });
+
+  it("refuses a document that lists pictures before its records", async () => {
+    const doc =
+      '{"version":2,"captures":[],"records":[],"count":0,"captureCount":0}';
+    await assert.rejects(
+      streamExportRecords(characters(doc, 9), () => {}),
+      /pictures before its records/,
+    );
+  });
+
+  it("stops at the picture cap instead of reading an unbounded list", async () => {
+    const doc = exportDocument(
+      [record("audit_a")],
+      [
+        { audit: "audit_a", file: "000-aaaaaaaa.png", data: "AAAA" },
+        { audit: "audit_a", file: "001-bbbbbbbb.png", data: "BBBB" },
+      ],
+    );
+    let filed = 0;
+    await assert.rejects(
+      streamExportRecords(characters(doc, 12), () => {}, {
+        maxCaptures: 1,
+        onCapture: () => {
+          filed += 1;
+        },
+      }),
+      /more than 1 pictures/,
+    );
+    assert.equal(filed, 1);
+  });
 });
 
 describe("verifying a restored record", () => {
@@ -261,6 +331,112 @@ describe("verifying a restored record", () => {
     );
     assert.equal(check.ok, false);
     assert.match(check.reason ?? "", /no usable id/);
+  });
+});
+
+/** Bytes that stand in for a PNG: the checks here are about digests, not
+ *  image formats, and a real screenshot would only make the test slower. */
+const SHOT = Buffer.from("89504e470d0a1a0a-page-as-bytes", "utf8");
+const SHOT_FILE = "000-aaaaaaaa.png";
+
+/** A record whose first page names one capture, with its digest. */
+function recordNamingCapture(
+  id = "audit_a",
+  file = SHOT_FILE,
+  bytes = SHOT,
+): Record<string, unknown> {
+  return record(id, {
+    body: {
+      crawl: {
+        pages: [
+          {
+            url: "https://example.com/",
+            captures: [{ file, source: "crawl", sha256: sha256(bytes) }],
+          },
+        ],
+      },
+    },
+  });
+}
+
+/** A picture entry as the export writes it. */
+function captureEntry(
+  overrides: Record<string, unknown> = {},
+  bytes = SHOT,
+): Record<string, unknown> {
+  return {
+    audit: "audit_a",
+    file: SHOT_FILE,
+    sha256: sha256(bytes),
+    data: bytes.toString("base64"),
+    ...overrides,
+  };
+}
+
+describe("verifying a restored picture", () => {
+  it("accepts a picture the record names, with the bytes it declares", () => {
+    const check = checkRestoredCapture(
+      captureEntry(),
+      recordNamingCapture() as never,
+    );
+    assert.equal(check.ok, true);
+    assert.equal(check.file, SHOT_FILE);
+    assert.equal(check.reason, null);
+    assert.equal(check.bytes?.toString("base64"), SHOT.toString("base64"));
+  });
+
+  it("refuses a picture whose bytes do not hash to what the sealed record names", () => {
+    // The seal covers the record, and the record carries the digest; so a
+    // swapped screenshot fails here without the seal having to cover images.
+    const doctored = Buffer.from("a different page entirely", "utf8");
+    const check = checkRestoredCapture(
+      captureEntry({}, doctored),
+      recordNamingCapture() as never,
+    );
+    assert.equal(check.ok, false);
+    assert.match(check.reason ?? "", /altered after it was captured/);
+  });
+
+  it("refuses a picture the record does not name", () => {
+    const check = checkRestoredCapture(
+      captureEntry({ file: "001-bbbbbbbb.png" }),
+      recordNamingCapture() as never,
+    );
+    assert.equal(check.ok, false);
+    assert.match(check.reason ?? "", /does not name this picture/);
+  });
+
+  it("refuses a picture whose audit is not in the store", () => {
+    const check = checkRestoredCapture(captureEntry(), undefined);
+    assert.equal(check.ok, false);
+    assert.match(check.reason ?? "", /nothing to belong to/);
+  });
+
+  it("refuses a file name that would write outside the capture directory", () => {
+    const check = checkRestoredCapture(
+      captureEntry({ file: "../../operator.key" }),
+      recordNamingCapture() as never,
+    );
+    assert.equal(check.ok, false);
+    assert.match(check.reason ?? "", /not one this store writes/);
+  });
+
+  it("refuses a picture that carries no bytes", () => {
+    const check = checkRestoredCapture(
+      captureEntry({ data: "" }),
+      recordNamingCapture() as never,
+    );
+    assert.equal(check.ok, false);
+    assert.match(check.reason ?? "", /carries no bytes/);
+  });
+
+  it("refuses an entry whose own digest disagrees with its bytes", () => {
+    const check = checkRestoredCapture(
+      captureEntry({ sha256: "f".repeat(64) }),
+      recordNamingCapture() as never,
+    );
+    assert.equal(check.ok, false);
+    assert.match(check.reason ?? "", /altered in transit/);
   });
 });
 
@@ -387,6 +563,42 @@ describe("POST /api/audits/import", () => {
         })
       ).json()) as { scorecard: { overall: number } };
       assert.equal(stored.scorecard.overall, 87);
+    } finally {
+      await close();
+      clearAudits();
+    }
+  });
+
+  it("refuses to file pictures when this engine keeps none, and says so", async () => {
+    // SA_PERSIST=0: the records are still restorable in memory, but a capture
+    // has nowhere to go. Counting it as restored would be a lie the report
+    // would then repeat.
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits/import`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: TOKEN },
+        body: exportDocument(
+          [recordNamingCapture("audit_pics_off")],
+          [captureEntry({ audit: "audit_pics_off" })],
+        ),
+      });
+      assert.equal(res.status, 200);
+      const json = (await res.json()) as {
+        imported: number;
+        captures: {
+          written: number;
+          refused: number;
+          refusedRows: { reason: string }[];
+        };
+      };
+      assert.equal(json.imported, 1);
+      assert.equal(json.captures.written, 0);
+      assert.equal(json.captures.refused, 1);
+      assert.match(
+        json.captures.refusedRows[0]?.reason ?? "",
+        /persistence is off/,
+      );
     } finally {
       await close();
       clearAudits();

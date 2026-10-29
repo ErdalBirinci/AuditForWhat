@@ -196,6 +196,39 @@ export function ClearStore({
                 )}
               </p>
             )}
+            {/* The pictures travel with the records from version 2 on, and a
+                restore that filed none of them is worth saying out loud: a
+                dossier that lists its captures and cannot show them looks
+                identical to one whose captures were never taken. */}
+            {(imported.captures.written > 0 ||
+              imported.captures.refused > 0) && (
+              <p className="mt-1.5 text-[12px] text-ink-2">
+                {t(
+                  imported.captures.written === 1
+                    ? "store.restoreCaptures.one"
+                    : "store.restoreCaptures",
+                ).replace("{n}", String(imported.captures.written))}
+              </p>
+            )}
+            {imported.captures.refused > 0 && (
+              <div className="mt-1">
+                <p className="text-[12px] text-fail">
+                  {t(
+                    imported.captures.refused === 1
+                      ? "store.restoreCapturesRefused.one"
+                      : "store.restoreCapturesRefused",
+                  ).replace("{n}", String(imported.captures.refused))}
+                </p>
+                <ul className="mt-1 space-y-0.5 text-[12px] text-ink-2">
+                  {imported.captures.refusedRows.slice(0, 5).map((row) => (
+                    <li key={`${row.audit}/${row.file}`}>
+                      <span className="font-medium break-all">{row.file}</span>
+                      {` — ${row.reason}`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
         {removed !== null ? (

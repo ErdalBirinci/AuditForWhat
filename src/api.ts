@@ -53,6 +53,13 @@ export interface DeletionEntry {
   deletedAt: string;
 }
 
+/** A picture the engine would not file, and why it would not. */
+export interface RestoredCaptureRefusal {
+  audit: string;
+  file: string;
+  reason: string;
+}
+
 /** What the engine made of a restored file, record by record. */
 export interface StoreImportResult {
   imported: number;
@@ -64,6 +71,15 @@ export interface StoreImportResult {
     reason: string | null;
     signature: "verified" | "not-checkable" | "mismatch";
   }[];
+  /** The dossier's pictures, which travel with the records from version 2 on.
+   *  A file that carries none reports zeros rather than nothing, so the console
+   *  can say "no images in this file" instead of implying they came back. */
+  captures: {
+    written: number;
+    skipped: number;
+    refused: number;
+    refusedRows: RestoredCaptureRefusal[];
+  };
 }
 
 export interface RemediationSection {
@@ -459,6 +475,12 @@ export const api = {
         mismatch: 0,
       },
       records: payload?.records ?? [],
+      captures: payload?.captures ?? {
+        written: 0,
+        skipped: 0,
+        refused: 0,
+        refusedRows: [],
+      },
     };
   },
 

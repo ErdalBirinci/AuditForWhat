@@ -33,8 +33,11 @@ import {
   EvidenceLedger,
   operatorKeyId,
   operatorKeyMaterial,
+  sha256,
 } from "./engine/ledger.js";
+import { capturesOf } from "../src/shared/captures.js";
 import {
+  checkRestoredCapture,
   checkRestoredRecord,
   streamExportRecords,
   type ImportVerdict,
@@ -47,6 +50,7 @@ import {
   listAudits,
   persistenceEnabled,
   readScreenshot,
+  restoreScreenshot,
   saveAudit,
   storeStats,
 } from "./store.js";
@@ -628,7 +632,7 @@ export function buildApp(): express.Express {
     });
 
     res.write(
-      `{"version":1,"exportedAt":${JSON.stringify(new Date().toISOString())},` +
+      `{"version":2,"exportedAt":${JSON.stringify(new Date().toISOString())},` +
         `"engine":${JSON.stringify(config.version)},"records":[`,
     );
     let written = 0;
@@ -641,7 +645,46 @@ export function buildApp(): express.Express {
       res.write(`${written === 0 ? "" : ","}${JSON.stringify(record)}`);
       written += 1;
     }
-    res.end(`],"count":${written}}`);
+    /*
+     * Then the pictures, in a list of their own.
+     *
+     * A record names its captures by filename; the bytes are files on this host.
+     * An export that carried only the records therefore restored a dossier that
+     * listed its exhibits and could not show them, which is exactly what a
+     * restore is for. They are written after the records and not inside them,
+     * because the record is sealed as stored and rewriting it to carry its own
+     * images would put data in the file that the seal never covered.
+     *
+     * One picture at a time, base64, streamed — a full store's captures are
+     * hundreds of megabytes and none of it needs to be in one string here.
+     */
+    res.write(`],"captures":[`);
+    const filed = new Set<string>();
+    let capturesWritten = 0;
+    for (const summary of summaries) {
+      if (closed) return;
+      const record = getAudit(summary.id);
+      if (!record) continue;
+      for (const page of record.crawl?.pages ?? []) {
+        for (const capture of capturesOf(page)) {
+          const key = `${record.id}/${capture.file}`;
+          if (filed.has(key)) continue;
+          filed.add(key);
+          const bytes = readScreenshot(record.id, capture.file);
+          // A record can name a picture the disk no longer has — a restore from
+          // an older backup leaves exactly that. It is left out rather than
+          // exported as an empty entry, and `captureCount` says how many were.
+          if (!bytes) continue;
+          res.write(
+            `${capturesWritten === 0 ? "" : ","}{"audit":${JSON.stringify(record.id)},` +
+              `"file":${JSON.stringify(capture.file)},"sha256":"${sha256(bytes)}",` +
+              `"data":"${bytes.toString("base64")}"}`,
+          );
+          capturesWritten += 1;
+        }
+      }
+    }
+    res.end(`],"count":${written},"captureCount":${capturesWritten}}`);
   });
 
   /**
@@ -710,43 +753,105 @@ export function buildApp(): express.Express {
     const keyMaterial = operatorKeyMaterial();
     const keyId = operatorKeyId();
     const records: ImportVerdict[] = [];
+    const captures = { written: 0, skipped: 0, refused: 0 };
+    const refusedCaptures: { audit: string; file: string; reason: string }[] =
+      [];
+
+    /*
+     * Filing one picture, after the record it belongs to has been dealt with.
+     *
+     * The record decides what may be written here: it names each capture and the
+     * digest it should have, so `checkRestoredCapture` can refuse a doctored
+     * image, an image no page mentions, and an image whose audit is not in the
+     * store at all. What is left is a file operation and an honest count —
+     * written, already held, or refused with the reason somebody would need to
+     * understand why a dossier came back without its pictures.
+     */
+    const fileCapture = (value: unknown) => {
+      const auditId = (value as { audit?: unknown } | null)?.audit;
+      const known = typeof auditId === "string" ? getAudit(auditId) : undefined;
+      const check = checkRestoredCapture(value, known);
+      const refuse = (reason: string) => {
+        captures.refused += 1;
+        // A full store is thousands of pictures; the first twenty reasons are
+        // the ones this response can carry without becoming a log.
+        if (refusedCaptures.length < 20)
+          refusedCaptures.push({
+            audit: check.audit,
+            file: check.file,
+            reason,
+          });
+      };
+
+      if (!check.ok) return refuse(check.reason ?? "The picture was refused.");
+      if (!persistenceEnabled())
+        return refuse(
+          "This engine keeps no captures (persistence is off), so the picture was not written.",
+        );
+
+      const held = readScreenshot(check.audit, check.file);
+      if (held) {
+        if (check.bytes && held.equals(check.bytes)) {
+          captures.skipped += 1;
+          return;
+        }
+        /* Same name, different bytes, and the stored record names this file: the
+           store's own copy is the one it has been treating as evidence, so it
+           stays, and the operator is told rather than left guessing. */
+        return refuse(
+          "A different picture is already filed under this name; the stored one was kept.",
+        );
+      }
+
+      if (
+        check.bytes &&
+        restoreScreenshot(check.audit, check.file, check.bytes)
+      )
+        captures.written += 1;
+      else refuse("The picture could not be written to this host's store.");
+    };
 
     try {
-      await streamExportRecords(req, (value) => {
-        const check = checkRestoredRecord(value, keyMaterial, keyId);
-        if (!check.ok) {
+      await streamExportRecords(
+        req,
+        (value) => {
+          const check = checkRestoredRecord(value, keyMaterial, keyId);
+          if (!check.ok) {
+            records.push({
+              id: check.id,
+              status: "skipped",
+              reason: check.reason,
+              signature: check.signature,
+            });
+            return;
+          }
+          if (getAudit(check.id)) {
+            records.push({
+              id: check.id,
+              status: "skipped",
+              reason:
+                "Already in the store; the stored copy was kept rather than replaced.",
+              signature: check.signature,
+            });
+            return;
+          }
+          saveAudit(value as AuditResult);
           records.push({
             id: check.id,
-            status: "skipped",
-            reason: check.reason,
+            status: "imported",
+            reason: null,
             signature: check.signature,
           });
-          return;
-        }
-        if (getAudit(check.id)) {
-          records.push({
-            id: check.id,
-            status: "skipped",
-            reason:
-              "Already in the store; the stored copy was kept rather than replaced.",
-            signature: check.signature,
-          });
-          return;
-        }
-        saveAudit(value as AuditResult);
-        records.push({
-          id: check.id,
-          status: "imported",
-          reason: null,
-          signature: check.signature,
-        });
-      });
+        },
+        { onCapture: fileCapture },
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       res.status(400).json({
         error: message,
         imported: records.filter((row) => row.status === "imported").length,
         records,
+        captures: { ...captures, refusedRows: refusedCaptures },
       });
       return;
     }
@@ -761,6 +866,7 @@ export function buildApp(): express.Express {
         mismatch: records.filter((row) => row.signature === "mismatch").length,
       },
       records,
+      captures: { ...captures, refusedRows: refusedCaptures },
     });
   });
 

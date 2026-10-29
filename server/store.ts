@@ -330,6 +330,37 @@ export function saveScreenshot(
   }
 }
 
+/**
+ * Put a capture back under the filename its record names.
+ *
+ * `saveScreenshot` mints a name, because it is filing a picture the record has
+ * not mentioned yet. A restore may not: the record already says which file a
+ * reader must open, and a freshly minted name would file the picture somewhere
+ * nothing looks — a dossier that lists a capture and cannot show it, which is
+ * the failure this whole path exists to avoid. The name is checked against the
+ * same pattern the read path enforces, so a backup cannot write anywhere but
+ * into its own audit's capture directory.
+ *
+ * Returns false when persistence is off or the write failed, so the import can
+ * report an image it did not keep instead of counting it.
+ */
+export function restoreScreenshot(
+  auditId: string,
+  file: string,
+  bytes: Uint8Array,
+): boolean {
+  if (!persisted || !SAFE_ID.test(auditId) || !SAFE_SHOT.test(file))
+    return false;
+  try {
+    const dir = join(screenshotRoot(), auditId);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, file), bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function readScreenshot(auditId: string, file: string): Buffer | null {
   if (!SAFE_ID.test(auditId) || !SAFE_SHOT.test(file)) return null;
   try {

@@ -346,6 +346,13 @@ const en: Dict = {
   "store.restored": "Restored {imported} · skipped {skipped}",
   "store.restoreUncheckable":
     "{n} records were sealed under a key this engine does not hold. Their chains verified, but their signatures cannot be checked here.",
+  /* Agreed with the count, like `captures.unseen`: `<key>` is the plural and
+     `<key>.one` the singular. "1 images restored" is the sentence a template
+     leaves behind, and this line is the only account of what came back. */
+  "store.restoreCaptures": "{n} images restored",
+  "store.restoreCaptures.one": "{n} image restored",
+  "store.restoreCapturesRefused": "{n} images were not restored:",
+  "store.restoreCapturesRefused.one": "{n} image was not restored:",
   "a11yDocs.description":
     "Generated from this audit's own measurements rather than written by hand: a VPAT-style conformance report and a publishable accessibility statement.",
   "a11yDocs.vpat": "Accessibility Conformance Report (VPAT)",
@@ -1387,6 +1394,12 @@ const tr: Dict = {
   "store.restored": "Geri yüklendi {imported} · atlandı {skipped}",
   "store.restoreUncheckable":
     "{n} kayıt bu motorun elinde olmayan bir anahtarla mühürlenmiş. Zincirleri doğrulandı ama imzaları burada denetlenemiyor.",
+  // Turkish does not mark the plural after a numeral: both counts read the
+  // same sentence, spelled out because a missing key renders as itself.
+  "store.restoreCaptures": "{n} görüntü geri yüklendi",
+  "store.restoreCaptures.one": "{n} görüntü geri yüklendi",
+  "store.restoreCapturesRefused": "{n} görüntü geri yüklenemedi:",
+  "store.restoreCapturesRefused.one": "{n} görüntü geri yüklenemedi:",
   "a11yDocs.description":
     "Bu denetimin kendi ölçümlerinden üretilir, elle yazılmaz: VPAT biçiminde bir uygunluk raporu ve yayınlanabilir bir erişilebilirlik beyanı.",
   "a11yDocs.vpat": "Erişilebilirlik Uygunluk Raporu (VPAT)",
@@ -2428,6 +2441,10 @@ const de: Dict = {
   "store.restored": "Wiederhergestellt {imported} · übersprungen {skipped}",
   "store.restoreUncheckable":
     "{n} Datensätze wurden mit einem Schlüssel gesiegelt, den dieses Prüfsystem nicht besitzt. Ihre Ketten sind gültig, ihre Signaturen sind hier nicht prüfbar.",
+  "store.restoreCaptures": "{n} Bilder wiederhergestellt",
+  "store.restoreCaptures.one": "{n} Bild wiederhergestellt",
+  "store.restoreCapturesRefused": "{n} Bilder wurden nicht wiederhergestellt:",
+  "store.restoreCapturesRefused.one": "{n} Bild wurde nicht wiederhergestellt:",
   "a11yDocs.description":
     "Aus den Messungen dieses Audits erzeugt statt von Hand geschrieben: ein Konformitätsbericht im VPAT-Format und eine veröffentlichbare Erklärung zur Barrierefreiheit.",
   "a11yDocs.vpat": "Konformitätsbericht (VPAT)",
@@ -3487,6 +3504,10 @@ const fr: Dict = {
   "store.restored": "Restaurés {imported} · ignorés {skipped}",
   "store.restoreUncheckable":
     "{n} enregistrements ont été scellés avec une clé que ce moteur ne détient pas. Leurs chaînes sont valides, mais leurs signatures ne sont pas vérifiables ici.",
+  "store.restoreCaptures": "{n} images restaurées",
+  "store.restoreCaptures.one": "{n} image restaurée",
+  "store.restoreCapturesRefused": "{n} images n'ont pas été restaurées :",
+  "store.restoreCapturesRefused.one": "{n} image n'a pas été restaurée :",
   "a11yDocs.description":
     "Produits à partir des mesures de cet audit, non rédigés à la main : un rapport de conformité au format VPAT et une déclaration d'accessibilité publiable.",
   "a11yDocs.vpat": "Rapport de conformité (VPAT)",

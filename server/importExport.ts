@@ -1,4 +1,5 @@
-import { EvidenceLedger } from "./engine/ledger.js";
+import { EvidenceLedger, sha256 } from "./engine/ledger.js";
+import { capturesOf } from "../src/shared/captures.js";
 import type { AuditResult } from "./types.js";
 
 /**
@@ -21,12 +22,30 @@ import type { AuditResult } from "./types.js";
  * The file is read as it arrives rather than buffered whole: a full store is far
  * more than one JSON.parse should hold, and the export writes it record by
  * record precisely so a reader can consume it the same way.
+ *
+ * A record is not the whole dossier. Every page can carry one or more rendered
+ * captures, and those are files on the host rather than fields in the record —
+ * so a backup that restored only the records restored a dossier whose pictures
+ * were gone. Version 2 of the document therefore writes a second list beside the
+ * records, each entry carrying one picture's bytes, and the reader hands both
+ * lists to its caller in the same pass.
  */
 
 export const MAX_IMPORT_RECORDS = 1000;
-/** The largest backup this endpoint will read: a full 500-record store, with
- *  room to spare, and still far short of anything that would exhaust a host. */
-export const MAX_IMPORT_BYTES = 256 * 1024 * 1024;
+/** Same ceiling, applied to the pictures: a full store holds roughly two per
+ *  record, and a file past this is not one this engine wrote. */
+export const MAX_IMPORT_CAPTURES = 2000;
+/**
+ * The largest backup this endpoint will read.
+ *
+ * The arithmetic, so the number is not a guess: 500 records at ~350 kB — the
+ * measured size of a stored dossier — is ~175 MB, and the captures run to
+ * roughly 220 kB each at about 1.7 per record, which base64 inflates by a
+ * third: ~250 MB. A full store's backup is therefore around 425 MB, and this
+ * ceiling leaves headroom above it while still bounding what one request can
+ * keep a host reading.
+ */
+export const MAX_IMPORT_BYTES = 512 * 1024 * 1024;
 
 /** What became of one record in the file. */
 export interface ImportVerdict {
@@ -47,18 +66,31 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
  * streaming mode so a multi-byte character split across two chunks does not
  * arrive as a replacement character in the middle of somebody's Turkish.
  */
+export interface ExportStreamOptions {
+  maxRecords?: number;
+  maxBytes?: number;
+  maxCaptures?: number;
+  /** Called for every entry of the document's `captures` list, after the
+   *  records, with one picture and its bytes in base64. */
+  onCapture?: (capture: unknown) => void;
+}
+
 export function streamExportRecords(
   source: AsyncIterable<Buffer | string>,
   onRecord: (record: unknown) => void,
-  options: { maxRecords?: number; maxBytes?: number } = {},
-): Promise<{ seen: number; bytes: number }> {
+  options: ExportStreamOptions = {},
+): Promise<{ seen: number; captures: number; bytes: number }> {
   const max = options.maxRecords ?? MAX_IMPORT_RECORDS;
+  const maxCaptures = options.maxCaptures ?? MAX_IMPORT_CAPTURES;
   const maxBytes = options.maxBytes ?? MAX_IMPORT_BYTES;
   let bytes = 0;
 
   return (async () => {
     const decoder = new TextDecoder("utf-8");
-    type Mode = "key" | "colon" | "open" | "elements" | "capture" | "done";
+    /* `key` is between tokens, `colon` has read a key this reader cares about,
+       `open` is waiting for that key's value to start, `elements` is between the
+       entries of one list, `element` is inside one entry. */
+    type Mode = "key" | "colon" | "open" | "elements" | "element";
     let mode: Mode = "key";
     let key = "";
     let inKey = false;
@@ -66,7 +98,21 @@ export function streamExportRecords(
     let escaped = false;
     let depth = 0;
     let element: string[] = [];
+    /* Which list the reader is inside. Both are read in one pass, so the
+       document's own order decides when the pictures arrive; the export writes
+       records first, which is why a picture can look its record up in the store
+       by the time it is handed over. */
+    let list: "records" | "captures" = "records";
+    /* The key whose value the reader is waiting for. Kept because `key` is
+       cleared as soon as its closing quote is read, and the colon that follows
+       arrives a character later. */
+    let pendingKey = "";
+    let sawRecords = false;
+    /* The root object's own braces, so a file cut after its lists is still a
+       truncated file rather than a complete one. */
+    let rootDepth = 0;
     let seen = 0;
+    let captures = 0;
 
     const finishElement = () => {
       const raw = element.join("");
@@ -76,78 +122,30 @@ export function streamExportRecords(
         parsed = JSON.parse(raw);
       } catch {
         throw new Error(
-          "A record in the file is not valid JSON; the backup is truncated or was edited by hand.",
+          `A ${list === "records" ? "record" : "picture"} in the file is not valid JSON; the backup is truncated or was edited by hand.`,
         );
       }
-      seen += 1;
-      if (seen > max) {
+      if (list === "records") {
+        seen += 1;
+        if (seen > max) {
+          throw new Error(
+            `The file carries more than ${max} records. That is not a store export this engine produced.`,
+          );
+        }
+        onRecord(parsed);
+        return;
+      }
+      captures += 1;
+      if (captures > maxCaptures) {
         throw new Error(
-          `The file carries more than ${max} records. That is not a store export this engine produced.`,
+          `The file carries more than ${maxCaptures} pictures. That is not a store export this engine produced.`,
         );
       }
-      onRecord(parsed);
+      options.onCapture?.(parsed);
     };
 
     const consume = (ch: string) => {
-      if (mode === "key") {
-        if (inKey) {
-          if (escaped) {
-            key += ch;
-            escaped = false;
-          } else if (ch === "\\") {
-            escaped = true;
-          } else if (ch === '"') {
-            inKey = false;
-            if (key === "records") mode = "colon";
-            key = "";
-          } else {
-            key += ch;
-          }
-          return;
-        }
-        if (ch === '"') {
-          inKey = true;
-          key = "";
-        }
-        return;
-      }
-
-      if (mode === "colon") {
-        if (ch === ":") mode = "open";
-        else if (!/\s/.test(ch))
-          throw new Error("The file is not an export: `records` is not a key.");
-        return;
-      }
-
-      if (mode === "open") {
-        if (ch === "[") mode = "elements";
-        else if (!/\s/.test(ch))
-          throw new Error(
-            "The file is not an export: `records` is not a list.",
-          );
-        return;
-      }
-
-      if (mode === "elements") {
-        if (/\s/.test(ch) || ch === ",") return;
-        if (ch === "]") {
-          mode = "done";
-          return;
-        }
-        if (ch === "{") {
-          mode = "capture";
-          element = ["{"];
-          depth = 1;
-          inElementString = false;
-          escaped = false;
-          return;
-        }
-        throw new Error(
-          `The file is not an export: the records list holds ${ch} where a record should start.`,
-        );
-      }
-
-      if (mode === "capture") {
+      if (mode === "element") {
         element.push(ch);
         if (inElementString) {
           if (escaped) escaped = false;
@@ -167,7 +165,82 @@ export function streamExportRecords(
             mode = "elements";
           }
         }
+        return;
       }
+
+      if (mode === "elements") {
+        if (/\s/.test(ch) || ch === ",") return;
+        if (ch === "]") {
+          // Back to the document, not the end of it: a version 2 file goes on
+          // to its pictures, and a version 1 file simply has nothing else the
+          // reader wants.
+          mode = "key";
+          return;
+        }
+        if (ch === "{") {
+          mode = "element";
+          element = ["{"];
+          depth = 1;
+          inElementString = false;
+          escaped = false;
+          return;
+        }
+        throw new Error(
+          `The file is not an export: the ${list} list holds ${ch} where an entry should start.`,
+        );
+      }
+
+      if (mode === "key") {
+        if (inKey) {
+          if (escaped) {
+            key += ch;
+            escaped = false;
+          } else if (ch === "\\") {
+            escaped = true;
+          } else if (ch === '"') {
+            inKey = false;
+            pendingKey = key;
+            if (key === "records" || key === "captures") mode = "colon";
+            key = "";
+          } else {
+            key += ch;
+          }
+          return;
+        }
+        if (ch === '"') {
+          inKey = true;
+          key = "";
+          return;
+        }
+        if (ch === "{") rootDepth += 1;
+        else if (ch === "}") rootDepth -= 1;
+        return;
+      }
+
+      if (mode === "colon") {
+        if (ch === ":") mode = "open";
+        else if (!/\s/.test(ch))
+          throw new Error(
+            `The file is not an export: \`${pendingKey}\` is not a key.`,
+          );
+        return;
+      }
+
+      // `open`: the value of a key this reader reads has to be a list.
+      if (ch === "[") {
+        list = pendingKey === "captures" ? "captures" : "records";
+        if (list === "captures" && !sawRecords)
+          throw new Error(
+            "The file lists pictures before its records; this reader needs the records first.",
+          );
+        if (list === "records") sawRecords = true;
+        mode = "elements";
+        return;
+      }
+      if (/\s/.test(ch)) return;
+      throw new Error(
+        `The file is not an export: \`${pendingKey}\` is not a list.`,
+      );
     };
 
     for await (const chunk of source) {
@@ -191,13 +264,109 @@ export function streamExportRecords(
 
     // Cast: the assignments happen inside `consume`, so control-flow analysis
     // would otherwise hold the declared "key" and call this comparison dead.
-    if ((mode as string) !== "done") {
+    const stopped: string = mode;
+    if (stopped === "elements" || stopped === "element") {
       throw new Error(
-        "The file ended before the records list did; it is not a complete export.",
+        `The file ended before the ${list} list did; it is not a complete export.`,
       );
     }
-    return { seen, bytes };
+    if (rootDepth !== 0) {
+      throw new Error(
+        "The file ended inside its document; it is not a complete export.",
+      );
+    }
+    if (!sawRecords) {
+      throw new Error("The file is not an export: `records` is not a key.");
+    }
+    return { seen, captures, bytes };
   })();
+}
+
+/**
+ * One picture out of a version 2 backup, checked against the record that names
+ * it.
+ *
+ * The seal covers the record, and the record says which files its pages carry
+ * and what each file hashes to — so a picture can be held to the same standard
+ * as a record without the seal having to cover image bytes: recompute the hash
+ * and compare it with the one the sealed record declares. That is why a restored
+ * dossier with a doctored screenshot is refused here rather than filed, and why
+ * an image the record does not name is refused too: a file in an audit's capture
+ * directory that no page mentions is a picture presented as evidence of
+ * something the dossier never claimed.
+ */
+export interface CaptureCheck {
+  ok: boolean;
+  audit: string;
+  file: string;
+  bytes: Buffer | null;
+  reason: string | null;
+}
+
+/** Mirrors the store's own filename rule (server/store.ts); a picture has to be
+ *  addressable by the read path or it is not evidence anybody can open. */
+const SAFE_CAPTURE_FILE = /^[a-z0-9-]{1,48}\.png$/;
+
+export function checkRestoredCapture(
+  value: unknown,
+  record: AuditResult | undefined,
+): CaptureCheck {
+  const entry = value as {
+    audit?: unknown;
+    file?: unknown;
+    data?: unknown;
+    sha256?: unknown;
+  } | null;
+  const audit = typeof entry?.audit === "string" ? entry.audit : "";
+  const file = typeof entry?.file === "string" ? entry.file : "";
+  const refuse = (reason: string): CaptureCheck => ({
+    ok: false,
+    audit: audit || "(no audit)",
+    file: file || "(no file)",
+    bytes: null,
+    reason: sentence(reason),
+  });
+
+  if (!entry || typeof entry !== "object")
+    return refuse("The picture is not an object.");
+  if (!SAFE_ID.test(audit))
+    return refuse("The picture names no audit, so it cannot be filed.");
+  if (!SAFE_CAPTURE_FILE.test(file))
+    return refuse("The picture's file name is not one this store writes.");
+  if (!record)
+    return refuse(
+      "Its audit is not in this store, so the picture has nothing to belong to.",
+    );
+
+  const declared = record.crawl?.pages
+    ?.flatMap((page) => capturesOf(page))
+    .find((capture) => capture.file === file);
+  if (!declared)
+    return refuse(
+      "The record does not name this picture; only the captures its pages declare are part of a dossier.",
+    );
+
+  if (typeof entry.data !== "string" || entry.data.length === 0)
+    return refuse("The picture carries no bytes.");
+  const bytes = Buffer.from(entry.data, "base64");
+  // Node's decoder drops anything that is not base64 rather than failing, so an
+  // empty result is how a corrupt payload announces itself here.
+  if (bytes.length === 0)
+    return refuse(
+      "The picture does not decode; the file was edited or truncated.",
+    );
+
+  const actual = sha256(bytes);
+  if (typeof entry.sha256 === "string" && entry.sha256 !== actual)
+    return refuse(
+      `The picture's bytes hash to ${actual.slice(0, 12)}… and the file claims ${entry.sha256.slice(0, 12)}…; it was altered in transit.`,
+    );
+  if (declared.sha256 && declared.sha256 !== actual)
+    return refuse(
+      `The sealed record names ${declared.sha256.slice(0, 12)}… for this picture and its bytes hash to ${actual.slice(0, 12)}…; the image was altered after it was captured.`,
+    );
+
+  return { ok: true, audit, file, bytes, reason: null };
 }
 
 /**
