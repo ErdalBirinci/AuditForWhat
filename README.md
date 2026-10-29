@@ -287,6 +287,15 @@ the engine's `ALLOWED_ORIGINS` — a browser will not read a cross-origin reply
 without it. If checkout cannot be reached the page offers an email link
 prefilled with what was typed, rather than a button that goes nowhere.
 
+`VITE_ENGINE_POINTER` is the second half of that, and it exists because a
+build-time address cannot survive an engine behind a quick tunnel: the hostname
+changes on every start. It names a small public document holding the engine's
+*current* origin, which the console reads when the page loads and prefers over
+the baked one (`src/lib/engineAddress.ts`); `npm run engine:live` rewrites it
+after opening the tunnel. Leave it empty and the baked `VITE_API_BASE` is the
+only address used — correct for a fixed host, and the reason
+`docs/DEPLOYMENT.md` still treats a real host as the deployment.
+
 ## No external dependencies to configure
 
 The auditor needs no API key, no account and no outbound integration to produce a complete dossier. Every phase — geolocation, crawling, control scoring, narrative, dossier assembly and sealing — runs locally. The only outbound traffic is the audit itself: the target's pages, its DNS records, and the optional geolocation providers listed in `.env.example` (which can be set to `builtin` to run fully offline against the embedded jurisdiction table).

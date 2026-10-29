@@ -11,6 +11,7 @@ import type { Locale } from "./i18n";
 import sampleAudit from "./sample/audit.json";
 import summaryJson from "./sample/summary.json";
 import { announceUnauthorized, authorizationHeader } from "./lib/token";
+import { resolveEngineAddress } from "./lib/engineAddress";
 
 /**
  * The one record this build carries.
@@ -201,8 +202,11 @@ export function isFrozen(): boolean {
  * The page is served by a static host and the engine is a container on another
  * host, so "the API" is an absolute origin here. `VITE_API_BASE` carries it at
  * build time — the deploy workflow fills it from the `ORDER_API_ORIGIN`
- * repository variable. Empty means same-origin, which is the container's own
- * deployment: one process serving the UI and the API it calls.
+ * repository variable — and that is exactly what made a tunnel restart cost a
+ * republish. `VITE_ENGINE_POINTER` names a document the operator's own script
+ * rewrites with the current address; it is read at load time and wins over the
+ * baked value (`lib/engineAddress`). Empty means same-origin, which is the
+ * container's own deployment: one process serving the UI and the API it calls.
  *
  * Without this the deployed console could never have run an audit: every call
  * resolved against the Pages host, which answers 404 for `/api/*`, and the
@@ -217,9 +221,52 @@ export function isFrozen(): boolean {
  * once, defensively, as a value that may simply be absent.
  */
 const env = import.meta.env as
-  { BASE_URL?: string; VITE_API_BASE?: string } | undefined;
+  | { BASE_URL?: string; VITE_API_BASE?: string; VITE_ENGINE_POINTER?: string }
+  | undefined;
 
-const API_ORIGIN = String(env?.VITE_API_BASE ?? "").replace(/\/+$/, "");
+/** The origin this build was made with. A fallback, not the answer. */
+const BAKED_ORIGIN = String(env?.VITE_API_BASE ?? "").replace(/\/+$/, "");
+
+/** Where the operator's script records the engine's current address. */
+const POINTER = String(env?.VITE_ENGINE_POINTER ?? "").trim();
+
+/**
+ * The origin calls are actually sent to.
+ *
+ * Starts at the baked one so anything that reads `endpoint` before the probe
+ * has run still gets a usable URL, and is replaced once per page load by
+ * whatever the pointer names. `let`, not `const`: a tunnel gets a new hostname
+ * every time it starts, and the point of the pointer is that the published
+ * bundle no longer has to be rebuilt to learn it.
+ */
+let engineOrigin = BAKED_ORIGIN;
+
+/** The origin in force. Exported for the diagnostics that name it. */
+export function currentEngineOrigin(): string {
+  return engineOrigin;
+}
+
+let adopting: Promise<void> | null = null;
+
+/**
+ * Adopt the engine's current address, once per page load.
+ *
+ * Every caller of `endpoint` that matters runs after a probe — the console's
+ * calls, the dossier's, the gate's — so the probe is where this belongs: one
+ * awaited read, before the first request, instead of a rewrite of every fetch
+ * site into an async one. The demo is exempt because it never probes: a visitor
+ * reading the sales page has no reason to ask GitHub where somebody's engine is.
+ */
+export function adoptEngineAddress(): Promise<void> {
+  adopting ??= (async () => {
+    const resolved = await resolveEngineAddress({
+      pointer: POINTER,
+      baked: BAKED_ORIGIN,
+    });
+    if (resolved.source === "pointer") engineOrigin = resolved.origin;
+  })();
+  return adopting;
+}
 
 /**
  * Resolve an API path against the engine, or against wherever this build is
@@ -233,8 +280,8 @@ const API_ORIGIN = String(env?.VITE_API_BASE ?? "").replace(/\/+$/, "");
  */
 function endpoint(path: string): string {
   const clean = path.replace(/^\//, "");
-  return API_ORIGIN
-    ? `${API_ORIGIN}/${clean}`
+  return engineOrigin
+    ? `${engineOrigin}/${clean}`
     : `${env?.BASE_URL ?? "/"}${clean}`;
 }
 export { endpoint };
@@ -242,6 +289,8 @@ export { endpoint };
 export function probeRuntime(): Promise<Runtime> {
   if (frozen) return Promise.resolve("static");
   probing ??= (async (): Promise<Runtime> => {
+    // Before the first question: whose engine is this console talking to today.
+    await adoptEngineAddress();
     let resolved: Runtime = "static";
     try {
       const response = await fetch(endpoint("/api/health"), {

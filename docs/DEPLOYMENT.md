@@ -364,11 +364,32 @@ together.
 The engine can also run on the operator's own machine behind a tunnel
 (`cloudflared tunnel --url`), and `npm run engine:live` does the whole of it:
 start the engine if it is not already up, open the tunnel, read the hostname it
-was given, set `ORDER_API_ORIGIN`, and republish. One command, because the
+was given, and rewrite the pointer the console reads. One command, because the
 alternative is three steps of which two are easy to get wrong.
 
-What it cannot do is keep the hostname. A quick tunnel is a new subdomain on
-every start, the hostname is baked into the published bundle, and both halves
-die with the machine — so after a reboot the console correctly reports that no
-engine is reachable until that command runs again. That is a development
-convenience, not a deployment; `deploy/engine` above is the deployment.
+What it cannot do is keep the hostname: a quick tunnel is a new subdomain on
+every start. So the hostname is no longer something the published site has to
+know.
+
+**The pointer.** `VITE_ENGINE_POINTER` names a small document —
+`https://gist.githubusercontent.com/<owner>/<id>/raw/engine.json` — holding
+`{"origin": "https://<current tunnel>", "updatedAt": "…"}`. The console reads it
+when the page loads (`src/lib/engineAddress.ts`), and calls that origin; the
+tunnel the build was made with stays as the fallback. A restart therefore costs
+one file update, not a rebuild and a redeploy. The script creates the document
+on its first run, remembers its id in `.tools/engine-pointer.json`, and verifies
+that the published URL serves the new origin before it says it is done — reading
+it with a fresh query string, because GitHub's raw host caches for five minutes
+keyed on the whole URL.
+
+`ORDER_API_ORIGIN` is still set on each run, with no publish after it. That
+variable is what a build bakes in as the fallback, so the next publish — for any
+other reason — comes out correct without anyone remembering this paragraph.
+
+To move the pointer somewhere else, set `ENGINE_POINTER` when running the
+script: it then leaves that document alone, and whatever owns it must update it.
+
+Both halves still die with the machine, so after a reboot the console correctly
+reports that no engine is reachable until that command runs again. That is a
+development convenience, not a deployment; `deploy/engine` above is the
+deployment, and it needs no pointer because its address never changes.

@@ -76,6 +76,12 @@ jobs:
           # same-origin, which on a static host is a 404 — the page then offers
           # its prefilled email link instead of a button that goes nowhere.
           VITE_API_BASE: ${{ vars.ORDER_API_ORIGIN }}
+          # Where the console looks up the engine's *current* address when the
+          # page loads. Without it the address below is the only one the bundle
+          # can ever call, so every tunnel restart used to need a rebuild. The
+          # document is rewritten by `npm run engine:live`; this URL never
+          # changes, which is the point.
+          VITE_ENGINE_POINTER: ${{ vars.ENGINE_POINTER }}
         run: npm run build
 
       - name: Refuse to publish anything that is not a static bundle
@@ -199,6 +205,11 @@ jobs:
         env:
           SITE_REPO: ${{ vars.SITE_REPO }}
           SITE_BASE_PATH: ${{ vars.SITE_BASE_PATH || '/' }}
+          # The pointer is the address the published console will actually
+          # call; ORDER_API_ORIGIN is only the fallback baked into it. Given
+          # both, the smoke follows the pointer and falls back to the baked one
+          # when it cannot be read — the console's own order.
+          SMOKE_ENGINE_POINTER: ${{ vars.ENGINE_POINTER }}
           SMOKE_ENGINE_ORIGIN: ${{ vars.ORDER_API_ORIGIN }}
           SMOKE_MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
           SMOKE_REQUIRE_UNLOCK: "1"

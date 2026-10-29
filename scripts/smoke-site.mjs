@@ -41,8 +41,10 @@
  * 404 there is the expected answer, not a defect.
  *
  * The one exception is opt-in, and it checks the opposite thing. With
- * `SMOKE_ENGINE_ORIGIN` set to the address the bundle was built to call, that
- * origin's `/api/` traffic is let through and the console has to prove it is
+ * `SMOKE_ENGINE_ORIGIN` set to an address the console may call — or
+ * `SMOKE_ENGINE_POINTER` set to the document the console reads that address
+ * from, which is how a tunnel that was restarted is followed without a rebuild —
+ * that origin's `/api/` traffic is let through and the console has to prove it is
  * connected, not merely unlocked: after the passphrase opens it, it must have
  * asked `/api/audits`, been answered 200 — which the engine only does for the
  * token the unlock derives — and drawn what that answer listed in its history
@@ -77,6 +79,11 @@
  *   traffic through and requires the console to list what it holds, then to
  *   open one of those records and show that record's own numbers; see the note
  *   above about why that half is opt-in.
+ *
+ *   SMOKE_ENGINE_POINTER=https://.../engine.json reads the address from the
+ *   pointer first, the way the published console does, and uses that one when
+ *   it answers. The pointer request itself is let through, so the run exercises
+ *   the same path a reader's browser takes.
  */
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -131,8 +138,58 @@ const REQUIRE_UNLOCK = process.env.SMOKE_REQUIRE_UNLOCK === "1";
  * given here rather than read back out of the bundle: a caller that has to name
  * the engine cannot accidentally verify somebody else's.
  */
-const ENGINE = (process.env.SMOKE_ENGINE_ORIGIN ?? "").replace(/\/+$/, "");
-const ENGINE_ORIGIN = ENGINE ? new URL(ENGINE).origin : "";
+let ENGINE = (process.env.SMOKE_ENGINE_ORIGIN ?? "").replace(/\/+$/, "");
+let ENGINE_ORIGIN = ENGINE ? new URL(ENGINE).origin : "";
+
+/**
+ * The document the published console reads for the engine's current address.
+ *
+ * `SMOKE_ENGINE_POINTER` is the same variable the build bakes in as
+ * `VITE_ENGINE_POINTER`. When it is set, the address this run may reach is the
+ * one that document names, not the one the bundle was built with — because that
+ * is what the console itself will do, and a smoke run that checked anything
+ * else would be grading a deployment nobody is using.
+ */
+const POINTER = (process.env.SMOKE_ENGINE_POINTER ?? "").trim();
+
+/** Is this request the pointer, rather than the bundle or the engine? */
+function isPointerCall(target) {
+  if (!POINTER) return false;
+  const want = new URL(POINTER);
+  const got = new URL(target);
+  return got.origin === want.origin && got.pathname === want.pathname;
+}
+
+/**
+ * Learn where the engine is, the way the console will.
+ *
+ * A tunnel is restarted with a new hostname and the pointer is what tells the
+ * published page about it; without this the run would block the console's own
+ * engine calls (they no longer go to the baked address) and report a working
+ * deployment as broken. Unreadable pointer changes nothing: the baked address
+ * stands, which is also the console's fallback.
+ */
+async function adoptEnginePointer() {
+  if (!POINTER) return;
+  try {
+    const response = await fetch(`${POINTER}?v=${Date.now()}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = (await response.text()).trim();
+    const announced = body.startsWith("{") ? JSON.parse(body).origin : body;
+    const url = new URL(String(announced));
+    if (url.protocol !== "https:") throw new Error("not HTTPS");
+    if (url.pathname !== "/" && url.pathname !== "") {
+      throw new Error("not an origin");
+    }
+    ENGINE = url.origin;
+    ENGINE_ORIGIN = url.origin;
+    process.stdout.write(`  engine pointer: ${url.origin}\n`);
+  } catch (error) {
+    process.stdout.write(
+      `  engine pointer unreadable (${error.message}); using ${ENGINE || "no engine"}\n`,
+    );
+  }
+}
 
 /** Is this request to the engine's API rather than to the bundle? */
 function isEngineCall(target) {
@@ -260,6 +317,8 @@ if (PAGES.some((page) => page.unlock) && !PASSPHRASE && REQUIRE_UNLOCK) {
   );
   process.exit(1);
 }
+
+await adoptEnginePointer();
 
 const server = remote ? null : await serve();
 const origin = remote || `http://127.0.0.1:${server.address().port}`;
@@ -965,6 +1024,7 @@ try {
       if (
         target.startsWith(origin) ||
         isEngineCall(target) ||
+        isPointerCall(target) ||
         target.startsWith("data:")
       ) {
         request.continue().catch(() => undefined);
@@ -1147,7 +1207,7 @@ try {
       }
     } else if (PASSPHRASE) {
       process.stdout.write(
-        "  engine not checked: SMOKE_ENGINE_ORIGIN is empty, so off-origin calls stay blocked\n",
+        "  engine not checked: neither SMOKE_ENGINE_ORIGIN nor SMOKE_ENGINE_POINTER named one, so off-origin calls stay blocked\n",
       );
     }
   }
