@@ -14,8 +14,11 @@ import { config } from "./config.js";
  * operator visits can reach it (the CORS note in routes.ts is the other half
  * of that bug).
  *
- * So: one operator token, `SA_API_TOKEN`. When it is set, every route except
- * health, a share link and the public integrity check requires it. When it is
+ * So: one operator token, `SA_API_TOKEN`. When it is set, every API route
+ * except health, a download the browser posts as a form, a share link and the
+ * public integrity check requires it — the served UI does not, because a
+ * browser loading a page cannot send a header and a bundle of public files is
+ * not a capability (see `requireOperator`). When it is
  * not set the service still works — that is the local single-user case, and it
  * is what the dev server and the tests run — but `assertSafeBind` refuses to
  * listen on anything but loopback without a token, so an unauthenticated
@@ -75,12 +78,83 @@ export function isOpenPath(path: string): boolean {
   );
 }
 
+/**
+ * Headers a tunnel or a reverse proxy adds on the way in.
+ *
+ * Their presence is the one reliable statement that this request did not come
+ * from this machine: a loopback client sends none of them, and cloudflared,
+ * Caddy and nginx each add at least one. Nothing here is trusted for
+ * authorisation — a caller can forge all of them — but "somebody forwarded
+ * this" is exactly what an operator needs to be told when the API behind it
+ * has no token, and it fails closed, so a forged header costs a caller access
+ * rather than granting it.
+ */
+const PROXY_HEADERS = [
+  "cf-connecting-ip",
+  "cf-ray",
+  "x-forwarded-for",
+  "x-real-ip",
+  "forwarded",
+];
+
+function arrivedThroughProxy(req: Request): boolean {
+  return PROXY_HEADERS.some((name) => Boolean(req.headers[name]));
+}
+
+/** True when the path is part of the API this token protects. */
+function isApiPath(path: string): boolean {
+  return path === "/api" || path.startsWith("/api/");
+}
+
 export function requireOperator(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (!tokenConfigured() || isOpenPath(req.path)) {
+  /*
+   * The token protects the API, not the files beside it.
+   *
+   * This used to run on every request, which broke the one deployment that
+   * serves the UI from the same process: the browser asks for `/` with no
+   * `Authorization` header and cannot send one, so the container answered 401
+   * to its own index.html. The gate below the page was then unreachable, and
+   * the only way to see the interface was to start the service without a
+   * token — which is the opposite of the intent. `/api/*` is the surface that
+   * reads audits, crawls third parties and sends mail; a hashed JavaScript
+   * bundle is not a capability.
+   */
+  if (!isApiPath(req.path)) {
+    next();
+    return;
+  }
+
+  if (!tokenConfigured()) {
+    /*
+     * No token, and something in front of this process.
+     *
+     * `assertSafeBind` refuses to listen on a public interface without a
+     * token, and that check is about the listener rather than about reach: a
+     * process bound to 127.0.0.1 behind `cloudflared tunnel` is on the public
+     * internet while looking perfectly loopback from the inside. So the second
+     * lock is here — a forwarded request with no token configured is refused
+     * outright, health included: an operator who opens the address and reads
+     * the refusal learns what to fix, and a stranger who opens it learns
+     * nothing. The escape hatch is the same one that already exists for a
+     * genuinely private bind.
+     */
+    if (arrivedThroughProxy(req) && !config.server.allowInsecureBind) {
+      res.status(503).json({
+        error:
+          "This audit service is reachable through a proxy or tunnel but has no SA_API_TOKEN, so it is refusing every request. Set SA_API_TOKEN on the engine — `npm run token:derive` produces the one the console expects — or set SA_ALLOW_INSECURE_BIND=1 if this instance is genuinely reachable by you alone.",
+        code: "token-required",
+      });
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (isOpenPath(req.path)) {
     next();
     return;
   }

@@ -64,16 +64,28 @@ runs:
   steps:
     - id: gate
       shell: bash
+      # Inputs arrive as environment variables, never as `${{ }}` inside the
+      # script. `${{ inputs.url }}` is substituted into the shell text before
+      # bash ever sees it, so a value carrying a quote and a semicolon is a
+      # command — the injection class GitHub's own hardening guide opens with.
+      # An env var is data: the shell expands it inside quotes and runs nothing.
+      env:
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_MIN_SCORE: ${{ inputs.min-score }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_REPORT: ${{ inputs.report }}
+        INPUT_WRITE_BASELINE: ${{ inputs.write-baseline }}
       # `set -o pipefail` is not decoration: the report is teed to the log, and
       # without it a failing gate would be masked by tee's own exit status.
       run: |
         set -euo pipefail
         mkdir -p ".audit"
-        args=("${{ inputs.url }}" --min-score "${{ inputs.min-score }}" --fail-on "${{ inputs.fail-on }}" --markdown "${{ inputs.report }}" --json ".audit/audit.json")
-        if [ -n "${{ inputs.baseline }}" ] && [ -f "${{ inputs.baseline }}" ]; then
-          args+=(--baseline "${{ inputs.baseline }}")
+        args=("${INPUT_URL}" --min-score "${INPUT_MIN_SCORE}" --fail-on "${INPUT_FAIL_ON}" --markdown "${INPUT_REPORT}" --json ".audit/audit.json")
+        if [ -n "${INPUT_BASELINE}" ] && [ -f "${INPUT_BASELINE}" ]; then
+          args+=(--baseline "${INPUT_BASELINE}")
         fi
-        if [ -n "${{ inputs.write-baseline }}" ]; then
-          args+=(--write-baseline "${{ inputs.write-baseline }}")
+        if [ -n "${INPUT_WRITE_BASELINE}" ]; then
+          args+=(--write-baseline "${INPUT_WRITE_BASELINE}")
         fi
         node --import tsx scripts/audit-gate.ts "${args[@]}" 2>&1 | tee ".audit/gate.log"

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 /**
  * The three holes this file exists to keep shut.
@@ -315,6 +317,21 @@ describe("operator token", () => {
     }
   });
 
+  it("marks what it answers as private and uncacheable", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/audits`, {
+        headers: { authorization: TOKEN },
+      });
+      assert.equal(res.status, 200);
+      // One customer's store, reached with a bearer token. A shared proxy in
+      // front of a tunnel stores a response that does not say otherwise.
+      assert.match(res.headers.get("cache-control") ?? "", /no-store/);
+    } finally {
+      await close();
+    }
+  });
+
   it("accepts the configured token", async () => {
     const { base, close } = await serve();
     try {
@@ -324,6 +341,39 @@ describe("operator token", () => {
       assert.equal(res.status, 200);
     } finally {
       await close();
+    }
+  });
+
+  it("does not put the UI it serves behind the token", async () => {
+    /*
+     * A container serves this bundle and its API from one process, with
+     * `SA_API_TOKEN` required by the compose file. The token check used to run
+     * on every request, so the container answered 401 to its own index.html:
+     * the interface was unreachable in exactly the deployment that has the
+     * strongest reason to keep a token, and the way out was to start without
+     * one. Files are not the capability — `/api/*` is.
+     */
+    const dir = join(tmpdir(), "codeforwhat-security-ui");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "index.html"), "<!doctype html><title>ui</title>");
+    writeFileSync(join(dir, "app.js"), "console.log(1)");
+    process.env.SERVE_UI = dir;
+    try {
+      const { base, close } = await serve();
+      try {
+        for (const path of ["/", "/app.js"]) {
+          const res = await fetch(`${base}${path}`);
+          assert.equal(res.status, 200, `${path} is a file, not a capability`);
+        }
+        // The API beside it is still the operator's.
+        const api = await fetch(`${base}/api/audits`);
+        assert.equal(api.status, 401);
+      } finally {
+        await close();
+      }
+    } finally {
+      delete process.env.SERVE_UI;
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 
@@ -432,10 +482,7 @@ describe("record removal", () => {
         headers: { authorization: TOKEN },
       });
       assert.equal(res.status, 200);
-      assert.match(
-        res.headers.get("content-type") ?? "",
-        /application\/json/,
-      );
+      assert.match(res.headers.get("content-type") ?? "", /application\/json/);
       assert.match(
         res.headers.get("content-disposition") ?? "",
         /attachment; filename="codeforwhat-store-\d{4}-\d{2}-\d{2}\.json"/,
@@ -464,7 +511,11 @@ describe("record removal", () => {
     try {
       for (const path of ["/api/audits/export", "/api/audits/deleted"]) {
         const res = await fetch(`${base}${path}`);
-        assert.equal(res.status, 401, `${path} must refuse an anonymous caller`);
+        assert.equal(
+          res.status,
+          401,
+          `${path} must refuse an anonymous caller`,
+        );
       }
     } finally {
       await close();

@@ -62,7 +62,7 @@ const ESSENTIAL_PATTERNS =
 const ADVERTISING_PURPOSES = new Set(["advertising", "social-pixel"]);
 
 /** Rough visual prominence, used for reject parity rather than as a design verdict. */
-function prominence(el: cheerio.Cheerio<any>): number {
+function prominence(el: cheerio.Cheerio<Element>): number {
   let score = 1;
   const cls = `${el.attr("class") ?? ""} ${el.attr("id") ?? ""}`;
   if (/primary|cta|main|hero|btn-solid|filled|accent/i.test(cls)) score += 2;

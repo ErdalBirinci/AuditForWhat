@@ -248,9 +248,23 @@ export function buildApp(): express.Express {
     }),
   );
 
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
+    /*
+     * Nothing this API answers is cacheable unless the route says otherwise.
+     *
+     * Most of these responses are one customer's dossier or one customer's
+     * store, reached with a bearer token, and a response that is merely
+     * "not obviously cacheable" is stored by a shared proxy more often than
+     * anyone expects — including the ones operators put in front of a tunnel.
+     * `private, no-store` is the correct default, and the three routes that
+     * want the opposite (the knowledge tables, the change stream, the static
+     * bundle) set their own header afterwards.
+     */
+    if (req.path === "/api" || req.path.startsWith("/api/")) {
+      res.setHeader("Cache-Control", "private, no-store");
+    }
     next();
   });
 

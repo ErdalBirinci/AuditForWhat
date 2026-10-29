@@ -27,6 +27,11 @@ export default tseslint.config(
       "data/**",
       "src/sample/**",
       "public/**",
+      // `.tools/` is this machine's scratch space — probes, captured output,
+      // the cloudflared binary — and it is gitignored for the same reason. It
+      // used to be linted anyway, so `npm run lint` reported warnings nobody
+      // could fix in a pull request, on files nobody else can see.
+      ".tools/**",
     ],
   },
 

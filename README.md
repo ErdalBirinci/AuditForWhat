@@ -160,13 +160,22 @@ The API is a crawler with a browser attached, running on somebody's network,
 holding their client's evidence and able to send mail under their domain. That
 is not a public surface.
 
-`SA_API_TOKEN` is the operator token. When it is set, every route above except
-the three marked *Open* requires `Authorization: Bearer <token>`; the browser
-UI asks for it once, keeps it in local storage and sends it on every call. When
-it is **not** set the service still runs — that is the local single-user case —
-but `assertSafeBind` refuses to listen on anything but loopback, so an
-authenticated deployment cannot happen by forgetting one variable. The refusal
-is the design: a warning would be scrolled off the top of the log.
+`SA_API_TOKEN` is the operator token. When it is set, every `/api` route above
+except the handful marked *Open* requires `Authorization: Bearer <token>`; the
+browser UI asks for it once, keeps it in local storage and sends it on every
+call. The token guards the API and not the interface: a browser loading a page
+cannot send a header, so the `dist/` this process can serve is public files and
+nothing more — the container deployment answered 401 to its own `index.html`
+while the check ran on every path.
+
+When the token is **not** set the service still runs — that is the local
+single-user case — under two locks. `assertSafeBind` refuses to listen on
+anything but loopback, so a public bind cannot happen by forgetting one
+variable, and `requireOperator` refuses any request that a proxy forwarded
+(Cloudflare's `cf-*`, `X-Forwarded-For`, `X-Real-IP`, `Forwarded`) because a
+loopback-bound process behind `cloudflared tunnel` is on the public internet
+while looking perfectly local from the inside. Both refusals are the design: a
+warning would be scrolled off the top of the log.
 
 Five routes stay open because their whole purpose is to be opened by somebody
 who is not the operator: the customer checking a dossier (`/api/verify/:id`),

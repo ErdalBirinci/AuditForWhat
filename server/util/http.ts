@@ -947,6 +947,85 @@ export async function request(
   return result;
 }
 
+/**
+ * An IPv6 literal as eight zero-padded hextets, or null for anything else.
+ *
+ * Written out rather than pattern-matched because the same address has too many
+ * spellings to enumerate: `::ffff:127.0.0.1`, `::ffff:7f00:1`, `::ffff:7f00:1`
+ * with the zeros written out, and `::ffff:127.0.0.1` with them left off — all
+ * one address, and only the last of those is what a human types.
+ */
+function expandIpv6(lower: string): string[] | null {
+  let text = lower;
+  // A dotted quad in the tail is two hextets; fold it in before splitting.
+  if (text.includes(".")) {
+    const colon = text.lastIndexOf(":");
+    if (colon < 0) return null;
+    const quad = text
+      .slice(colon + 1)
+      .split(".")
+      .map(Number);
+    if (
+      quad.length !== 4 ||
+      quad.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+    )
+      return null;
+    const [a = 0, b = 0, c = 0, d = 0] = quad;
+    text = `${text.slice(0, colon + 1)}${((a << 8) | b).toString(16)}:${(
+      (c << 8) |
+      d
+    ).toString(16)}`;
+  }
+
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  // `::` stands for at least one group; a full address needs exactly eight.
+  const implied = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  if (halves.length === 2 ? implied < 1 : head.length !== 8) return null;
+
+  const groups = [...head, ...Array<string>(implied).fill("0"), ...tail];
+  if (groups.length !== 8) return null;
+  if (!groups.every((group) => /^[0-9a-f]{1,4}$/.test(group))) return null;
+  return groups.map((group) => group.padStart(4, "0"));
+}
+
+const isZero = (group: string | undefined) => group === "0000";
+
+/**
+ * The IPv4 address an IPv6 literal carries inside it, or null.
+ *
+ * Three prefixes embed one: `::ffff:0:0/96` (IPv4-mapped, what a dual-stack
+ * socket reports), `::/96` (IPv4-compatible, deprecated but still routable on
+ * some stacks) and `64:ff9b::/96` (the well-known NAT64 prefix, which is how an
+ * IPv6-only network reaches IPv4). All three reach the address they embed, so a
+ * guard that reads only the dotted form misses most of the ways to write one.
+ *
+ * That was live rather than theoretical: `new URL("http://[::ffff:127.0.0.1]/")`
+ * normalises the address to `[::ffff:7f00:1]`, because the WHATWG parser writes
+ * IPv4-mapped addresses in hex — so `isPrivateIp` was handed `7f00:1`, saw
+ * neither an IPv4 nor an IPv6 literal, and answered "public". The audit route
+ * then crawled this host's own services and filed the screenshots as a finding
+ * about somebody's website.
+ */
+function embeddedIpv4(lower: string): string | null {
+  const groups = expandIpv6(lower);
+  if (!groups) return null;
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
+
+  const zeros = [g0, g1, g2, g3, g4].every(isZero);
+  const mapped = zeros && g5 === "ffff";
+  const compatible = zeros && isZero(g5);
+  const nat64 =
+    g0 === "0064" && g1 === "ff9b" && [g2, g3, g4, g5].every(isZero);
+  if (!mapped && !compatible && !nat64) return null;
+
+  const hi = Number.parseInt(g6 ?? "0", 16);
+  const lo = Number.parseInt(g7 ?? "0", 16);
+  return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+}
+
 export function isPrivateIp(ip: string): boolean {
   if (net.isIPv4(ip)) {
     const parts = ip.split(".").map(Number);
@@ -971,7 +1050,9 @@ export function isPrivateIp(ip: string): boolean {
       lower.startsWith("feb")
     )
       return true;
-    if (lower.startsWith("::ffff:")) return isPrivateIp(lower.slice(7));
+    // An address that wraps an IPv4 one is only as public as the one it wraps.
+    const wrapped = embeddedIpv4(lower);
+    if (wrapped) return isPrivateIp(wrapped);
     return false;
   }
   return false;

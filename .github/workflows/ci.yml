@@ -47,8 +47,13 @@ jobs:
         # new code arrives formatted, old code is formatted when somebody is
         # already in it.
         if: github.event_name == 'pull_request'
+        # Passed through the environment rather than written into the script:
+        # a ref name is data, and `${{ }}` in a `run:` block is substituted
+        # into the shell text before bash parses it.
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          git fetch --no-tags --depth=1 origin "${BASE_REF}"
           FILES=$(git diff --name-only FETCH_HEAD...HEAD -- '*.ts' '*.tsx' '*.css' | grep -v '^src/sample/' || true)
           if [ -z "$FILES" ]; then
             echo "no formatting-relevant changes"
