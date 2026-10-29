@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareAudits } from "./compare.js";
-import type { AuditResult, Finding, FrameworkAssessment, Verdict } from "../types.js";
+import { changeBullets, changeRows, compareAudits } from "./compare.js";
+import { translate } from "../i18n.js";
+import type {
+  AuditResult,
+  Finding,
+  FrameworkAssessment,
+  Verdict,
+} from "../types.js";
 
 /**
  * The fixtures cast partial objects, because AuditResult carries two dozen
@@ -28,9 +34,18 @@ function finding(
   };
 }
 
-function audit(score: number, findings: Finding[], binding = true): AuditResult {
-  const frameworks = [{ id: "GDPR", binding, findings }] as unknown as FrameworkAssessment[];
-  return { scorecard: { overall: score }, frameworks } as unknown as AuditResult;
+function audit(
+  score: number,
+  findings: Finding[],
+  binding = true,
+): AuditResult {
+  const frameworks = [
+    { id: "GDPR", binding, findings },
+  ] as unknown as FrameworkAssessment[];
+  return {
+    scorecard: { overall: score },
+    frameworks,
+  } as unknown as AuditResult;
 }
 
 /** An audit as the engine now files it, with the rule table it was decided by
@@ -76,7 +91,10 @@ test("an unrecorded rule set is unknown, not different", () => {
 });
 
 test("a control going from fail to pass is resolved, not silently dropped", () => {
-  const result = compareAudits(audit(40, [finding("A", "fail")]), audit(70, [finding("A", "pass")]));
+  const result = compareAudits(
+    audit(40, [finding("A", "fail")]),
+    audit(70, [finding("A", "pass")]),
+  );
   assert.equal(result.resolved.length, 1);
   assert.equal(result.resolved[0]?.id, "A");
   assert.equal(result.resolved[0]?.before, "fail");
@@ -86,7 +104,10 @@ test("a control going from fail to pass is resolved, not silently dropped", () =
 });
 
 test("a control going from pass to fail is introduced, and counts against the run", () => {
-  const result = compareAudits(audit(80, [finding("A", "pass")]), audit(55, [finding("A", "fail")]));
+  const result = compareAudits(
+    audit(80, [finding("A", "pass")]),
+    audit(55, [finding("A", "fail")]),
+  );
   assert.equal(result.introduced.length, 1);
   assert.equal(result.resolved.length, 0);
   assert.equal(result.scoreDelta, -25);
@@ -117,8 +138,14 @@ test("warn to fail is a change; warn to na is resolved", () => {
     audit(50, [finding("A", "warn"), finding("B", "warn")]),
     audit(60, [finding("A", "fail"), finding("B", "na")]),
   );
-  assert.deepEqual(result.changed.map((c) => c.id), ["A"]);
-  assert.deepEqual(result.resolved.map((c) => c.id), ["B"]);
+  assert.deepEqual(
+    result.changed.map((c) => c.id),
+    ["A"],
+  );
+  assert.deepEqual(
+    result.resolved.map((c) => c.id),
+    ["B"],
+  );
 });
 
 test("controls present on only one side are reported apart from regressions", () => {
@@ -126,16 +153,30 @@ test("controls present on only one side are reported apart from regressions", ()
     audit(60, [finding("OLD", "fail")]),
     audit(60, [finding("NEW", "fail")]),
   );
-  assert.deepEqual(result.removed.map((c) => c.id), ["OLD"]);
-  assert.deepEqual(result.added.map((c) => c.id), ["NEW"]);
+  assert.deepEqual(
+    result.removed.map((c) => c.id),
+    ["OLD"],
+  );
+  assert.deepEqual(
+    result.added.map((c) => c.id),
+    ["NEW"],
+  );
   // A control the baseline never had is not a regression this audit caused.
   assert.equal(result.introduced.length, 0);
 });
 
 test("controls that pass on both sides are left out entirely", () => {
   const result = compareAudits(
-    audit(90, [finding("A", "pass"), finding("B", "pass"), finding("C", "pass")]),
-    audit(90, [finding("A", "pass"), finding("B", "pass"), finding("C", "pass")]),
+    audit(90, [
+      finding("A", "pass"),
+      finding("B", "pass"),
+      finding("C", "pass"),
+    ]),
+    audit(90, [
+      finding("A", "pass"),
+      finding("B", "pass"),
+      finding("C", "pass"),
+    ]),
   );
   const total =
     result.resolved.length +
@@ -153,4 +194,115 @@ test("a change under a non-binding framework is not reported as progress", () =>
     audit(40, [finding("X", "pass")], false),
   );
   assert.equal(result.resolved.length, 0);
+});
+
+/**
+ * The block the dossier prints.
+ *
+ * Tested here rather than through the PDF for the reason the capture lines are:
+ * the embedded fonts turn the printed words into glyph codes, so the only place
+ * the sentence can be read back is where it is assembled. `site()` carries the
+ * sections the observation diff reads, which the older fixtures never needed.
+ */
+function site(
+  score: number,
+  trackers: { name: string; category: string }[],
+): AuditResult {
+  return {
+    scorecard: { overall: score, verdict: "fail" },
+    trackers,
+    cookies: [],
+    headers: {
+      csp: { present: false },
+      hsts: { present: false },
+      xFrameOptions: { present: false },
+      referrerPolicy: { present: false },
+      xContentTypeOptions: { present: false },
+    },
+    consent: {
+      bannerDetected: false,
+      bannerLibrary: null,
+      acceptAllLabel: null,
+      rejectAllLabel: null,
+      rejectParity: true,
+      gpcSupported: false,
+      timing: null,
+    },
+    accessibility: { axe: null, score: null },
+    frameworks: [],
+  } as unknown as AuditResult;
+}
+
+const en = (key: string) => translate("en", key);
+
+test("the change block prints the score move with its sign", () => {
+  const rows = changeRows(
+    site(62, []),
+    stamped(site(71, []), "dddddddddddd"),
+    en,
+  );
+  assert.deepEqual(rows[0], ["Score", "62 -> 71 (+9)"]);
+});
+
+test("a score that fell is printed with its minus, not as a gain", () => {
+  const rows = changeRows(site(71, []), site(62, []), en);
+  assert.deepEqual(rows[0], ["Score", "71 -> 62 (-9)"]);
+});
+
+test("names the observation that moved, in the reader's language", () => {
+  const lines = changeBullets(
+    site(40, [{ name: "Meta Pixel", category: "advertising" }]),
+    site(40, []),
+    en,
+  );
+  assert.deepEqual(lines, ["Tracker · Meta Pixel: advertising → — (removed)"]);
+});
+
+test("says so when nothing moved, rather than printing an empty list", () => {
+  assert.deepEqual(changeBullets(site(40, []), site(40, []), en), [
+    "No observation changed between these two audits.",
+  ]);
+});
+
+test("adds the rule-table note under the movement it explains", () => {
+  const lines = changeBullets(
+    stamped(site(40, []), "aaaaaaaaaaaa"),
+    stamped(site(40, []), "bbbbbbbbbbbb"),
+    en,
+  );
+  assert.match(lines.at(-1) ?? "", /different rule tables/);
+  assert.match(lines.at(-1) ?? "", /aaaaaaaaaaaa → bbbbbbbbbbbb/);
+});
+
+/**
+ * The characters the embedded font actually has.
+ *
+ * The dossier's faces are subset at generation time
+ * (`scripts/make-pdffont.py`): ASCII, Latin-1, Latin Extended-A, and the
+ * punctuation it lists. Anything else is drawn as nothing, silently — which is
+ * how "37 → 37" became "37  37" on page four of a paid report. Labels are ours,
+ * so this can be asserted; a tracker name in a script the font cannot draw is a
+ * separate and larger problem than a missing arrow.
+ */
+test("the labels this block prints use only glyphs the dossier's font carries", () => {
+  const allowed = (char: string) => {
+    const code = char.codePointAt(0) ?? 0;
+    return (
+      (code >= 0x20 && code <= 0x7e) ||
+      (code >= 0xa0 && code <= 0x17f) ||
+      [
+        0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2022, 0x20ac,
+        0x2122,
+      ].includes(code)
+    );
+  };
+  const rows = changeRows(site(40, []), site(71, []), en);
+  const labels = [
+    ...rows.map(([label]) => label),
+    ...changeBullets(site(40, []), site(40, []), en),
+  ];
+  const missing = labels
+    .flatMap((line) => [...line])
+    .filter((char) => !allowed(char));
+  assert.deepEqual(missing, []);
 });

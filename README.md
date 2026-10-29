@@ -217,6 +217,18 @@ The store keeps `SA_MAX_AUDITS` finished audits (default 500, previously a hard
 `SA_CACHE_AUDITS` full records in memory. The list view reads the summaries; a
 report reads its file when it is opened.
 
+## Taking a report away
+
+A record leaves the console in three shapes, because three readers ask for it
+differently. The dossier (PDF) is what a client files and forwards; the record
+(JSON) is what the engine produced, seals and all; and the findings (CSV) are
+what the client's engineer sorts, filters and pastes into a tracker. The table
+carries one row per control with its verdict, severity and confidence, plus a
+`binding` column, and it is written to RFC 4180 with a byte-order mark so a
+spreadsheet opens Turkish and German titles without mojibake. All three are
+built from the same record, in the browser: nothing is re-measured on export,
+so two exports of one audit cannot disagree.
+
 ## What changed since the last time
 
 A verdict diff answers "which controls moved"; it cannot answer "what did the

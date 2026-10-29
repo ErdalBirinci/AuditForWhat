@@ -1,4 +1,11 @@
-import type { AuditResult, Finding, FrameworkAssessment, FrameworkId, Verdict } from "../types";
+import type {
+  AuditResult,
+  Finding,
+  FrameworkAssessment,
+  FrameworkId,
+  Verdict,
+} from "../types";
+import { diffObservations } from "../shared/drift";
 
 /**
  * What changed between two audits of the same target.
@@ -17,12 +24,7 @@ function isPassing(verdict: Verdict): boolean {
 }
 
 export type ChangeKind =
-  | "resolved"
-  | "introduced"
-  | "changed"
-  | "persisting"
-  | "removed"
-  | "added";
+  "resolved" | "introduced" | "changed" | "persisting" | "removed" | "added";
 
 export interface FindingChange {
   id: string;
@@ -67,9 +69,16 @@ export interface Comparison {
 const bindingFindings = (frameworks: FrameworkAssessment[]): Finding[] =>
   frameworks.filter((f) => f.binding).flatMap((f) => f.findings);
 
-export function compareAudits(baseline: AuditResult, current: AuditResult): Comparison {
-  const before = new Map(bindingFindings(baseline.frameworks).map((f) => [f.id, f]));
-  const after = new Map(bindingFindings(current.frameworks).map((f) => [f.id, f]));
+export function compareAudits(
+  baseline: AuditResult,
+  current: AuditResult,
+): Comparison {
+  const before = new Map(
+    bindingFindings(baseline.frameworks).map((f) => [f.id, f]),
+  );
+  const after = new Map(
+    bindingFindings(current.frameworks).map((f) => [f.id, f]),
+  );
 
   const changes: FindingChange[] = [];
   const seen = new Set<string>();
@@ -100,7 +109,8 @@ export function compareAudits(baseline: AuditResult, current: AuditResult): Comp
     let kind: ChangeKind;
     if (wasPassing) kind = "introduced";
     else if (isNowPassing) kind = "resolved";
-    else if (old.verdict === now.verdict && old.severity === now.severity) kind = "persisting";
+    else if (old.verdict === now.verdict && old.severity === now.severity)
+      kind = "persisting";
     else kind = "changed";
 
     changes.push({
@@ -153,4 +163,82 @@ export function compareAudits(baseline: AuditResult, current: AuditResult): Comp
     removed: pick("removed"),
     added: pick("added"),
   };
+}
+
+/**
+ * The comparison as the dossier prints it, in two pieces: the numbers, then the
+ * observations that moved.
+ *
+ * Built here rather than inside the PDF writer for the reason the capture lines
+ * are built in `shared/captures`: the embedded fonts turn the printed words into
+ * glyph codes, so a test cannot read them back out of the file. Testing the
+ * lines where they are made is the only way to assert what the paper says — and
+ * the two surfaces that print them (screen and paper) then share one source, so
+ * they cannot disagree about one client's week.
+ *
+ * The translations are passed in rather than imported, so the same builder
+ * serves all four dictionaries and a caller can hold any `t`.
+ */
+export function changeRows(
+  baseline: AuditResult,
+  current: AuditResult,
+  t: (key: string) => string,
+): [string, string][] {
+  const diff = compareAudits(baseline, current);
+  return [
+    [
+      t("compare.score"),
+      /*
+       * ASCII arrow, not U+2192.
+       *
+       * The dossier embeds two subsetted Lato faces and their character set is
+       * fixed at generation time (`scripts/make-pdffont.py`): ASCII, Latin-1,
+       * Latin Extended-A and a short list of punctuation that includes the em
+       * dash but not the arrow. A “→” here prints as nothing at all — the score
+       * read "37  37 (+0)" on paper, which is worse than no line, because it
+       * looks like a measurement that failed rather than a glyph that did.
+       */
+      `${diff.scoreBefore} -> ${diff.scoreAfter} (${diff.scoreDelta >= 0 ? "+" : ""}${diff.scoreDelta})`,
+    ],
+    [t("compare.resolved"), String(diff.resolved.length)],
+    [t("compare.introduced"), String(diff.introduced.length)],
+    [t("compare.changed"), String(diff.changed.length)],
+  ];
+}
+
+/**
+ * Every observation that moved, one line each, and the sentence that stands in
+ * when none did.
+ *
+ * Ten lines rather than all of them: a site that added forty trackers is one
+ * finding about its vendor set, and the count of the rest is printed instead of
+ * the list. The rule-table note rides at the end because it explains the
+ * movement above it rather than describing the site.
+ */
+export const CHANGE_LINES = 10;
+
+export function changeBullets(
+  baseline: AuditResult,
+  current: AuditResult,
+  t: (key: string) => string,
+): string[] {
+  const drift = diffObservations(baseline, current);
+  const lines = drift
+    .slice(0, CHANGE_LINES)
+    .map(
+      (entry) =>
+        `${t(`drift.area.${entry.area}`)} · ${entry.subject}: ${entry.before ?? "—"} → ${entry.after ?? "—"} (${t(`drift.${entry.kind}`)})`,
+    );
+  if (drift.length === 0) lines.push(t("drift.none"));
+  else if (drift.length > CHANGE_LINES)
+    lines.push(
+      t("drift.more").replace("{n}", String(drift.length - CHANGE_LINES)),
+    );
+
+  const { ruleDrift } = compareAudits(baseline, current);
+  if (ruleDrift.changed)
+    lines.push(
+      `${t("compare.ruleDrift")} ${ruleDrift.before} → ${ruleDrift.after}`,
+    );
+  return lines;
 }

@@ -13,6 +13,7 @@ import {
   verdictLabel,
   type Locale,
 } from "../i18n";
+import { changeBullets, changeRows } from "./compare";
 import { endpoint, probeRuntime } from "../api";
 import { authorizationHeader } from "./token";
 import { dossierFilename } from "../shared/dossierName";
@@ -757,6 +758,7 @@ async function buildDossier(
   result: AuditResult,
   localeLabel = "en",
   refusals: RestoreRefusal[] = [],
+  baseline: AuditResult | null = null,
 ): Promise<{ blob: Blob; filename: string }> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
@@ -1142,6 +1144,38 @@ async function buildDossier(
           (b.finding.verdict === "fail" ? 0 : 1),
     );
   const worst = openFindings.slice(0, 6);
+
+  /*
+   * What changed since the previous audit.
+   *
+   * The console has carried this since the comparison work, and `shared/drift`
+   * says in its own header that the same answer is used three ways: on screen,
+   * in the dossier, and in the notification. The dossier was the missing third:
+   * a client holding the paper could see the score but not that it had moved,
+   * and the regression that a scheduled re-run caught — a tracker that came
+   * back, a reject control that was relabelled — was invisible in the document
+   * that gets forwarded and filed. It is printed here, in the same order the
+   * screen reads it, from the same two functions, so paper and screen cannot
+   * disagree about one client's week.
+   *
+   * A first audit has no baseline, and then the block is not drawn at all: an
+   * empty comparison would read as "nothing changed", which is a claim about a
+   * site nobody has measured twice.
+   */
+  if (baseline) {
+    w.rule();
+    w.heading(t("compare.title"), 13);
+    mark(t("compare.title"));
+    w.body(
+      `${t("compare.baseline")}: ${new Date(baseline.finishedAt).toLocaleString(locale)} · ${baseline.canonicalUrl}`,
+      9,
+      [70, 70, 74],
+    );
+    // The lines come from `compare.ts`, the same builders the screen uses: the
+    // paper and the page cannot describe one client's week differently.
+    w.kv(changeRows(baseline, result, t));
+    for (const line of changeBullets(baseline, result, t)) w.bullet(line, 9);
+  }
 
   w.rule();
   w.heading(t("section.territoriality"), 13);
@@ -2800,8 +2834,14 @@ export async function exportDossier(
   result: AuditResult,
   localeLabel = "en",
   refusals: RestoreRefusal[] = [],
+  baseline: AuditResult | null = null,
 ): Promise<SaveOutcome> {
-  const { blob, filename } = await buildDossier(result, localeLabel, refusals);
+  const { blob, filename } = await buildDossier(
+    result,
+    localeLabel,
+    refusals,
+    baseline,
+  );
   return saveBlob(blob, filename);
 }
 
@@ -2817,8 +2857,14 @@ export async function dossierAttachment(
   result: AuditResult,
   localeLabel = "en",
   refusals: RestoreRefusal[] = [],
+  baseline: AuditResult | null = null,
 ): Promise<{ base64: string; filename: string }> {
-  const { blob, filename } = await buildDossier(result, localeLabel, refusals);
+  const { blob, filename } = await buildDossier(
+    result,
+    localeLabel,
+    refusals,
+    baseline,
+  );
   const buffer = await blob.arrayBuffer();
   return { base64: toBase64(new Uint8Array(buffer)), filename };
 }

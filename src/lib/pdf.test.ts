@@ -109,6 +109,32 @@ describe("dossierAttachment", () => {
     assert.ok(bytes.length > 5000, "the document came out empty");
   });
 
+  /**
+   * What changed since the previous audit, on paper.
+   *
+   * The content of that block is asserted where it is built, in
+   * `compare.test.ts`: the embedded fonts turn printed words into glyph codes,
+   * so a byte count here would only measure compression. What this holds is the
+   * contract the caller has — a baseline can be handed in, and the document is
+   * still a whole dossier rather than a throw or a page of nothing.
+   */
+  it("builds a whole dossier when a previous audit is handed in", async () => {
+    const baseline = structuredClone(audit);
+    baseline.id = "audit_previous";
+    baseline.finishedAt = "2026-01-01T09:00:00.000Z";
+    baseline.scorecard.overall = 88;
+
+    const { base64 } = await dossierAttachment(audit, "en", [], baseline);
+    const bytes = Buffer.from(base64, "base64");
+    assert.equal(bytes.subarray(0, 5).toString("latin1"), "%PDF-");
+    const pages = (bytes.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? [])
+      .length;
+    assert.ok(
+      pages >= 2,
+      `the comparison cost the document its pages (${pages})`,
+    );
+  });
+
   it("paginates a full audit instead of drawing past the last page", async () => {
     const { base64 } = await dossierAttachment(audit, "en");
     const text = Buffer.from(base64, "base64").toString("latin1");

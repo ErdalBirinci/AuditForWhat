@@ -382,6 +382,7 @@ export function Report({
         result,
         locale,
         restoreRefusals,
+        baseline ?? null,
       );
       const response = await fetch(endpoint("/api/deliver"), {
         method: "POST",
@@ -658,7 +659,12 @@ export function Report({
             setSaved(null);
             import("../lib/pdf")
               .then(({ exportDossier }) =>
-                exportDossier(result, locale, restoreRefusals),
+                exportDossier(
+                  result,
+                  locale,
+                  restoreRefusals,
+                  baseline ?? null,
+                ),
               )
               .then((outcome) => {
                 setExporting(false);
@@ -705,6 +711,33 @@ export function Report({
           className="btn btn-secondary"
         >
           {t("action.exportJson")}
+        </button>
+        {/* The same findings as a spreadsheet: the format the client's engineer
+            sorts, filters and pastes into a tracker, which is the step after
+            reading the PDF and the one where transcription errors enter. */}
+        <button
+          type="button"
+          onClick={() => {
+            releaseOffered();
+            setExportError(null);
+            void import("../lib/csv")
+              .then(({ exportFindingsCsv }) => exportFindingsCsv(result))
+              .then((outcome) => {
+                if (outcome.kind !== "cancelled") {
+                  if (outcome.kind === "offered")
+                    offeredUrl.current = outcome.url;
+                  setSaved(outcome);
+                }
+              })
+              .catch((err: unknown) => {
+                setExportError(
+                  err instanceof Error ? err.message : String(err),
+                );
+              });
+          }}
+          className="btn btn-secondary"
+        >
+          {t("action.exportCsv")}
         </button>
         <button
           type="button"
