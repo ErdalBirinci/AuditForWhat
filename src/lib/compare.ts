@@ -5,7 +5,7 @@ import type {
   FrameworkId,
   Verdict,
 } from "../types";
-import { diffObservations } from "../shared/drift";
+import { DRIFT_LISTED, diffObservations } from "../shared/drift";
 
 /**
  * What changed between two audits of the same target.
@@ -210,10 +210,12 @@ export function changeRows(
  * Every observation that moved, one line each, and the sentence that stands in
  * when none did.
  *
- * Ten lines rather than all of them: a site that added forty trackers is one
- * finding about its vendor set, and the count of the rest is printed instead of
- * the list. The rule-table note rides at the end because it explains the
- * movement above it rather than describing the site.
+ * Not every line: a site that added forty trackers is one finding about its
+ * vendor set, and the count of the rest is printed instead of the list. The cap
+ * is `DRIFT_LISTED` in `shared/drift`, shared with the on-screen block, so the
+ * export and the report cannot summarise the same week two different ways. The
+ * rule-table note rides at the end because it explains the movement above it
+ * rather than describing the site.
  *
  * The arrow is ASCII here too, for the reason `changeRows` gives: the dossier's
  * embedded faces carry no U+2192, so a moved observation printed as
@@ -221,7 +223,7 @@ export function changeRows(
  * em dash are in the subset, which is why the separators around it stay as they
  * are.
  */
-export const CHANGE_LINES = 10;
+export const CHANGE_LINES = DRIFT_LISTED;
 
 export function changeBullets(
   baseline: AuditResult,

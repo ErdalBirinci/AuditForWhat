@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changeBullets, changeRows, compareAudits } from "./compare.js";
+import {
+  CHANGE_LINES,
+  changeBullets,
+  changeRows,
+  compareAudits,
+} from "./compare.js";
+import { DRIFT_LISTED } from "../shared/drift.js";
 import { translate } from "../i18n.js";
 import type {
   AuditResult,
@@ -272,6 +278,26 @@ test("adds the rule-table note under the movement it explains", () => {
   );
   assert.match(lines.at(-1) ?? "", /different rule tables/);
   assert.match(lines.at(-1) ?? "", /aaaaaaaaaaaa -> bbbbbbbbbbbb/);
+});
+
+/**
+ * The screen and the paper read one cap.
+ *
+ * They used to hold their own numbers — fourteen rows on screen, ten on paper —
+ * so an export of the same two audits looked like it had lost four changes.
+ * The block on screen now imports the same constant, and this asserts the two
+ * names still agree: a second literal in either surface is exactly the bug.
+ */
+test("the screen and the paper stop at the same line", () => {
+  assert.equal(CHANGE_LINES, DRIFT_LISTED);
+
+  const many = Array.from({ length: 12 }, (_, i) => ({
+    name: `Vendor ${i}`,
+    category: "advertising",
+  }));
+  const lines = changeBullets(site(40, many), site(40, []), en);
+  assert.equal(lines.length, DRIFT_LISTED + 1);
+  assert.equal(lines.at(-1), "2 further change(s) not listed");
 });
 
 /**

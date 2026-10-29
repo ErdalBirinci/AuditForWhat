@@ -36,6 +36,18 @@ export interface DriftEntry {
   after: string | null;
 }
 
+/**
+ * How many moved observations a surface lists before it prints a count instead.
+ *
+ * One number, because two surfaces read this diff: the report on screen and the
+ * dossier on paper. They used to cap at 14 and 10 respectively, so the same
+ * week was summarised two ways and a reader comparing the screen with the
+ * export saw the paper drop four lines. Ten is the count that fits a page
+ * without turning the block into a wall of rows, and the screen — which scrolls
+ * — was the surface free to change.
+ */
+export const DRIFT_LISTED = 10;
+
 /** The part of an audit this reads. A full record satisfies it structurally. */
 export interface DriftSnapshot {
   scorecard: { overall: number; verdict: string };
