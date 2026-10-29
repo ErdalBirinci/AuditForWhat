@@ -11,6 +11,7 @@ import {
   ApiError,
   probeRuntime,
   summary,
+  type AuditRecord,
   type AuditSummary,
   type Runtime,
 } from "./api";
@@ -64,7 +65,10 @@ export function App() {
   const [phases, setPhases] = useState<PhaseRecord[]>([]);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [logs, setLogs] = useState<{ level: string; message: string }[]>([]);
-  const [result, setResult] = useState<AuditResult | null>(null);
+  /* `AuditRecord` rather than `AuditResult`: the record the engine hands back
+     also carries what was refused for it, which the report has to be able to
+     print. A fresh run's result is the plain record and fits the same type. */
+  const [result, setResult] = useState<AuditRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState(0);
   const [history, setHistory] = useState<AuditSummary[]>([]);
@@ -686,6 +690,7 @@ export function App() {
           {showReport && result && (
             <Report
               result={result}
+              restoreRefusals={result.restoreRefusals ?? []}
               locale={locale}
               t={t}
               onNewAudit={goHome}

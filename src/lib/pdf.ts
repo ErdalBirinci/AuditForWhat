@@ -1,5 +1,5 @@
 import qrcodeFactory from "qrcode-generator";
-import type { AuditResult, PageCapture } from "../types";
+import type { AuditResult, PageCapture, RestoreRefusal } from "../types";
 import {
   capturesOf,
   captureProvenanceLine,
@@ -756,6 +756,7 @@ const CAPTURES_SHOWN = 6;
 async function buildDossier(
   result: AuditResult,
   localeLabel = "en",
+  refusals: RestoreRefusal[] = [],
 ): Promise<{ blob: Blob; filename: string }> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
@@ -1739,9 +1740,7 @@ async function buildDossier(
     const gpc = result.consent.timing.gpc ?? null;
     const counted = (requests: number, cookies: number): string =>
       [
-        requests
-          ? t("leak.requests").replace("{n}", String(requests))
-          : null,
+        requests ? t("leak.requests").replace("{n}", String(requests)) : null,
         cookies ? t("leak.cookies").replace("{n}", String(cookies)) : null,
       ]
         .filter(Boolean)
@@ -2327,6 +2326,37 @@ async function buildDossier(
   w.body(result.seal.verificationInstructions, 9);
 
   /*
+   * What was refused for this dossier.
+   *
+   * Printed on paper because that is where this fact is worth the most: a
+   * reader holding the dossier a week later is the one who needs to know that
+   * somebody tried to slide a doctored screenshot into it, and the reply to the
+   * request that was refused is long gone. It is said in the same breath as the
+   * seal, and says plainly that it sits outside it — a note appended to a sealed
+   * record would change the hash the seal covers, so what the seal vouches for
+   * and what happened to the dossier are two different statements, and this
+   * block is the second one.
+   */
+  if (refusals.length > 0) {
+    w.rule();
+    w.heading(t("section.recordIntegrity"), 13);
+    mark(t("section.recordIntegrity"));
+    w.bullet(
+      t(
+        refusals.length === 1 ? "recordIntegrity.one" : "recordIntegrity.many",
+      ).replace("{n}", String(refusals.length)),
+      9.5,
+    );
+    for (const refusal of refusals) {
+      w.bullet(
+        `${new Date(refusal.at).toLocaleString(locale)} · ${refusal.file} — ${refusal.reason}`,
+        9,
+      );
+    }
+    w.body(t("recordIntegrity.outsideSeal"), 9, [70, 70, 74]);
+  }
+
+  /*
    * Verify by scanning.
    *
    * The dossier is often printed, forwarded or filed, and in all three the
@@ -2769,8 +2799,9 @@ async function buildDossier(
 export async function exportDossier(
   result: AuditResult,
   localeLabel = "en",
+  refusals: RestoreRefusal[] = [],
 ): Promise<SaveOutcome> {
-  const { blob, filename } = await buildDossier(result, localeLabel);
+  const { blob, filename } = await buildDossier(result, localeLabel, refusals);
   return saveBlob(blob, filename);
 }
 
@@ -2785,8 +2816,9 @@ export async function exportDossier(
 export async function dossierAttachment(
   result: AuditResult,
   localeLabel = "en",
+  refusals: RestoreRefusal[] = [],
 ): Promise<{ base64: string; filename: string }> {
-  const { blob, filename } = await buildDossier(result, localeLabel);
+  const { blob, filename } = await buildDossier(result, localeLabel, refusals);
   const buffer = await blob.arrayBuffer();
   return { base64: toBase64(new Uint8Array(buffer)), filename };
 }

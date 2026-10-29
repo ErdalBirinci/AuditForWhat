@@ -141,6 +141,25 @@ export interface TriageEntry {
   updatedAt: string;
 }
 
+/**
+ * One attempt to file a picture into this dossier, refused.
+ *
+ * A restore checks every picture against the digest its page declares, so a
+ * doctored screenshot is not filed — and the refusal is a fact about the
+ * dossier that outlives the request that produced it. It lives beside the
+ * record rather than inside it for the reason the captures and the triage
+ * decisions do: the record is the sealed evidence chain, and appending to it
+ * would change the hash that makes it checkable. See server/restoreNotes.ts.
+ */
+export interface RestoreRefusal {
+  /** When the attempt arrived, ISO. */
+  at: string;
+  /** The capture file the attempt named, as it named it. */
+  file: string;
+  /** What this engine said, in the sentence the operator was shown. */
+  reason: string;
+}
+
 export interface TriageCounts {
   total: number;
   open: number;

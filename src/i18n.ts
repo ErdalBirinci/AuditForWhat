@@ -506,6 +506,13 @@ const en: Dict = {
   "section.consent": "Consent posture",
   "section.accessibility": "Accessibility markers",
   "section.evidence": "Evidence ledger",
+  "section.recordIntegrity": "Record integrity",
+  "recordIntegrity.note":
+    "Every picture a restore tries to file into this dossier is checked against the digest the sealed record declares. Whatever is refused is written down here, with the dossier and for as long as it exists.",
+  "recordIntegrity.one": "1 attempt to file a picture was refused.",
+  "recordIntegrity.many": "{n} attempts to file a picture were refused.",
+  "recordIntegrity.outsideSeal":
+    "These entries sit beside the sealed record, not inside it: the seal covers the audit, and appending to it would change the hash that makes it checkable.",
   "section.remediation": "Remediation suite",
   "section.intelligence": "Analysis",
   "section.limitations": "What this audit cannot see",
@@ -1548,6 +1555,13 @@ const tr: Dict = {
   "section.consent": "Onay durumu",
   "section.accessibility": "Erişilebilirlik işaretçileri",
   "section.evidence": "Kanıt defteri",
+  "section.recordIntegrity": "Kayıt bütünlüğü",
+  "recordIntegrity.note":
+    "Bir yedekten bu dossiere işlenmeye çalışılan her görsel, mühürlü kaydın beyan ettiği özetle karşılaştırılır. Reddedilenler buraya, dossiere ve o yaşadığı sürece yazılır.",
+  "recordIntegrity.one": "1 görsel işleme girişimi reddedildi.",
+  "recordIntegrity.many": "{n} görsel işleme girişimi reddedildi.",
+  "recordIntegrity.outsideSeal":
+    "Bu satırlar mühürlü kaydın yanında durur, içinde değil: mühür denetimi kapsar ve kayda ekleme yapmak onu denetlenebilir kılan özeti bozar.",
   "section.remediation": "İyileştirme paketi",
   "section.intelligence": "Analiz",
   "section.limitations": "Bu denetimin göremediği şeyler",
@@ -2602,6 +2616,14 @@ const de: Dict = {
   "section.consent": "Einwilligungslage",
   "section.accessibility": "Barrierefreiheits-Marker",
   "section.evidence": "Beweisregister",
+  "section.recordIntegrity": "Aufzeichnungsintegrität",
+  "recordIntegrity.note":
+    "Jedes Bild, das eine Wiederherstellung in dieses Dossier aufnehmen will, wird mit dem im gesiegelten Datensatz angegebenen Prüfwert verglichen. Was abgelehnt wird, steht hier — beim Dossier und solange es besteht.",
+  "recordIntegrity.one": "1 Versuch, ein Bild aufzunehmen, wurde abgelehnt.",
+  "recordIntegrity.many":
+    "{n} Versuche, ein Bild aufzunehmen, wurden abgelehnt.",
+  "recordIntegrity.outsideSeal":
+    "Diese Einträge stehen neben dem gesiegelten Datensatz, nicht in ihm: das Siegel deckt die Prüfung ab, und ein Anhängen würde den Prüfwert verändern, der sie nachprüfbar macht.",
   "section.remediation": "Maßnahmenpaket",
   "section.intelligence": "Analyse",
   "section.limitations": "Was diese Prüfung nicht sehen kann",
@@ -3665,6 +3687,14 @@ const fr: Dict = {
   "section.consent": "Posture du consentement",
   "section.accessibility": "Marqueurs d'accessibilité",
   "section.evidence": "Registre des preuves",
+  "section.recordIntegrity": "Intégrité de l'enregistrement",
+  "recordIntegrity.note":
+    "Chaque image qu'une restauration tente de joindre à ce dossier est comparée à l'empreinte déclarée par l'enregistrement scellé. Ce qui est refusé est consigné ici, avec le dossier et aussi longtemps qu'il existe.",
+  "recordIntegrity.one": "1 tentative de joindre une image a été refusée.",
+  "recordIntegrity.many":
+    "{n} tentatives de joindre une image ont été refusées.",
+  "recordIntegrity.outsideSeal":
+    "Ces lignes se trouvent à côté de l'enregistrement scellé, pas dedans : le sceau couvre l'audit, et y ajouter quoi que ce soit modifierait l'empreinte qui le rend vérifiable.",
   "section.remediation": "Suite de remédiation",
   "section.intelligence": "Analyse",
   "section.limitations": "Ce que cet audit ne voit pas",

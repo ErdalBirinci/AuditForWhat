@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AuditResult, CrawlPage } from "./types.js";
@@ -27,6 +27,10 @@ const dataDir = mkdtempSync(join(tmpdir(), "c4w-captures-"));
 process.env.SA_PERSIST = "1";
 process.env.DATA_DIR = dataDir;
 process.env.SA_PERSIST_DIR = join(dataDir, "audits");
+// The refusal notes are a second sidecar with its own directory; without this
+// the suite would file them beside the operator's, which is the same mistake
+// the comment above records for the store.
+process.env.SA_RESTORE_NOTES_DIR = join(dataDir, "restore-notes");
 process.env.SA_API_TOKEN = "test-operator-token";
 process.env.OPERATOR_HMAC_KEY = "test-operator-key";
 
@@ -39,6 +43,7 @@ const {
   clearAudits,
 } = await import("./store.js");
 const { serve } = await import("./testkit");
+const { readRestoreRefusals } = await import("./restoreNotes.js");
 
 const TOKEN = "Bearer test-operator-token";
 
@@ -227,6 +232,74 @@ describe("a backup carries the pictures", () => {
       const held = readScreenshot(id, file);
       assert.ok(held);
       assert.equal(sha256(held), sha256(other));
+    } finally {
+      await close();
+    }
+  });
+
+  it("records a refused picture on the dossier it was aimed at", async () => {
+    const { id, file } = seed("audit_pictures_doctored");
+    const { base, close } = await serve();
+    try {
+      const backup = JSON.parse(await exportText(base)) as {
+        captures: {
+          audit: string;
+          file: string;
+          sha256: string;
+          data: string;
+        }[];
+      };
+      const entry = backup.captures[0];
+      assert.ok(entry, "the backup should carry the picture");
+
+      /* A substituted screenshot whose file-level digest was rewritten to match
+         it: everything this file says about itself is true, and only the sealed
+         record still knows what was captured. */
+      const doctored = Buffer.from("a doctored render of the page");
+      entry.data = doctored.toString("base64");
+      entry.sha256 = sha256(doctored);
+
+      const { status, json } = await importFile(base, JSON.stringify(backup));
+      assert.equal(status, 200);
+      assert.equal(json.captures.written, 0);
+      assert.equal(json.captures.refused, 1);
+
+      // The refusal is now a fact about the dossier, not a line in a reply
+      // somebody has already closed.
+      const dossier = await fetch(`${base}/api/audits/${id}`, {
+        headers: { authorization: TOKEN },
+      });
+      const body = (await dossier.json()) as {
+        restoreRefusals?: { at: string; file: string; reason: string }[];
+      };
+      assert.equal(body.restoreRefusals?.length, 1);
+      assert.equal(body.restoreRefusals?.[0]?.file, file);
+      assert.match(
+        body.restoreRefusals?.[0]?.reason ?? "",
+        /altered after it was captured/,
+      );
+
+      // Beside the record, not inside it: the seal covers the file, and a field
+      // written into it afterwards would be data the seal never vetted — the
+      // reason the pictures are exported in a list of their own.
+      const stored = JSON.parse(
+        readFileSync(join(dataDir, "audits", `${id}.json`), "utf8"),
+      ) as Record<string, unknown>;
+      assert.equal("restoreRefusals" in stored, false);
+
+      // And the stored picture is still the one the engine captured.
+      const held = readScreenshot(id, file);
+      assert.ok(held);
+      assert.equal(sha256(held), sha256(PAGE));
+
+      // A note about a record this host no longer holds is not evidence of
+      // anything, so it leaves with the record.
+      const removed = await fetch(`${base}/api/audits/${id}`, {
+        method: "DELETE",
+        headers: { authorization: TOKEN },
+      });
+      assert.equal(removed.status, 200);
+      assert.equal(readRestoreRefusals(id).length, 0);
     } finally {
       await close();
     }

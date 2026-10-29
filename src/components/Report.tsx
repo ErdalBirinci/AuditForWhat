@@ -18,10 +18,11 @@ import {
   Lock,
   Radar,
   ScrollText,
+  ShieldAlert,
   CheckCircle2,
   Trash2,
 } from "lucide-react";
-import type { AuditResult } from "../types";
+import type { AuditResult, RestoreRefusal } from "../types";
 import { api } from "../api";
 import { isUnparsableSpam, splitUnparsable } from "../shared/unparsable";
 import { FRAMEWORK_SHORT, verdictLabel, type Locale, type T } from "../i18n";
@@ -235,6 +236,7 @@ function FrameworkTile({
 
 export function Report({
   result,
+  restoreRefusals = [],
   locale,
   t,
   onNewAudit,
@@ -243,6 +245,15 @@ export function Report({
   series,
 }: {
   result: AuditResult;
+  /**
+   * Pictures a restore tried to file into this dossier and the engine would
+   * not — recorded beside the record, never inside it, because the seal covers
+   * the audit and a note appended to the file would break the hash that makes
+   * it checkable. Empty for a dossier nothing was ever aimed at, and then the
+   * section is not drawn at all: a heading over nothing reads as "we looked and
+   * found nothing", which is a claim this report has no basis to make.
+   */
+  restoreRefusals?: RestoreRefusal[];
   locale: Locale;
   t: T;
   /**
@@ -367,7 +378,11 @@ export function Report({
     setSentTo(null);
     try {
       const { dossierAttachment } = await import("../lib/pdf");
-      const attachment = await dossierAttachment(result, locale);
+      const attachment = await dossierAttachment(
+        result,
+        locale,
+        restoreRefusals,
+      );
       const response = await fetch(endpoint("/api/deliver"), {
         method: "POST",
         headers: {
@@ -642,7 +657,9 @@ export function Report({
             releaseOffered();
             setSaved(null);
             import("../lib/pdf")
-              .then(({ exportDossier }) => exportDossier(result, locale))
+              .then(({ exportDossier }) =>
+                exportDossier(result, locale, restoreRefusals),
+              )
               .then((outcome) => {
                 setExporting(false);
                 // Backing out of the dialog is a decision, not an event worth
@@ -2486,6 +2503,49 @@ export function Report({
       >
         <Evidence result={result} t={t} />
       </Section>
+
+      {restoreRefusals.length > 0 && (
+        <Section
+          title={t("section.recordIntegrity")}
+          description={t("recordIntegrity.note")}
+        >
+          <p className="text-[13px] font-medium text-fail">
+            {t(
+              restoreRefusals.length === 1
+                ? "recordIntegrity.one"
+                : "recordIntegrity.many",
+            ).replace("{n}", String(restoreRefusals.length))}
+          </p>
+          <ul className="mt-2.5 space-y-2.5">
+            {restoreRefusals.map((refusal) => (
+              <li
+                key={`${refusal.at}/${refusal.file}`}
+                className="flex gap-2.5 text-[12.5px] leading-relaxed"
+              >
+                <ShieldAlert
+                  size={14}
+                  className="mt-0.5 shrink-0 text-fail"
+                  aria-hidden
+                />
+                <span className="max-w-[80ch]">
+                  <span className="font-mono text-[12px] text-ink-2">
+                    {new Date(refusal.at).toLocaleString(locale)}
+                  </span>
+                  {" · "}
+                  <span className="font-medium break-all text-ink">
+                    {refusal.file}
+                  </span>
+                  {" — "}
+                  <span className="text-ink-2">{refusal.reason}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 max-w-[80ch] text-[12px] leading-relaxed text-ink-3">
+            {t("recordIntegrity.outsideSeal")}
+          </p>
+        </Section>
+      )}
 
       <Section title={t("section.remediation")}>
         <Remediation result={result} t={t} />

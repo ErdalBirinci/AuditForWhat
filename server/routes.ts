@@ -71,6 +71,11 @@ import {
   setTriage,
   triageRefusal,
 } from "./triage.js";
+import {
+  forgetRestoreNotes,
+  readRestoreRefusals,
+  recordRestoreRefusal,
+} from "./restoreNotes.js";
 import type { AuditEvent, AuditResult } from "./types.js";
 
 /** The label the mail is addressed to, and the only thing the subject needs
@@ -723,7 +728,10 @@ export function buildApp(): express.Express {
     // operator asked for the store to be cleared.
     const cleared = doomed.map((audit) => audit.id);
     const removed = clearAudits();
-    for (const id of cleared) forgetAudit(id);
+    for (const id of cleared) {
+      forgetAudit(id);
+      forgetRestoreNotes(id);
+    }
     res.json({
       cleared: removed,
       recorded: doomed.length,
@@ -773,6 +781,16 @@ export function buildApp(): express.Express {
       const check = checkRestoredCapture(value, known);
       const refuse = (reason: string) => {
         captures.refused += 1;
+        /*
+         * The refusal outlives this response.
+         *
+         * It is written against the dossier it was aimed at, and only when that
+         * dossier is here: a file naming an audit this host does not hold has
+         * nothing to attach a note to, and creating the record by importing a
+         * picture of it is not this endpoint's job. `checkRestoredCapture`
+         * already refused that case, and it stays a line in the reply.
+         */
+        if (known) recordRestoreRefusal(known.id, check.file, reason);
         // A full store is thousands of pictures; the first twenty reasons are
         // the ones this response can carry without becoming a log.
         if (refusedCaptures.length < 20)
@@ -910,6 +928,9 @@ export function buildApp(): express.Express {
       });
       const removed = deleteAudit(audit.id);
       forgetAudit(audit.id);
+      // The refusals aimed at it go with the findings' decisions: a note about
+      // a dossier this host no longer holds is not evidence of anything.
+      forgetRestoreNotes(audit.id);
       res.json({ deleted: removed, id: audit.id, entry });
     },
   );
@@ -1088,7 +1109,19 @@ export function buildApp(): express.Express {
       });
       return;
     }
-    res.json(audit);
+    /*
+     * The dossier's own account, plus what happened to it.
+     *
+     * `restoreRefusals` is attached at read time from the sidecar, never from
+     * the record file: a field written into the record after sealing would be
+     * data the seal does not cover, sitting in a file that claims everything in
+     * it is evidence. Absent when there is nothing to say, so a pristine dossier
+     * keeps the shape it always had.
+     */
+    const restoreRefusals = readRestoreRefusals(audit.id);
+    res.json(
+      restoreRefusals.length > 0 ? { ...audit, restoreRefusals } : audit,
+    );
   });
 
   app.get("/api/audits/:id/screenshots/:file", (req, res) => {

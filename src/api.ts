@@ -2,6 +2,7 @@ import type {
   AuditEvent,
   AuditResult,
   DossierSection,
+  RestoreRefusal,
   Schedule,
   TriageRecord,
   TriageState,
@@ -80,6 +81,19 @@ export interface StoreImportResult {
     refused: number;
     refusedRows: RestoredCaptureRefusal[];
   };
+}
+
+/**
+ * A dossier as the console reads it: the sealed record, plus what happened to it.
+ *
+ * `restoreRefusals` is attached by the engine at read time from the notes kept
+ * beside the record — a picture the store would not file, and why. It is
+ * deliberately absent from `AuditResult`, which is the shape of the sealed file:
+ * a field written into that file after sealing would be data the seal does not
+ * cover, inside a document that presents itself as covered.
+ */
+export interface AuditRecord extends AuditResult {
+  restoreRefusals?: RestoreRefusal[];
 }
 
 export interface RemediationSection {
@@ -366,8 +380,8 @@ export const api = {
 
   getAudit: (id: string) =>
     serve(
-      sampleOrMiss(id, () => sampleAudit as unknown as AuditResult),
-      () => json<AuditResult>(`/api/audits/${encodeURIComponent(id)}`),
+      sampleOrMiss(id, () => sampleAudit as unknown as AuditRecord),
+      () => json<AuditRecord>(`/api/audits/${encodeURIComponent(id)}`),
     ),
 
   /**

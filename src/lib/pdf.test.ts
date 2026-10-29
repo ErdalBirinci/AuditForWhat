@@ -418,9 +418,7 @@ describe("dossier captures", () => {
     const evidencedPage = evidenced.crawl.pages[0];
     if (!evidencedPage)
       throw new Error("the sample audit has no page to capture");
-    evidencedPage.captures = [
-      { file: FILE, source: "consent", ...provenance },
-    ];
+    evidencedPage.captures = [{ file: FILE, source: "consent", ...provenance }];
 
     const engine = stubEngine(true);
     try {
@@ -472,6 +470,46 @@ describe("dossier captures", () => {
       assert.ok(
         withFrame.base64.length > clean.base64.length + 40,
         "a picture holding a frame nothing could be blurred in was printed with no word about it",
+      );
+    } finally {
+      engine.restore();
+    }
+  });
+
+  /**
+   * The pictures a restore was not allowed to file.
+   *
+   * Measured in bytes for the same reason as the two above: the subset fonts
+   * turn words into glyph codes, so a search for the sentence would pass on a
+   * document that never printed it. What the pair holds is the condition — a
+   * dossier nothing was aimed at prints no such block, and one an attempt was
+   * made on prints every entry it holds, not just the first.
+   */
+  it("prints the pictures a restore was not allowed to file", async () => {
+    const refusal = {
+      at: "2026-10-29T09:41:00.000Z",
+      file: "000-196deb65.png",
+      reason:
+        "The sealed record names 9ccfddd089c1… for this picture and its bytes hash to b16d994d54db…; the image was altered after it was captured.",
+    };
+    const engine = stubEngine(true);
+    try {
+      // The sample audit, unchanged: the block this test is about is drawn from
+      // the notes handed in, not from anything the record carries.
+      const record = captured();
+      const clean = await dossierAttachment(record, "en");
+      const one = await dossierAttachment(record, "en", [refusal]);
+      const two = await dossierAttachment(record, "en", [
+        refusal,
+        { ...refusal, file: "001-11111111.png" },
+      ]);
+      assert.ok(
+        one.base64.length > clean.base64.length + 100,
+        "a doctored picture was refused and the dossier said nothing about it",
+      );
+      assert.ok(
+        two.base64.length > one.base64.length + 40,
+        "only the first refusal was printed; the rest of the record's entries were dropped",
       );
     } finally {
       engine.restore();
