@@ -327,31 +327,40 @@ docker compose logs -f edge    # "certificate obtained" is the line to wait for
 Only 80 and 443 are published. The auditor container has no host port, so the
 only way to the API is through Caddy.
 
-**Then, from this repository**, once `https://<domain>/api/health` answers:
+**Then, from this repository**, the cutover — one command, which checks the
+engine before it touches anything:
 
 ```bash
-gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/Codeforwhat-Audit \
-  --body https://<domain>
-gh workflow run site.yml --repo ErdalBirinci/Codeforwhat-Audit
+npm run engine:cutover -- --origin https://<domain>
 ```
+
+It asks six questions of the running engine and refuses to go on if any of them
+fails, because each failure is one that a healthy-looking `/api/health` hides:
+
+| Check | What a pass means |
+| --- | --- |
+| the engine answers | something that returns this engine's JSON is on that host, not a CDN error page |
+| a token is required | `SA_API_TOKEN` is set, so a stranger cannot aim the crawler |
+| the store is on a volume | `SA_PERSIST_DIR` is under a mount, so dossiers survive the next deploy |
+| the browser is in the image | Chromium is present: managed challenges clear and the post-script DOM is read |
+| an unauthenticated list is refused | `/api/audits` answers 401 without a token |
+| the console's origin is allowed | `ALLOWED_ORIGINS` echoes `https://erdalbirinci.github.io` |
+
+A failure changes nothing and says which of the six it was; `--check-only` runs
+the six and stops there, which is the form to use before DNS is even pointed.
+
+When they pass it sets `ORDER_API_ORIGIN`, **repoints the console's pointer
+document at the new origin**, and publishes `site.yml`. The pointer step is the
+one that is easy to miss: the pointer wins over the baked origin in
+`src/lib/engineAddress.ts`, so a document still naming a tunnel keeps every
+open console calling a hostname that was deleted with the machine. Repointing it
+means the baked origin and the pointer agree, and a console that reads either
+one lands on the engine that stays up. Once it has passed, stop using
+`engine:live` — that script's whole job is to point the console back at a
+tunnel.
 
 The publish is not optional: `VITE_API_BASE` is baked into the bundle at build
-time, so a console that was published before the engine existed keeps pointing
-at Pages.
-
-**Three requests, three different questions:**
-
-```bash
-curl -s https://<domain>/api/health | jq '{ok, auth, browserTransport}'
-# ok true, auth.required true, browserTransport.enabled true
-
-curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/api/audits
-# 401 — the token is enforced, not decorative
-
-curl -s -D - -o /dev/null -H 'Origin: https://erdalbirinci.github.io' \
-  https://<domain>/api/health | grep -i 'access-control-allow-origin'
-# the Pages origin, echoed back — without it the browser discards every reply
-```
+time, so a console published before the engine existed keeps pointing at Pages.
 
 Then the console itself: unlock it, run an audit, and watch the events arrive
 while it crawls. A dossier produced there is sealed under
