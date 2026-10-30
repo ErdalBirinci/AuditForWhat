@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, Fingerprint, Loader2, ShieldX } from "lucide-react";
+import { BadgeCheck, Fingerprint, Loader2, ShieldAlert, ShieldX } from "lucide-react";
 import type { AuditResult } from "../types";
 import { api } from "../api";
 import type { T } from "../i18n";
@@ -8,6 +8,8 @@ import { KeyValue, Notice } from "./ui";
 interface Verification {
   chain: { ok: boolean; brokenAt: number | null; reason: string | null };
   rootMatches: boolean;
+  recordMatches?: boolean | null;
+  ledgerVersion?: number;
   seal: Record<string, unknown>;
   instructions: string;
 }
@@ -30,6 +32,26 @@ export function Evidence({ result, t }: { result: AuditResult; t: T }) {
     }
   };
 
+  /*
+   * Three answers, not two.
+   *
+   * The badge used to be `chain.ok && rootMatches`, which was the whole claim
+   * while a seal committed only to the hash chain. Now that a seal can also sign
+   * the record's fields, that boolean cannot tell "the dossier is intact" from
+   * "the chain is intact and the record was never covered" — and a version-1
+   * seal would have kept the green badge while proving less than it appears to.
+   * `recordMatches === null` is the version-1 case: not covered, not altered.
+   */
+  const chainVerified = verification
+    ? verification.chain.ok && verification.rootMatches
+    : false;
+  const recordCovered = verification?.recordMatches === true;
+  const recordAltered = verification?.recordMatches === false;
+  const recordDigest =
+    typeof verification?.seal.recordDigest === "string"
+      ? verification.seal.recordDigest
+      : null;
+
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="min-w-0">
@@ -49,9 +71,29 @@ export function Evidence({ result, t }: { result: AuditResult; t: T }) {
             {busy ? t("evidence.verifyRunning") : t("action.verify")}
           </button>
           {verification && (
-            <span className={`badge ${verification.chain.ok && verification.rootMatches ? "badge-pass" : "badge-fail"}`}>
-              {verification.chain.ok && verification.rootMatches ? <BadgeCheck size={13} aria-hidden /> : <ShieldX size={13} aria-hidden />}
-              {verification.chain.ok && verification.rootMatches ? t("evidence.verified") : t("evidence.broken")}
+            <span
+              className={`badge ${
+                recordAltered || !chainVerified
+                  ? "badge-fail"
+                  : recordCovered
+                    ? "badge-pass"
+                    : "badge-warn"
+              }`}
+            >
+              {recordAltered || !chainVerified ? (
+                <ShieldX size={13} aria-hidden />
+              ) : recordCovered ? (
+                <BadgeCheck size={13} aria-hidden />
+              ) : (
+                <ShieldAlert size={13} aria-hidden />
+              )}
+              {recordAltered
+                ? t("evidence.alteredBadge")
+                : !chainVerified
+                  ? t("evidence.broken")
+                  : recordCovered
+                    ? t("evidence.verifiedRecord")
+                    : t("evidence.notCoveredBadge")}
             </span>
           )}
           {error && <span className="text-[13px] text-fail">{error}</span>}
@@ -59,15 +101,44 @@ export function Evidence({ result, t }: { result: AuditResult; t: T }) {
 
         {verification && (
           <div className="mt-4">
-            {verification.chain.ok && verification.rootMatches ? (
-              <Notice>
-                {verification.instructions}
-              </Notice>
-            ) : (
+            <KeyValue
+              items={[
+                {
+                  key: t("evidence.ledgerVersion"),
+                  value: `v${verification.ledgerVersion ?? 1}`,
+                  mono: true,
+                },
+                {
+                  key: t("evidence.recordDigest"),
+                  value: recordDigest ? `${recordDigest.slice(0, 32)}…` : t("evidence.notInSeal"),
+                  mono: recordDigest !== null,
+                },
+                {
+                  key: t("evidence.cover"),
+                  value: recordCovered
+                    ? t("evidence.covered")
+                    : recordAltered
+                      ? t("evidence.altered")
+                      : t("evidence.notCovered"),
+                },
+              ]}
+            />
+          </div>
+        )}
+
+        {verification && (
+          <div className="mt-4">
+            {!chainVerified ? (
               <Notice tone="warn">
                 {verification.chain.reason ??
                   `The stored chain root does not match the last entry (${verification.rootMatches ? "match" : "mismatch"}). The evidence must not be relied on.`}
               </Notice>
+            ) : recordAltered ? (
+              <Notice tone="warn">{t("evidence.alteredNote")}</Notice>
+            ) : recordCovered ? (
+              <Notice>{verification.instructions}</Notice>
+            ) : (
+              <Notice tone="warn">{t("evidence.notCoveredNote")}</Notice>
             )}
           </div>
         )}

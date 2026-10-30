@@ -691,6 +691,20 @@ const en: Dict = {
   "evidence.seal": "Seal",
   "evidence.key": "Key identifier",
   "evidence.sealedAt": "Sealed at",
+  "evidence.ledgerVersion": "Seal version",
+  "evidence.recordDigest": "Record digest",
+  "evidence.cover": "Record covered",
+  "evidence.covered": "Yes. The seal signs this record's fields.",
+  "evidence.altered": "No. The record changed after it was sealed.",
+  "evidence.notCovered": "No. A version-1 seal signs the chain only.",
+  "evidence.notInSeal": "Not in this seal",
+  "evidence.verifiedRecord": "Chain and record verified",
+  "evidence.alteredBadge": "Record altered",
+  "evidence.notCoveredBadge": "Chain verified, record not covered",
+  "evidence.alteredNote":
+    "The chain recomputes from the entries and the root matches, but the record's own fields no longer hash to the digest the seal signs. Something was edited after sealing, and the evidence must not be relied on until the original is restored.",
+  "evidence.notCoveredNote":
+    "The chain verifies, but this seal predates record binding: it signs the hash chain and not the record's own fields, so an edited field would go unnoticed here. Re-seal the dossier (`npm run ledger:migrate`) to bind them, and read this as chain intact, record unproven, until then.",
   "evidence.verified":
     "Chain verified. Every hash recomputes from its predecessor.",
   "evidence.broken": "Chain broken",
@@ -1741,6 +1755,20 @@ const tr: Dict = {
   "evidence.seal": "Mühür",
   "evidence.key": "Anahtar tanımlayıcısı",
   "evidence.sealedAt": "Mühürlenme",
+  "evidence.ledgerVersion": "Mühür sürümü",
+  "evidence.recordDigest": "Kayıt özeti",
+  "evidence.cover": "Kaydın kapsanması",
+  "evidence.covered": "Evet. Mühür bu kaydın alanlarını imzalıyor.",
+  "evidence.altered": "Hayır. Kayıt mühürlendikten sonra değişti.",
+  "evidence.notCovered": "Hayır. v1 mühür yalnızca zinciri imzalar.",
+  "evidence.notInSeal": "Bu mühürde yok",
+  "evidence.verifiedRecord": "Zincir ve kayıt doğrulandı",
+  "evidence.alteredBadge": "Kayıt değiştirilmiş",
+  "evidence.notCoveredBadge": "Zincir doğrulandı, kayıt kapsanmıyor",
+  "evidence.alteredNote":
+    "Zincir kayıtlardan yeniden hesaplanıyor ve kök eşleşiyor, ancak kaydın kendi alanları artık mührün imzaladığı özete uymuyor. Mühürlendikten sonra bir şey düzenlenmiş; aslı geri gelene kadar kanıta dayanılmamalı.",
+  "evidence.notCoveredNote":
+    "Zincir doğrulanıyor, ama bu mühür kayıt bağlama özelliğinden önce yazılmış: hash zincirini imzalıyor, kaydın kendi alanlarını değil; düzenlenmiş bir alan burada gözden kaçar. Dossie'yi yeniden mühürleyin (`npm run ledger:migrate`); o zamana kadar bunu zincir sağlam, kayıt kanıtsız diye okuyun.",
   "evidence.verified":
     "Zincir doğrulandı. Her karma selefinden yeniden hesaplandı.",
   "evidence.broken": "Zincir bozuk",
@@ -2807,6 +2835,20 @@ const de: Dict = {
   "evidence.seal": "Siegel",
   "evidence.key": "Schlüsselkennung",
   "evidence.sealedAt": "Versiegelt am",
+  "evidence.ledgerVersion": "Siegelversion",
+  "evidence.recordDigest": "Prüfsumme des Datensatzes",
+  "evidence.cover": "Datensatz abgedeckt",
+  "evidence.covered": "Ja. Das Siegel signiert die Felder dieses Datensatzes.",
+  "evidence.altered": "Nein. Der Datensatz wurde nach dem Siegeln geändert.",
+  "evidence.notCovered": "Nein. Ein Siegel der Version 1 signiert nur die Kette.",
+  "evidence.notInSeal": "Nicht in diesem Siegel",
+  "evidence.verifiedRecord": "Kette und Datensatz verifiziert",
+  "evidence.alteredBadge": "Datensatz geändert",
+  "evidence.notCoveredBadge": "Kette verifiziert, Datensatz ungebunden",
+  "evidence.alteredNote":
+    "Die Kette lässt sich aus den Einträgen neu berechnen und die Wurzel stimmt, doch die eigenen Felder des Datensatzes ergeben nicht mehr die Prüfsumme, die das Siegel signiert. Nach dem Siegeln wurde etwas bearbeitet; bis das Original wiederhergestellt ist, darf auf den Nachweis nicht gebaut werden.",
+  "evidence.notCoveredNote":
+    "Die Kette ist verifiziert, doch dieses Siegel stammt aus der Zeit vor der Datensatzbindung: Es signiert die Hash-Kette und nicht die Felder des Datensatzes, ein bearbeitetes Feld bliebe hier also unbemerkt. Siegeln Sie das Dossier neu (`npm run ledger:migrate`); bis dahin gilt: Kette intakt, Datensatz unbelegt.",
   "evidence.verified":
     "Kette verifiziert. Jeder Hash berechnet sich aus seinem Vorgänger.",
   "evidence.broken": "Kette gebrochen",
@@ -3877,6 +3919,20 @@ const fr: Dict = {
   "evidence.seal": "Sceau",
   "evidence.key": "Identifiant de clé",
   "evidence.sealedAt": "Scellé le",
+  "evidence.ledgerVersion": "Version du sceau",
+  "evidence.recordDigest": "Empreinte du dossier",
+  "evidence.cover": "Dossier couvert",
+  "evidence.covered": "Oui. Le sceau signe les champs de ce dossier.",
+  "evidence.altered": "Non. Le dossier a changé après le scellement.",
+  "evidence.notCovered": "Non. Un sceau de version 1 ne signe que la chaîne.",
+  "evidence.notInSeal": "Absent de ce sceau",
+  "evidence.verifiedRecord": "Chaîne et dossier vérifiés",
+  "evidence.alteredBadge": "Dossier modifié",
+  "evidence.notCoveredBadge": "Chaîne vérifiée, dossier non couvert",
+  "evidence.alteredNote":
+    "La chaîne se recalcule à partir des entrées et la racine correspond, mais les champs propres au dossier ne donnent plus l'empreinte que signe le sceau. Quelque chose a été modifié après le scellement ; la preuve ne doit pas être invoquée avant restitution de l'original.",
+  "evidence.notCoveredNote":
+    "La chaîne est vérifiée, mais ce sceau précède la liaison au dossier : il signe la chaîne de hachage et non les champs du dossier, si bien qu'un champ modifié passerait inaperçu ici. Rescellez le dossier (`npm run ledger:migrate`) ; d'ici là, lisez : chaîne intacte, dossier non prouvé.",
   "evidence.verified":
     "Chaîne vérifiée. Chaque empreinte se recalcule depuis sa prédécesseure.",
   "evidence.broken": "Chaîne rompue",

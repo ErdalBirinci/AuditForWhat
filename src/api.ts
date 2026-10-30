@@ -119,12 +119,19 @@ export interface HealthInfo {
   crawl: { maxPages: number; maxDepth: number; userAgent: string };
 }
 
-/** What `evidence/verify` answers: the chain check, the root comparison, and
- *  the seal it was both checked against. */
+/** What `evidence/verify` answers: the chain check, the root comparison, the
+ *  record's own coverage, and the seal all three were checked against. */
 export interface EvidenceVerificationResponse {
   auditId: string;
   chain: { ok: boolean; brokenAt: number | null; reason: string | null };
   rootMatches: boolean;
+  /** Whether the record's fields still hash to the digest the seal signs.
+   *  `null` for a version-1 seal, which commits to the chain and not to the
+   *  record — an absence of coverage, not an accusation of alteration. */
+  recordMatches: boolean | null;
+  /** 2 when the seal signs the record as well as the chain. */
+  ledgerVersion: number;
+  signatureVerified: boolean | null;
   seal: Record<string, unknown>;
   instructions: string;
 }
