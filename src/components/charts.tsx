@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import type { SparkPoint } from "../lib/sparkline";
 
 /**
  * Chart primitives.
@@ -722,13 +723,21 @@ export function PhaseBar({
  * baseline: the point of a sparkline is the shape of recent movement, and
  * anchoring it at zero would flatten every plausible compliance score into a
  * near-horizontal line.
+ *
+ * One column may stand for a reading whose record was deleted. That column keeps
+ * its width on the axis but takes no place on the line, which steps from the
+ * audit before it straight to the audit after it — so the gap a removal left has
+ * a width here instead of closing up into an unremarkable short history. It is
+ * drawn as an open ring rather than a filled dot for the same reason the trail
+ * says "removed": the number is a real reading, and the record behind it is not
+ * there to open, so the mark must not look like the ones that are.
  */
 export function Sparkline({
   points,
   label,
   height = 52,
 }: {
-  points: { label: string; value: number }[];
+  points: SparkPoint[];
   label: string;
   height?: number;
 }) {
@@ -745,7 +754,19 @@ export function Sparkline({
   const x = (i: number) => (points.length === 1 ? W / 2 : pad + (i / (points.length - 1)) * (W - pad * 2));
   const y = (v: number) => H - pad - ((v - low) / band) * (H - pad * 2);
 
-  const summary = points.map((p) => `${p.label} ${p.value}`).join(", ");
+  const slots = points.map((point, index) => ({ point, index }));
+  const kept = slots.filter(({ point }) => point.kind !== "removed");
+
+  /* The text alternative names every column, including the ones the line skips:
+     a reader who cannot see the ring still has to learn that a reading existed
+     at that score and that its record is gone. */
+  const summary = slots
+    .map(({ point }) =>
+      point.kind === "removed"
+        ? (point.title ?? `${point.label} ${point.value}`)
+        : `${point.label} ${point.value}`,
+    )
+    .join(", ");
 
   return (
     <svg
@@ -755,25 +776,56 @@ export function Sparkline({
       role="img"
       aria-label={`${label}: ${summary}`}
     >
-      <polyline
-        points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")}
-        fill="none"
-        stroke="var(--color-accent)"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {points.map((p, i) => (
-        <circle
-          key={`${p.label}-${i}`}
-          cx={x(i)}
-          cy={y(p.value)}
-          r={i === points.length - 1 ? 3.5 : 2.5}
-          fill="var(--color-accent)"
-        >
-          <title>{`${p.label}: ${p.value}`}</title>
-        </circle>
-      ))}
+      {kept.length > 1 && (
+        <polyline
+          points={kept.map(({ point, index }) => `${x(index)},${y(point.value)}`).join(" ")}
+          fill="none"
+          stroke="var(--color-accent)"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+      {/* Drawn in axis order rather than in two passes, so a screen reader that
+          walks the titles meets the columns in the same order the eye does. */}
+      {slots.map(({ point, index }) =>
+        point.kind === "removed" ? (
+          <g key={`gap-${point.label}-${index}`}>
+            {/* The column itself, hinted down to the baseline: the ring says
+                what the reading was, the tick says where it sat on the axis. */}
+            <line
+              x1={x(index)}
+              y1={y(point.value) + 6}
+              x2={x(index)}
+              y2={H - pad}
+              stroke="var(--color-ink-3)"
+              strokeOpacity={0.55}
+              strokeWidth={1.4}
+              strokeDasharray="2 2.5"
+            />
+            <circle
+              cx={x(index)}
+              cy={y(point.value)}
+              r={4.2}
+              fill="var(--color-surface)"
+              stroke="var(--color-unknown)"
+              strokeWidth={1.7}
+            >
+              <title>{point.title ?? `${point.label}: ${point.value}`}</title>
+            </circle>
+          </g>
+        ) : (
+          <circle
+            key={`${point.label}-${index}`}
+            cx={x(index)}
+            cy={y(point.value)}
+            r={index === points.length - 1 ? 3.5 : 2.5}
+            fill="var(--color-accent)"
+          >
+            <title>{`${point.label}: ${point.value}`}</title>
+          </circle>
+        ),
+      )}
     </svg>
   );
 }

@@ -1149,6 +1149,7 @@ const en: Dict = {
   "trends.removedMany": "{n} removed",
   "trends.removedHint":
     "Removed from the store. The score is the reading the record carried when it was deleted, so it explains a gap in this row rather than counting towards it.",
+  "trends.chartRemoved": "deleted record",
   "trends.schedule": "Schedule",
   "trends.interval": "Interval",
   "trends.next": "Next run",
@@ -2348,6 +2349,7 @@ const tr: Dict = {
   "trends.removedMany": "{n} kayıt silindi",
   "trends.removedHint":
     "Mağazadan silinmiş. Puan, kaydın silindiği anda taşıdığı okumadır; bu satırdaki boşluğu açıklar, satıra dahil olmaz.",
+  "trends.chartRemoved": "silinmiş kayıt",
   "trends.schedule": "Zamanla",
   "trends.interval": "Aralık",
   "trends.next": "Sonraki çalışma",
@@ -3573,6 +3575,7 @@ const de: Dict = {
   "trends.removedMany": "{n} entfernt",
   "trends.removedHint":
     "Aus dem Speicher entfernt. Die Bewertung ist der Stand, den der Datensatz beim Löschen hatte; sie erklärt eine Lücke in dieser Zeile, statt zu ihr zu zählen.",
+  "trends.chartRemoved": "gelöschter Eintrag",
   "trends.schedule": "Zeitplanen",
   "trends.interval": "Intervall",
   "trends.next": "Nächster Lauf",
@@ -4792,6 +4795,7 @@ const fr: Dict = {
   "trends.removedMany": "{n} supprimés",
   "trends.removedHint":
     "Supprimé du magasin. La note est celle que portait l'enregistrement au moment de sa suppression : elle explique une lacune dans cette ligne plutôt que d'y compter.",
+  "trends.chartRemoved": "enregistrement supprimé",
   "trends.schedule": "Planifier",
   "trends.interval": "Intervalle",
   "trends.next": "Prochaine exécution",

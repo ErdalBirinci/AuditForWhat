@@ -15,6 +15,7 @@ import {
 } from "../api";
 import type { Schedule } from "../types";
 import { hostKey } from "../shared/url";
+import { seriesSlots } from "../lib/sparkline";
 import { verdictLabel, type Locale, type T } from "../i18n";
 import { Delta, Sparkline } from "./charts";
 import { Empty, Section, VerdictBadge } from "./ui";
@@ -280,6 +281,14 @@ export function Trends({
   const day = (iso: string): string =>
     new Date(iso).toLocaleDateString(locale, { dateStyle: "medium" });
 
+  /** The short date the chart's own points carry, keeping both sides of the
+   *  axis — surviving audits and the removals between them — in one format. */
+  const chartDay = (iso: string): string =>
+    new Date(iso).toLocaleDateString(locale, {
+      day: "2-digit",
+      month: "short",
+    });
+
   if (rows.length === 0) {
     return (
       <>
@@ -316,6 +325,22 @@ export function Trends({
             const error = rowErrors[row.key];
             const removed = removedByHost.get(hostKey(row.key)) ?? [];
             const newest = removed[0];
+            /* The removals are columns of this row's chart, not a footnote
+               under it: merged here so the gap has a width on the line rather
+               than only a sentence beside it. */
+            const series = seriesSlots(
+              row.audits.map((audit) => ({
+                at: audit.finishedAt,
+                value: audit.score,
+                label: chartDay(audit.finishedAt),
+              })),
+              removed.map((entry) => ({
+                at: entry.finishedAt,
+                value: entry.score,
+                label: chartDay(entry.finishedAt),
+              })),
+              t("trends.chartRemoved"),
+            );
 
             return (
               <li
@@ -373,18 +398,10 @@ export function Trends({
                           <Delta from={previous.score} to={row.latest.score} />
                         )}
                       </p>
-                      {row.audits.length > 1 && (
+                      {series.length > 1 && (
                         <div className="mt-3">
                           <Sparkline
-                            points={row.audits.map((audit) => ({
-                              label: new Date(
-                                audit.finishedAt,
-                              ).toLocaleDateString(locale, {
-                                day: "2-digit",
-                                month: "short",
-                              }),
-                              value: audit.score,
-                            }))}
+                            points={series}
                             label={`${t("trends.title")}: ${row.host}`}
                           />
                         </div>
