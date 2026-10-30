@@ -6,6 +6,7 @@ import type {
   PhaseRecord,
   TimelineEntry,
 } from "./types";
+import { resolvePublicRoute } from "./lib/publicRoute";
 import {
   api,
   ApiError,
@@ -463,10 +464,16 @@ export function App() {
   // the reader's address bar shows the link they actually opened rather
   // than the app entry the fallback used.
   const [publicPath] = useState(() => {
-    const fallback = new URLSearchParams(window.location.search).get("p");
-    const path = (fallback ?? window.location.pathname).replace(BASE_PATH, "/");
-    if (fallback) window.history.replaceState(null, "", fallback);
-    return path;
+    /*
+     * The trailing slash is dropped before anything is matched, in the module
+     * that owns the rule: `/verify/` — which the sales page's footer links to,
+     * and which is what the 404 fallback hands back — used to fall straight
+     * through to the auditor. A public route that only works without its slash
+     * is a route that does not work.
+     */
+    const route = resolvePublicRoute(window.location.pathname, window.location.search, BASE_PATH);
+    if (route.restored) window.history.replaceState(null, "", route.restored);
+    return route.path;
   });
   // Both routes are read-only by construction: neither can start a crawl,
   // export a file or reach an audit the token does not name.
