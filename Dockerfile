@@ -66,6 +66,11 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY src ./src
+# The runtime, not just the build: `server/routes.ts` imports these two
+# handlers, and an image without them crashes on boot with ERR_MODULE_NOT_FOUND
+# for /app/api/checkout.js — which took the whole engine down, not just the
+# order button, because the audit routes are imported from the same file.
+COPY api ./api
 
 # The audit store, the operator key and the share links all live under /data.
 # Owned by the unprivileged user the process runs as, or the first audit would
