@@ -103,9 +103,15 @@ describe("GET /api/audits/:id/evidence/verify", () => {
 
   it("reports a signature it cannot confirm rather than one that is wrong", async () => {
     // Sealed under a different operator key: this host holds the entries, the
-    // root and the signature, and the signature does not verify under the key
-    // it has. That is the rebuilt-container case, and it must not read as
-    // "tampered".
+    // root and the signature, and the key it has is not the one the seal names.
+    // That is the rebuilt-container case, and it must not read as "tampered".
+    //
+    // `null` rather than `false`, and the difference is the whole point: this
+    // endpoint returns `false` for "this host holds the sealing key and the
+    // signature failed", which is an accusation, and it has no business making
+    // one it cannot support. A store can legitimately hold seals from two keys
+    // — a migrated dossier carries the one that sealed it — so the key id is
+    // compared before the HMAC is even attempted.
     const audit = sealedAudit("audit_evidence_other_key", "a-different-key");
     saveAudit(audit);
     const { base, close } = await serve();
@@ -117,8 +123,8 @@ describe("GET /api/audits/:id/evidence/verify", () => {
         seal: { note: string };
       };
       assert.equal(body.chain.ok, true);
-      assert.equal(body.signatureVerified, false);
-      assert.match(body.seal.note, /did not verify/);
+      assert.equal(body.signatureVerified, null);
+      assert.match(body.seal.note, /not the one this seal names/);
     } finally {
       await close();
     }

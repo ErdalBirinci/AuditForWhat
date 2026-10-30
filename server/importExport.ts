@@ -399,7 +399,12 @@ function signatureState(
   )
     return "not-checkable";
   if (!keyMaterial || !keyId || seal.keyId !== keyId) return "not-checkable";
-  return EvidenceLedger.verifySignature(seal.root, seal.signature, keyMaterial)
+  return EvidenceLedger.verifySignature(
+    seal.root,
+    seal.signature,
+    keyMaterial,
+    typeof seal.recordDigest === "string" ? seal.recordDigest : null,
+  )
     ? "verified"
     : "mismatch";
 }
@@ -467,6 +472,23 @@ export function checkRestoredRecord(
     return refuse(
       `The seal counts ${seal.entries} entries and the record holds ${record.ledger.length}; entries were added or removed after sealing.`,
     );
+
+  /*
+   * The record's own fields, checked against the digest the seal carries.
+   *
+   * Only for a version-2 seal: a version-1 seal commits to the chain and not to
+   * the record, so refusing an old record for not having a digest would turn
+   * every dossier written before this existed into un-restorable evidence. The
+   * digest is inside the signature, so a record edited together with its digest
+   * still fails below.
+   */
+  if (typeof seal.recordDigest === "string") {
+    const actual = EvidenceLedger.recordDigestOf(value);
+    if (actual !== seal.recordDigest)
+      return refuse(
+        `The record does not hash to the digest in its seal (${actual.slice(0, 12)}… against ${seal.recordDigest.slice(0, 12)}…); a field was edited after it was sealed`,
+      );
+  }
 
   const signature = signatureState(value, keyMaterial, keyId);
 

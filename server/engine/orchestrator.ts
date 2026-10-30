@@ -1127,7 +1127,18 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   }
 
   result.ledger = ledger.list;
-  result.seal = ledger.seal();
+  /*
+   * The seal now covers the record, not only the chain.
+   *
+   * Computed from the record as it will be stored, with the seal left out — the
+   * seal is what is being written, so it cannot be part of its own digest — and
+   * signed together with the root. This is the value that makes an edit to a
+   * score, a finding or a ledger entry's subject a verification failure instead
+   * of an undetectable one.
+   */
+  result.seal = ledger.seal({
+    recordDigest: EvidenceLedger.recordDigestOf({ ...result, seal: undefined }),
+  });
 
   log(
     "info",

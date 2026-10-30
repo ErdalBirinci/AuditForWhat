@@ -100,12 +100,33 @@ const keyMaterial = keyFlag
     })()
   : operatorKeyMaterial();
 
+/*
+ * The record's own fields, for a version-2 seal.
+ *
+ * Without this the tool said "chain and seal verify" about a dossier whose
+ * score, finding or entry subject had been edited, because the chain commits to
+ * digests of payloads it does not keep. `null` is a version-1 seal: it never
+ * committed to the record, and saying "no" there would accuse every dossier
+ * written before this existed.
+ */
+const recordMatches =
+  typeof audit.seal.recordDigest === "string"
+    ? EvidenceLedger.recordDigestOf(audit) === audit.seal.recordDigest
+    : null;
+
 const lines = [
   `Target            ${audit.target}`,
   `Finished          ${audit.finishedAt}`,
   `Entries           ${audit.ledger.length}`,
   `Chain             ${chain.ok ? "intact" : `BROKEN at entry ${chain.brokenAt}: ${chain.reason}`}`,
   `Root matches seal ${rootMatches ? "yes" : "NO — the stored root is not this chain's root"}`,
+  `Record matches    ${
+    recordMatches === null
+      ? "not covered (ledger version 1)"
+      : recordMatches
+        ? "yes"
+        : "NO — a field was edited after sealing"
+  }`,
 ];
 
 let signatureOk: boolean | null = null;
@@ -118,6 +139,9 @@ if (!keyMaterial) {
     audit.seal.root,
     audit.seal.signature,
     keyMaterial,
+    typeof audit.seal.recordDigest === "string"
+      ? audit.seal.recordDigest
+      : null,
   );
   lines.push(
     `Signature         ${signatureOk ? "verified" : "INVALID under this key"} (${audit.seal.signatureAlgorithm}, key ${audit.seal.keyId})`,
@@ -126,7 +150,7 @@ if (!keyMaterial) {
 
 process.stdout.write(`${lines.join("\n")}\n\n`);
 
-if (!chain.ok || !rootMatches) {
+if (!chain.ok || !rootMatches || recordMatches === false) {
   process.stdout.write("Verdict: the evidence does not verify.\n");
   process.exit(1);
 }

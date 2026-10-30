@@ -1417,18 +1417,46 @@ export function buildApp(): express.Express {
      * against an intact dossier.
      */
     const keyMaterial = operatorKeyMaterial();
-    const signatureVerified = keyMaterial
-      ? EvidenceLedger.verifySignature(
-          audit.seal.root,
-          audit.seal.signature,
-          keyMaterial,
-        )
-      : null;
+
+    /*
+     * The record's own fields, against the digest the seal carries.
+     *
+     * `null` for a version-1 seal, which commits to the chain and not to the
+     * record: reporting `false` there would accuse every dossier written before
+     * this existed of being altered.
+     */
+    const recordMatches =
+      typeof audit.seal.recordDigest === "string"
+        ? EvidenceLedger.recordDigestOf(audit) === audit.seal.recordDigest
+        : null;
+
+    /*
+     * Only a key that matches the seal's key id can check it.
+     *
+     * Verifying a seal under the wrong key answers "false", and "false" here is
+     * printed as alteration. A dossier sealed by an earlier key — or on another
+     * host, before this one had any — would then be reported as forged when it
+     * is merely older. `null` is the honest third answer: not checkable *here*.
+     */
+    const keyId = operatorKeyId();
+    const signatureVerified =
+      keyMaterial && keyId && audit.seal.keyId === keyId
+        ? EvidenceLedger.verifySignature(
+            audit.seal.root,
+            audit.seal.signature,
+            keyMaterial,
+            typeof audit.seal.recordDigest === "string"
+              ? audit.seal.recordDigest
+              : null,
+          )
+        : null;
 
     res.json({
       auditId: audit.id,
       chain,
       rootMatches,
+      recordMatches,
+      ledgerVersion: audit.seal.ledgerVersion ?? 1,
       signatureVerified,
       seal: {
         algorithm: audit.seal.signatureAlgorithm,
@@ -1439,9 +1467,11 @@ export function buildApp(): express.Express {
         signature: audit.seal.signature,
         signatureVerifiableHere: keyMaterial !== null,
         signatureVerified,
+        recordDigest: audit.seal.recordDigest ?? null,
+        migratedAt: audit.seal.migratedAt ?? null,
         note:
-          keyMaterial === null
-            ? "The chain has been verified from the entries alone. This process holds no operator key, so the HMAC signature could not be checked here — that is a limit of this host, not a finding about the dossier. Run `npm run verify -- <dossier.json> --key <key>` where the key is available."
+          keyMaterial === null || signatureVerified === null
+            ? `The chain has been verified from the entries alone. This process ${keyMaterial === null ? "holds no operator key" : `holds a key that is not the one this seal names (${audit.seal.keyId.slice(0, 8)}…)`}, so the HMAC signature could not be checked here — that is a limit of this host, not a finding about the dossier. Run \`npm run verify -- <dossier.json> --key <key>\` where the key that sealed it is available.`
             : signatureVerified
               ? "The chain recomputed from the entries, the stored root matches its last entry, and the HMAC signature verified under this operator's key. The seal was produced by whoever holds that key, and nothing in the stored entries has changed since."
               : "The chain and the root are intact, but the HMAC signature did not verify under this operator's key. Either this host is not the one that sealed the dossier — a rebuilt container without OPERATOR_HMAC_KEY does exactly this — or the signature was rewritten. Treat the dossier as unsealed until the key that sealed it verifies it.",

@@ -133,11 +133,12 @@ export class EvidenceLedger {
     return this.prev;
   }
 
-  seal(): Seal {
+  seal(options: { recordDigest?: string } = {}): Seal {
     const root = this.root();
+    const recordDigest = options.recordDigest;
     const signature = crypto
       .createHmac("sha256", this.key)
-      .update(`codeforwhat/seal/v1|${root}`)
+      .update(EvidenceLedger.sealPayload(root, recordDigest))
       .digest("hex");
     return {
       algorithm: "SHA-256",
@@ -148,8 +149,12 @@ export class EvidenceLedger {
       keyId: this.keyId,
       sealedAt: new Date().toISOString(),
       entries: this.entries.length,
-      verificationInstructions:
-        "Recompute each chain value as SHA-256(prev || digest) walking from the genesis hash, and each digest as SHA-256 of the canonical JSON of {type, subject, at, data}. The root must equal seal.root, and the HMAC-SHA-256 of `codeforwhat/seal/v1|<root>` under the operator key must equal seal.signature. Any mismatch means an entry was altered after sealing.",
+      // The version is written down rather than inferred from the presence of
+      // a digest, because a reader has to be able to tell an old seal from a
+      // tampered one without guessing.
+      ledgerVersion: recordDigest ? 2 : 1,
+      ...(recordDigest ? { recordDigest } : {}),
+      verificationInstructions: EvidenceLedger.instructions(recordDigest),
     };
   }
 
@@ -190,15 +195,75 @@ export class EvidenceLedger {
     return { ok: true, brokenAt: null, reason: null };
   }
 
+  /**
+   * What the HMAC is computed over.
+   *
+   * Two shapes, and the prefix is what keeps them apart: a version-1 seal signs
+   * the root alone, a version-2 seal signs the root *and* the record digest, in
+   * that order. Without the prefix a version-2 signature could be replayed as a
+   * version-1 one, or the reverse, and the difference between them is exactly
+   * whether the record's own fields are covered.
+   */
+  /** What a reader has to do to check one of these, in their own hands. */
+  static instructions(recordDigest?: string | null): string {
+    return recordDigest
+      ? "Recompute each chain value as SHA-256(prev || digest) walking from the genesis hash. The root must equal seal.root. SHA-256 of the canonical JSON of the record with its `seal` field removed must equal seal.recordDigest, and the HMAC-SHA-256 of `codeforwhat/seal/v2|<root>|<recordDigest>` under the operator key must equal seal.signature. The digest is signed with the root, so editing the record and recomputing it still fails the HMAC. A seal at ledger version 1 covers the root alone: its chain verifies, and its record's own fields are not committed to."
+      : "Recompute each chain value as SHA-256(prev || digest) walking from the genesis hash. The root must equal seal.root, and the HMAC-SHA-256 of `codeforwhat/seal/v1|<root>` under the operator key must equal seal.signature. This seal is ledger version 1: it commits to the chain, not to the record's own fields.";
+  }
+
+  /**
+   * Sign a root for somebody who is not this ledger instance — the migration
+   * of an existing seal is exactly that case.
+   */
+  static sign(
+    root: string,
+    recordDigest: string | null,
+    keyMaterial: string,
+  ): string {
+    const key = crypto.createHash("sha256").update(keyMaterial).digest();
+    return crypto
+      .createHmac("sha256", key)
+      .update(EvidenceLedger.sealPayload(root, recordDigest))
+      .digest("hex");
+  }
+
+  static sealPayload(root: string, recordDigest?: string | null): string {
+    return recordDigest
+      ? `codeforwhat/seal/v2|${root}|${recordDigest}`
+      : `codeforwhat/seal/v1|${root}`;
+  }
+
+  /**
+   * The record, hashed — everything a seal should have covered and did not.
+   *
+   * The ledger commits to a digest of each payload and then throws the payload
+   * away, so verification can prove the digest sequence and cannot recompute a
+   * digest from the record in front of it. `subject`, `type`, `at`, every
+   * finding and every score were therefore only as trustworthy as the disk.
+   *
+   * This hashes the record with its `seal` removed — the ledger included, so an
+   * entry's own fields are covered too — and the result is signed with the root.
+   * Editing anything, anywhere, and then recomputing this digest still fails,
+   * because the HMAC is over the digest.
+   */
+  static recordDigestOf(record: unknown): string {
+    const copy = { ...(record as Record<string, unknown>) };
+    delete copy.seal;
+    // Normalised through JSON first, so a value that exists only in memory
+    // (an `undefined`, a `-0`) hashes to what the store will read back.
+    return sha256(canonical(JSON.parse(JSON.stringify(copy))));
+  }
+
   static verifySignature(
     root: string,
     signature: string,
     keyMaterial: string,
+    recordDigest: string | null = null,
   ): boolean {
     const key = crypto.createHash("sha256").update(keyMaterial).digest();
     const expected = crypto
       .createHmac("sha256", key)
-      .update(`codeforwhat/seal/v1|${root}`)
+      .update(EvidenceLedger.sealPayload(root, recordDigest))
       .digest("hex");
     const a = Buffer.from(expected, "hex");
     const b = Buffer.from(signature ?? "", "hex");

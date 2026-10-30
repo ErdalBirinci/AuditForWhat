@@ -844,6 +844,33 @@ export interface Seal {
   sealedAt: string;
   entries: number;
   verificationInstructions: string;
+  /**
+   * The record itself, hashed: every field except this seal, including each
+   * ledger entry.
+   *
+   * The chain commits to digests of payloads it does not keep, so it can prove
+   * its own sequence is intact and cannot prove that a record's `subject`, its
+   * scorecard or a finding was not edited afterwards — measured, not assumed:
+   * changing an entry's subject used to pass verification. This is the value
+   * that closes it, and it is signed together with the root, so editing the
+   * record and recomputing the digest still fails the HMAC.
+   *
+   * Absent on seals written before this existed (ledger version 1).
+   */
+  recordDigest?: string;
+  /** 1 = the signature covers the root alone. 2 = root and recordDigest. */
+  ledgerVersion?: 1 | 2;
+  /**
+   * When a record written under version 1 was bound under version 2.
+   *
+   * A migrated seal commits to the record **as it stood at migration time**:
+   * the entries sealed before it keep their digests and cannot be recomputed,
+   * so the migration pins the present and says so rather than claiming the
+   * past. `previousSignature` is the version-1 HMAC, kept so a reader can see
+   * that the root it covers has not changed.
+   */
+  migratedAt?: string;
+  previousSignature?: string;
 }
 
 export interface Scorecard {
