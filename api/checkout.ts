@@ -10,6 +10,10 @@ import {
   validEmail,
 } from "./_lib";
 import { planById } from "../src/shared/plans";
+import {
+  isReportLanguage,
+  reportLanguageName,
+} from "../src/shared/reportLanguage";
 
 /**
  * `POST /api/checkout` — turns a filled-in sales form into a hosted Stripe
@@ -40,6 +44,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     company?: unknown;
     vatId?: unknown;
     plan?: unknown;
+    language?: unknown;
   };
   const site = normalizeSite(body.site);
   /* Which of the three things on the price list this is. An unknown or absent
@@ -58,6 +63,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     typeof body.company === "string" ? body.company.trim().slice(0, 120) : "";
   const vatId =
     typeof body.vatId === "string" ? body.vatId.trim().slice(0, 20) : "";
+  /*
+   * The language the buyer wants the dossier in — their choice, not their
+   * browser's, and therefore not derived from `Accept-Language` here. It is a
+   * term of the sale: it decides what the operator prints and what the client
+   * files. Anything this shop cannot write falls back to English, which is
+   * also what a page cached before the field existed sends.
+   */
+  const language = isReportLanguage(body.language) ? body.language : "en";
 
   if (!site) {
     res.status(400).json({ error: "Enter a valid website address." });
@@ -76,10 +89,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
      * names nothing and cannot be acted on.
      */
     const base = siteBase();
+    /* Named on the payment page as well as in the metadata: the buyer chose it
+       two fields earlier and this is the last screen before the money, so the
+       one place it must not be silently different is here. */
+    const description =
+      plan.interval === "month"
+        ? `Monthly re-audit of ${new URL(site).hostname} with the change report, for up to ${plan.sites} ${plan.sites === 1 ? "site" : "sites"}.`
+        : `Regulatory audit of ${new URL(site).hostname}, delivered as a PDF within two hours.`;
     const metadata: Record<string, string> = {
       site,
       email,
       plan: plan.id,
+      language,
       ...(company ? { company } : {}),
       ...(vatId ? { vatId } : {}),
     };
@@ -108,10 +129,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
                   : plan.id === "monitoring"
                     ? "Website compliance monitoring"
                     : "Agency monitoring — ten sites",
-              description:
-                plan.interval === "month"
-                  ? `Monthly re-audit of ${new URL(site).hostname} with the change report, for up to ${plan.sites} ${plan.sites === 1 ? "site" : "sites"}.`
-                  : `Regulatory audit of ${new URL(site).hostname}, delivered as a PDF within two hours.`,
+              description: `${description} Report language: ${reportLanguageName(language)}.`,
             },
           },
         },

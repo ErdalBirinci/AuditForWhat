@@ -7,13 +7,18 @@ import {
   type FormEvent,
   type CSSProperties,
 } from "react";
-import { translate, type Locale, type T } from "./i18n";
+import { LOCALES, translate, type Locale, type T } from "./i18n";
 import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
 import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker, ThemeToggle } from "./components/Chrome";
 import { normalizeSite, validEmail } from "./shared/url";
 import { PLANS, formatPrice, type PlanId } from "./shared/plans";
+import {
+  REPORT_LANGUAGES,
+  isReportLanguage,
+  type ReportLanguage,
+} from "./shared/reportLanguage";
 import { bindingPreview } from "./lib/binding-preview";
 import type { Region } from "./types";
 import {
@@ -1230,7 +1235,15 @@ function Confirmation({ t }: { t: T }) {
 
 /** The order form. Its own component because the fields, their validation and
  *  the checkout call form one unit of state that nothing else reads. */
-function OrderForm({ t, plan }: { t: T; plan: PlanId }) {
+function OrderForm({
+  t,
+  plan,
+  locale,
+}: {
+  t: T;
+  plan: PlanId;
+  locale: Locale;
+}) {
   const [site, setSite] = useState("");
   const [email, setEmail] = useState("");
   const [siteError, setSiteError] = useState<string | null>(null);
@@ -1243,6 +1256,18 @@ function OrderForm({ t, plan }: { t: T; plan: PlanId }) {
      payment session's metadata, so the pairing cannot drift. */
   const [company, setCompany] = useState("");
   const [vatId, setVatId] = useState("");
+  /* The language the dossier should be written in.
+
+     `null` rather than a value means "whatever language this page is in": a
+     buyer who switches the page to German before writing their address gets a
+     German report without touching this control, and one who picks a language
+     explicitly keeps it when they switch the page back. The choice is the
+     buyer's, not the browser's — the two are only the same by default. */
+  const [chosenLanguage, setChosenLanguage] = useState<ReportLanguage | null>(
+    null,
+  );
+  const language: ReportLanguage =
+    chosenLanguage ?? (isReportLanguage(locale) ? locale : "en");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -1277,6 +1302,10 @@ function OrderForm({ t, plan }: { t: T; plan: PlanId }) {
           // unknown one by falling back to the single audit, which is what a
           // cached page in front of a newer deployment still means.
           plan,
+          // The language the dossier should be written in, which is a term of
+          // the sale rather than a rendering detail: it rides in the payment
+          // session's metadata so the operator cannot print the wrong one.
+          language,
         }),
       });
 
@@ -1315,7 +1344,9 @@ function OrderForm({ t, plan }: { t: T; plan: PlanId }) {
       ? `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
           `Website audit — ${typedSite}`,
         )}&body=${encodeURIComponent(
-          `Website: ${typedSite}\nReport to: ${email.trim()}\n\nI would like the ${PRICE} audit.`,
+          `Website: ${typedSite}\nReport to: ${email.trim()}\nReport language: ${
+            LOCALES.find((entry) => entry.id === language)?.native ?? language
+          }\n\nI would like the ${PRICE} audit.`,
         )}`
       : `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Website audit")}`;
 
@@ -1394,6 +1425,40 @@ function OrderForm({ t, plan }: { t: T; plan: PlanId }) {
             {emailError}
           </p>
         ) : null}
+      </div>
+
+      {/* Asked before the optional company fields, because it is not optional:
+          a dossier in the wrong language is a document the buyer has to pay a
+          translator for. It defaults to the page's own language, so the common
+          case is a field the buyer reads and leaves alone. */}
+      <div style={{ marginTop: INSET }}>
+        <label htmlFor="audit-language" style={LABEL}>
+          {t("landing.pay.language")}
+        </label>
+        <select
+          id="audit-language"
+          name="language"
+          value={language}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (isReportLanguage(next)) setChosenLanguage(next);
+          }}
+          aria-describedby="audit-language-hint"
+          className="landing-field"
+          style={INPUT}
+        >
+          {REPORT_LANGUAGES.map((id) => (
+            <option key={id} value={id}>
+              {LOCALES.find((entry) => entry.id === id)?.native ?? id}
+            </option>
+          ))}
+        </select>
+        <p
+          id="audit-language-hint"
+          style={{ margin: `${MICRO} 0 0`, fontSize: HINT, lineHeight: 1.5, color: "var(--color-ink-2)" }}
+        >
+          {t("landing.pay.language.hint")}
+        </p>
       </div>
 
       <div className="pl-pay-extra">
@@ -2370,7 +2435,11 @@ export function Landing() {
           <h2 id="order-heading" className="visually-hidden">
             {t("landing.order.heading")}
           </h2>
-          {ordered ? <Confirmation t={t} /> : <OrderForm t={t} plan={plan} />}
+          {ordered ? (
+            <Confirmation t={t} />
+          ) : (
+            <OrderForm t={t} plan={plan} locale={locale} />
+          )}
           <div className="pl-frame">
             <ReportPreview t={t} />
           </div>

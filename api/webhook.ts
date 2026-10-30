@@ -3,6 +3,10 @@ import type Stripe from "stripe";
 import { ApiRequest, ApiResponse, header, orderInbox, stripe } from "./_lib";
 import { recordSubscription } from "../server/subscriptions";
 import { createSchedule, listSchedules, updateSchedule } from "../server/schedules";
+import {
+  isReportLanguage,
+  reportLanguageName,
+} from "../src/shared/reportLanguage";
 
 /**
  * `POST /api/webhook` — raises the order in the operator's inbox.
@@ -71,12 +75,22 @@ function textBody(session: Stripe.Checkout.Session, paidAt: string): string {
   const site = session.metadata?.site ?? "(no address recorded)";
   const customer = session.metadata?.email ?? session.customer_details?.email ?? "(no email recorded)";
   const amount = formatAmount(session.amount_total);
+  /* The language the buyer asked for, printed as a line of its own rather than
+     left inside the metadata: the dossier is printed by hand, and a term of the
+     sale that only exists in a dashboard field is a term nobody reads at the
+     moment they are producing the document. A session from before the field
+     existed says so instead of guessing an English default silently. */
+  const requested = session.metadata?.language;
+  const language = isReportLanguage(requested)
+    ? `${reportLanguageName(requested)} (${requested})`
+    : "English (none requested)";
 
   return [
     "A paid audit order has arrived.",
     "",
     `Website to audit: ${site}`,
     `Report goes to:   ${customer}`,
+    `Report language:  ${language}`,
     `Paid:             ${amount} (${currencyCode(session)}, all taxes included)`,
     `When:             ${paidAt}`,
     `Stripe session:   ${session.id}`,

@@ -808,6 +808,9 @@ const en: Dict = {
   "legal.withdrawal": "Withdrawal",
   "legal.verify": "Verify a dossier",
 
+  "landing.pay.language": "Report language",
+  "landing.pay.language.hint":
+    "The dossier, its findings and the cover letter arrive in this language.",
   "landing.pay.company": "Company (optional)",
   "landing.pay.vat": "VAT ID (optional)",
 
@@ -2009,6 +2012,9 @@ const tr: Dict = {
   "legal.withdrawal": "Cayma",
   "legal.verify": "Dossie doğrula",
 
+  "landing.pay.language": "Rapor dili",
+  "landing.pay.language.hint":
+    "Dosya, bulguları ve kapak yazısı bu dilde gelir. Faturanız İngilizce kalır.",
   "landing.pay.company": "Şirket (isteğe bağlı)",
   "landing.pay.vat": "KDV numarası (isteğe bağlı)",
 
@@ -3227,6 +3233,9 @@ const de: Dict = {
   "legal.withdrawal": "Widerruf",
   "legal.verify": "Dossier prüfen",
 
+  "landing.pay.language": "Sprache des Berichts",
+  "landing.pay.language.hint":
+    "Dossier, Befunde und Anschreiben kommen in dieser Sprache.",
   "landing.pay.company": "Firma (optional)",
   "landing.pay.vat": "USt-IdNr. (optional)",
 
@@ -4451,6 +4460,9 @@ const fr: Dict = {
   "legal.withdrawal": "Rétractation",
   "legal.verify": "Vérifier un dossier",
 
+  "landing.pay.language": "Langue du rapport",
+  "landing.pay.language.hint":
+    "Le dossier, ses constats et la lettre d'accompagnement arrivent dans cette langue.",
   "landing.pay.company": "Société (facultatif)",
   "landing.pay.vat": "Numéro de TVA (facultatif)",
 
