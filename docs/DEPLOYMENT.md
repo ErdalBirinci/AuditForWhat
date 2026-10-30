@@ -368,6 +368,43 @@ while it crawls. A dossier produced there is sealed under
 before you rotate anything — the key and the dossiers it signed belong
 together.
 
+### The same image on Fly
+
+`fly.toml` is the version that needs no server and no domain of its own: Fly
+terminates TLS on `<app>.fly.dev`, and a volume holds the store. The four
+commands are the whole of it, from the repository root:
+
+```bash
+./.tools/flyctl.exe apps create codeforwhat-engine
+./.tools/flyctl.exe volumes create auditor_data --region fra --size 3 --yes -a codeforwhat-engine
+# SA_API_TOKEN, OPERATOR_HMAC_KEY and ALLOWED_ORIGINS, imported from stdin so
+# they never reach a command line or a shell history:
+printf 'SA_API_TOKEN=%s\nOPERATOR_HMAC_KEY=%s\nALLOWED_ORIGINS=https://erdalbirinci.github.io\n' "$TOKEN" "$KEY" \
+  | ./.tools/flyctl.exe secrets import -a codeforwhat-engine
+./.tools/flyctl.exe deploy --remote-only -a codeforwhat-engine
+```
+
+`--remote-only` matters on a machine without Docker: Fly builds the image in its
+own builder, which is where the Chromium layer is installed anyway.
+
+Three settings in `fly.toml` are load-bearing and commented there: one machine
+(a Fly volume is attached to one machine, so a second would answer with an empty
+store), `auto_stop_machines = false` (a crawl that is running when the machine
+decides it is idle is killed mid-audit), and `SA_BROWSER_NO_SANDBOX=1` (the
+runtime cannot give Chromium the capabilities its sandbox needs, so the browser
+will not start without it). `--disable-dev-shm-usage` is in the launch flags for
+the same reason: there is no `shm_size` to raise here.
+
+A store that already exists elsewhere moves with `fly sftp put` of a tarball and
+one `ssh console` to unpack it into `/data`; the engine reads the directory at
+start, so `apps restart` after it.
+
+Then the same cutover as the server above:
+
+```bash
+npm run engine:cutover -- --origin https://<app>.fly.dev
+```
+
 ## The temporary deployment, and why it needs a script
 
 The engine can also run on the operator's own machine behind a tunnel
@@ -400,5 +437,9 @@ script: it then leaves that document alone, and whatever owns it must update it.
 
 Both halves still die with the machine, so after a reboot the console correctly
 reports that no engine is reachable until that command runs again. That is a
-development convenience, not a deployment; `deploy/engine` above is the
-deployment, and it needs no pointer because its address never changes.
+development convenience, not a deployment; `deploy/engine` and `fly.toml` above
+are the deployments, and neither needs a pointer because their address does not
+change.
+
+Once a cutover has been made, stop running this script: its whole job is to
+point the console back at a tunnel, which is exactly what the cutover undid.
