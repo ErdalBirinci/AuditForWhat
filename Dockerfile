@@ -23,6 +23,11 @@ COPY demo ./demo
 # exists only to be deployed, so a container that cannot build it is a
 # container that cannot be published at all.
 COPY MPR ./MPR
+# A fourth Vite input, and the same lesson as the third: a page that exists only
+# to be deployed still has to be in the build context, or `vite build` fails on
+# an entry it cannot resolve. The legal page is static, so nothing else about it
+# is needed here.
+COPY legal ./legal
 COPY public ./public
 COPY src ./src
 COPY server ./server
