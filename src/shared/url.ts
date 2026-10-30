@@ -59,6 +59,33 @@ export function normalizeSite(raw: unknown): string | null {
 }
 
 /**
+ * The site a target names, folded so two spellings of one host compare equal.
+ *
+ * Three places need this answer and they must give the same one: the engine
+ * decides which removals belong to the dossier it is reading, the console
+ * decides which removals belong under a trend row, and both are looking at
+ * strings written at different times — a canonical URL on one side, the target
+ * as somebody typed it on the other. `www.` is folded because a customer's
+ * site does not become two sites because one record was opened with the prefix.
+ *
+ * A value that will not parse folds to nothing and therefore matches nothing,
+ * which is the safe direction: a removal shown under the wrong site would be a
+ * false statement about somebody else's audit.
+ */
+export function hostKey(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  try {
+    return new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`)
+      .hostname.toLowerCase()
+      .replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Whether `raw` is a string that looks like a deliverable address.
  *
  * A type predicate rather than a boolean because the server narrows with it:

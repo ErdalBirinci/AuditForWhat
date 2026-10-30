@@ -1145,6 +1145,10 @@ const en: Dict = {
     "No audits yet. Run the first one and every target's score history appears here.",
   "trends.open": "Open report",
   "trends.runs": "audits",
+  "trends.removedOne": "1 removed",
+  "trends.removedMany": "{n} removed",
+  "trends.removedHint":
+    "Removed from the store. The score is the reading the record carried when it was deleted, so it explains a gap in this row rather than counting towards it.",
   "trends.schedule": "Schedule",
   "trends.interval": "Interval",
   "trends.next": "Next run",
@@ -2340,6 +2344,10 @@ const tr: Dict = {
     "Henüz denetim yok. İlk denetimi çalıştırdığında her hedefin skor geçmişi burada görünür.",
   "trends.open": "Raporu aç",
   "trends.runs": "denetim",
+  "trends.removedOne": "1 kayıt silindi",
+  "trends.removedMany": "{n} kayıt silindi",
+  "trends.removedHint":
+    "Mağazadan silinmiş. Puan, kaydın silindiği anda taşıdığı okumadır; bu satırdaki boşluğu açıklar, satıra dahil olmaz.",
   "trends.schedule": "Zamanla",
   "trends.interval": "Aralık",
   "trends.next": "Sonraki çalışma",
@@ -3561,6 +3569,10 @@ const de: Dict = {
     "Noch keine Prüfungen. Sobald du die erste startest, erscheint hier der Verlauf jedes Ziels.",
   "trends.open": "Bericht öffnen",
   "trends.runs": "Prüfungen",
+  "trends.removedOne": "1 entfernt",
+  "trends.removedMany": "{n} entfernt",
+  "trends.removedHint":
+    "Aus dem Speicher entfernt. Die Bewertung ist der Stand, den der Datensatz beim Löschen hatte; sie erklärt eine Lücke in dieser Zeile, statt zu ihr zu zählen.",
   "trends.schedule": "Zeitplanen",
   "trends.interval": "Intervall",
   "trends.next": "Nächster Lauf",
@@ -4776,6 +4788,10 @@ const fr: Dict = {
     "Aucun audit pour l'instant. Dès le premier, l'évolution de chaque cible apparaîtra ici.",
   "trends.open": "Ouvrir le rapport",
   "trends.runs": "audits réalisés",
+  "trends.removedOne": "1 supprimé",
+  "trends.removedMany": "{n} supprimés",
+  "trends.removedHint":
+    "Supprimé du magasin. La note est celle que portait l'enregistrement au moment de sa suppression : elle explique une lacune dans cette ligne plutôt que d'y compter.",
   "trends.schedule": "Planifier",
   "trends.interval": "Intervalle",
   "trends.next": "Prochaine exécution",

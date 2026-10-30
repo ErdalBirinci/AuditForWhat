@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { hostKey } from "../src/shared/url.js";
 
 /**
  * What was removed, after it was removed.
@@ -141,30 +142,6 @@ export function deletionCount(): number {
 }
 
 /**
- * The host a target names, folded so two spellings of one site compare equal.
- *
- * The trail is written with the target as it was typed — `https://example.com`,
- * `example.com/`, `https://www.example.com` — and the dossier knows the site by
- * its canonical URL. Host is the only field both sides share, so it is the join
- * key; `www.` is folded because a customer's site does not become two sites
- * because one record was opened with the prefix. A target that will not parse
- * folds to nothing and therefore matches nothing.
- */
-function foldHost(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  try {
-    return new URL(
-      /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
-    ).hostname
-      .toLowerCase()
-      .replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-/**
  * What this engine removed from one site, newest first.
  *
  * A dossier can only speak about its own target: the global trail is the
@@ -179,11 +156,11 @@ function foldHost(value: string): string {
  * times, which is a finding in its own right.
  */
 export function deletionsForHost(host: string, limit = 20): DeletionRecord[] {
-  const want = foldHost(host);
+  const want = hostKey(host);
   if (!want) return [];
   const size = Number.isFinite(limit) ? Math.max(0, Math.trunc(limit)) : 20;
   return [...entries]
     .reverse()
-    .filter((entry) => foldHost(entry.target) === want)
+    .filter((entry) => hostKey(entry.target) === want)
     .slice(0, size);
 }

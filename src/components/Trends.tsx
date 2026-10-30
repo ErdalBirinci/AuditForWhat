@@ -7,8 +7,14 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { api, ApiError, type AuditSummary } from "../api";
+import {
+  api,
+  ApiError,
+  type AuditSummary,
+  type DeletionEntry,
+} from "../api";
 import type { Schedule } from "../types";
+import { hostKey } from "../shared/url";
 import { verdictLabel, type Locale, type T } from "../i18n";
 import { Delta, Sparkline } from "./charts";
 import { Empty, Section, VerdictBadge } from "./ui";
@@ -121,6 +127,10 @@ export function Trends({
   onStoreRestored?: () => void;
 }) {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
+  /* The removals, so a row can show the gap they left in its own history.
+     Fetched here rather than passed in: the trail outlives the audits it names,
+     and the caller's `history` is exactly what a removal has already dropped. */
+  const [deletions, setDeletions] = useState<DeletionEntry[]>([]);
   /* Bumped after a wipe so the trail — which is fetched, not passed in — reads
      again; it is the one thing on this screen that outlives what was removed. */
   const [trailKey, setTrailKey] = useState(0);
@@ -149,10 +159,47 @@ export function Trends({
     };
   }, [live]);
 
+  useEffect(() => {
+    if (!live) {
+      setDeletions([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .listDeletions()
+      .then((trail) => {
+        if (!cancelled) setDeletions(trail.deletions);
+      })
+      .catch(() => {
+        /* Failing to read the trail is not the same as an empty one, but the
+           row has nothing true to say about it either: no chips are drawn, and
+           no row claims a removal did not happen. */
+        if (!cancelled) setDeletions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+    /* Re-read when the store changes under it: a deletion removes a record, and
+       a wipe empties the trail's neighbours — both leave this list stale. */
+  }, [live, trailKey, history.length]);
+
   const rows = useMemo(
     () => groupRows(history, schedules),
     [history, schedules],
   );
+
+  /** Removals per site, newest first, keyed the way the rows are. */
+  const removedByHost = useMemo(() => {
+    const byHost = new Map<string, DeletionEntry[]>();
+    for (const entry of deletions) {
+      const key = hostKey(entry.target);
+      if (!key) continue;
+      const list = byHost.get(key);
+      if (list) list.push(entry);
+      else byHost.set(key, [entry]);
+    }
+    return byHost;
+  }, [deletions]);
 
   /** The one message shape every mutation below reports through: the
    *  server's own words when it has them, the deployment's explanation
@@ -229,6 +276,10 @@ export function Trends({
       timeStyle: "short",
     });
 
+  /** The day alone, for the row where a full timestamp does not fit. */
+  const day = (iso: string): string =>
+    new Date(iso).toLocaleDateString(locale, { dateStyle: "medium" });
+
   if (rows.length === 0) {
     return (
       <>
@@ -263,6 +314,8 @@ export function Trends({
               row.audits.length > 1 ? row.audits[row.audits.length - 2] : null;
             const draft = drafts[row.key] ?? row.schedule?.intervalHours ?? 24;
             const error = rowErrors[row.key];
+            const removed = removedByHost.get(hostKey(row.key)) ?? [];
+            const newest = removed[0];
 
             return (
               <li
@@ -343,6 +396,40 @@ export function Trends({
                      show rather than vanishing. */
                     <p className="tabular text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink-3">
                       —
+                    </p>
+                  )}
+
+                  {/*
+                    The gap in this row's own history.
+
+                    A removal takes the record with it, so the chart simply
+                    closes up and a site that was audited, dropped and audited
+                    again reads as a site that was audited twice. Naming the
+                    removals here keeps that false reading off the screen: the
+                    score and the day are what the trail still holds, and the
+                    latest one is the one a reader comparing against today's
+                    number is most likely to remember.
+                  */}
+                  {newest && (
+                    <p
+                      className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-3"
+                      title={removed
+                        .map((entry) => `${stamp(entry.finishedAt)} · ${entry.score}`)
+                        .join("\n")}
+                    >
+                      <Trash2 size={11} className="shrink-0" aria-hidden />
+                      <span>
+                        {t(
+                          removed.length === 1
+                            ? "trends.removedOne"
+                            : "trends.removedMany",
+                        ).replace("{n}", String(removed.length))}
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span className="tabular">{day(newest.finishedAt)}</span>
+                      <span aria-hidden>·</span>
+                      <span className="tabular">{newest.score}</span>
+                      <span className="sr-only">{t("trends.removedHint")}</span>
                     </p>
                   )}
                 </div>

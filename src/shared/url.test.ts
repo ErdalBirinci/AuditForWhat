@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MAX_EMAIL_LENGTH, MAX_URL_LENGTH, normalizeSite, validEmail } from "./url";
+import {
+  MAX_EMAIL_LENGTH,
+  MAX_URL_LENGTH,
+  hostKey,
+  normalizeSite,
+  validEmail,
+} from "./url";
 
 /**
  * These two answers used to be given three times over, in two files and a
@@ -49,6 +55,46 @@ describe("normalizeSite", () => {
     assert.equal(normalizeSite(undefined), null);
     assert.equal(normalizeSite(12), null);
     assert.equal(normalizeSite({}), null);
+  });
+});
+
+/**
+ * The join key between a record and the trail.
+ *
+ * The engine decides which removals belong to a dossier and the console decides
+ * which belong under a trend row; both compare a canonical URL against a target
+ * somebody typed. Two implementations of this answer would drift, and the drift
+ * would show as a removal attributed to the wrong site — which is why there is
+ * one function and why its folding rules are pinned here.
+ */
+describe("hostKey", () => {
+  it("answers the same for two spellings of one site", () => {
+    for (const value of [
+      "https://example.com/",
+      "https://example.com/pricing",
+      "example.com",
+      "HTTPS://Example.COM",
+      "https://www.example.com/",
+      "www.example.com",
+    ]) {
+      assert.equal(hostKey(value), "example.com", value);
+    }
+  });
+
+  it("keeps two different sites apart", () => {
+    assert.notEqual(hostKey("https://example.com"), hostKey("https://example.net"));
+    // A subdomain is its own site: `shop.example.com` and `www.example.com`
+    // are not the same host once the `www.` fold has been applied.
+    assert.equal(hostKey("https://shop.example.com"), "shop.example.com");
+  });
+
+  it("folds to nothing rather than to a guess", () => {
+    assert.equal(hostKey(""), "");
+    assert.equal(hostKey("   "), "");
+    assert.equal(hostKey("not a host"), "");
+    assert.equal(hostKey(null), "");
+    assert.equal(hostKey(undefined), "");
+    assert.equal(hostKey(42), "");
   });
 });
 
