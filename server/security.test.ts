@@ -405,12 +405,12 @@ describe("operator token", () => {
  * be worse than the record it replaced.
  */
 describe("record removal", () => {
-  const fakeAudit = (id: string) =>
+  const fakeAudit = (id: string, target = "https://removal.example/") =>
     ({
       id,
       version: "1.0.0",
-      target: "https://removal.example/",
-      canonicalUrl: "https://removal.example/",
+      target,
+      canonicalUrl: target,
       operator: "operator@example.org",
       startedAt: "2026-01-01T00:00:00.000Z",
       finishedAt: "2026-01-01T00:01:00.000Z",
@@ -467,6 +467,79 @@ describe("record removal", () => {
       };
       assert.ok(listed.count >= 1);
       assert.equal(listed.deletions[0]?.id, "audit_removal_1");
+    } finally {
+      await close();
+    }
+  });
+
+  /**
+   * A dossier carries its own site's removals, and nobody else's.
+   *
+   * The trail is the operator's account of the whole store; pasting it into a
+   * customer's file would disclose which other sites were audited and dropped.
+   * Scoping is therefore the property under test, not the formatting: the two
+   * records this host lost must arrive in the record's history, newest first,
+   * and a newer removal of a different site must not arrive at all.
+   */
+  it("hands a dossier its own site's removals, and only those", async () => {
+    const { base, close } = await serve();
+    try {
+      const { saveAudit } = await import("./store.js");
+      saveAudit(fakeAudit("audit_history_older", "https://history.example/"));
+      saveAudit(
+        fakeAudit("audit_history_newer", "https://www.history.example/pricing"),
+      );
+      saveAudit(fakeAudit("audit_history_other", "https://neighbour.example/"));
+      saveAudit(
+        fakeAudit("audit_history_alive", "https://history.example/report"),
+      );
+
+      for (const id of [
+        "audit_history_older",
+        "audit_history_newer",
+        "audit_history_other",
+      ]) {
+        const removed = await fetch(`${base}/api/audits/${id}`, {
+          method: "DELETE",
+          headers: { authorization: TOKEN },
+        });
+        assert.equal(removed.status, 200);
+      }
+
+      const res = await fetch(`${base}/api/audits/audit_history_alive`, {
+        headers: { authorization: TOKEN },
+      });
+      const body = (await res.json()) as {
+        id?: string;
+        priorDeletions?: { id: string; target: string }[];
+      };
+      assert.equal(body.id, "audit_history_alive");
+      assert.deepEqual(
+        body.priorDeletions?.map((entry) => entry.id),
+        ["audit_history_newer", "audit_history_older"],
+      );
+      assert.ok(
+        body.priorDeletions?.every(
+          (entry) => !/neighbour\.example/.test(entry.target),
+        ),
+        "a removal of another site reached this dossier",
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("leaves the history out when this site lost nothing", async () => {
+    const { base, close } = await serve();
+    try {
+      const { saveAudit } = await import("./store.js");
+      saveAudit(fakeAudit("audit_history_clean", "https://clean.example/"));
+
+      const res = await fetch(`${base}/api/audits/audit_history_clean`, {
+        headers: { authorization: TOKEN },
+      });
+      const body = (await res.json()) as Record<string, unknown>;
+      assert.equal("priorDeletions" in body, false);
     } finally {
       await close();
     }

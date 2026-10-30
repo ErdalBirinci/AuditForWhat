@@ -154,6 +154,41 @@ describe("dossierAttachment", () => {
     );
   });
 
+  /**
+   * This site's earlier dossiers that the engine removed.
+   *
+   * Measured in bytes for the same reason as the refusals: the subset fonts
+   * turn printed words into glyph codes, so searching for the sentence would
+   * pass on a document that never printed it. What the three-way comparison
+   * holds is the condition itself — nothing handed in draws no block, one entry
+   * costs a section, and the second entry is printed rather than dropped.
+   */
+  it("prints this site's removed dossiers, and only when there are any", async () => {
+    const gone = {
+      id: "audit_gone_1",
+      target: "https://example.com/",
+      finishedAt: "2026-09-01T10:00:00.000Z",
+      score: 41,
+      operator: null,
+      deletedAt: "2026-09-02T11:00:00.000Z",
+    };
+    const clean = await dossierAttachment(audit, "en");
+    const one = await dossierAttachment(audit, "en", [], null, null, [gone]);
+    const two = await dossierAttachment(audit, "en", [], null, null, [
+      gone,
+      { ...gone, id: "audit_gone_2", deletedAt: "2026-09-03T11:00:00.000Z" },
+    ]);
+
+    assert.ok(
+      one.base64.length > clean.base64.length + 100,
+      "a dossier of this site was removed and the report said nothing about it",
+    );
+    assert.ok(
+      two.base64.length > one.base64.length + 40,
+      "only the first removal was printed; the rest of the history was dropped",
+    );
+  });
+
   it("carries a contents page and an outline a reader can navigate", async () => {
     const { base64 } = await dossierAttachment(audit, "en");
     const text = Buffer.from(base64, "base64").toString("latin1");

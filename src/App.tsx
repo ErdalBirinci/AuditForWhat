@@ -720,6 +720,7 @@ export function App() {
             <Report
               result={result}
               restoreRefusals={result.restoreRefusals ?? []}
+              priorDeletions={result.priorDeletions ?? []}
               locale={locale}
               t={t}
               onNewAudit={goHome}

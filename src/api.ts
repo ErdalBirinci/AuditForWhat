@@ -135,6 +135,16 @@ export interface StoreImportResult {
  */
 export interface AuditRecord extends AuditResult {
   restoreRefusals?: RestoreRefusal[];
+  /**
+   * Earlier dossiers of this same site that the engine has removed, newest
+   * first. Beside the record, never inside it — same reasoning as
+   * `restoreRefusals`: the seal covers the audit file, and this is a statement
+   * about what happened to the store around it.
+   *
+   * Scoped to this target on the engine side, because a customer's dossier is
+   * not the place to disclose what else the operator has deleted.
+   */
+  priorDeletions?: DeletionEntry[];
 }
 
 export interface RemediationSection {

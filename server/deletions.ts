@@ -139,3 +139,51 @@ export function listDeletions(limit = 50): DeletionRecord[] {
 export function deletionCount(): number {
   return entries.length;
 }
+
+/**
+ * The host a target names, folded so two spellings of one site compare equal.
+ *
+ * The trail is written with the target as it was typed — `https://example.com`,
+ * `example.com/`, `https://www.example.com` — and the dossier knows the site by
+ * its canonical URL. Host is the only field both sides share, so it is the join
+ * key; `www.` is folded because a customer's site does not become two sites
+ * because one record was opened with the prefix. A target that will not parse
+ * folds to nothing and therefore matches nothing.
+ */
+function foldHost(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  try {
+    return new URL(
+      /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
+    ).hostname
+      .toLowerCase()
+      .replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * What this engine removed from one site, newest first.
+ *
+ * A dossier can only speak about its own target: the global trail is the
+ * operator's business, and printing flatly that "47 records were deleted" in a
+ * customer's file would disclose other customers' work. What belongs on that
+ * paper is the history of *this* site — earlier dossiers of it that no longer
+ * exist, which is exactly what explains a gap in its trend line and answers the
+ * reader who cannot find the report they were sent last month.
+ *
+ * Capped, like the trail itself: this is provenance, not an archive. Twenty
+ * earlier removals already means the same site was audited and dropped twenty
+ * times, which is a finding in its own right.
+ */
+export function deletionsForHost(host: string, limit = 20): DeletionRecord[] {
+  const want = foldHost(host);
+  if (!want) return [];
+  const size = Number.isFinite(limit) ? Math.max(0, Math.trunc(limit)) : 20;
+  return [...entries]
+    .reverse()
+    .filter((entry) => foldHost(entry.target) === want)
+    .slice(0, size);
+}

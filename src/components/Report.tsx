@@ -23,7 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { AuditResult, RestoreRefusal } from "../types";
-import { api } from "../api";
+import { api, type DeletionEntry } from "../api";
 import { isUnparsableSpam, splitUnparsable } from "../shared/unparsable";
 import { FRAMEWORK_SHORT, verdictLabel, type Locale, type T } from "../i18n";
 import type { SaveOutcome } from "../lib/pdf";
@@ -254,6 +254,7 @@ async function storeBenchmark(): Promise<{ count: number; median: number } | nul
 export function Report({
   result,
   restoreRefusals = [],
+  priorDeletions = [],
   locale,
   t,
   onNewAudit,
@@ -271,6 +272,15 @@ export function Report({
    * found nothing", which is a claim this report has no basis to make.
    */
   restoreRefusals?: RestoreRefusal[];
+  /**
+   * Earlier dossiers of this same site that the engine has removed, newest
+   * first — attached by the engine when it reads the record, never sealed into
+   * it. Printed for the same reason the refusals are: the reader holding this
+   * report a month later is the one who needs to know that an earlier report of
+   * their own site once existed and was deleted, because nothing else on the
+   * page accounts for that gap. Empty draws no section at all.
+   */
+  priorDeletions?: DeletionEntry[];
   locale: Locale;
   t: T;
   /**
@@ -405,6 +415,7 @@ export function Report({
         restoreRefusals,
         baseline ?? null,
         await storeBenchmark(),
+        priorDeletions,
       );
       const response = await fetch(endpoint("/api/deliver"), {
         method: "POST",
@@ -690,6 +701,7 @@ export function Report({
                   restoreRefusals,
                   baseline ?? null,
                   benchmark,
+                  priorDeletions,
                 ),
               )
               .then((outcome) => {
@@ -2617,6 +2629,55 @@ export function Report({
           </ul>
           <p className="mt-3 max-w-[80ch] text-[12px] leading-relaxed text-ink-3">
             {t("recordIntegrity.outsideSeal")}
+          </p>
+        </Section>
+      )}
+
+      {priorDeletions.length > 0 && (
+        <Section
+          title={t("section.deletionHistory")}
+          description={t("deletionHistory.note")}
+        >
+          <p className="text-[13px] font-medium text-ink">
+            {t(
+              priorDeletions.length === 1
+                ? "deletionHistory.one"
+                : "deletionHistory.many",
+            ).replace("{n}", String(priorDeletions.length))}
+          </p>
+          <ul className="mt-2.5 space-y-2.5">
+            {priorDeletions.map((entry) => (
+              <li
+                key={`${entry.id}/${entry.deletedAt}`}
+                className="flex gap-2.5 text-[12.5px] leading-relaxed"
+              >
+                <Trash2
+                  size={14}
+                  className="mt-0.5 shrink-0 text-ink-3"
+                  aria-hidden
+                />
+                <span className="max-w-[80ch]">
+                  <span className="text-ink-2">
+                    {t("deleted.taken")}:{" "}
+                  </span>
+                  <span className="font-mono text-[12px] text-ink-2">
+                    {new Date(entry.finishedAt).toLocaleString(locale)}
+                  </span>
+                  {" · "}
+                  <span className="font-medium text-ink">
+                    {t("deleted.score")}: {entry.score}
+                  </span>
+                  {" · "}
+                  <span className="text-ink-2">
+                    {t("deleted.when")}:{" "}
+                    {new Date(entry.deletedAt).toLocaleString(locale)}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 max-w-[80ch] text-[12px] leading-relaxed text-ink-3">
+            {t("deletionHistory.outsideSeal")}
           </p>
         </Section>
       )}

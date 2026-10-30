@@ -14,6 +14,7 @@ import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
 import { parseProvider } from "./provider.js";
 import {
   deletionCount,
+  deletionsForHost,
   listDeletions,
   recordDeletion,
   recordDeletions,
@@ -1399,9 +1400,24 @@ export function buildApp(): express.Express {
      * keeps the shape it always had.
      */
     const restoreRefusals = readRestoreRefusals(audit.id);
-    res.json(
-      restoreRefusals.length > 0 ? { ...audit, restoreRefusals } : audit,
-    );
+    /*
+     * Earlier dossiers of *this* site that no longer exist.
+     *
+     * Scoped to the audit's own host, not the whole trail: the trail is the
+     * operator's account of the store, and pasting it into a customer's file
+     * would disclose other customers' targets. What a reader of this dossier
+     * can act on is the gap in their own history — a report they were sent last
+     * month that the engine no longer answers for. Attached at read time for
+     * the same reason as the refusals: a field written into the sealed file
+     * would be data the seal does not cover, inside a document that claims
+     * everything in it is covered. Absent when there is nothing to say.
+     */
+    const priorDeletions = deletionsForHost(hostnameOf(audit.canonicalUrl));
+    const extras = {
+      ...(restoreRefusals.length > 0 ? { restoreRefusals } : {}),
+      ...(priorDeletions.length > 0 ? { priorDeletions } : {}),
+    };
+    res.json(Object.keys(extras).length > 0 ? { ...audit, ...extras } : audit);
   });
 
   app.get("/api/audits/:id/screenshots/:file", (req, res) => {

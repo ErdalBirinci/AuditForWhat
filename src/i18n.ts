@@ -517,6 +517,13 @@ const en: Dict = {
   "recordIntegrity.many": "{n} attempts to file a picture were refused.",
   "recordIntegrity.outsideSeal":
     "These entries sit beside the sealed record, not inside it: the seal covers the audit, and appending to it would change the hash that makes it checkable.",
+  "section.deletionHistory": "Deletion history",
+  "deletionHistory.note":
+    "Earlier dossiers of this site that this engine removed. Their findings and captures went with them; the dates below are the only account of what they were.",
+  "deletionHistory.one": "1 earlier dossier of this site was removed.",
+  "deletionHistory.many": "{n} earlier dossiers of this site were removed.",
+  "deletionHistory.outsideSeal":
+    "The trail is kept beside the sealed record, not inside it: an entry appended to the file would change the hash the seal covers. What the seal vouches for and what became of earlier dossiers are two different statements, and this is the second one.",
   "section.remediation": "Remediation suite",
   "section.intelligence": "Analysis",
   "section.limitations": "What this audit cannot see",
@@ -1706,6 +1713,13 @@ const tr: Dict = {
   "recordIntegrity.many": "{n} görsel işleme girişimi reddedildi.",
   "recordIntegrity.outsideSeal":
     "Bu satırlar mühürlü kaydın yanında durur, içinde değil: mühür denetimi kapsar ve kayda ekleme yapmak onu denetlenebilir kılan özeti bozar.",
+  "section.deletionHistory": "Silme geçmişi",
+  "deletionHistory.note":
+    "Bu motorun bu siteden sildiği önceki dosyalar. Bulguları ve görüntüleri onlarla birlikte gitti; ne olduklarının tek kaydı aşağıdaki tarihler.",
+  "deletionHistory.one": "Bu siteden 1 önceki dosya silindi.",
+  "deletionHistory.many": "Bu siteden {n} önceki dosya silindi.",
+  "deletionHistory.outsideSeal":
+    "Bu geçmiş mühürlü dosyanın içinde değil, yanında tutulur: dosyaya sonradan eklenen bir satır mührün kapsadığı özeti değiştirirdi. Mührün kefil olduğu şey ile önceki dosyalara ne olduğu iki ayrı beyandır; bu ikincisidir.",
   "section.remediation": "İyileştirme paketi",
   "section.intelligence": "Analiz",
   "section.limitations": "Bu denetimin göremediği şeyler",
@@ -2908,6 +2922,13 @@ const de: Dict = {
     "{n} Versuche, ein Bild aufzunehmen, wurden abgelehnt.",
   "recordIntegrity.outsideSeal":
     "Diese Einträge stehen neben dem gesiegelten Datensatz, nicht in ihm: das Siegel deckt die Prüfung ab, und ein Anhängen würde den Prüfwert verändern, der sie nachprüfbar macht.",
+  "section.deletionHistory": "Löschverlauf",
+  "deletionHistory.note":
+    "Frühere Dossiers dieser Website, die dieses Prüfsystem entfernt hat. Ihre Befunde und Aufnahmen sind mit ihnen gegangen; die Daten unten sind der einzige Nachweis über sie.",
+  "deletionHistory.one": "1 früheres Dossier dieser Website wurde entfernt.",
+  "deletionHistory.many": "{n} frühere Dossiers dieser Website wurden entfernt.",
+  "deletionHistory.outsideSeal":
+    "Der Verlauf wird neben dem versiegelten Datensatz geführt, nicht in ihm: ein nachträglich eingetragener Eintrag würde den Hash verändern, den das Siegel abdeckt. Wofür das Siegel bürgt und was aus früheren Dossiers geworden ist, sind zwei verschiedene Aussagen — dies ist die zweite.",
   "section.remediation": "Maßnahmenpaket",
   "section.intelligence": "Analyse",
   "section.limitations": "Was diese Prüfung nicht sehen kann",
@@ -4121,6 +4142,13 @@ const fr: Dict = {
     "{n} tentatives de joindre une image ont été refusées.",
   "recordIntegrity.outsideSeal":
     "Ces lignes se trouvent à côté de l'enregistrement scellé, pas dedans : le sceau couvre l'audit, et y ajouter quoi que ce soit modifierait l'empreinte qui le rend vérifiable.",
+  "section.deletionHistory": "Historique des suppressions",
+  "deletionHistory.note":
+    "Dossiers antérieurs de ce site que ce moteur a supprimés. Leurs constats et leurs captures ont disparu avec eux ; les dates ci-dessous sont le seul témoignage qui en reste.",
+  "deletionHistory.one": "1 dossier antérieur de ce site a été supprimé.",
+  "deletionHistory.many": "{n} dossiers antérieurs de ce site ont été supprimés.",
+  "deletionHistory.outsideSeal":
+    "Cet historique est conservé à côté du dossier scellé, non à l'intérieur : une entrée ajoutée au fichier modifierait l'empreinte couverte par le sceau. Ce dont le sceau répond et ce qu'il est advenu des dossiers antérieurs sont deux affirmations distinctes — voici la seconde.",
   "section.remediation": "Suite de remédiation",
   "section.intelligence": "Analyse",
   "section.limitations": "Ce que cet audit ne voit pas",

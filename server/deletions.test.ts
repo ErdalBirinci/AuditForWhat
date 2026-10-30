@@ -17,8 +17,13 @@ const root = mkdtempSync(join(tmpdir(), "deletions-"));
 const file = join(root, "deletions.jsonl");
 process.env.SA_PERSIST = "1";
 process.env.SA_DELETIONS_FILE = file;
-const { recordDeletion, recordDeletions, listDeletions, deletionCount } =
-  await import("./deletions.js");
+const {
+  recordDeletion,
+  recordDeletions,
+  deletionsForHost,
+  listDeletions,
+  deletionCount,
+} = await import("./deletions.js");
 
 const sample = (id: string, deletedAt: string) => ({
   id,
@@ -129,6 +134,80 @@ describe("deletion trail", () => {
     assert.deepEqual(
       reloaded.listDeletions(1).map((entry) => entry.id),
       ["audit_d"],
+    );
+  });
+});
+
+/**
+ * The trail as one site's history.
+ *
+ * A dossier can only carry its own target's removals — the whole trail names
+ * other customers — so what these cases pin down is the join: the trail is
+ * written with the target as it was typed, while the record knows the site by
+ * its canonical URL, and the two have to meet.
+ */
+describe("deletionsForHost", () => {
+  it("returns one site's removals, newest first, and nobody else's", () => {
+    recordDeletion({
+      id: "audit_shop_older",
+      target: "https://shop.example.com/pricing",
+      finishedAt: "2026-02-01T00:00:00.000Z",
+      score: 40,
+      operator: null,
+      deletedAt: "2026-02-02T00:00:00.000Z",
+    });
+    recordDeletion({
+      id: "audit_shop_newer",
+      target: "www.shop.example.com",
+      finishedAt: "2026-02-03T00:00:00.000Z",
+      score: 44,
+      operator: null,
+      deletedAt: "2026-02-04T00:00:00.000Z",
+    });
+    recordDeletion({
+      id: "audit_neighbour",
+      target: "https://shop.example.net/",
+      finishedAt: "2026-02-03T00:00:00.000Z",
+      score: 30,
+      operator: null,
+      deletedAt: "2026-02-05T00:00:00.000Z",
+    });
+
+    assert.deepEqual(
+      deletionsForHost("https://shop.example.com/about").map((e) => e.id),
+      ["audit_shop_newer", "audit_shop_older"],
+    );
+    // The neighbour is newer than both and must still not appear: the history
+    // is a filter, not a prefix of the trail.
+    assert.equal(deletionCount() > 2, true);
+  });
+
+  it("folds the www prefix and the case into one site", () => {
+    assert.equal(deletionsForHost("SHOP.Example.COM").length, 2);
+    assert.equal(deletionsForHost("https://WWW.shop.example.com/").length, 2);
+  });
+
+  it("matches nothing when the host is unusable", () => {
+    assert.deepEqual(deletionsForHost(""), []);
+    assert.deepEqual(deletionsForHost("   "), []);
+    assert.deepEqual(deletionsForHost("not a host"), []);
+  });
+
+  it("caps the history rather than listing a site's whole archive", () => {
+    for (let index = 0; index < 5; index += 1) {
+      recordDeletion({
+        id: `audit_cap_${index}`,
+        target: "https://cap.example/",
+        finishedAt: "2026-03-01T00:00:00.000Z",
+        score: index,
+        operator: null,
+        deletedAt: `2026-03-0${index + 1}T00:00:00.000Z`,
+      });
+    }
+    assert.equal(deletionsForHost("cap.example").length, 5);
+    assert.deepEqual(
+      deletionsForHost("cap.example", 3).map((e) => e.id),
+      ["audit_cap_4", "audit_cap_3", "audit_cap_2"],
     );
   });
 });

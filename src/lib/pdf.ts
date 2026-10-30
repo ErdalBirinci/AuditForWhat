@@ -14,7 +14,7 @@ import {
   type Locale,
 } from "../i18n";
 import { changeBullets, changeRows } from "./compare";
-import { endpoint, probeRuntime } from "../api";
+import { endpoint, probeRuntime, type DeletionEntry } from "../api";
 import { authorizationHeader } from "./token";
 import { dossierFilename } from "../shared/dossierName";
 import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
@@ -762,6 +762,10 @@ async function buildDossier(
   /** The store's median, when the caller has it. `null` prints nothing rather
    *  than inventing a comparison — an offline export has no store to ask. */
   benchmark: { count: number; median: number } | null = null,
+  /** Earlier dossiers of this site the engine removed, newest first. Empty
+   *  prints nothing: a heading over no rows would read as "we looked and found
+   *  nothing", and an offline export has no trail to ask. */
+  priorDeletions: DeletionEntry[] = [],
 ): Promise<{ blob: Blob; filename: string }> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
@@ -2406,6 +2410,42 @@ async function buildDossier(
   }
 
   /*
+   * This site's earlier dossiers that no longer exist.
+   *
+   * A reader holding paper cannot open the store, and the store is where a
+   * deleted report would otherwise be remembered. Printing the gap here is what
+   * turns "I never received that audit" and "it was deleted on the 12th" into
+   * two different answers on one page. Scoped to this target by the engine, so
+   * the block never names another customer's site.
+   *
+   * It sits beside the seal and says so: the trail is kept next to the record,
+   * and an entry appended to the sealed file would change the hash the seal
+   * covers.
+   */
+  if (priorDeletions.length > 0) {
+    w.rule();
+    w.heading(t("section.deletionHistory"), 13);
+    mark(t("section.deletionHistory"));
+    w.bullet(
+      t(
+        priorDeletions.length === 1
+          ? "deletionHistory.one"
+          : "deletionHistory.many",
+      ).replace("{n}", String(priorDeletions.length)),
+      9.5,
+    );
+    for (const entry of priorDeletions) {
+      w.bullet(
+        `${t("deleted.taken")}: ${new Date(entry.finishedAt).toLocaleString(locale)} · ` +
+          `${t("deleted.score")}: ${entry.score} · ` +
+          `${t("deleted.when")}: ${new Date(entry.deletedAt).toLocaleString(locale)}`,
+        9,
+      );
+    }
+    w.body(t("deletionHistory.outsideSeal"), 9, [70, 70, 74]);
+  }
+
+  /*
    * Verify by scanning.
    *
    * The dossier is often printed, forwarded or filed, and in all three the
@@ -2872,6 +2912,7 @@ export async function exportDossier(
   refusals: RestoreRefusal[] = [],
   baseline: AuditResult | null = null,
   benchmark: { count: number; median: number } | null = null,
+  priorDeletions: DeletionEntry[] = [],
 ): Promise<SaveOutcome> {
   const { blob, filename } = await buildDossier(
     result,
@@ -2879,6 +2920,7 @@ export async function exportDossier(
     refusals,
     baseline,
     benchmark,
+    priorDeletions,
   );
   return saveBlob(blob, filename);
 }
@@ -2897,6 +2939,7 @@ export async function dossierAttachment(
   refusals: RestoreRefusal[] = [],
   baseline: AuditResult | null = null,
   benchmark: { count: number; median: number } | null = null,
+  priorDeletions: DeletionEntry[] = [],
 ): Promise<{ base64: string; filename: string }> {
   const { blob, filename } = await buildDossier(
     result,
@@ -2904,6 +2947,7 @@ export async function dossierAttachment(
     refusals,
     baseline,
     benchmark,
+    priorDeletions,
   );
   const buffer = await blob.arrayBuffer();
   return { base64: toBase64(new Uint8Array(buffer)), filename };
