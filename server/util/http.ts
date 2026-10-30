@@ -955,7 +955,7 @@ export async function request(
  * with the zeros written out, and `::ffff:127.0.0.1` with them left off — all
  * one address, and only the last of those is what a human types.
  */
-function expandIpv6(lower: string): string[] | null {
+export function expandIpv6(lower: string): string[] | null {
   let text = lower;
   // A dotted quad in the tail is two hextets; fold it in before splitting.
   if (text.includes(".")) {
@@ -996,12 +996,17 @@ const isZero = (group: string | undefined) => group === "0000";
 /**
  * The IPv4 address an IPv6 literal carries inside it, or null.
  *
- * Three prefixes embed one: `::ffff:0:0/96` (IPv4-mapped, what a dual-stack
- * socket reports), `::/96` (IPv4-compatible, deprecated but still routable on
- * some stacks) and `64:ff9b::/96` (the well-known NAT64 prefix, which is how an
- * IPv6-only network reaches IPv4). All three reach the address they embed, so a
- * guard that reads only the dotted form misses most of the ways to write one.
+ * Four prefixes embed one, and each is a way to reach an address through a
+ * spelling no dotted-quad check recognises:
  *
+ *   - `::ffff:0:0/96` — IPv4-mapped, what a dual-stack socket reports.
+ *   - `::/96` — IPv4-compatible, deprecated but still routable on some stacks.
+ *   - `64:ff9b::/96` — the well-known NAT64 prefix, how an IPv6-only network
+ *     reaches IPv4. `64:ff9b:1::/48` is the local-use variant beside it.
+ *   - `2002::/16` — 6to4, whose second and third groups ARE the IPv4
+ *     destination, so `2002:7f00:1::` reaches 127.0.0.1.
+ *
+ * A guard that reads only the dotted form misses most of the ways to write one.
  * That was live rather than theoretical: `new URL("http://[::ffff:127.0.0.1]/")`
  * normalises the address to `[::ffff:7f00:1]`, because the WHATWG parser writes
  * IPv4-mapped addresses in hex — so `isPrivateIp` was handed `7f00:1`, saw
@@ -1014,16 +1019,30 @@ function embeddedIpv4(lower: string): string | null {
   if (!groups) return null;
   const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
 
+  const quad = (hi: string, lo: string) => {
+    const high = Number.parseInt(hi, 16);
+    const low = Number.parseInt(lo, 16);
+    return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
+  };
+
+  if (g0 === "2002") return quad(g1 ?? "0", g2 ?? "0");
+
   const zeros = [g0, g1, g2, g3, g4].every(isZero);
-  const mapped = zeros && g5 === "ffff";
   const compatible = zeros && isZero(g5);
+  const mapped = zeros && g5 === "ffff";
+  const translated =
+    [g0, g1, g2, g3].every(isZero) && g4 === "ffff" && isZero(g5);
   const nat64 =
     g0 === "0064" && g1 === "ff9b" && [g2, g3, g4, g5].every(isZero);
-  if (!mapped && !compatible && !nat64) return null;
+  const localNat64 =
+    g0 === "0064" &&
+    g1 === "ff9b" &&
+    g2 === "0001" &&
+    [g3, g4, g5].every(isZero);
+  if (!compatible && !mapped && !translated && !nat64 && !localNat64)
+    return null;
 
-  const hi = Number.parseInt(g6 ?? "0", 16);
-  const lo = Number.parseInt(g7 ?? "0", 16);
-  return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+  return quad(g6 ?? "0", g7 ?? "0");
 }
 
 export function isPrivateIp(ip: string): boolean {

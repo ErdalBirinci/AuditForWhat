@@ -7,7 +7,7 @@ import { config } from "../config.js";
 import { shoot } from "./capture.js";
 import type { CaptureShot } from "./capture.js";
 import type { Observer } from "./http.js";
-import { inspectTarget } from "./target.js";
+import { inspectTarget, peerVerdict, privateTargetsAllowed } from "./target.js";
 
 export interface BrowserPageResult {
   ok: boolean;
@@ -482,9 +482,30 @@ async function renderLocked(
     return null;
   }
 
+  /** Where the document was actually fetched from, per the protocol. */
+  const peers: string[] = [];
+
   try {
     const instance = await browser();
     tab = await instance.newPage();
+
+    // A second devtools session, for one event. It enables no interception and
+    // changes nothing about how the page loads — the note on the landing check
+    // below explains why nothing here may touch subresource handling.
+    const devtools = await tab.createCDPSession().catch(() => null);
+    if (devtools) {
+      devtools.on("Network.responseReceived", (event) => {
+        const record = event as {
+          type?: string;
+          response?: { remoteIPAddress?: string };
+        };
+        // Documents only: the question is where the page itself came from, and
+        // a subresource on a CDN says nothing about the target.
+        const peer = record.response?.remoteIPAddress;
+        if (record.type === "Document" && peer) peers.push(peer);
+      });
+      await devtools.send("Network.enable").catch(() => undefined);
+    }
 
     await tab.setExtraHTTPHeaders(config.crawl.extraHeaders);
 
@@ -603,6 +624,27 @@ async function renderLocked(
      * handler on every subresource is the one change most likely to break the
      * challenge clearance this transport exists to obtain.
      */
+    // Before anything is read: the address the connection actually used. This
+    // is the half of rebinding the resolver cannot see, and it is checked here
+    // rather than after the capture so nothing private is ever on disk.
+    // The operator's explicit allowance covers this too: somebody who audits a
+    // host on their own network has already said that a private peer is the
+    // point, and a second gate here would refuse the audit they asked for.
+    const connected = privateTargetsAllowed() ? "unknown" : peerVerdict(peers);
+    if (connected === "private") {
+      opts.observer?.({
+        url,
+        method: "GET",
+        status: response?.status() ?? null,
+        ms: Math.round(performance.now() - started),
+        bytes: 0,
+        outcome: "blocked",
+        detail: `browser transport connected to ${peers.join(", ")}, which is not a public address — the name resolved publicly and answered privately, so nothing was read from it`,
+        finalUrl: tab.url(),
+      });
+      return null;
+    }
+
     const landedUrl = tab.url();
     const landed = await inspectTarget(landedUrl);
     if (!landed.allowed) {
@@ -639,9 +681,7 @@ async function renderLocked(
     // settle above, so it is the rendered page and not an empty shell. The
     // taking itself lives in util/capture.ts, with the time, the viewport, the
     // agent string and the digest that let a reader check the file later.
-    const screenshot: CaptureShot | null = passed
-      ? await shoot(tab)
-      : null;
+    const screenshot: CaptureShot | null = passed ? await shoot(tab) : null;
 
     const result: BrowserPageResult = {
       ok: passed && html.length > 0,
