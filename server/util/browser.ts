@@ -9,6 +9,7 @@ import type { CaptureShot } from "./capture.js";
 import type { Observer } from "./http.js";
 import { inspectTarget, peerVerdict, privateTargetsAllowed } from "./target.js";
 import { launchArgs } from "./browserFlags.js";
+import { browserEnv } from "./browserEnv.js";
 
 export interface BrowserPageResult {
   ok: boolean;
@@ -294,6 +295,51 @@ async function applyRealUserAgent(
   return ua;
 }
 
+/**
+ * The options a browser process is launched with.
+ *
+ * Pulled out of `launch` so a test can read the object that actually reaches
+ * puppeteer. The scrubbing in `browserEnv` is only a guarantee if it is the
+ * environment this object carries; a test of `browserEnv` on its own would keep
+ * passing after somebody removed the `env` line below, which is precisely the
+ * regression that matters.
+ */
+export function launchOptionsFor(executablePath: string, profile: string) {
+  const env = browserEnv();
+  // A host that runs the engine as an unprivileged user often leaves HOME
+  // pointing at the superuser's directory, which the child cannot write. The
+  // throwaway profile beside this launch is writable by construction, so it is
+  // the honest answer when there is no usable home of its own. Only a missing
+  // HOME is filled in; a real one is never overridden.
+  if (!Object.keys(env).some((name) => name.toUpperCase() === "HOME")) {
+    env.HOME = profile;
+  }
+  return {
+    executablePath,
+    headless: true as const,
+    userDataDir: profile,
+    // A realistic viewport matters: some challenges refuse a default headless
+    // size, and a rendered page measured at 800x600 gives a misleading
+    // reflow reading anyway. The blink feature flag is load-bearing — see
+    // launchArgs.
+    args: launchArgs(config.crawl.viewportWidth, config.crawl.viewportHeight),
+    defaultViewport: {
+      width: config.crawl.viewportWidth,
+      height: config.crawl.viewportHeight,
+      deviceScaleFactor: 1,
+    },
+    protocolTimeout: config.crawl.browserTimeoutMs + 10_000,
+    /**
+     * An allow-listed environment, never the engine's own.
+     *
+     * This browser runs pages the customer chose, so it must not be able to
+     * read the token, the sealing key or the payment keys that sit in the
+     * engine's environment. See `browserEnv` for why the list is an allow-list.
+     */
+    env,
+  };
+}
+
 async function launch(): Promise<Browser> {
   const executablePath = findBrowser();
   if (!executablePath) throw new Error("no browser installed on this host");
@@ -313,22 +359,9 @@ async function launch(): Promise<Browser> {
     `cwsa-browser-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
   );
 
-  browserPromise = puppeteer.launch({
-    executablePath,
-    headless: true,
-    userDataDir: profileDir,
-    // A realistic viewport matters: some challenges refuse a default headless
-    // size, and a rendered page measured at 800x600 gives a misleading
-    // reflow reading anyway. The blink feature flag is load-bearing — see
-    // launchArgs.
-    args: launchArgs(config.crawl.viewportWidth, config.crawl.viewportHeight),
-    defaultViewport: {
-      width: config.crawl.viewportWidth,
-      height: config.crawl.viewportHeight,
-      deviceScaleFactor: 1,
-    },
-    protocolTimeout: config.crawl.browserTimeoutMs + 10_000,
-  });
+  browserPromise = puppeteer.launch(
+    launchOptionsFor(executablePath, profileDir),
+  );
   return browserPromise;
 }
 

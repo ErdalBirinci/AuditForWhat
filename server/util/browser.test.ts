@@ -4,9 +4,11 @@ import {
   clientHintsFor,
   cookieParams,
   launchArgs,
+  launchOptionsFor,
   realUserAgent,
 } from "./browser.js";
 import { NO_SANDBOX_ENV } from "./browserFlags.js";
+import { FORBIDDEN_NAMES, browserEnv } from "./browserEnv.js";
 
 /**
  * The HeadlessChrome token: the one string in a user agent that no real
@@ -194,5 +196,166 @@ test("cookieParams", async (t) => {
 
   await t.test("an empty list seeds nothing", () => {
     assert.deepEqual(cookieParams([], "https://example.com/"), []);
+  });
+});
+
+/**
+ * The environment the audit browser is given.
+ *
+ * This browser renders pages chosen by whoever asks for an audit — anonymous
+ * callers included, through the free precheck — so a renderer bug plus the
+ * engine's environment is every dossier, the sealing key and the payment
+ * account. These tests are what keeps the child on an allow-list.
+ */
+test("browserEnv", async (t) => {
+  /** The shape of the engine's own environment, secrets and all. */
+  const engineLike = {
+    PATH: "/usr/local/bin:/usr/bin",
+    HOME: "/root",
+    LANG: "en_US.UTF-8",
+    SA_API_TOKEN: "engine-token-value",
+    OPERATOR_HMAC_KEY: "sealing-key-value",
+    STRIPE_SECRET_KEY: "sk_live_value",
+    STRIPE_WEBHOOK_SECRET: "whsec_value",
+    RESEND_API_KEY: "re_value",
+    ADMIN_PASSPHRASE: "passphrase-value",
+  };
+  const secrets = Object.values(engineLike).filter((value) =>
+    /-value|_value/.test(value),
+  );
+
+  await t.test("hands the child only what a browser needs", () => {
+    assert.deepEqual(browserEnv(engineLike), {
+      PATH: "/usr/local/bin:/usr/bin",
+      HOME: "/root",
+      LANG: "en_US.UTF-8",
+    });
+  });
+
+  await t.test("passes no known secret under any spelling", () => {
+    const child = browserEnv({
+      ...engineLike,
+      sa_api_token: "lowercase-engine-token",
+      Stripe_Secret_Key: "mixed-case-stripe",
+    });
+    for (const name of FORBIDDEN_NAMES) {
+      assert.equal(child[name], undefined, name);
+      assert.equal(child[name.toLowerCase()], undefined, name.toLowerCase());
+    }
+    const values = Object.values(child);
+    for (const secret of secrets) {
+      assert.ok(!values.includes(secret), `value of ${secret} leaked`);
+    }
+    assert.ok(!values.includes("lowercase-engine-token"));
+    assert.ok(!values.includes("mixed-case-stripe"));
+  });
+
+  await t.test(
+    "matches names case-insensitively, as Windows spells them",
+    () => {
+      assert.deepEqual(
+        browserEnv({
+          SystemRoot: "C:\\Windows",
+          Path: "C:\\bin",
+          TEMP: "C:\\tmp",
+        }),
+        { SystemRoot: "C:\\Windows", Path: "C:\\bin", TEMP: "C:\\tmp" },
+      );
+    },
+  );
+
+  await t.test(
+    "drops undefined and empty values instead of passing them on",
+    () => {
+      assert.deepEqual(
+        browserEnv({ PATH: undefined, HOME: "", TMPDIR: "/tmp" }),
+        { TMPDIR: "/tmp" },
+      );
+    },
+  );
+
+  await t.test("carries no proxy variable, which can hold credentials", () => {
+    const proxy = "http://user:pass@proxy.internal:8080";
+    assert.deepEqual(
+      browserEnv({ HOME: "/root", HTTPS_PROXY: proxy, https_proxy: proxy }),
+      { HOME: "/root" },
+    );
+  });
+
+  await t.test(
+    "nothing secret in this machine's own environment reaches the child",
+    () => {
+      // The real environment, not a fixture: whatever the developer or CI
+      // exported is exactly what a launch on this host would have passed on.
+      const planted = "planted-by-the-test";
+      process.env.SA_API_TOKEN = planted;
+      try {
+        const child = browserEnv();
+        assert.equal(child.SA_API_TOKEN, undefined);
+        for (const [name, value] of Object.entries(child)) {
+          assert.ok(
+            !/SECRET|TOKEN|PASS|API_KEY|PRIVATE/i.test(name),
+            `${name} reached the browser`,
+          );
+          assert.notEqual(value, planted);
+        }
+      } finally {
+        delete process.env.SA_API_TOKEN;
+      }
+    },
+  );
+});
+
+/**
+ * The seam itself: the options object puppeteer receives.
+ *
+ * A test of `browserEnv` alone would keep passing after somebody deleted the
+ * `env` line from the launch options, and that deletion is the whole bug.
+ */
+test("launchOptionsFor", async (t) => {
+  await t.test("passes the scrubbed environment on to puppeteer", () => {
+    const planted = "planted-by-the-test";
+    process.env.SA_API_TOKEN = planted;
+    try {
+      const options = launchOptionsFor("/usr/bin/chromium", "/tmp/profile");
+      assert.equal(options.executablePath, "/usr/bin/chromium");
+      assert.equal(options.userDataDir, "/tmp/profile");
+      assert.ok(options.args.length > 0);
+      assert.equal(options.env.PATH, process.env.PATH);
+      assert.equal(options.env.SA_API_TOKEN, undefined);
+    } finally {
+      delete process.env.SA_API_TOKEN;
+    }
+  });
+
+  await t.test("keeps the profile and viewport it was asked for", () => {
+    const options = launchOptionsFor("/usr/bin/chromium", "/tmp/other");
+    assert.equal(options.userDataDir, "/tmp/other");
+    assert.ok(options.defaultViewport.width > 0);
+    assert.ok(options.protocolTimeout > 0);
+  });
+
+  await t.test("gives the child a writable home when the host has none", () => {
+    const saved = process.env.HOME;
+    delete process.env.HOME;
+    try {
+      const options = launchOptionsFor("/usr/bin/chromium", "/tmp/profile");
+      assert.equal(options.env.HOME, "/tmp/profile");
+    } finally {
+      if (saved === undefined) delete process.env.HOME;
+      else process.env.HOME = saved;
+    }
+  });
+
+  await t.test("never overrides a home the host did provide", () => {
+    const saved = process.env.HOME;
+    process.env.HOME = "/home/operator";
+    try {
+      const options = launchOptionsFor("/usr/bin/chromium", "/tmp/profile");
+      assert.equal(options.env.HOME, "/home/operator");
+    } finally {
+      if (saved === undefined) delete process.env.HOME;
+      else process.env.HOME = saved;
+    }
   });
 });
