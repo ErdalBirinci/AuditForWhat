@@ -71,6 +71,11 @@ export default defineConfig({
         // to render when the application does not. Declared here so the build
         // emits it at /legal/ and rewrites its icon path like the others.
         legal: fileURLToPath(new URL("./legal/index.html", import.meta.url)),
+        // A real file at /verify/, not only a client route rescued by the 404
+        // shell. The footer links here and the link is printed on dossiers:
+        // answering HTTP 404 and redirecting in JavaScript is a page that
+        // works in a browser and is broken in every link checker and preview.
+        verify: fileURLToPath(new URL("./verify/index.html", import.meta.url)),
       },
     },
   },

@@ -28,6 +28,7 @@ COPY MPR ./MPR
 # an entry it cannot resolve. The legal page is static, so nothing else about it
 # is needed here.
 COPY legal ./legal
+COPY verify ./verify
 COPY public ./public
 COPY src ./src
 COPY server ./server

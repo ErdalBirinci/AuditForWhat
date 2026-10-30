@@ -94,7 +94,20 @@ createRoot(container).render(
             <App />
           </TokenGate>
         </AdminGate>
-      ) : isDemo || isPublic ? (
+      ) : isPublic ? (
+        /*
+         * Two public routes, and no operator gate in front of them.
+         *
+         * `/verify/` is linked from the sales page's footer and printed on
+         * dossiers; `/share/<token>` is what a customer forwards. Both answer
+         * without a token on the engine side, so a gate here would ask a
+         * stranger for an operator secret to read a page that needs none — and
+         * on a deployed engine, which does require a token for everything else,
+         * that is exactly what it started doing the moment `/verify/` became a
+         * real file instead of a redirect through the demo.
+         */
+        <App />
+      ) : isDemo ? (
         <TokenGate>
           <App />
         </TokenGate>
