@@ -146,12 +146,12 @@ export function precheckChecks(input: PrecheckInput): PrecheckReport {
       {
         id: "consent",
         ok: consent,
-        detail: consent ? "banner found" : "no banner",
+        detail: consent ? "banner in HTML" : "no banner in HTML",
       },
       {
         id: "privacy",
         ok: privacy,
-        detail: privacy ? "linked" : "no link",
+        detail: privacy ? "link in HTML" : "no link in HTML",
       },
       {
         id: "framing",
