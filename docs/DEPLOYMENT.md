@@ -439,6 +439,13 @@ importer applies. Every capture's bytes are hashed and compared with both the
 digest in the file and the digest the sealed record names. A record sealed under
 a key this host does not hold is reported as *not checkable*, not as verified.
 
+The daily job deliberately has no operator key — a signing key in the
+repository's secrets is a key anyone who can change the repository can use — so
+there it verifies the chain and the captures and reports every signature as not
+checkable. When the question is whether the signature still verifies, run the
+same command on a host that holds `OPERATOR_HMAC_KEY`, which is what the local
+run above does.
+
 **What it does not mean.** The ledger stores each entry's digest, not the data
 the digest was computed from, so `verifyChain` can prove the digest sequence is
 intact and cannot recompute it from a record's own fields. Editing a display
