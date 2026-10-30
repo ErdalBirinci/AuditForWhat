@@ -6,6 +6,7 @@ import {
   launchArgs,
   realUserAgent,
 } from "./browser.js";
+import { NO_SANDBOX_ENV } from "./browserFlags.js";
 
 /**
  * The HeadlessChrome token: the one string in a user agent that no real
@@ -52,6 +53,37 @@ test("launchArgs", async (t) => {
       assert.ok(
         !launchArgs(1440, 900).some((arg) => arg.includes("no-sandbox")),
       );
+    },
+  );
+
+  /*
+   * /dev/shm is 64 MB wherever it has not been raised, and compose is the only
+   * place that can raise it. A renderer that fills it crashes the tab, and the
+   * crawl records an empty page as a target that refused to render.
+   */
+  await t.test("sends shared memory to disk, not to a 64 MB /dev/shm", () => {
+    assert.ok(launchArgs(1440, 900).includes("--disable-dev-shm-usage"));
+  });
+
+  await t.test(
+    "drops the sandbox only on a host that says its runtime blocks it",
+    () => {
+      const before = process.env[NO_SANDBOX_ENV];
+      try {
+        process.env[NO_SANDBOX_ENV] = "1";
+        assert.ok(
+          launchArgs(1440, 900).includes("--no-sandbox"),
+          "a runtime without the capabilities Chromium's sandbox needs fails to launch at all",
+        );
+
+        // The off spellings, one of them, because a `.env` says `0` and a
+        // shell says `false` and both mean the sandbox stays on.
+        process.env[NO_SANDBOX_ENV] = "0";
+        assert.ok(!launchArgs(1440, 900).includes("--no-sandbox"));
+      } finally {
+        if (before === undefined) delete process.env[NO_SANDBOX_ENV];
+        else process.env[NO_SANDBOX_ENV] = before;
+      }
     },
   );
 });

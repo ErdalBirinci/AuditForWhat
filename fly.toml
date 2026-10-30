@@ -1,0 +1,66 @@
+# The audit engine where it outlives the machine it was developed on.
+#
+# `deploy/engine` is the same image behind Caddy on a host you own. This is the
+# version that needs no server and no domain of its own: Fly terminates TLS on
+# `<app>.fly.dev`, so the console on GitHub Pages can call it, and a volume holds
+# the store across deploys.
+#
+#   .tools/flyctl.exe deploy
+#   npm run engine:cutover -- --origin https://<app>.fly.dev
+#
+# Why these settings, in the order they bite:
+#
+#   - `auto_stop_machines = false`: a stopped machine keeps its volume, but the
+#     next visitor waits for a cold start, and a crawl that is running when the
+#     machine decides it is idle is killed mid-audit. This is a server.
+#   - one machine, `min_machines_running = 1`: a Fly volume is attached to a
+#     single machine, so a second one would answer with an empty store — a
+#     console that lists nothing while the dossiers sit on the other machine.
+#   - 2 GB: Chromium plus up to 25 crawled pages. At 1 GB the renderer dies on
+#     a heavy page and the transport reports "no page", which reads in the
+#     dossier as the target refusing us.
+#   - `SA_BROWSER_NO_SANDBOX=1`: Fly's runtime does not give the renderer the
+#     capabilities Chromium's sandbox needs, so the browser will not start
+#     without this. It is here rather than in the image because it is a property
+#     of the host, and an operator running the image on a host that *can* sandbox
+#     should get the sandbox.
+#   - `SERVE_UI=0`: the console is the published site. This process answers
+#     `/api` and nothing else, so a stranger who finds the hostname gets no
+#     interface to unlock.
+
+app = "codeforwhat-engine"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "5181"
+  HOST = "0.0.0.0"
+  DATA_DIR = "/data"
+  SA_PERSIST_DIR = "/data/audits"
+  SERVE_UI = "0"
+  CRAWL_BROWSER = "1"
+  SA_BROWSER_NO_SANDBOX = "1"
+
+[mounts]
+  source = "auditor_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 5181
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/api/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "2gb"

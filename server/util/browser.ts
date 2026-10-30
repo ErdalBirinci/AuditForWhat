@@ -8,6 +8,7 @@ import { shoot } from "./capture.js";
 import type { CaptureShot } from "./capture.js";
 import type { Observer } from "./http.js";
 import { inspectTarget, peerVerdict, privateTargetsAllowed } from "./target.js";
+import { launchArgs } from "./browserFlags.js";
 
 export interface BrowserPageResult {
   ok: boolean;
@@ -142,27 +143,15 @@ export function browserRefusedRecently(): boolean {
 }
 
 /**
- * The launch flags, pinned by test because one of them is load-bearing.
+ * The flags are in `browserFlags.ts`, re-exported here so a reader of this
+ * transport still meets them as part of one module.
  *
- * The blink feature flag is the load-bearing one: with AutomationControlled
- * enabled — the default — the browser reports `navigator.webdriver === true`
- * on every API surface, and an edge that scores bots reads that as the answer
- * to the question it is asking. Disabling the feature makes webdriver read
- * `false`, the value a real browser has. The previous mitigation overrode the
- * getter to return `undefined`, which was worse than the disease it treated:
- * no browser in the world reports undefined there, so the fix was itself the
- * tell.
- *
- * The sandbox stays ON, and that is deliberate rather than an oversight: this
- * browser's job is to load hostile pages, and disabling the sandbox to get
- * past a gate would trade the operator's machine for a page view.
+ * They moved for one reason: this file launches a real browser when imported,
+ * so a test that only wants to look at a list of strings would start Chromium.
+ * The behaviour is unchanged — including the sandbox staying ON — except for
+ * the shared-memory flag, which is what a runtime without `shm_size` needs.
  */
-export function launchArgs(width: number, height: number): string[] {
-  return [
-    `--window-size=${width},${height}`,
-    "--disable-blink-features=AutomationControlled",
-  ];
-}
+export { launchArgs };
 
 /**
  * Client hints that agree with the user agent they accompany.
