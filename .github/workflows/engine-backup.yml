@@ -85,3 +85,96 @@ jobs:
           # belongs, which this file is.
           retention-days: 30
           if-no-files-found: warn
+
+  # ── The half that makes a backup a backup ──────────────────────────────
+  #
+  # A copy nobody has ever restored is a copy of unknown value: it verifies
+  # today against the store it was taken from, and proves nothing about the
+  # morning the volume is gone. So the same run rebuilds a store from the file
+  # it just wrote — a fresh engine, an empty directory, the bundle as the only
+  # input — and fails unless every record comes back.
+  #
+  # Deliberately not against the production engine: importing into the store
+  # that produced the file would pass for the wrong reason, and a drill that
+  # writes to customer data is not a drill.
+  drill:
+    needs: backup
+    if: always() && needs.backup.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # A throwaway token: this engine exists for the length of one job, on a
+      # runner with no route to anything, and holds a copy the repository is
+      # already keeping.
+      SA_API_TOKEN: drill-token
+      HOST: 127.0.0.1
+      PORT: "5199"
+      SA_PERSIST: "1"
+      SA_PERSIST_DIR: ${{ github.workspace }}/drill/audits
+      DATA_DIR: ${{ github.workspace }}/drill/data
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-backup-${{ github.run_id }}
+          path: backups
+
+      - name: Rebuild a store from the copy
+        run: |
+          set -euo pipefail
+          mkdir -p drill
+          bundle="$(ls backups/*.json | head -1)"
+          if [ -z "${bundle}" ]; then
+            echo "::error::the backup job uploaded no bundle to restore."
+            exit 1
+          fi
+          expected="$(node -e 'const d=require(require("node:path").resolve(process.argv[1]));console.log((d.records||[]).length)' "${bundle}")"
+          echo "drill: ${bundle} holds ${expected} record(s)"
+
+          # A fresh engine on an empty directory — the same binary, none of the
+          # state. Its log is kept for the run whether this succeeds or not.
+          node --import tsx server/index.ts > drill/engine.log 2>&1 &
+          engine_pid=$!
+          trap 'kill "${engine_pid}" 2>/dev/null || true' EXIT
+
+          ready=no
+          for _ in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:5199/api/health" > /dev/null 2>&1; then
+              ready=yes
+              break
+            fi
+            sleep 1
+          done
+          if [ "${ready}" != "yes" ]; then
+            echo "::error::the drill engine did not answer /api/health."
+            tail -50 drill/engine.log || true
+            exit 1
+          fi
+
+          npm run engine:restore -- --bundle "${bundle}" --origin http://127.0.0.1:5199 --batch-bytes 4000000
+
+          held="$(curl -fsS -H "authorization: Bearer ${SA_API_TOKEN}" http://127.0.0.1:5199/api/audits \
+            | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{const d=JSON.parse(s);console.log((Array.isArray(d)?d:d.audits||[]).length)})')"
+          echo "drill: the rebuilt store holds ${held} record(s), the bundle carried ${expected}"
+          if [ "${held}" != "${expected}" ]; then
+            echo "::error::restore lost records: ${expected} in the bundle, ${held} in the store."
+            exit 1
+          fi
+          echo "drill: all ${held} record(s) came back from the copy."
+
+      - name: Keep the drill log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-restore-drill-${{ github.run_id }}
+          path: drill/
+          retention-days: 7
+          if-no-files-found: warn

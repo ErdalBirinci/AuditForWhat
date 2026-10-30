@@ -13,6 +13,7 @@ import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker, ThemeToggle } from "./components/Chrome";
 import { normalizeSite, validEmail } from "./shared/url";
+import { PLANS, formatPrice, type PlanId } from "./shared/plans";
 import { bindingPreview } from "./lib/binding-preview";
 import type { Region } from "./types";
 import {
@@ -78,7 +79,12 @@ const SELF = import.meta.env.DEV ? `${BASE}landing` : BASE;
 const DEMO_URL = `${BASE}demo/?audit=${summary.id}`;
 
 const CONTACT_EMAIL = "erdalbirinci@gmail.com";
-const PRICE = "29,99 €";
+/** What one purchase of `plan` costs, formatted the way the page prints it. */
+function priceOf(plan: PlanId): string {
+  return `${formatPrice(PLANS[plan].priceCents)} €`;
+}
+/** The one-off audit, which is still what the sticky bar and the hero quote. */
+const PRICE = priceOf("single");
 
 /*
  * The two things this page asks the engine for, and one it only tells it.
@@ -91,7 +97,9 @@ const PRICE = "29,99 €";
  * restarts.
  */
 const PRECHECK_URL = `${API_BASE}/api/precheck`;
+const PRECHECK_REPORT_URL = `${API_BASE}/api/precheck/report`;
 const DISTRIBUTION_URL = `${API_BASE}/api/stats/distribution`;
+const CASES_URL = `${API_BASE}/api/stats/cases`;
 const FUNNEL_URL = `${API_BASE}/api/funnel`;
 
 /** One event, no payload beyond its name. `keepalive` so the one that fires
@@ -1222,7 +1230,7 @@ function Confirmation({ t }: { t: T }) {
 
 /** The order form. Its own component because the fields, their validation and
  *  the checkout call form one unit of state that nothing else reads. */
-function OrderForm({ t }: { t: T }) {
+function OrderForm({ t, plan }: { t: T; plan: PlanId }) {
   const [site, setSite] = useState("");
   const [email, setEmail] = useState("");
   const [siteError, setSiteError] = useState<string | null>(null);
@@ -1265,6 +1273,10 @@ function OrderForm({ t }: { t: T }) {
           // checkout handler can tell "not given" from "not sent".
           company: company.trim(),
           vatId: vatId.trim(),
+          // Which row of the price list this is. The handler refuses an
+          // unknown one by falling back to the single audit, which is what a
+          // cached page in front of a newer deployment still means.
+          plan,
         }),
       });
 
@@ -1434,6 +1446,19 @@ function OrderForm({ t }: { t: T }) {
         }}
       >
         <div>
+          {/* The plan's own name above its price: a form that says 199,00 €
+              without saying which of the three it is would be a form a buyer
+              has to remember the answer to. */}
+          <div
+            style={{
+              fontSize: HINT,
+              fontWeight: 600,
+              letterSpacing: "0.02em",
+              color: "var(--color-ink-2)",
+            }}
+          >
+            {t(`plan.${plan}.name`)}
+          </div>
           <div
             style={{
               fontFamily: "var(--font-display)",
@@ -1444,7 +1469,7 @@ function OrderForm({ t }: { t: T }) {
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            {PRICE}
+            {priceOf(plan)}
           </div>
           <div
             style={{
@@ -1453,7 +1478,7 @@ function OrderForm({ t }: { t: T }) {
               marginTop: 2,
             }}
           >
-            {t("landing.pay.note")}
+            {t(PLANS[plan].interval ? "pricing.monthly" : "pricing.once")}
           </div>
         </div>
 
@@ -1482,7 +1507,7 @@ function OrderForm({ t }: { t: T }) {
         >
           {sending
             ? t("landing.pay.busy")
-            : t("landing.pay.button").replace("{price}", PRICE)}
+            : t("landing.pay.button").replace("{price}", priceOf(plan))}
         </button>
       </div>
 
@@ -1528,11 +1553,18 @@ interface PrecheckResult {
   checks: PrecheckCheck[];
 }
 
-function Precheck({ t }: { t: T }) {
+function Precheck({ t, locale }: { t: T; locale: Locale }) {
   const [site, setSite] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PrecheckResult | null>(null);
+  /* The one-page report: an address, a file, and the state of both. Kept in
+     this component because the report is about the check above it — an address
+     asked for before the measurement would be a form, not a result. */
+  const [email, setEmail] = useState("");
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportSaved, setReportSaved] = useState<string | null>(null);
 
   const self = `${window.location.origin}${BASE}`;
 
@@ -1560,11 +1592,61 @@ function Precheck({ t }: { t: T }) {
         return;
       }
       setResult(payload);
+      setReportSaved(null);
+      setReportError(null);
       count("precheck.run");
     } catch {
       setError(t("precheck.unavailable"));
     } finally {
       setBusy(false);
+    }
+  }
+
+  /**
+   * Ask the engine for the same check as a page, once there is somewhere to
+   * send it.
+   *
+   * The PDF is built by the engine, not here: it is the operator's document and
+   * the engine is where the measurement happened. The save path comes from the
+   * dossier's own exporter, imported on demand so a reader who never asks for a
+   * report never downloads a PDF library. */
+  async function sendReport(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (reportBusy || !result) return;
+    const address = email.trim();
+    if (!validEmail(address)) {
+      setReportError(t("precheck.report.error"));
+      return;
+    }
+
+    setReportBusy(true);
+    setReportError(null);
+    setReportSaved(null);
+    try {
+      const response = await fetch(PRECHECK_REPORT_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ site: result.host, email: address, locale }),
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(payload?.error ?? t("precheck.report.error"));
+      }
+      const disposition = response.headers.get("content-disposition") ?? "";
+      const filename =
+        /filename="([^"]+)"/.exec(disposition)?.[1] ?? `${result.host}.pdf`;
+      const blob = await response.blob();
+      const { saveBlob } = await import("./lib/pdf");
+      const outcome = await saveBlob(blob, filename);
+      if (outcome.kind !== "cancelled") setReportSaved(filename);
+    } catch (failure) {
+      setReportError(
+        failure instanceof Error ? failure.message : t("precheck.report.error"),
+      );
+    } finally {
+      setReportBusy(false);
     }
   }
 
@@ -1640,6 +1722,53 @@ function Precheck({ t }: { t: T }) {
               </li>
             ))}
           </ul>
+
+          <form className="pl-report" onSubmit={sendReport} noValidate>
+            <label htmlFor="check-email" style={LABEL}>
+              {t("precheck.report.label")}
+            </label>
+            <div className="pl-report-row">
+              <input
+                id="check-email"
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                spellCheck={false}
+                placeholder="you@company.eu"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (reportError) setReportError(null);
+                }}
+                className="landing-field"
+                style={INPUT}
+              />
+              <button
+                type="submit"
+                className="pl-cta"
+                disabled={reportBusy}
+                aria-busy={reportBusy || undefined}
+              >
+                {reportBusy
+                  ? t("precheck.report.busy")
+                  : t("precheck.report.button")}
+                {!reportBusy && <FileDown size={16} aria-hidden />}
+              </button>
+            </div>
+            <p className="pl-check-note">{t("precheck.report.note")}</p>
+            {reportError ? (
+              <p role="alert" style={ERROR_TEXT}>
+                {reportError}
+              </p>
+            ) : null}
+            {reportSaved ? (
+              <p role="status" className="pl-report-saved">
+                <Check size={13} aria-hidden /> {reportSaved}
+              </p>
+            ) : null}
+          </form>
+
           <div className="pl-actions">
             <a href="#order" className="pl-cta">
               {t("landing.hero.cta")}
@@ -1652,6 +1781,142 @@ function Precheck({ t }: { t: T }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/* ── The price list ───────────────────────────────────────────────────────
+ *
+ * Three plans, one engine. The cards are a chooser, not a checkout: a visitor
+ * who picks one is taken to the order form with that plan already selected,
+ * because a second copy of the site-and-email form per card would be three
+ * places for the same order to be written differently.
+ *
+ * Prices come from `shared/plans`, which is also what the checkout handler and
+ * Stripe read. A price typed into this file would be the fourth copy.
+ */
+function Pricing({
+  t,
+  plan,
+  onChoose,
+}: {
+  t: T;
+  plan: PlanId;
+  onChoose: (next: PlanId) => void;
+}) {
+  return (
+    <section id="pricing" aria-labelledby="pricing-heading" className="pl-section">
+      <p className="pl-kicker">{t("pricing.kicker")}</p>
+      <h2 id="pricing-heading" className="pl-h2">
+        {t("pricing.heading")}
+      </h2>
+      <p className="pl-sub">{t("pricing.body")}</p>
+
+      <div className="pl-plans">
+        {PLAN_ORDER.map((id) => {
+          const chosen = plan === id;
+          const monthly = Boolean(PLANS[id].interval);
+          return (
+            <article key={id} className="pl-plan" data-chosen={chosen}>
+              <h3>{t(`plan.${id}.name`)}</h3>
+              <p className="pl-plan-price">
+                {priceOf(id)}
+                <span>{t(monthly ? "pricing.monthly" : "pricing.once")}</span>
+              </p>
+              <p className="pl-plan-body">{t(`plan.${id}.body`)}</p>
+              <button
+                type="button"
+                aria-pressed={chosen}
+                className={chosen ? "pl-cta" : "pl-ghost"}
+                onClick={() => onChoose(id)}
+              >
+                {chosen ? t("pricing.chosen") : t("pricing.choose")}
+              </button>
+            </article>
+          );
+        })}
+      </div>
+
+      <p className="pl-check-note">{t("pricing.note")}</p>
+    </section>
+  );
+}
+
+/** The order the cards are shown in, cheapest commitment first. */
+const PLAN_ORDER: readonly PlanId[] = ["single", "monitoring", "agency"];
+
+/* ── Cases, from the store ────────────────────────────────────────────────
+ *
+ * Not testimonials: these are the engine's own records, anonymised. A card is
+ * either the same host measured twice with a better score the second time, or
+ * one dossier's outcome when there is no pair to show. Nothing that could point
+ * at a customer is in the payload, and a section with nothing to say renders
+ * nothing rather than a row of empty frames.
+ */
+interface CaseCardData {
+  kind: "improvement" | "snapshot";
+  score: number;
+  previous: number | null;
+  verdict: string;
+  binding: number;
+  region: string;
+  month: string;
+}
+
+function CaseStudies({ t }: { t: T }) {
+  const [cases, setCases] = useState<CaseCardData[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(CASES_URL, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { cases?: CaseCardData[] } | null) => {
+        if (Array.isArray(payload?.cases)) setCases(payload.cases);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  if (cases.length === 0) return null;
+
+  return (
+    <section aria-labelledby="cases-heading" className="pl-section">
+      <p className="pl-kicker">{t("cases.kicker")}</p>
+      <h2 id="cases-heading" className="pl-h2">
+        {t("cases.heading")}
+      </h2>
+      <p className="pl-sub">{t("cases.body")}</p>
+
+      <div className="pl-cases">
+        {cases.map((entry, index) => (
+          <article key={`${entry.month}-${index}`} className="pl-case">
+            <p className="pl-case-score">
+              {entry.kind === "improvement" && entry.previous !== null ? (
+                <>
+                  <span className="pl-case-from">{entry.previous}</span>
+                  <ArrowRight size={16} aria-hidden />
+                  <b>{entry.score}</b>
+                </>
+              ) : (
+                <b>{entry.score}</b>
+              )}
+              <span className="pl-case-outof">/100</span>
+            </p>
+            <p className="pl-case-label">
+              {entry.kind === "improvement" && entry.previous !== null
+                ? t("cases.improved")
+                    .replace("{from}", String(entry.previous))
+                    .replace("{to}", String(entry.score))
+                : t("cases.snapshot").replace("{month}", entry.month)}
+            </p>
+            <p className="pl-case-meta">
+              {entry.region}
+              {" · "}
+              {t("cases.binding").replace("{count}", String(entry.binding))}
+            </p>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -1811,7 +2076,7 @@ function ReadingProgress() {
   );
 }
 
-function StickyCta({ t }: { t: T }) {
+function StickyCta({ t, plan }: { t: T; plan: PlanId }) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -1833,7 +2098,9 @@ function StickyCta({ t }: { t: T }) {
 
   return (
     <div className={`pl-sticky${visible ? " is-on" : ""}`} aria-hidden="true">
-      <span className="pl-sticky-price">{PRICE}</span>
+      <span className="pl-sticky-price">{priceOf(plan)}</span>
+      {/* The bar quotes the plan the form is selling, so a reader who chose
+          monitoring does not see the single-audit price beside the button. */}
       <a href="#order" className="pl-cta" tabIndex={visible ? 0 : -1}>
         {t("landing.hero.cta")}
         <ArrowRight size={16} aria-hidden />
@@ -1850,6 +2117,10 @@ export function Landing() {
   );
   const { locale, t, setLocale } = useT();
   const [lightbox, setLightbox] = useState<number | null>(null);
+  /* Which plan the order form is selling. Chosen in the price list and read by
+     the form, both of which live on this page — the state belongs here, or the
+     two would each hold half of the answer. */
+  const [plan, setPlan] = useState<PlanId>("single");
 
   /* The hero scene turns with the pointer — about ten degrees, no more. The
      page has already made its argument by the time a reader moves the mouse;
@@ -2099,7 +2370,7 @@ export function Landing() {
           <h2 id="order-heading" className="visually-hidden">
             {t("landing.order.heading")}
           </h2>
-          {ordered ? <Confirmation t={t} /> : <OrderForm t={t} />}
+          {ordered ? <Confirmation t={t} /> : <OrderForm t={t} plan={plan} />}
           <div className="pl-frame">
             <ReportPreview t={t} />
           </div>
@@ -2119,10 +2390,25 @@ export function Landing() {
           </h2>
           <p className="pl-sub">{t("precheck.body")}</p>
           <div className="pl-panel pl-check-panel">
-            <Precheck t={t} />
+            <Precheck t={t} locale={locale} />
           </div>
           <ScoreStrip t={t} />
         </section>
+
+        <Pricing
+          t={t}
+          plan={plan}
+          onChoose={(next) => {
+            setPlan(next);
+            // The form is above the price list, so a choice that only changed
+            // a word out of sight would look like a button that did nothing.
+            document
+              .getElementById("order")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        />
+
+        <CaseStudies t={t} />
 
         <section
           id="how"
@@ -2584,7 +2870,7 @@ export function Landing() {
         </nav>
       </footer>
 
-      <StickyCta t={t} />
+      <StickyCta t={t} plan={plan} />
     </div>
   );
 }

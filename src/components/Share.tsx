@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { ApiError, api } from "../api";
 import type { AuditResult } from "../types";
 import type { Locale, T } from "../i18n";
 import { Empty } from "./ui";
@@ -27,6 +27,11 @@ export function ShareView({
     | { status: "loading" }
     | { status: "ready"; audit: AuditResult }
     | { status: "missing" }
+    /* A link that existed and has run out is a different fact from one that
+       never existed: the reader was sent this by somebody, and telling them it
+       expired sends them back to ask for a new one instead of wondering what
+       they mistyped. */
+    | { status: "expired" }
   >({ status: "loading" });
 
   useEffect(() => {
@@ -36,8 +41,14 @@ export function ShareView({
         const audit = await api.getShareAudit(token);
         if (cancelled) return;
         setState({ status: "ready", audit });
-      } catch {
-        if (!cancelled) setState({ status: "missing" });
+      } catch (error) {
+        if (cancelled) return;
+        setState({
+          status:
+            error instanceof ApiError && error.status === 410
+              ? "expired"
+              : "missing",
+        });
       }
     })();
     return () => {
@@ -54,13 +65,21 @@ export function ShareView({
       </div>
     );
   }
-  if (state.status === "missing") {
+  if (state.status === "missing" || state.status === "expired") {
     return (
       <div className="min-h-screen">
         <main className="gutter-x mx-auto max-w-[760px] pt-16">
           <Empty
-            title={t("share.missing.title")}
-            body={t("share.missing.body")}
+            title={t(
+              state.status === "expired"
+                ? "share.expired.title"
+                : "share.missing.title",
+            )}
+            body={t(
+              state.status === "expired"
+                ? "share.expired.body"
+                : "share.missing.body",
+            )}
           />
         </main>
       </div>

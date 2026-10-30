@@ -55,6 +55,46 @@ export interface DeletionEntry {
   deletedAt: string;
 }
 
+/** What the store's scores look like, as counts. */
+export interface ScoreDistribution {
+  count: number;
+  median: number;
+  buckets: { from: number; count: number }[];
+}
+
+/** One anonymised record from the store, as the sales page shows it. */
+export interface CaseCardView {
+  kind: "improvement" | "snapshot";
+  score: number;
+  previous: number | null;
+  verdict: AuditSummary["verdict"];
+  binding: number;
+  region: string;
+  month: string;
+}
+
+/** An address the free check collected. */
+export interface LeadView {
+  at: string;
+  email: string;
+  host: string;
+  url: string;
+  locale: string;
+  passed: number;
+  total: number;
+}
+
+/** A plan Stripe says is being paid for. */
+export interface SubscriptionView {
+  id: string;
+  site: string;
+  email: string;
+  plan: "single" | "monitoring" | "agency";
+  status: "active" | "canceled";
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** A picture the engine would not file, and why it would not. */
 export interface RestoredCaptureRefusal {
   audit: string;
@@ -441,6 +481,34 @@ export const api = {
     ),
 
   /**
+   * The store's median and buckets.
+   *
+   * Asked for at export time so the dossier can print where its score sits
+   * among the ones this engine produced. A frozen answer would put a number
+   * from a different store under the same sentence, so the static build
+   * answers with a count of zero and the line is simply absent.
+   */
+  distribution: () =>
+    serve(
+      () => ({ count: 0, median: 0, buckets: [] }) as ScoreDistribution,
+      () => json<ScoreDistribution>("/api/stats/distribution"),
+    ),
+
+  leads: () =>
+    serverOnly<{ count: number; leads: LeadView[] }>("/api/leads"),
+
+  subscriptions: () =>
+    serverOnly<{ count: number; subscriptions: SubscriptionView[] }>(
+      "/api/subscriptions",
+    ),
+
+  cancelSubscription: (id: string) =>
+    serverOnly<{ subscription: SubscriptionView }>(
+      `/api/subscriptions/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    ),
+
+  /**
    * Remove one audit, and keep the engine's entry saying it happened.
    *
    * Not frozen for the demo: a static host has no store to remove a record
@@ -572,9 +640,10 @@ export const api = {
     json<VerifyAuditResponse>(`/api/verify/${encodeURIComponent(id)}`),
 
   createShare: (id: string) =>
-    json<{ path: string }>(`/api/audits/${encodeURIComponent(id)}/share`, {
-      method: "POST",
-    }),
+    json<{ path: string; expiresAt?: string }>(
+      `/api/audits/${encodeURIComponent(id)}/share`,
+      { method: "POST" },
+    ),
 
   revokeShare: (id: string) =>
     json<{ revoked: number }>(`/api/audits/${encodeURIComponent(id)}/share`, {

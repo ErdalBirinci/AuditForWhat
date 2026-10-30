@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  Coins,
   Monitor,
   Moon,
   Plus,
@@ -160,6 +161,10 @@ interface SidebarProps {
    *  own company details, so the public copies must not have a link to it. */
   onOpenInvoices?: () => void;
   invoicesOpen?: boolean;
+  /** The sales register: subscriptions and free-check addresses. Console only,
+   *  for the same reason the invoice desk is. */
+  onOpenCommerce?: () => void;
+  commerceOpen?: boolean;
   onNewAudit: () => void;
 }
 
@@ -189,6 +194,8 @@ export function Sidebar({
   trendsOpen,
   onOpenInvoices,
   invoicesOpen = false,
+  onOpenCommerce,
+  commerceOpen = false,
 }: SidebarProps) {
   // `lg:overflow-y-auto` on the pane because it is taller than a laptop window
   // once a report is open: the contents rail, the new-audit button and the recent
@@ -250,6 +257,17 @@ export function Sidebar({
           >
             <ReceiptText size={14} aria-hidden />
             {t("nav.invoices")}
+          </button>
+        )}
+        {onOpenCommerce && (
+          <button
+            type="button"
+            onClick={onOpenCommerce}
+            aria-current={commerceOpen ? "true" : undefined}
+            className="nav-link mt-1 flex items-center gap-2.5"
+          >
+            <Coins size={14} aria-hidden />
+            {t("nav.commerce")}
           </button>
         )}
       </nav>

@@ -46,7 +46,16 @@ const OPEN_PATHS = new Set([
   // one public page on a caller's behalf and is limited and SSRF-checked for
   // exactly that reason; the other two read counts and write a count.
   "/api/precheck",
+  /* The same check as a page, for someone who has just typed their address
+     into it. Open for the same reason the check is — it is the free offer — and
+     guarded the same way: a rate limit, the target check, and nothing stored
+     but the address the caller chose to send. */
+  "/api/precheck/report",
   "/api/stats/distribution",
+  /* The sales page's case cards. Counts and outcomes, no target and no id: the
+     same bytes for every reader, and the page that makes the claim has to be
+     able to show the record it makes it from. */
+  "/api/stats/cases",
   "/api/funnel",
   // The two order endpoints. A customer has no token and Stripe has no token:
   // what guards them is the rate limit and, for the webhook, the signature.

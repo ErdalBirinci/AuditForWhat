@@ -3,13 +3,13 @@ import {
   ApiRequest,
   ApiResponse,
   ConfigError,
-  PRICE_EUR_CENTS,
   applyCors,
   normalizeSite,
   siteBase,
   stripe,
   validEmail,
 } from "./_lib";
+import { planById } from "../src/shared/plans";
 
 /**
  * `POST /api/checkout` — turns a filled-in sales form into a hosted Stripe
@@ -39,8 +39,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     email?: unknown;
     company?: unknown;
     vatId?: unknown;
+    plan?: unknown;
   };
   const site = normalizeSite(body.site);
+  /* Which of the three things on the price list this is. An unknown or absent
+     value buys the one-off audit, which is what every cached page in front of
+     this deployment still posts. */
+  const plan = planById(body.plan);
   const email = validEmail(body.email) ? body.email.trim() : null;
   /*
    * Optional, because the buyer who needs them is a minority and a required
@@ -71,34 +76,53 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
      * names nothing and cannot be acted on.
      */
     const base = siteBase();
+    const metadata: Record<string, string> = {
+      site,
+      email,
+      plan: plan.id,
+      ...(company ? { company } : {}),
+      ...(vatId ? { vatId } : {}),
+    };
     const session = await stripe().checkout.sessions.create({
-      mode: "payment",
+      /* A recurring price is a different kind of object in Stripe, not a flag:
+         `payment` charges once and the subscription never exists, which would
+         leave the monitoring plans sold but unwatched. */
+      mode: plan.interval ? "subscription" : "payment",
       customer_email: email,
       line_items: [
         {
           quantity: 1,
           price_data: {
             currency: "eur",
-            unit_amount: PRICE_EUR_CENTS,
+            unit_amount: plan.priceCents,
             /* The advertised price is the price paid. Stripe Tax is what turns
                this declaration into a per-country split; without it the
                operator carries the VAT question, which the README states
                rather than hides. */
             tax_behavior: "inclusive",
+            ...(plan.interval ? { recurring: { interval: plan.interval } } : {}),
             product_data: {
-              name: "Website compliance audit",
-              description: `Regulatory audit of ${new URL(site).hostname}, delivered as a PDF within two hours.`,
+              name:
+                plan.id === "single"
+                  ? "Website compliance audit"
+                  : plan.id === "monitoring"
+                    ? "Website compliance monitoring"
+                    : "Agency monitoring — ten sites",
+              description:
+                plan.interval === "month"
+                  ? `Monthly re-audit of ${new URL(site).hostname} with the change report, for up to ${plan.sites} ${plan.sites === 1 ? "site" : "sites"}.`
+                  : `Regulatory audit of ${new URL(site).hostname}, delivered as a PDF within two hours.`,
             },
           },
         },
       ],
-      metadata: {
-        site,
-        email,
-        ...(company ? { company } : {}),
-        ...(vatId ? { vatId } : {}),
-      },
-      success_url: `${base}/?ordered=1`,
+      metadata,
+      /* The session's metadata does not follow the subscription: a renewal or a
+         cancellation arrives as a `customer.subscription.*` event that has no
+         session to read, so the site and the address are copied onto the
+         subscription itself. */
+      ...(plan.interval ? { subscription_data: { metadata } } : {}),
+      success_url: `${base}/?ordered=1&plan=${plan.id}`,
       cancel_url: `${base}/`,
     });
 

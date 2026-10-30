@@ -24,6 +24,7 @@ import { VerifyView } from "./components/Verify";
 import { Trends } from "./components/Trends";
 import { Sidebar } from "./components/Chrome";
 import { InvoiceDesk } from "./components/InvoiceDesk";
+import { Commerce } from "./components/Commerce";
 import { Empty, Notice } from "./components/ui";
 import { isConsolePath } from "./lib/mpr";
 import { useLocale } from "./lib/useLocale";
@@ -46,10 +47,12 @@ export function App() {
   /** The one alternate destination. `?view=trends` opens it on a cold load
    *  the same way `?audit=` opens a report — a URL in this app names a view,
    *  and the dashboard is worth sharing even when no single document is. */
-  const [view, setView] = useState<"trends" | "invoices" | null>(() => {
+  const [view, setView] = useState<"trends" | "invoices" | "commerce" | null>(() => {
     if (typeof window === "undefined") return null;
     const requested = new URLSearchParams(window.location.search).get("view");
-    return requested === "trends" || requested === "invoices"
+    return requested === "trends" ||
+      requested === "invoices" ||
+      requested === "commerce"
       ? requested
       : null;
   });
@@ -414,6 +417,19 @@ export function App() {
     setView("invoices");
   }, []);
 
+  /** The sales register, reached like the other two: one query parameter, one
+   *  destination. */
+  const openCommerce = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}?view=commerce${window.location.hash}`,
+      );
+    }
+    setView("commerce");
+  }, []);
+
   const loadFromHistory = async (
     id: string,
     options: { scroll?: boolean; quiet?: boolean } = {},
@@ -504,6 +520,8 @@ export function App() {
         trendsOpen={view === "trends"}
         onOpenInvoices={consoleMode ? openInvoices : undefined}
         invoicesOpen={view === "invoices"}
+        onOpenCommerce={consoleMode ? openCommerce : undefined}
+        commerceOpen={view === "commerce"}
       />
 
       {/* Left-aligned again rather than centred in the remaining width. The
@@ -527,6 +545,10 @@ export function App() {
 
         {view === "invoices" && consoleMode && (
           <InvoiceDesk t={t} locale={locale} />
+        )}
+
+        {view === "commerce" && consoleMode && (
+          <Commerce t={t} locale={locale} />
         )}
 
         {showStart && (

@@ -1571,3 +1571,166 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* ── The one-page report ───────────────────────────────────────────────── */
+
+/* A second form inside the result block, deliberately quieter than the check
+   above it: the reader has already been given the answer, and this only asks
+   where the page can be sent. */
+.pl-report {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-line);
+}
+
+.pl-report-row {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+@media (min-width: 560px) {
+  .pl-report-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.pl-report-saved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-pass);
+}
+
+/* ── The price list ────────────────────────────────────────────────────── */
+
+.pl-plans {
+  display: grid;
+  gap: 14px;
+  margin-top: 26px;
+}
+@media (min-width: 900px) {
+  .pl-plans {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pl-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+  border-radius: var(--pl-radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-soft);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.pl-plan[data-chosen="true"] {
+  border-color: color-mix(in srgb, var(--color-accent) 44%, transparent);
+  box-shadow: 0 18px 40px -30px rgb(80 112 255 / 0.6);
+}
+
+.pl-plan h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* Price and qualifier on one baseline: “39,00 €” with “per month” floating at
+   display size would read as a decimal, not as a term. */
+.pl-plan-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+.pl-plan-price span {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--color-ink-3);
+}
+
+.pl-plan-body {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+
+.pl-plan .pl-cta,
+.pl-plan .pl-ghost {
+  width: 100%;
+  justify-content: center;
+}
+
+/* ── Cases, from the store ─────────────────────────────────────────────── */
+
+.pl-cases {
+  display: grid;
+  gap: 14px;
+  margin-top: 26px;
+}
+@media (min-width: 820px) {
+  .pl-cases {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pl-case {
+  padding: 20px 22px;
+  border-radius: var(--pl-radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-soft);
+}
+
+.pl-case-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+.pl-case-from {
+  color: var(--color-ink-3);
+  font-weight: 600;
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+.pl-case-outof {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--color-ink-3);
+}
+
+.pl-case-label {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+.pl-case-meta {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--color-ink-3);
+}

@@ -234,6 +234,23 @@ function FrameworkTile({
   );
 }
 
+/**
+ * The store's median, for the one line the dossier prints beside its score.
+ *
+ * `null` is a real answer, not a failure being swallowed: a static build has no
+ * store, and a store with one record has no median worth printing. Both cases
+ * mean the same thing to the document — say nothing rather than compare a
+ * score to itself.
+ */
+async function storeBenchmark(): Promise<{ count: number; median: number } | null> {
+  try {
+    const store = await api.distribution();
+    return store.count > 1 ? { count: store.count, median: store.median } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Report({
   result,
   restoreRefusals = [],
@@ -290,6 +307,10 @@ export function Report({
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [shareLink, setShareLink] = useState<string | null>(null);
+  /* When the link stops working. Kept beside the link rather than derived from
+     it: the engine decides the lifetime, and a date the console computed for
+     itself would be a second implementation of the same rule. */
+  const [shareExpiresAt, setShareExpiresAt] = useState<string | null>(null);
   const [shareError, setShareError] = useState(false);
   const [copied, setCopied] = useState(false);
   /**
@@ -383,6 +404,7 @@ export function Report({
         locale,
         restoreRefusals,
         baseline ?? null,
+        await storeBenchmark(),
       );
       const response = await fetch(endpoint("/api/deliver"), {
         method: "POST",
@@ -657,13 +679,17 @@ export function Report({
             // audit is a file the operator can no longer trace.
             releaseOffered();
             setSaved(null);
-            import("../lib/pdf")
-              .then(({ exportDossier }) =>
+            Promise.all([
+              import("../lib/pdf"),
+              storeBenchmark(),
+            ])
+              .then(([{ exportDossier }, benchmark]) =>
                 exportDossier(
                   result,
                   locale,
                   restoreRefusals,
                   baseline ?? null,
+                  benchmark,
                 ),
               )
               .then((outcome) => {
@@ -750,15 +776,19 @@ export function Report({
               void api
                 .revokeShare(result.id)
                 .catch(() => undefined)
-                .finally(() => setShareLink(null));
+                .finally(() => {
+                  setShareLink(null);
+                  setShareExpiresAt(null);
+                });
               return;
             }
             setShareError(false);
             void api
               .createShare(result.id)
-              .then((outcome) =>
-                setShareLink(`${window.location.origin}${outcome.path}`),
-              )
+              .then((outcome) => {
+                setShareLink(`${window.location.origin}${outcome.path}`);
+                setShareExpiresAt(outcome.expiresAt ?? null);
+              })
               .catch(() => setShareError(true));
           }}
           className="btn btn-secondary"
@@ -871,12 +901,23 @@ export function Report({
                 void api
                   .revokeShare(result.id)
                   .catch(() => undefined)
-                  .finally(() => setShareLink(null));
+                  .finally(() => {
+                    setShareLink(null);
+                    setShareExpiresAt(null);
+                  });
               }}
             >
               {t("share.revoke")}
             </button>
           </div>
+          {shareExpiresAt && (
+            <p className="mt-2 text-[12px] text-ink-2">
+              {t("share.expires").replace(
+                "{date}",
+                new Date(shareExpiresAt).toLocaleDateString(locale),
+              )}
+            </p>
+          )}
         </div>
       )}
       {shareError && !shareLink && (

@@ -65,6 +65,9 @@ const en: Dict = {
   "masthead.issuedBy": "Issued by",
 
   "pdf.letterhead": "Sovereign Auditor - regulatory compliance dossier",
+  "pdf.benchmark": "Median of the last {count} dossiers: {median}/100",
+  "pdf.preparedBy": "Prepared by {provider}",
+  "pdf.footer.brand": "{brand} - {id} - page {page} of {pages}",
   "pdf.findings": "findings",
   "pdf.blocking": "Blocking findings",
   "pdf.noBlocking":
@@ -591,6 +594,9 @@ const en: Dict = {
   "share.missing.title": "This link is not valid",
   "share.missing.body":
     "It may have been revoked, or it was created on another host. A share link only ever opens on the auditor that created it.",
+  "share.expired.title": "This link has expired",
+  "share.expired.body":
+    "Share links have a fixed lifetime, so a dossier cannot stay readable on a forwarded mail forever. Ask the person who sent it for a new one.",
   "share.action": "Share read-only link",
   "share.created":
     "Anyone with this link can read the dossier — no account, no key. Revoke it any time.",
@@ -730,6 +736,58 @@ const en: Dict = {
   "precheck.check.consent": "Consent gate",
   "precheck.check.privacy": "Privacy notice link",
   "precheck.check.framing": "Clickjacking protection",
+  "precheck.report.label": "Email for the one-page report",
+  "precheck.report.button": "Send me the one-page PDF",
+  "precheck.report.busy": "Drawing the page…",
+  "precheck.report.error": "That address was not accepted, so no report was sent.",
+  "precheck.report.note":
+    "One page: the facts above, what they do not prove, and nothing else done with the address.",
+
+  "pricing.kicker": "Prices",
+  "pricing.heading": "One audit, or a site that stays watched",
+  "pricing.body":
+    "The engine is the same in all three. The plans differ in how often it runs, how many sites it covers and whose name the document carries.",
+  "pricing.once": "one-off, VAT included",
+  "pricing.monthly": "per month, VAT included",
+  "pricing.choose": "Choose",
+  "pricing.chosen": "Chosen",
+  "pricing.selected": "In the order form: {plan}",
+  "pricing.note":
+    "A monitoring plan re-audits the same site and sends the change report. Cancel in the billing portal at any time.",
+  "plan.single.name": "Single audit",
+  "plan.single.body":
+    "One crawl of up to 25 pages, the sealed dossier, and the PDF within two hours.",
+  "plan.monitoring.name": "Monitoring",
+  "plan.monitoring.body":
+    "The same audit every month, with the difference against last month's record.",
+  "plan.agency.name": "Agency",
+  "plan.agency.body":
+    "Ten sites, monitored monthly, on your letterhead instead of ours.",
+
+  "cases.kicker": "From the records",
+  "cases.heading": "Dossiers this engine actually produced",
+  "cases.body":
+    "Scores, verdicts and how many instruments bound each site. Targets and audit ids are never published.",
+  "cases.improved": "{from} → {to} after the fixes",
+  "cases.snapshot": "Measured in {month}",
+  "cases.binding": "{count} instruments bound the site",
+  "cases.empty": "No dossiers have been published yet.",
+
+  "commerce.heading": "Sales",
+  "commerce.body":
+    "Subscriptions arrive from Stripe; addresses arrive from the free check. Both live with the engine so this console can answer without a second dashboard.",
+  "commerce.subscriptions": "Monitoring plans",
+  "commerce.leads": "Free-check addresses",
+  "commerce.empty.subscriptions": "No subscription has arrived yet.",
+  "commerce.empty.leads": "Nobody has asked for a free report yet.",
+  "commerce.cancel": "Mark cancelled here",
+  "commerce.cancelNote":
+    "This corrects the list. It does not stop billing — that happens in Stripe.",
+  "commerce.status.active": "active",
+  "commerce.status.canceled": "cancelled",
+  "commerce.sites": "{count} sites",
+  "commerce.checked": "{passed}/{total} checks passed",
+  "share.expires": "This link stops working on {date}.",
 
   "stats.heading": "What the last dossiers scored",
   "stats.body":
@@ -1095,6 +1153,7 @@ const en: Dict = {
 
   // ------------------------------------------------------------- invoices
   "nav.invoices": "Invoices",
+  "nav.commerce": "Sales",
   "invoice.title": "Invoices",
   "invoice.intro":
     "Fill in the company details once, then issue the invoice for an audit the customer has paid for. The PDF is produced in this browser; nothing is uploaded.",
@@ -1205,6 +1264,9 @@ const tr: Dict = {
   "masthead.issuedBy": "Yürüten",
 
   "pdf.letterhead": "Sovereign Auditor - düzenleyici uyum dosyası",
+  "pdf.benchmark": "Son {count} dossienin medyanı: {median}/100",
+  "pdf.preparedBy": "Hazırlayan: {provider}",
+  "pdf.footer.brand": "{brand} - {id} - sayfa {page} / {pages}",
   "pdf.findings": "bulgu",
   "pdf.blocking": "Engelleyici bulgular",
   "pdf.noBlocking":
@@ -1722,6 +1784,9 @@ const tr: Dict = {
   "share.missing.title": "Bu bağlantı geçerli değil",
   "share.missing.body":
     "Kapatılmış ya da başka bir sunucuda oluşturulmuş olabilir. Bir paylaşım bağlantısı yalnızca onu oluşturan denetimde açılır.",
+  "share.expired.title": "Bu bağlantının süresi doldu",
+  "share.expired.body":
+    "Paylaşım bağlantılarının sabit bir ömrü var; bir dossie iletilen bir e-postada sonsuza kadar okunabilir kalmasın. Gönderen kişiden yenisini isteyin.",
   "share.action": "Salt-okunur bağlantı paylaş",
   "share.created":
     "Bu bağlantıya sahip herkes dosyayı okuyabilir — hesap yok, anahtar yok. İstediğiniz zaman kapatabilirsiniz.",
@@ -1860,6 +1925,58 @@ const tr: Dict = {
   "precheck.check.consent": "Onay afişi",
   "precheck.check.privacy": "Gizlilik bildirimi bağlantısı",
   "precheck.check.framing": "Clickjacking koruması",
+  "precheck.report.label": "Tek sayfalık rapor için e-posta",
+  "precheck.report.button": "Tek sayfalık PDF'i gönder",
+  "precheck.report.busy": "Sayfa çiziliyor…",
+  "precheck.report.error": "Bu adres kabul edilmedi, rapor gönderilmedi.",
+  "precheck.report.note":
+    "Tek sayfa: yukarıdaki olgular, bunların neyi kanıtlamadığı ve adresle başka hiçbir şey yapılmadığı.",
+
+  "pricing.kicker": "Fiyatlar",
+  "pricing.heading": "Tek denetim ya da izlenmeye devam eden bir site",
+  "pricing.body":
+    "Üçünde de motor aynı. Planlar yalnızca ne sıklıkta çalıştığı, kaç siteyi kapsadığı ve belgenin kimin adına çıktığı konusunda ayrılır.",
+  "pricing.once": "tek seferlik, KDV dahil",
+  "pricing.monthly": "aylık, KDV dahil",
+  "pricing.choose": "Seç",
+  "pricing.chosen": "Seçili",
+  "pricing.selected": "Sipariş formunda: {plan}",
+  "pricing.note":
+    "İzleme planı aynı siteyi yeniden denetler ve değişiklik raporunu gönderir. Faturalama panelinden istediğiniz an iptal edebilirsiniz.",
+  "plan.single.name": "Tek denetim",
+  "plan.single.body":
+    "25 sayfaya kadar tek tarama, mühürlü dossie ve iki saat içinde PDF.",
+  "plan.monitoring.name": "İzleme",
+  "plan.monitoring.body":
+    "Her ay aynı denetim, geçen ayki kayıtla farkıyla birlikte.",
+  "plan.agency.name": "Ajans",
+  "plan.agency.body":
+    "On site, aylık izleme, bizim değil sizin antetinizde.",
+
+  "cases.kicker": "Kayıtlardan",
+  "cases.heading": "Bu motorun gerçekten ürettiği dossieler",
+  "cases.body":
+    "Puanlar, kararlar ve her siteyi bağlayan düzenleme sayısı. Hedefler ve denetim kimlikleri asla yayınlanmaz.",
+  "cases.improved": "Düzeltmelerden sonra {from} → {to}",
+  "cases.snapshot": "{month} ayında ölçüldü",
+  "cases.binding": "Siteyi {count} düzenleme bağlıyordu",
+  "cases.empty": "Henüz yayınlanmış dossie yok.",
+
+  "commerce.heading": "Satış",
+  "commerce.body":
+    "Abonelikler Stripe'tan, adresler ücretsiz kontrolden gelir. İkisi de motorun yanında durur ki bu konsol ikinci bir panele ihtiyaç duymasın.",
+  "commerce.subscriptions": "İzleme planları",
+  "commerce.leads": "Ücretsiz kontrol adresleri",
+  "commerce.empty.subscriptions": "Henüz abonelik gelmedi.",
+  "commerce.empty.leads": "Henüz kimse ücretsiz rapor istemedi.",
+  "commerce.cancel": "Burada iptal işaretle",
+  "commerce.cancelNote":
+    "Bu yalnızca listeyi düzeltir. Faturalamayı durdurmaz — o Stripe'ta yapılır.",
+  "commerce.status.active": "etkin",
+  "commerce.status.canceled": "iptal",
+  "commerce.sites": "{count} site",
+  "commerce.checked": "{total} kontrolden {passed} tanesi geçti",
+  "share.expires": "Bu bağlantı {date} tarihinde çalışmayı bırakır.",
 
   "stats.heading": "Son dossieler ne puan aldı",
   "stats.body":
@@ -2224,6 +2341,7 @@ const tr: Dict = {
 
   // ------------------------------------------------------------- faturalar
   "nav.invoices": "Faturalar",
+  "nav.commerce": "Satış",
   "invoice.title": "Faturalar",
   "invoice.intro":
     "Şirket bilgilerinizi bir kez girin, ardından bedeli ödenmiş analiz için faturayı kesin. PDF bu tarayıcıda üretilir; hiçbir şey yüklenmez.",
@@ -2335,6 +2453,9 @@ const de: Dict = {
 
   "pdf.letterhead":
     "Sovereign Auditor - regulatorische Konformitätsdokumentation",
+  "pdf.benchmark": "Median der letzten {count} Dossiers: {median}/100",
+  "pdf.preparedBy": "Erstellt von {provider}",
+  "pdf.footer.brand": "{brand} - {id} - Seite {page} von {pages}",
   "pdf.findings": "Feststellungen",
   "pdf.blocking": "Blockierende Feststellungen",
   "pdf.noBlocking":
@@ -2866,6 +2987,9 @@ const de: Dict = {
   "share.missing.title": "Dieser Link ist ungültig",
   "share.missing.body":
     "Er wurde möglicherweise widerrufen oder auf einem anderen Host erstellt. Ein Freigabelink funktioniert nur auf dem Auditor, der ihn erstellt hat.",
+  "share.expired.title": "Dieser Link ist abgelaufen",
+  "share.expired.body":
+    "Freigabelinks haben eine feste Lebensdauer, damit ein Dossier nicht ewig in einer weitergeleiteten Mail lesbar bleibt. Bitten Sie die Absenderin oder den Absender um einen neuen.",
   "share.action": "Schreibgeschützten Link teilen",
   "share.created":
     "Jeder mit diesem Link kann die Akte lesen — kein Konto, kein Schlüssel. Jederzeit widerrufbar.",
@@ -3007,6 +3131,58 @@ const de: Dict = {
   "precheck.check.consent": "Einwilligungsbanner",
   "precheck.check.privacy": "Link zur Datenschutzerklärung",
   "precheck.check.framing": "Clickjacking-Schutz",
+  "precheck.report.label": "E-Mail für den einseitigen Bericht",
+  "precheck.report.button": "Einseitiges PDF zusenden",
+  "precheck.report.busy": "Seite wird gezeichnet…",
+  "precheck.report.error": "Diese Adresse wurde abgelehnt, es wurde nichts gesendet.",
+  "precheck.report.note":
+    "Eine Seite: die Befunde oben, was sie nicht belegen, und mit der Adresse wird sonst nichts gemacht.",
+
+  "pricing.kicker": "Preise",
+  "pricing.heading": "Ein einzelnes Audit oder eine Website in Beobachtung",
+  "pricing.body":
+    "Die Engine ist in allen drei Fällen dieselbe. Die Pläne unterscheiden sich darin, wie oft sie läuft, wie viele Websites sie abdeckt und wessen Namen das Dokument trägt.",
+  "pricing.once": "einmalig, inklusive Umsatzsteuer",
+  "pricing.monthly": "pro Monat, inklusive Umsatzsteuer",
+  "pricing.choose": "Wählen",
+  "pricing.chosen": "Gewählt",
+  "pricing.selected": "Im Bestellformular: {plan}",
+  "pricing.note":
+    "Ein Beobachtungsplan prüft dieselbe Website erneut und sendet den Änderungsbericht. Kündigung jederzeit im Abrechnungsportal.",
+  "plan.single.name": "Einzelnes Audit",
+  "plan.single.body":
+    "Ein Crawl über bis zu 25 Seiten, das versiegelte Dossier und das PDF innerhalb von zwei Stunden.",
+  "plan.monitoring.name": "Beobachtung",
+  "plan.monitoring.body":
+    "Dasselbe Audit jeden Monat, mit der Differenz zum Datensatz des Vormonats.",
+  "plan.agency.name": "Agentur",
+  "plan.agency.body":
+    "Zehn Websites, monatlich beobachtet, auf Ihrem Briefkopf statt auf unserem.",
+
+  "cases.kicker": "Aus den Akten",
+  "cases.heading": "Dossiers, die diese Engine tatsächlich erzeugt hat",
+  "cases.body":
+    "Bewertungen, Urteile und wie viele Regelwerke die jeweilige Website banden. Ziele und Audit-Kennungen werden nie veröffentlicht.",
+  "cases.improved": "{from} → {to} nach den Korrekturen",
+  "cases.snapshot": "Gemessen im {month}",
+  "cases.binding": "{count} Regelwerke banden die Website",
+  "cases.empty": "Es wurden noch keine Dossiers veröffentlicht.",
+
+  "commerce.heading": "Vertrieb",
+  "commerce.body":
+    "Abonnements kommen von Stripe, Adressen aus der kostenlosen Prüfung. Beides liegt bei der Engine, damit diese Konsole ohne zweites Dashboard antworten kann.",
+  "commerce.subscriptions": "Beobachtungspläne",
+  "commerce.leads": "Adressen aus der kostenlosen Prüfung",
+  "commerce.empty.subscriptions": "Es ist noch kein Abonnement eingegangen.",
+  "commerce.empty.leads": "Niemand hat bisher einen kostenlosen Bericht angefordert.",
+  "commerce.cancel": "Hier als storniert markieren",
+  "commerce.cancelNote":
+    "Das korrigiert nur diese Liste. Es stoppt keine Abrechnung — die geschieht bei Stripe.",
+  "commerce.status.active": "aktiv",
+  "commerce.status.canceled": "storniert",
+  "commerce.sites": "{count} Websites",
+  "commerce.checked": "{passed} von {total} Prüfungen bestanden",
+  "share.expires": "Dieser Link funktioniert bis {date}.",
 
   "stats.heading": "Was die letzten Dossiers erreicht haben",
   "stats.body":
@@ -3379,6 +3555,7 @@ const de: Dict = {
 
   // ---------------------------------------------------------- Rechnungen
   "nav.invoices": "Rechnungen",
+  "nav.commerce": "Vertrieb",
   "invoice.title": "Rechnungen",
   "invoice.intro":
     "Tragen Sie die Firmendaten einmal ein und stellen Sie dann die Rechnung für ein bezahltes Audit aus. Das PDF entsteht in diesem Browser; nichts wird hochgeladen.",
@@ -3490,6 +3667,9 @@ const fr: Dict = {
   "masthead.issuedBy": "Établi par",
 
   "pdf.letterhead": "Sovereign Auditor - dossier de conformité réglementaire",
+  "pdf.benchmark": "Médiane des {count} derniers dossiers : {median}/100",
+  "pdf.preparedBy": "Établi par {provider}",
+  "pdf.footer.brand": "{brand} - {id} - page {page} sur {pages}",
   "pdf.findings": "constats",
   "pdf.blocking": "Constats bloquants",
   "pdf.noBlocking":
@@ -4019,6 +4199,9 @@ const fr: Dict = {
   "share.missing.title": "Ce lien n'est pas valide",
   "share.missing.body":
     "Il a peut-être été révoqué, ou créé sur un autre hôte. Un lien de partage ne fonctionne que sur l'auditeur qui l'a créé.",
+  "share.expired.title": "Ce lien a expiré",
+  "share.expired.body":
+    "Les liens de partage ont une durée de vie fixe, pour qu'un dossier ne reste pas lisible indéfiniment dans un courriel transféré. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
   "share.action": "Partager un lien en lecture seule",
   "share.created":
     "Toute personne disposant de ce lien peut lire le dossier — sans compte, sans clé. Révocable à tout moment.",
@@ -4160,6 +4343,58 @@ const fr: Dict = {
   "precheck.check.consent": "Bandeau de consentement",
   "precheck.check.privacy": "Lien vers la politique de confidentialité",
   "precheck.check.framing": "Protection contre le clickjacking",
+  "precheck.report.label": "E-mail pour le rapport d'une page",
+  "precheck.report.button": "Envoyer le PDF d'une page",
+  "precheck.report.busy": "La page se dessine…",
+  "precheck.report.error": "Cette adresse a été refusée, rien n'a été envoyé.",
+  "precheck.report.note":
+    "Une page : les constats ci-dessus, ce qu'ils ne prouvent pas, et rien d'autre n'est fait de l'adresse.",
+
+  "pricing.kicker": "Tarifs",
+  "pricing.heading": "Un audit, ou un site qui reste surveillé",
+  "pricing.body":
+    "Le moteur est le même dans les trois cas. Les formules diffèrent par la fréquence, le nombre de sites couverts et le nom qui figure sur le document.",
+  "pricing.once": "paiement unique, TVA comprise",
+  "pricing.monthly": "par mois, TVA comprise",
+  "pricing.choose": "Choisir",
+  "pricing.chosen": "Choisi",
+  "pricing.selected": "Dans le formulaire : {plan}",
+  "pricing.note":
+    "Une formule de surveillance réaudite le même site et envoie le rapport des changements. Résiliation à tout moment dans le portail de facturation.",
+  "plan.single.name": "Audit unique",
+  "plan.single.body":
+    "Un parcours de 25 pages au plus, le dossier scellé et le PDF sous deux heures.",
+  "plan.monitoring.name": "Surveillance",
+  "plan.monitoring.body":
+    "Le même audit chaque mois, avec l'écart par rapport au relevé précédent.",
+  "plan.agency.name": "Agence",
+  "plan.agency.body":
+    "Dix sites surveillés chaque mois, sur votre en-tête et non le nôtre.",
+
+  "cases.kicker": "Tiré des registres",
+  "cases.heading": "Des dossiers réellement produits par ce moteur",
+  "cases.body":
+    "Scores, verdicts et nombre de textes qui liaient chaque site. Les cibles et les identifiants d'audit ne sont jamais publiés.",
+  "cases.improved": "{from} → {to} après corrections",
+  "cases.snapshot": "Mesuré en {month}",
+  "cases.binding": "{count} textes liaient le site",
+  "cases.empty": "Aucun dossier n'a encore été publié.",
+
+  "commerce.heading": "Ventes",
+  "commerce.body":
+    "Les abonnements viennent de Stripe, les adresses du contrôle gratuit. Les deux restent près du moteur pour que cette console réponde sans second tableau de bord.",
+  "commerce.subscriptions": "Formules de surveillance",
+  "commerce.leads": "Adresses du contrôle gratuit",
+  "commerce.empty.subscriptions": "Aucun abonnement n'est encore arrivé.",
+  "commerce.empty.leads": "Personne n'a encore demandé de rapport gratuit.",
+  "commerce.cancel": "Marquer résilié ici",
+  "commerce.cancelNote":
+    "Cela corrige la liste. Cela n'arrête pas la facturation — elle se gère dans Stripe.",
+  "commerce.status.active": "actif",
+  "commerce.status.canceled": "résilié",
+  "commerce.sites": "{count} sites",
+  "commerce.checked": "{passed} contrôles sur {total} réussis",
+  "share.expires": "Ce lien cesse de fonctionner le {date}.",
 
   "stats.heading": "Ce que les derniers dossiers ont obtenu",
   "stats.body":
@@ -4528,6 +4763,7 @@ const fr: Dict = {
 
   // -------------------------------------------------------------- factures
   "nav.invoices": "Factures",
+  "nav.commerce": "Ventes",
   "invoice.title": "Factures",
   "invoice.intro":
     "Renseignez les informations de votre société une fois, puis établissez la facture d'un audit réglé. Le PDF est produit dans ce navigateur ; rien n'est envoyé.",

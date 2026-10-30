@@ -759,6 +759,9 @@ async function buildDossier(
   localeLabel = "en",
   refusals: RestoreRefusal[] = [],
   baseline: AuditResult | null = null,
+  /** The store's median, when the caller has it. `null` prints nothing rather
+   *  than inventing a comparison — an offline export has no store to ask. */
+  benchmark: { count: number; median: number } | null = null,
 ): Promise<{ blob: Blob; filename: string }> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
@@ -823,6 +826,18 @@ async function buildDossier(
   doc.setFontSize(9.5);
   doc.setTextColor(...INK_2);
   doc.text(result.canonicalUrl, MARGIN + 52, w.y + 14);
+
+  /* White-label: an agency's client should not have to learn which tool the
+     agency uses. The provider is the party the audit was filed by, so it is
+     already on the record — the signature line and the footer are the only two
+     places the engine's own name used to appear on somebody else's document. */
+  const brand = result.provider?.name?.trim() || null;
+  if (brand) {
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...FAINT);
+    doc.text(t("pdf.preparedBy").replace("{provider}", brand), MARGIN + 52, w.y + 27);
+  }
 
   // Document identity, right-aligned — the three fields the screen
   // letterhead carries.
@@ -2618,6 +2633,23 @@ async function buildDossier(
       .replace("{blocking}", String(blocking.length))
       .replace("{binding}", String(result.territoriality.binding.length)),
   );
+
+  /* Where this number sits among the ones the engine has produced. One line,
+     immediately under the score it qualifies: the page's job is to make the
+     score mean something, and a score with nothing beside it is a horoscope. */
+  if (benchmark && benchmark.count > 1) {
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...FAINT);
+    doc.text(
+      t("pdf.benchmark")
+        .replace("{count}", String(benchmark.count))
+        .replace("{median}", String(benchmark.median)),
+      MARGIN,
+      sy,
+    );
+    sy += 12;
+  }
   sy += 6;
 
   // What to do first: the remediation text of the worst findings, in the order
@@ -2789,18 +2821,22 @@ async function buildDossier(
   doc.setProperties({
     title: `${host} - ${t("pdf.letterhead")}`,
     subject: `${result.id} - ${t("dossier.summary")}: ${result.scorecard.overall}/100 (${verdictLabel(locale, result.scorecard.verdict)})`,
-    author: "Codeforwhat Sovereign Auditor",
+    author: result.provider?.name?.trim() || "Codeforwhat Sovereign Auditor",
     keywords: [
       result.canonicalUrl,
       ...result.territoriality.binding.map((id) => FRAMEWORK_SHORT[id]),
       result.seal.root,
     ].join(", "),
-    creator: `Codeforwhat Sovereign Auditor ${result.version}`,
+    creator: `${result.provider?.name?.trim() || "Codeforwhat Sovereign Auditor"} ${result.version}`,
   });
 
   // Footer on every page
   const pages = doc.getNumberOfPages();
-  const footerTemplate = t("pdf.footer").replace("{id}", result.id);
+  const footerTemplate = (
+    result.provider?.name?.trim()
+      ? t("pdf.footer.brand").replace("{brand}", result.provider.name.trim())
+      : t("pdf.footer")
+  ).replace("{id}", result.id);
   for (let page = 1; page <= pages; page++) {
     doc.setPage(page);
     doc.setFont("Lato", "normal");
@@ -2835,12 +2871,14 @@ export async function exportDossier(
   localeLabel = "en",
   refusals: RestoreRefusal[] = [],
   baseline: AuditResult | null = null,
+  benchmark: { count: number; median: number } | null = null,
 ): Promise<SaveOutcome> {
   const { blob, filename } = await buildDossier(
     result,
     localeLabel,
     refusals,
     baseline,
+    benchmark,
   );
   return saveBlob(blob, filename);
 }
@@ -2858,12 +2896,14 @@ export async function dossierAttachment(
   localeLabel = "en",
   refusals: RestoreRefusal[] = [],
   baseline: AuditResult | null = null,
+  benchmark: { count: number; median: number } | null = null,
 ): Promise<{ base64: string; filename: string }> {
   const { blob, filename } = await buildDossier(
     result,
     localeLabel,
     refusals,
     baseline,
+    benchmark,
   );
   const buffer = await blob.arrayBuffer();
   return { base64: toBase64(new Uint8Array(buffer)), filename };

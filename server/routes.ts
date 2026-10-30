@@ -31,6 +31,15 @@ import {
   runPrecheck,
   scoreDistribution,
 } from "./publicInsights.js";
+import { buildPreReport } from "./preReport.js";
+import { countLeads, listLeads, recordLead } from "./leads.js";
+import { liveCaseStudies } from "./cases.js";
+import { cancelSubscription, listSubscriptions } from "./subscriptions.js";
+import {
+  DEFAULT_SHARE_TTL_DAYS,
+  shareExpiry,
+  shareExpired,
+} from "../src/shared/shareTtl.js";
 import { auditQueue } from "./queue.js";
 import { BlockedTargetError, inspectTarget } from "./util/target.js";
 import { runAudit } from "./engine/orchestrator.js";
@@ -121,7 +130,29 @@ const sharesFile = join(
   dirname(process.env.SA_PERSIST_DIR ?? join(process.cwd(), "data", "audits")),
   "shares.json",
 );
-const shares = new Map<string, { auditId: string; createdAt: string }>();
+/**
+ * A link now carries the day it stops working.
+ *
+ * Revocable but not expiring was the old shape, and it is the shape of a link
+ * that outlives the engagement: mailed to a client, forwarded twice, still
+ * opening a dossier two years later. `SHARE_TTL_DAYS` is the lifetime; ninety
+ * is long enough for any review cycle and shorter than the retention the
+ * privacy page states. Links created before this field existed get the same
+ * ninety days counted from their creation, so the change does not silently
+ * expire the links already in customers' inboxes the moment it ships.
+ */
+const shareTtlDays = Number.parseInt(
+  process.env.SHARE_TTL_DAYS ?? "",
+  10,
+);
+const shareLifetime =
+  Number.isFinite(shareTtlDays) && shareTtlDays > 0
+    ? shareTtlDays
+    : DEFAULT_SHARE_TTL_DAYS;
+const shares = new Map<
+  string,
+  { auditId: string; createdAt: string; expiresAt: string }
+>();
 const SAFE_SHARE = /^[A-Za-z0-9_-]{1,80}$/;
 
 function persistShares(): void {
@@ -145,7 +176,7 @@ function loadShares(): void {
     for (const entry of parsed.shares) {
       const [token, row] = entry as [
         string,
-        { auditId?: unknown; createdAt?: unknown },
+        { auditId?: unknown; createdAt?: unknown; expiresAt?: unknown },
       ];
       if (
         typeof token === "string" &&
@@ -154,7 +185,14 @@ function loadShares(): void {
         typeof row.auditId === "string" &&
         typeof row.createdAt === "string"
       ) {
-        shares.set(token, { auditId: row.auditId, createdAt: row.createdAt });
+        shares.set(token, {
+          auditId: row.auditId,
+          createdAt: row.createdAt,
+          expiresAt:
+            typeof row.expiresAt === "string"
+              ? row.expiresAt
+              : shareExpiry(row.createdAt, shareLifetime),
+        });
       }
     }
   } catch {
@@ -700,6 +738,78 @@ export function buildApp(): express.Express {
   });
 
   /**
+   * The same check, as a one-page PDF, for an address.
+   *
+   * The free check answered a visitor and forgot them: a stranger learned
+   * something real about their site and left no way to be written to. This
+   * endpoint is the same measurement with a destination attached — the visitor
+   * gets a document they can forward internally, and the operator gets the
+   * address that asked.
+   *
+   * Why the PDF is built here rather than in the browser: it is the operator's
+   * document, on the operator's letterhead, and a client-side builder is a
+   * builder an agency can edit before sending it on. It also means the only copy
+   * that exists is the one the engine produced.
+   */
+  app.post("/api/precheck/report", precheckLimiter, async (req, res) => {
+    const raw = typeof req.body?.site === "string" ? req.body.site.trim() : "";
+    const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+    const locale =
+      typeof req.body?.locale === "string" ? req.body.locale.slice(0, 5) : "en";
+
+    if (!raw || raw.length > MAX_URL_LENGTH) {
+      res.status(400).json({ error: "A website address is required." });
+      return;
+    }
+    if (!validEmail(email)) {
+      res.status(400).json({ error: "Enter a valid email address." });
+      return;
+    }
+
+    const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const reachable = await inspectTarget(url);
+    if (!reachable.allowed) {
+      res.status(400).json({
+        error: new BlockedTargetError(
+          reachable.reason ?? "the target is not a public address",
+        ).message,
+        code: "private-target",
+      });
+      return;
+    }
+
+    let report;
+    try {
+      report = await runPrecheck(url);
+    } catch (error) {
+      res.status(502).json({
+        error: error instanceof Error ? error.message : "The site did not answer.",
+      });
+      return;
+    }
+
+    /* Recorded before the file is drawn, and recorded best-effort: the visitor
+       asked for a report, and a read-only data directory must not take it away
+       from them after the measurement already happened. */
+    recordLead({
+      at: new Date().toISOString(),
+      email,
+      host: report.host,
+      url: report.url,
+      locale,
+      passed: report.checks.filter((check) => check.ok).length,
+      total: report.checks.length,
+    });
+
+    const { bytes, filename } = buildPreReport(report, locale);
+    res.setHeader("content-type", "application/pdf");
+    res.setHeader("content-disposition", `attachment; filename="${filename}"`);
+    res.setHeader("content-length", String(bytes.byteLength));
+    res.setHeader("cache-control", "no-store");
+    res.end(Buffer.from(bytes));
+  });
+
+  /**
    * What the last dossiers scored, as counts.
    *
    * Public and cacheable for five minutes: it is the sales page's only proof
@@ -709,6 +819,53 @@ export function buildApp(): express.Express {
   app.get("/api/stats/distribution", (_req, res) => {
     res.setHeader("Cache-Control", "public, max-age=300");
     res.json(scoreDistribution());
+  });
+
+  /**
+   * The sales page's case cards, from real dossiers.
+   *
+   * Public for the same reason the distribution is: it is proof the operator
+   * already owns, it contains no target, id or date, and a page that argues
+   * about compliance should be able to show its work without an account.
+   */
+  app.get("/api/stats/cases", (_req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.json({ cases: liveCaseStudies(3) });
+  });
+
+  /**
+   * Who asked for the free report.
+   *
+   * Operator only, because it is a list of addresses. There is deliberately no
+   * delete and no export here: a lead is not customer evidence, and the page
+   * that collects it promises what happens to it, which is a retention decision
+   * rather than an endpoint.
+   */
+  app.get("/api/leads", (_req, res) => {
+    res.json({ count: countLeads(), leads: listLeads(50) });
+  });
+
+  /**
+   * What the operator is being paid for.
+   *
+   * Stripe owns the money; this is the local view the console reads so it can
+   * answer "which sites am I watching this month" without a second dashboard.
+   * Cancelling here is a local correction, not a refund — the label in the
+   * console says so, because a button that looks like it stops billing and does
+   * not is the worst kind of button.
+   */
+  app.get("/api/subscriptions", (_req, res) => {
+    const subscriptions = listSubscriptions();
+    res.json({ count: subscriptions.length, subscriptions });
+  });
+
+  app.delete("/api/subscriptions/:id", writeLimiter, (req, res) => {
+    const updated = cancelSubscription(req.params.id ?? "");
+    if (!updated) {
+      res.status(404).json({ error: "That subscription is not in this store." });
+      return;
+    }
+    res.json({ subscription: updated });
   });
 
   /**
@@ -1639,12 +1796,14 @@ export function buildApp(): express.Express {
         return;
       }
       const token = `share_${randomUUID()}`;
-      shares.set(token, {
-        auditId: audit.id,
-        createdAt: new Date().toISOString(),
-      });
+      const createdAt = new Date().toISOString();
+      const expiresAt = shareExpiry(createdAt, shareLifetime);
+      shares.set(token, { auditId: audit.id, createdAt, expiresAt });
       persistShares();
-      res.status(201).json({ path: `/share/${token}` });
+      /* The expiry is returned, not just stored: the console has to tell the
+         reader when the link they are about to send stops working, and a number
+         the client computes for itself is a second implementation of the rule. */
+      res.status(201).json({ path: `/share/${token}`, expiresAt });
     },
   );
 
@@ -1679,6 +1838,17 @@ export function buildApp(): express.Express {
       res
         .status(404)
         .json({ error: "That share link is not valid on this host." });
+      return;
+    }
+    /* 410 rather than 404: the reader was given this link by somebody, and
+       "never existed" sends them back to ask for a new one while "expired"
+       tells them why. The date is in the message because that is the fact the
+       person forwarding it needs. */
+    if (shareExpired(row.expiresAt)) {
+      res.status(410).json({
+        error: `That share link expired on ${row.expiresAt.slice(0, 10)}.`,
+        expiredAt: row.expiresAt,
+      });
       return;
     }
     res.json(audit);
