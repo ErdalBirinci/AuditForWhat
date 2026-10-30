@@ -4,6 +4,9 @@ node_modules
 # Dossiers and screenshots pulled out of the engine while checking a change.
 # They are the output of the audit, not the audit.
 evidence
+# Store backups: customer dossiers with their exhibits. Never in the repository,
+# whatever else happens to it.
+backups
 dist
 dist-server
 data

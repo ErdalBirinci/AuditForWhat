@@ -1,0 +1,87 @@
+name: Back up the engine's store
+
+# A volume is one device attached to one machine. Fly keeps daily snapshots of
+# it, which covers an accidental delete; it does not cover the account, the
+# region, or a volume that has to be built again from nothing. This job keeps a
+# copy somewhere else, once a day, and — the part that makes it worth having —
+# verifies every record's seal before it calls the copy good.
+
+on:
+  schedule:
+    # 03:10 UTC, after Fly's own snapshot window, so the two copies are not
+    # written at the same moment from the same state.
+    - cron: "10 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: engine-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      # The token is derived rather than stored a second time: one passphrase
+      # already opens the console and authenticates the API, and a second copy
+      # of the same secret is a second thing to rotate.
+      - name: Derive the operator token
+        env:
+          MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MPR_PASSPHRASE}" ]; then
+            echo "::error::MPR_PASSPHRASE is not set, so there is no token to authenticate with."
+            exit 1
+          fi
+          token="$(npm run --silent token:derive)"
+          if [ -z "${token}" ]; then
+            echo "::error::token:derive printed nothing."
+            exit 1
+          fi
+          echo "::add-mask::${token}"
+          echo "SA_API_TOKEN=${token}" >> "${GITHUB_ENV}"
+
+      - name: Take a verified copy
+        # The script exits non-zero when any record fails its chain, root or
+        # HMAC check, or when a capture's bytes do not hash to what the sealed
+        # record names. A red run here is the backup having already gone wrong,
+        # which is the only useful time to learn it.
+        run: |
+          set -euo pipefail
+          if [ -z "${{ vars.ORDER_API_ORIGIN }}" ]; then
+            echo "::error::ORDER_API_ORIGIN is not set as a repository variable."
+            exit 1
+          fi
+          npm run engine:backup -- --origin "${{ vars.ORDER_API_ORIGIN }}" --out backups
+
+      - name: Show what was written
+        if: always()
+        run: |
+          set -euo pipefail
+          ls -lh backups || true
+          cat backups/*.sha256 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-backup-${{ github.run_id }}
+          path: backups/
+          # Long enough to notice a bad run over a weekend, short enough that a
+          # repository does not quietly become a copy of every dossier. Anything
+          # kept longer should be downloaded and stored where customer evidence
+          # belongs, which this file is.
+          retention-days: 30
+          if-no-files-found: warn

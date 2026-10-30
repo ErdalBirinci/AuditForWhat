@@ -405,6 +405,84 @@ Then the same cutover as the server above:
 npm run engine:cutover -- --origin https://<app>.fly.dev
 ```
 
+## Backup and restore
+
+A volume is one device attached to one machine in one region. Fly keeps five
+daily snapshots of it, which covers an accidental delete inside Fly; it does not
+cover the account, the region, or a volume that has to be built again from
+nothing. So a second copy is kept somewhere else, by the route the engine already
+has for it, and the copy is **verified before it is called good**.
+
+### The daily copy
+
+`.github/workflows/engine-backup.yml` runs at 03:10 UTC and on demand. It derives
+the operator token from `MPR_PASSPHRASE` (no second copy of the secret to
+rotate), calls `engine:backup`, and uploads the file and its `.sha256` as an
+artifact kept for 30 days. The run goes red when any record fails verification,
+which is the only moment a broken backup is still cheap to fix.
+
+By hand, from the repository root:
+
+```bash
+npm run engine:backup -- --origin https://<domain>      # writes backups/…json
+npm run engine:backup -- --verify backups/…json          # check an old file
+```
+
+`backups/` is gitignored: those files are customer dossiers with their exhibits.
+Artifacts are private to the repository, are not a long-term archive, and
+downloading one to a disk you control is the step that makes it one.
+
+**What "verified" means here.** Every record's hash chain is recomputed from
+genesis, the root is compared with the last chain value, and the HMAC is checked
+under the operator key when the key id matches — the same three checks the
+importer applies. Every capture's bytes are hashed and compared with both the
+digest in the file and the digest the sealed record names. A record sealed under
+a key this host does not hold is reported as *not checkable*, not as verified.
+
+**What it does not mean.** The ledger stores each entry's digest, not the data
+the digest was computed from, so `verifyChain` can prove the digest sequence is
+intact and cannot recompute it from a record's own fields. Editing a display
+field such as an entry's `subject` therefore survives verification; editing a
+`digest`, `prev` or `chain` does not. Closing that would mean storing the
+sealed payload (or its canonical form) alongside the digest — a change to the
+ledger format and a migration for every existing dossier, and not something to
+do by the way.
+
+### If the volume is still there but its contents are wrong
+
+The fast path is a snapshot:
+
+```bash
+./.tools/flyctl.exe volumes snapshots list <volume-id> -a codeforwhat-engine
+./.tools/flyctl.exe volumes create auditor_data --snapshot-id <snapshot> \
+  --region fra --size 3 -a codeforwhat-engine
+```
+
+Attach the new volume to the machine (`fly machine update … --volume`) or let
+`fly deploy` pick it up, then `curl /api/health` and check the count.
+
+### If the volume is gone
+
+```bash
+./.tools/flyctl.exe volumes create auditor_data --region fra --size 3 --yes -a codeforwhat-engine
+./.tools/flyctl.exe deploy --remote-only -a codeforwhat-engine
+npm run engine:restore -- --bundle backups/…json --origin https://<domain>
+```
+
+The restore is chunked because the engine's body limit is 12 MB and a real store
+is larger than that (18 MB for 53 dossiers). Each batch is a complete export
+document; records are independent, and a picture travels with the record that
+names it. Re-running a restore is safe: records already held are reported as
+`already held` and captures already filed are not rewritten.
+
+Afterwards, the count is the check that matters:
+
+```bash
+curl -s https://<domain>/api/health | jq '.store.audits'
+curl -s -H "Authorization: Bearer $SA_API_TOKEN" \
+  https://<domain>/api/audits/<id>/evidence/verify | jq '{chain, rootMatches, signatureVerified}'
+```
+
 ## The temporary deployment, and why it needs a script
 
 The engine can also run on the operator's own machine behind a tunnel
