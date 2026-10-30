@@ -26,6 +26,11 @@ import {
   trackersCsv,
 } from "./knowledge.js";
 import { createRateLimiter } from "./ratelimit.js";
+import {
+  recordFunnelEvent,
+  runPrecheck,
+  scoreDistribution,
+} from "./publicInsights.js";
 import { auditQueue } from "./queue.js";
 import { BlockedTargetError, inspectTarget } from "./util/target.js";
 import { runAudit } from "./engine/orchestrator.js";
@@ -43,6 +48,8 @@ import {
   type ImportVerdict,
 } from "./importExport.js";
 import { generate } from "./engine/remediation.js";
+import checkoutHandler from "../api/checkout.js";
+import webhookHandler from "../api/webhook.js";
 import {
   clearAudits,
   deleteAudit,
@@ -295,6 +302,20 @@ export function buildApp(): express.Express {
     name: "writes",
     max: config.server.rateLimit.writes,
   });
+  /* The free check is the one route an anonymous caller may use to make this
+     process reach out to a third party, so it is the one that most needs a
+     ceiling. Six a minute is enough for a person who mistypes their own
+     hostname twice and useless to anything scripted. */
+  const precheckLimiter = createRateLimiter({
+    name: "precheck",
+    max: config.server.rateLimit.precheck,
+  });
+  /* Checkout is open by necessity — a customer has no token — so the only
+     thing between this process and a Stripe session farm is this ceiling. */
+  const checkoutLimiter = createRateLimiter({
+    name: "checkout",
+    max: config.server.rateLimit.checkout,
+  });
 
   /**
    * Global JSON body, except for the download endpoint.
@@ -329,6 +350,13 @@ export function buildApp(): express.Express {
        happened. Scoped to its own path so nothing else inherits the room. */
     if (req.path === "/api/deliver") {
       express.json({ limit: config.server.bodyLimit })(req, res, next);
+      return;
+    }
+    /* Stripe signs the bytes it sends, so a parsed body can never reproduce
+       what the signature was computed over. Kept raw — a Buffer — for the one
+       route that verifies it. */
+    if (req.path === "/api/webhook") {
+      express.raw({ type: "application/json", limit: "1mb" })(req, res, next);
       return;
     }
     express.json({ limit: "256kb" })(req, res, next);
@@ -612,6 +640,87 @@ export function buildApp(): express.Express {
         res.end();
       }
     }
+  });
+
+  /**
+   * The order endpoints, on the engine rather than on a second host.
+   *
+   * They were written for a serverless deployment (`api/`), and for a while the
+   * published bundle pointed at that host. When the engine's address became the
+   * one the sales page is built with, the buy button started answering 401 here
+   * — the global operator guard rejected a customer — so the primary call to
+   * action on a page that sells an audit could not take money.
+   *
+   * Mounting the same handlers instead of reimplementing them keeps one
+   * implementation of the price, the metadata and the webhook signature. They
+   * still need STRIPE_SECRET_KEY and SITE_BASE in this process's environment;
+   * without them the answer is a 500 that names the missing variable, which is
+   * the truth, rather than a 401 that blames the customer.
+   */
+  app.post("/api/checkout", checkoutLimiter, (req, res, next) => {
+    Promise.resolve(checkoutHandler(req, res)).catch(next);
+  });
+
+  app.post("/api/webhook", (req, res, next) => {
+    Promise.resolve(webhookHandler(req, res)).catch(next);
+  });
+
+  /**
+   * The free check the sales page offers, before the order form.
+   *
+   * Open, so it is rate-limited by address and refused for anything that is not
+   * a public target — the same two gates the paid audit passes through, in the
+   * same order, because a free endpoint that fetches whatever it is told is an
+   * SSRF with a marketing budget.
+   */
+  app.post("/api/precheck", precheckLimiter, async (req, res) => {
+    const raw = typeof req.body?.site === "string" ? req.body.site.trim() : "";
+    if (!raw || raw.length > MAX_URL_LENGTH) {
+      res.status(400).json({ error: "A website address is required." });
+      return;
+    }
+    const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const reachable = await inspectTarget(url);
+    if (!reachable.allowed) {
+      res.status(400).json({
+        error: new BlockedTargetError(
+          reachable.reason ?? "the target is not a public address",
+        ).message,
+        code: "private-target",
+      });
+      return;
+    }
+    try {
+      res.json(await runPrecheck(url));
+    } catch (error) {
+      res.status(502).json({
+        error: error instanceof Error ? error.message : "The site did not answer.",
+      });
+    }
+  });
+
+  /**
+   * What the last dossiers scored, as counts.
+   *
+   * Public and cacheable for five minutes: it is the sales page's only proof
+   * that is not a sentence somebody wrote, and it contains nothing that could
+   * be turned back into a customer — no target, no id, no date.
+   */
+  app.get("/api/stats/distribution", (_req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.json(scoreDistribution());
+  });
+
+  /**
+   * The page's own funnel: five event names, no identifier.
+   *
+   * 204 whatever happens, including an event that is not on the list — a
+   * counter that can fail a page load is worse than no counter, and a rejected
+   * name must not tell a caller which names exist.
+   */
+  app.post("/api/funnel", (req, res) => {
+    recordFunnelEvent(req.body?.event);
+    res.status(204).end();
   });
 
   app.get("/api/audits", (_req, res) => {

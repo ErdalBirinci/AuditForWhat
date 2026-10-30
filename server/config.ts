@@ -165,6 +165,10 @@ export const config = {
       deliver: envInt("RATE_LIMIT_DELIVER", 10),
       downloads: envInt("RATE_LIMIT_DOWNLOADS", 30),
       writes: envInt("RATE_LIMIT_WRITES", 60),
+      /** The anonymous free check: one outbound fetch per call. */
+      precheck: envInt("RATE_LIMIT_PRECHECK", 6),
+      /** Stripe sessions per caller per minute. */
+      checkout: envInt("RATE_LIMIT_CHECKOUT", 8),
     },
   },
 

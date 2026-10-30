@@ -34,9 +34,25 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const body = (req.body ?? {}) as { site?: unknown; email?: unknown };
+  const body = (req.body ?? {}) as {
+    site?: unknown;
+    email?: unknown;
+    company?: unknown;
+    vatId?: unknown;
+  };
   const site = normalizeSite(body.site);
   const email = validEmail(body.email) ? body.email.trim() : null;
+  /*
+   * Optional, because the buyer who needs them is a minority and a required
+   * field a private customer cannot fill is a lost sale. They ride in the same
+   * metadata as the site and the address: the invoice is written from this
+   * session, and a company name typed into a second form afterwards is how the
+   * receipt ends up addressed to the wrong party.
+   */
+  const company =
+    typeof body.company === "string" ? body.company.trim().slice(0, 120) : "";
+  const vatId =
+    typeof body.vatId === "string" ? body.vatId.trim().slice(0, 20) : "";
 
   if (!site) {
     res.status(400).json({ error: "Enter a valid website address." });
@@ -47,9 +63,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const base = siteBase();
-
   try {
+    /*
+     * Inside the try, because `siteBase()` throws a ConfigError when
+     * SITE_BASE is unset. Outside it, the throw skipped this handler's only
+     * catch and surfaced as the framework's "Internal error." — a message that
+     * names nothing and cannot be acted on.
+     */
+    const base = siteBase();
     const session = await stripe().checkout.sessions.create({
       mode: "payment",
       customer_email: email,
@@ -71,7 +92,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           },
         },
       ],
-      metadata: { site, email },
+      metadata: {
+        site,
+        email,
+        ...(company ? { company } : {}),
+        ...(vatId ? { vatId } : {}),
+      },
       success_url: `${base}/?ordered=1`,
       cancel_url: `${base}/`,
     });

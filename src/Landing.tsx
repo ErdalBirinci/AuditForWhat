@@ -17,6 +17,8 @@ import { bindingPreview } from "./lib/binding-preview";
 import type { Region } from "./types";
 import {
   ArrowRight,
+  Check,
+  ChevronDown,
   CreditCard,
   FileDown,
   FileText,
@@ -77,6 +79,35 @@ const DEMO_URL = `${BASE}demo/?audit=${summary.id}`;
 
 const CONTACT_EMAIL = "erdalbirinci@gmail.com";
 const PRICE = "29,99 €";
+
+/*
+ * The two things this page asks the engine for, and one it only tells it.
+ *
+ * The free check and the score strip are reads of the same engine that writes
+ * the dossier — no second implementation, no numbers retyped into the copy. The
+ * counter is the page's own funnel: one event name, no identifier, no cookie.
+ * All three are allowed to fail silently, because a sales page whose price is
+ * hidden behind a reachable API is a page that earns nothing while the engine
+ * restarts.
+ */
+const PRECHECK_URL = `${API_BASE}/api/precheck`;
+const DISTRIBUTION_URL = `${API_BASE}/api/stats/distribution`;
+const FUNNEL_URL = `${API_BASE}/api/funnel`;
+
+/** One event, no payload beyond its name. `keepalive` so the one that fires
+ *  just before the Stripe redirect survives the page going away. */
+function count(event: string): void {
+  try {
+    void fetch(FUNNEL_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ event }),
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    /* A counter must never cost a sale. */
+  }
+}
 
 /* Counts of the things that are enumerated in the dictionary rather than
    held here. The strings moved to i18n.ts, so these lists no longer exist
@@ -1031,6 +1062,24 @@ function FindingCard({ t }: { t: T }) {
           </ul>
         </div>
       </div>
+
+      {/* The same page after the fix. A reader deciding whether 29,99 € buys a
+          document or an errand needs to see the second state, and this is what
+          the remediation suite actually writes: the missing Art. 13 items are
+          named, the observation that found them stays in the ledger, and the
+          next audit measures the change against it rather than declaring the
+          matter closed. */}
+      <div className="landing-after">
+        <span className="landing-after-tag">
+          <Check size={13} strokeWidth={2.6} aria-hidden />
+          {t("landing.finding.afterLabel")}
+        </span>
+        <div>
+          <h3>{t("landing.finding.afterTitle")}</h3>
+          <p>{t("landing.finding.afterBody")}</p>
+        </div>
+      </div>
+
       <ul className="landing-anno">
         {[0, 1, 2, 3].map((index) => (
           <li key={index}>
@@ -1180,6 +1229,12 @@ function OrderForm({ t }: { t: T }) {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  /* Optional, and asked for last: a private buyer checks out without ever
+     seeing them, and the one who needs a receipt carrying the company and its
+     VAT number does not have to write to support afterwards. Both ride in the
+     payment session's metadata, so the pairing cannot drift. */
+  const [company, setCompany] = useState("");
+  const [vatId, setVatId] = useState("");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -1198,11 +1253,19 @@ function OrderForm({ t }: { t: T }) {
     if (siteProblem || emailProblem || !nextSite) return;
 
     setSending(true);
+    count("order.submit");
     try {
       const response = await fetch(`${API_BASE}/api/checkout`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ site: nextSite, email: nextEmail }),
+        body: JSON.stringify({
+          site: nextSite,
+          email: nextEmail,
+          // Optional, and empty strings rather than absent keys so the
+          // checkout handler can tell "not given" from "not sent".
+          company: company.trim(),
+          vatId: vatId.trim(),
+        }),
       });
 
       const payload = (await response.json().catch(() => null)) as {
@@ -1321,6 +1384,43 @@ function OrderForm({ t }: { t: T }) {
         ) : null}
       </div>
 
+      <div className="pl-pay-extra">
+        <div>
+          <label htmlFor="audit-company" style={LABEL}>
+            {t("landing.pay.company")}
+          </label>
+          <input
+            id="audit-company"
+            name="company"
+            type="text"
+            autoComplete="organization"
+            maxLength={120}
+            value={company}
+            onChange={(event) => setCompany(event.target.value)}
+            className="landing-field"
+            style={INPUT}
+          />
+        </div>
+        <div>
+          <label htmlFor="audit-vat" style={LABEL}>
+            {t("landing.pay.vat")}
+          </label>
+          <input
+            id="audit-vat"
+            name="vatId"
+            type="text"
+            inputMode="text"
+            spellCheck={false}
+            maxLength={20}
+            placeholder="DE123456789"
+            value={vatId}
+            onChange={(event) => setVatId(event.target.value)}
+            className="landing-field"
+            style={INPUT}
+          />
+        </div>
+      </div>
+
       <div
         style={{
           ...RULE_TOP,
@@ -1407,6 +1507,341 @@ function OrderForm({ t }: { t: T }) {
   );
 }
 
+/* ── The free check ────────────────────────────────────────────────────────
+ *
+ * The order form asks for a site and an email and then for money, which means
+ * the first question a visitor has — "is anything actually wrong with my site?"
+ * — is answered after payment. This answers it first: one request, the same
+ * engine that writes the dossier, three things it can prove from that one
+ * response (the security headers sent, the cookies set before any consent, and
+ * whether a privacy notice is linked at all). Findings rather than a score,
+ * because a number with no sentence under it is a horoscope.
+ */
+interface PrecheckCheck {
+  id: string;
+  ok: boolean;
+  detail: string;
+}
+
+interface PrecheckResult {
+  host: string;
+  checks: PrecheckCheck[];
+}
+
+function Precheck({ t }: { t: T }) {
+  const [site, setSite] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<PrecheckResult | null>(null);
+
+  const self = `${window.location.origin}${BASE}`;
+
+  async function run(raw: string): Promise<void> {
+    if (busy) return;
+    const target = normalizeSite(raw);
+    if (!target) {
+      setError(t("precheck.error"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const response = await fetch(PRECHECK_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ site: target }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | (PrecheckResult & { error?: string })
+        | null;
+      if (!response.ok || !payload?.checks) {
+        setError(payload?.error ?? t("precheck.unavailable"));
+        return;
+      }
+      setResult(payload);
+      count("precheck.run");
+    } catch {
+      setError(t("precheck.unavailable"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="pl-check">
+      <form
+        className="pl-check-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(site);
+        }}
+        noValidate
+      >
+        <div className="pl-check-field">
+          <label htmlFor="check-site" style={LABEL}>
+            {t("precheck.label")}
+          </label>
+          <input
+            id="check-site"
+            name="site"
+            type="text"
+            inputMode="url"
+            autoComplete="url"
+            spellCheck={false}
+            placeholder="example.com"
+            value={site}
+            onChange={(event) => {
+              setSite(event.target.value);
+              if (error) setError(null);
+            }}
+            className="landing-field"
+            style={INPUT}
+          />
+        </div>
+        <button type="submit" className="pl-cta pl-check-go" disabled={busy} aria-busy={busy || undefined}>
+          {busy ? t("precheck.running") : t("precheck.button")}
+          {!busy && <ArrowRight size={16} aria-hidden />}
+        </button>
+      </form>
+
+      <p className="pl-check-note">
+        {t("precheck.limit")}{" "}
+        <button type="button" className="pl-linkbtn" onClick={() => void run(self)}>
+          {t("precheck.self")}
+        </button>
+      </p>
+
+      {error ? (
+        <p role="alert" style={ERROR_TEXT}>
+          {error}
+        </p>
+      ) : null}
+
+      {result ? (
+        <div className="pl-check-out">
+          <p className="pl-check-host">
+            {t("precheck.result.heading").replace("{host}", result.host)}
+          </p>
+          <ul className="pl-check-list">
+            {result.checks.map((check) => (
+              <li key={check.id} data-ok={check.ok}>
+                <span className="pl-check-mark" aria-hidden="true">
+                  {check.ok ? <Check size={13} strokeWidth={2.8} /> : <X size={13} strokeWidth={2.8} />}
+                </span>
+                <b>
+                  {t(`precheck.check.${check.id}`)}
+                  <span className="visually-hidden">
+                    {" — "}
+                    {check.ok ? t("precheck.pass") : t("precheck.fail")}
+                  </span>
+                </b>
+                <span className="pl-check-detail">{check.detail}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="pl-actions">
+            <a href="#order" className="pl-cta">
+              {t("landing.hero.cta")}
+              <ArrowRight size={16} aria-hidden />
+            </a>
+            <a href={DEMO_URL} className="pl-ghost" onClick={() => count("demo.click")}>
+              {t("precheck.result.cta")}
+            </a>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ── What real dossiers scored ────────────────────────────────────────────
+ *
+ * Social proof without a testimonial: the engine's own records, bucketed. No
+ * names, no logos, nothing that could be invented — if the store is empty or
+ * the engine is down the whole strip disappears rather than showing a number
+ * nobody measured.
+ */
+interface Distribution {
+  count: number;
+  median: number;
+  buckets: { from: number; count: number }[];
+}
+
+function ScoreStrip({ t }: { t: T }) {
+  const [data, setData] = useState<Distribution | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch(DISTRIBUTION_URL, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: Distribution | null) => {
+        if (alive && body && body.count > 0 && Array.isArray(body.buckets)) setData(body);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (!data) return null;
+  const peak = Math.max(1, ...data.buckets.map((bucket) => bucket.count));
+
+  return (
+    <figure className="pl-scores">
+      <div>
+        <h3>{t("stats.heading")}</h3>
+        <p className="pl-scores-body">{t("stats.body")}</p>
+      </div>
+      <div className="pl-scores-bars" aria-hidden="true">
+        {data.buckets.map((bucket) => (
+          <span key={bucket.from}>
+            {/* A bucket with nothing in it draws no bar: a minimum height that
+                applied to zero as well would put a mark under 80 on a chart
+                that has never had a dossier there. */}
+            <i
+              style={{
+                height:
+                  bucket.count === 0
+                    ? 0
+                    : `${Math.max(5, (bucket.count / peak) * 100)}%`,
+              }}
+            />
+            <em>{bucket.from}</em>
+          </span>
+        ))}
+      </div>
+      <figcaption>
+        {t("stats.median")
+          .replace("{score}", String(data.median))
+          .replace("{count}", String(data.count))}
+      </figcaption>
+      <ul className="visually-hidden">
+        {data.buckets.map((bucket) => (
+          <li key={bucket.from}>
+            {bucket.from}–{bucket.from + 19}: {bucket.count}
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+/* ── Questions ────────────────────────────────────────────────────────────
+ *
+ * Six answers to the six objections that actually stop a payment: a clean
+ * result, legal weight, side effects on the site, data retention, the invoice,
+ * and what happens when nothing arrives. Written as `<details>` rather than a
+ * scripted accordion so they open with JavaScript disabled, and mirrored into
+ * FAQPage markup so a search result can show them before the click.
+ */
+const FAQ_COUNT = 6;
+
+function Faq({ t }: { t: T }) {
+  const items = Array.from({ length: FAQ_COUNT }, (_, index) => ({
+    q: t(`landing.faq.${index}.q`),
+    a: t(`landing.faq.${index}.a`),
+  }));
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a },
+    })),
+  };
+
+  return (
+    <section id="faq" aria-labelledby="faq-heading" className="pl-section">
+      <h2 id="faq-heading" className="pl-h2">
+        {t("landing.faq.heading")}
+      </h2>
+      <p className="pl-sub">{t("landing.faq.body")}</p>
+      <div className="pl-faq">
+        {items.map((item, index) => (
+          <details key={item.q} className="pl-faq-item" open={index === 0}>
+            <summary>
+              <span>{item.q}</span>
+              <ChevronDown size={17} aria-hidden />
+            </summary>
+            <p>{item.a}</p>
+          </details>
+        ))}
+      </div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+    </section>
+  );
+}
+
+/* ── Two small chrome pieces ───────────────────────────────────────────────
+ *
+ * A hairline that says how far down a long page the reader is, and a bar that
+ * keeps the price and the button within thumb reach once the hero has scrolled
+ * away. Both are decorative or duplicated: the progress hairline is
+ * `aria-hidden`, and the sticky bar repeats a control that exists in the nav
+ * and beside the form — so it is hidden from assistive tech rather than
+ * announced three times.
+ */
+function ReadingProgress() {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const read = () => {
+      const height = document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0);
+    };
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    window.addEventListener("resize", read);
+    return () => {
+      window.removeEventListener("scroll", read);
+      window.removeEventListener("resize", read);
+    };
+  }, []);
+
+  return (
+    <div className="pl-progress" aria-hidden="true">
+      <span style={{ transform: `scaleX(${progress.toFixed(4)})` }} />
+    </div>
+  );
+}
+
+function StickyCta({ t }: { t: T }) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const read = () => {
+      const order = document.getElementById("order")?.getBoundingClientRect();
+      const orderInView = order
+        ? order.top < window.innerHeight * 0.85 && order.bottom > 0
+        : false;
+      setVisible(window.scrollY > 520 && !orderInView);
+    };
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    window.addEventListener("resize", read);
+    return () => {
+      window.removeEventListener("scroll", read);
+      window.removeEventListener("resize", read);
+    };
+  }, []);
+
+  return (
+    <div className={`pl-sticky${visible ? " is-on" : ""}`} aria-hidden="true">
+      <span className="pl-sticky-price">{PRICE}</span>
+      <a href="#order" className="pl-cta" tabIndex={visible ? 0 : -1}>
+        {t("landing.hero.cta")}
+        <ArrowRight size={16} aria-hidden />
+      </a>
+    </div>
+  );
+}
+
 export function Landing() {
   /* Stripe sends the customer back here after paying. Read once on mount:
      this is a redirect target, not a control. */
@@ -1471,8 +1906,33 @@ export function Landing() {
     },
   ];
 
+  /*
+   * The funnel, counted at two points and nowhere else: the page opened, and
+   * the order form reached. No cookie, no identifier, no address — so these are
+   * counts rather than a journey, which is the most this page may collect
+   * while it argues that its customers should collect less.
+   */
+  useEffect(() => {
+    count("landing.view");
+    const order = document.getElementById("order");
+    if (!order || typeof IntersectionObserver === "undefined") return;
+    let counted = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (counted || !entries.some((entry) => entry.isIntersecting)) return;
+        counted = true;
+        count("order.view");
+        observer.disconnect();
+      },
+      { threshold: 0.15 },
+    );
+    observer.observe(order);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div className="landing pl">
+      <ReadingProgress />
       {/* One dark room for the pitch, the reader's own palette for the
           document. The stage is dark in both appearances on purpose: glass,
           depth and a single light source need a floor to sit on, and a white
@@ -1532,7 +1992,11 @@ export function Landing() {
                 {t("landing.hero.cta")}
                 <ArrowRight size={17} aria-hidden="true" />
               </a>
-              <a href={DEMO_URL} className="pl-ghost">
+              <a
+                href={DEMO_URL}
+                className="pl-ghost"
+                onClick={() => count("demo.click")}
+              >
                 {t("landing.live.demo")}
               </a>
             </div>
@@ -1639,6 +2103,25 @@ export function Landing() {
           <div className="pl-frame">
             <ReportPreview t={t} />
           </div>
+        </section>
+
+        {/* Before the money: the same engine, one request, three findings. The
+            order form above is what a decided reader uses; this is for the one
+            who is not decided yet, and it costs them nothing but a hostname. */}
+        <section
+          id="check"
+          aria-labelledby="check-heading"
+          className="pl-section pl-check-section"
+        >
+          <p className="pl-kicker">{t("precheck.kicker")}</p>
+          <h2 id="check-heading" className="pl-h2">
+            {t("precheck.heading")}
+          </h2>
+          <p className="pl-sub">{t("precheck.body")}</p>
+          <div className="pl-panel pl-check-panel">
+            <Precheck t={t} />
+          </div>
+          <ScoreStrip t={t} />
         </section>
 
         <section
@@ -2051,12 +2534,18 @@ export function Landing() {
           </p>
           <p className="pl-sub">
             {t("landing.limits.claim")}{" "}
-            <a href={DEMO_URL} style={{ color: "var(--color-accent-ink)" }}>
+            <a
+              href={DEMO_URL}
+              style={{ color: "var(--color-accent-ink)" }}
+              onClick={() => count("demo.click")}
+            >
               {t("landing.limits.read")}
             </a>
             .
           </p>
         </section>
+
+        <Faq t={t} />
       </main>
 
       <footer className="pl-footer">
@@ -2074,7 +2563,28 @@ export function Landing() {
             </p>
           </div>
         </div>
+
+        {/*
+         * The legal line, and the one link that proves the product is not a
+         * claim: the public verification page. It is deliberately here rather
+         * than in the nav — a reader who needs an imprint scrolls to the
+         * bottom, and a reader who wants to check somebody else's dossier is
+         * exactly the reader who is already looking for it.
+         *
+         * `/verify/` is a client route with no file behind it on this host;
+         * the 404 shell hands it back to the router (see public/404.html), so
+         * the URL is written relative to the site rather than to this page.
+         */}
+        <nav className="pl-footer-legal" aria-label={t("legal.aria")}>
+          <a href={`${BASE}legal/`}>{t("legal.imprint")}</a>
+          <a href={`${BASE}legal/#terms`}>{t("legal.terms")}</a>
+          <a href={`${BASE}legal/#withdrawal`}>{t("legal.withdrawal")}</a>
+          <a href={`${BASE}legal/#privacy`}>{t("legal.privacy")}</a>
+          <a href={`${BASE}verify/`}>{t("legal.verify")}</a>
+        </nav>
       </footer>
+
+      <StickyCta t={t} />
     </div>
   );
 }

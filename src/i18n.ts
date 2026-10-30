@@ -685,6 +685,72 @@ const en: Dict = {
   "triage.failed":
     "The decision was not recorded. Check the engine and try again.",
 
+  "landing.faq.heading": "What people ask before paying",
+  "landing.faq.body":
+    "Six answers, including the ones a sales page usually avoids.",
+  "landing.faq.0.q": "What if the audit finds nothing?",
+  "landing.faq.0.a":
+    "You still get the dossier: what was measured, the headers your server sent, the cookies it set, the instruments that apply and the observation behind each finding. A clean result is dated evidence you can show, which is what an auditor or a client asks for.",
+  "landing.faq.1.q": "Is this a legal opinion?",
+  "landing.faq.1.a":
+    "No — it is evidence. Every finding names the instrument, the observation it rests on and the remediation; a qualified reviewer confirms or rejects it. The dossier states what it cannot see, because a tool that overstates its coverage is worse than one that admits the gap.",
+  "landing.faq.2.q": "Does the audit change anything on my site?",
+  "landing.faq.2.a":
+    "No. It sends a bounded number of GET requests, respects robots.txt beyond the landing page, submits no form and types nothing. Pages that refuse a plain fetch are re-read in a local browser, the way a visitor's browser reads them, and screenshots are taken of the pages that were fetched.",
+  "landing.faq.3.q": "Where is my data kept, and for how long?",
+  "landing.faq.3.a":
+    "The dossier lives on the operator's own engine, not in a third-party analytics service, and is mailed to the address you give. Payment data stays with the payment provider. Ask for deletion and the record and its screenshots are removed, with the deletion written to a log.",
+  "landing.faq.4.q": "Can I get an invoice with my company and VAT number?",
+  "landing.faq.4.a":
+    "Yes. Both fields are on the order form, optional, and they travel with the payment so the invoice carries them. The price of 29,99 € already includes VAT.",
+  "landing.faq.5.q": "What if the dossier never arrives?",
+  "landing.faq.5.a":
+    "Write to erdalbirinci@gmail.com. If the target could not be reached or the file did not arrive, the audit is re-run or the payment refunded — and a dossier that is late is not a dossier that was delivered.",
+
+  "precheck.kicker": "Free check",
+  "precheck.heading": "See what your pages already say, before paying",
+  "precheck.body":
+    "The same engine that writes the dossier reads one page and reports three things it can prove from that single response. It is a fragment of the audit and is stated as one: no crawl, no consent probe, no ledger. The full run adds all three.",
+  "precheck.label": "Website",
+  "precheck.button": "Run the free check",
+  "precheck.running": "Reading…",
+  "precheck.error": "That does not look like a website address.",
+  "precheck.unavailable":
+    "The check could not reach the engine just now. The order form still works, and an audit ordered here runs on the operator's own engine.",
+  "precheck.limit":
+    "One request per run, a few per minute per visitor. No account, no email, nothing stored.",
+  "precheck.self": "Run it on this page",
+  "precheck.result.heading": "Measured on {host}",
+  "precheck.result.cta": "See a full dossier",
+  "precheck.pass": "present",
+  "precheck.fail": "missing",
+  "precheck.check.csp": "Content-Security-Policy",
+  "precheck.check.hsts": "Strict-Transport-Security",
+  "precheck.check.cookies": "Cookies set before consent",
+  "precheck.check.consent": "Consent gate",
+  "precheck.check.privacy": "Privacy notice link",
+  "precheck.check.framing": "Clickjacking protection",
+
+  "stats.heading": "What the last dossiers scored",
+  "stats.body":
+    "Produced by this engine, sealed and stored. No testimonials, no logos — the records are the proof.",
+  "stats.median": "Median {score} across {count} dossiers.",
+
+  "legal.aria": "Legal and verification",
+  "legal.imprint": "Imprint",
+  "legal.terms": "Terms",
+  "legal.privacy": "Privacy",
+  "legal.withdrawal": "Withdrawal",
+  "legal.verify": "Verify a dossier",
+
+  "landing.pay.company": "Company (optional)",
+  "landing.pay.vat": "VAT ID (optional)",
+
+  "landing.finding.afterLabel": "After the fix",
+  "landing.finding.afterTitle": "The same row, once the notice is complete",
+  "landing.finding.afterBody":
+    "The missing Art. 13 items are named in the privacy notice, the observation that found them stays in the ledger, and the next audit records the change against it instead of declaring the matter closed.",
+
   "evidence.entries": "entries",
   "evidence.chainEntries": "Chain entries",
   "evidence.root": "Chain root",
@@ -1748,6 +1814,72 @@ const tr: Dict = {
   "triage.save": "Kararı kaydet",
   "triage.cancel": "Vazgeç",
   "triage.failed": "Karar kaydedilemedi. Motoru kontrol edip yeniden deneyin.",
+
+  "landing.faq.heading": "Ödemeden önce sorulanlar",
+  "landing.faq.body":
+    "Altı cevap; satış sayfalarının genelde kaçındığı sorular dahil.",
+  "landing.faq.0.q": "Denetim hiçbir şey bulmazsa ne olur?",
+  "landing.faq.0.a":
+    "Dossie yine gelir: neyin ölçüldüğü, sunucunuzun gönderdiği başlıklar, kurduğu çerezler, hangi enstrümanların geçerli olduğu ve her bulgunun dayandığı gözlem. Temiz sonuç, gösterebileceğiniz tarihli bir kanıttır; bir denetçinin ya da müşterinin istediği tam olarak budur.",
+  "landing.faq.1.q": "Bu bir hukuki görüş mü?",
+  "landing.faq.1.a":
+    "Hayır, kanıttır. Her bulgu enstrümanı, dayandığı gözlemi ve düzeltmeyi adıyla söyler; yetkin bir gözden geçiren onaylar ya da reddeder. Dossie göremediklerini de yazar, çünkü kapsamını abartan bir araç boşluğu kabul edenden kötüdür.",
+  "landing.faq.2.q": "Denetim sitemde bir şeyi değiştirir mi?",
+  "landing.faq.2.a":
+    "Hayır. Sınırlı sayıda GET isteği gönderir, giriş sayfasının ötesinde robots.txt'e uyar, hiçbir form göndermez, hiçbir alana yazmaz. Düz bir isteği reddeden sayfalar yerel bir tarayıcıda, ziyaretçinin tarayıcısı gibi yeniden okunur ve alınan sayfaların ekran görüntüsü alınır.",
+  "landing.faq.3.q": "Verim nerede ve ne kadar süre saklanıyor?",
+  "landing.faq.3.a":
+    "Dossie, üçüncü taraf bir analiz servisinde değil, operatörün kendi motorunda durur ve verdiğiniz adrese postalanır. Ödeme verisi ödeme sağlayıcısında kalır. Silme talep ettiğinizde kayıt ve ekran görüntüleri kaldırılır, silme işlemi de günlüğe yazılır.",
+  "landing.faq.4.q": "Şirket adım ve KDV numaramla fatura alabilir miyim?",
+  "landing.faq.4.a":
+    "Evet. İkisi de sipariş formunda, isteğe bağlı; ödemeyle birlikte taşınır ve faturaya basılır. 29,99 € fiyatı KDV dahildir.",
+  "landing.faq.5.q": "Dossie hiç gelmezse ne olur?",
+  "landing.faq.5.a":
+    "erdalbirinci@gmail.com adresine yazın. Hedefe ulaşılamadıysa ya da dosya gelmediyse denetim yeniden çalıştırılır veya ödeme iade edilir; geciken bir dossie teslim edilmiş sayılmaz.",
+
+  "precheck.kicker": "Ücretsiz kontrol",
+  "precheck.heading": "Ödemeden önce sayfalarınızın ne söylediğini görün",
+  "precheck.body":
+    "Dossie'yi yazan motorun aynısı tek bir sayfayı okur ve o tek yanıttan kanıtlayabildiği üç şeyi söyler. Bu, denetimin bir parçasıdır ve öyle anlatılır: tarama yok, onay ölçümü yok, defter yok. Tam koşu üçünü de ekler.",
+  "precheck.label": "Web sitesi",
+  "precheck.button": "Ücretsiz kontrolü çalıştır",
+  "precheck.running": "Okunuyor…",
+  "precheck.error": "Bu bir site adresine benzemiyor.",
+  "precheck.unavailable":
+    "Kontrol motora şu anda ulaşamadı. Sipariş formu çalışmaya devam ediyor; buradan verilen denetim operatörün kendi motorunda koşar.",
+  "precheck.limit":
+    "Koşu başına tek istek, ziyaretçi başına dakikada birkaç kez. Hesap yok, e-posta yok, hiçbir şey saklanmaz.",
+  "precheck.self": "Bu sayfada çalıştır",
+  "precheck.result.heading": "{host} üzerinde ölçüldü",
+  "precheck.result.cta": "Tam bir dossie görün",
+  "precheck.pass": "var",
+  "precheck.fail": "eksik",
+  "precheck.check.csp": "Content-Security-Policy",
+  "precheck.check.hsts": "Strict-Transport-Security",
+  "precheck.check.cookies": "Onaydan önce kurulan çerezler",
+  "precheck.check.consent": "Onay afişi",
+  "precheck.check.privacy": "Gizlilik bildirimi bağlantısı",
+  "precheck.check.framing": "Clickjacking koruması",
+
+  "stats.heading": "Son dossieler ne puan aldı",
+  "stats.body":
+    "Bu motorda üretildi, mühürlendi ve saklandı. Referans yok, logo yok; kanıt kayıtların kendisi.",
+  "stats.median": "{count} dossie arasında medyan {score}.",
+
+  "legal.aria": "Yasal bilgiler ve doğrulama",
+  "legal.imprint": "Impressum",
+  "legal.terms": "Şartlar",
+  "legal.privacy": "Gizlilik",
+  "legal.withdrawal": "Cayma",
+  "legal.verify": "Dossie doğrula",
+
+  "landing.pay.company": "Şirket (isteğe bağlı)",
+  "landing.pay.vat": "KDV numarası (isteğe bağlı)",
+
+  "landing.finding.afterLabel": "Düzeltmeden sonra",
+  "landing.finding.afterTitle": "Bildirim tamamlanınca aynı satır",
+  "landing.finding.afterBody":
+    "Eksik Art. 13 maddeleri gizlilik bildiriminde adıyla yer alır, boşluğu bulan gözlem defterde kalır ve sonraki denetim değişikliği buna karşı ölçer; konuyu kapanmış ilan etmez.",
 
   "evidence.entries": "kayıt",
   "evidence.chainEntries": "Zincir kayıtları",
@@ -2828,6 +2960,74 @@ const de: Dict = {
   "triage.cancel": "Abbrechen",
   "triage.failed":
     "Die Entscheidung wurde nicht gespeichert. Engine prüfen und erneut versuchen.",
+
+  "landing.faq.heading": "Was vor dem Bezahlen gefragt wird",
+  "landing.faq.body":
+    "Sechs Antworten, darunter die, die eine Verkaufsseite sonst auslässt.",
+  "landing.faq.0.q": "Was, wenn der Audit nichts findet?",
+  "landing.faq.0.a":
+    "Das Dossier kommt trotzdem: was gemessen wurde, die Header Ihres Servers, die gesetzten Cookies, die anwendbaren Instrumente und die Beobachtung hinter jedem Befund. Ein sauberes Ergebnis ist datierter Nachweis, den man vorlegen kann — genau das verlangt ein Prüfer oder ein Kunde.",
+  "landing.faq.1.q": "Ist das ein Rechtsgutachten?",
+  "landing.faq.1.a":
+    "Nein, es ist ein Nachweis. Jeder Befund nennt das Instrument, die Beobachtung, auf der er beruht, und die Abhilfe; eine fachkundige Person bestätigt oder verwirft ihn. Das Dossier sagt auch, was es nicht sehen kann — ein Werkzeug, das seine Abdeckung überzeichnet, ist schlimmer als eines, das die Lücke einräumt.",
+  "landing.faq.2.q": "Verändert der Audit etwas auf meiner Seite?",
+  "landing.faq.2.a":
+    "Nein. Er sendet eine begrenzte Zahl von GET-Anfragen, respektiert robots.txt über die Startseite hinaus, übermittelt kein Formular und tippt nichts ein. Seiten, die eine einfache Anfrage abweisen, werden in einem lokalen Browser neu gelesen, so wie es der Browser eines Besuchers täte; von den abgerufenen Seiten entstehen Screenshots.",
+  "landing.faq.3.q": "Wo liegen meine Daten, und wie lange?",
+  "landing.faq.3.a":
+    "Das Dossier liegt auf der eigenen Engine des Betreibers, nicht in einem Analyse-Dienst Dritter, und wird an die angegebene Adresse gemailt. Zahlungsdaten bleiben beim Zahlungsdienstleister. Auf Löschungsverlangen werden Datensatz und Screenshots entfernt, die Löschung wird protokolliert.",
+  "landing.faq.4.q": "Bekomme ich eine Rechnung mit Firma und USt-IdNr.?",
+  "landing.faq.4.a":
+    "Ja. Beide Felder stehen optional im Bestellformular und reisen mit der Zahlung, damit die Rechnung sie trägt. Der Preis von 29,99 € enthält die Umsatzsteuer.",
+  "landing.faq.5.q": "Was, wenn das Dossier nie ankommt?",
+  "landing.faq.5.a":
+    "Schreiben Sie an erdalbirinci@gmail.com. War das Ziel nicht erreichbar oder kam die Datei nicht an, wird der Audit erneut ausgeführt oder die Zahlung erstattet — ein verspätetes Dossier ist kein geliefertes Dossier.",
+
+  "precheck.kicker": "Gratis-Prüfung",
+  "precheck.heading":
+    "Sehen Sie vor dem Bezahlen, was Ihre Seiten schon sagen",
+  "precheck.body":
+    "Dieselbe Engine, die das Dossier schreibt, liest eine Seite und meldet drei Dinge, die sie aus dieser einen Antwort belegen kann. Das ist ein Ausschnitt des Audits, und wird auch so genannt: kein Crawl, keine Consent-Messung, kein Ledger. Der volle Lauf fügt alle drei hinzu.",
+  "precheck.label": "Website",
+  "precheck.button": "Gratis-Prüfung starten",
+  "precheck.running": "Wird gelesen…",
+  "precheck.error": "Das sieht nicht nach einer Website-Adresse aus.",
+  "precheck.unavailable":
+    "Die Prüfung erreichte die Engine gerade nicht. Das Bestellformular funktioniert weiter; ein hier bestellter Audit läuft auf der Engine des Betreibers.",
+  "precheck.limit":
+    "Eine Anfrage pro Lauf, einige pro Minute je Besucher. Kein Konto, keine E-Mail, nichts gespeichert.",
+  "precheck.self": "Auf dieser Seite ausführen",
+  "precheck.result.heading": "Gemessen auf {host}",
+  "precheck.result.cta": "Ein vollständiges Dossier ansehen",
+  "precheck.pass": "vorhanden",
+  "precheck.fail": "fehlt",
+  "precheck.check.csp": "Content-Security-Policy",
+  "precheck.check.hsts": "Strict-Transport-Security",
+  "precheck.check.cookies": "Cookies vor der Einwilligung",
+  "precheck.check.consent": "Einwilligungsbanner",
+  "precheck.check.privacy": "Link zur Datenschutzerklärung",
+  "precheck.check.framing": "Clickjacking-Schutz",
+
+  "stats.heading": "Was die letzten Dossiers erreicht haben",
+  "stats.body":
+    "Von dieser Engine erzeugt, versiegelt und gespeichert. Keine Referenzen, keine Logos — die Datensätze sind der Beleg.",
+  "stats.median": "Median {score} über {count} Dossiers.",
+
+  "legal.aria": "Rechtliches und Prüfung",
+  "legal.imprint": "Impressum",
+  "legal.terms": "AGB",
+  "legal.privacy": "Datenschutz",
+  "legal.withdrawal": "Widerruf",
+  "legal.verify": "Dossier prüfen",
+
+  "landing.pay.company": "Firma (optional)",
+  "landing.pay.vat": "USt-IdNr. (optional)",
+
+  "landing.finding.afterLabel": "Nach der Korrektur",
+  "landing.finding.afterTitle":
+    "Dieselbe Zeile, sobald die Erklärung vollständig ist",
+  "landing.finding.afterBody":
+    "Die fehlenden Art.-13-Angaben stehen namentlich in der Datenschutzerklärung, die Beobachtung, die die Lücke fand, bleibt im Ledger, und der nächste Audit misst die Änderung dagegen, statt die Sache für erledigt zu erklären.",
 
   "evidence.entries": "Einträge",
   "evidence.chainEntries": "Ketteneinträge",
@@ -3912,6 +4112,75 @@ const fr: Dict = {
   "triage.cancel": "Annuler",
   "triage.failed":
     "La décision n'a pas été enregistrée. Vérifiez le moteur et réessayez.",
+
+  "landing.faq.heading": "Les questions posées avant de payer",
+  "landing.faq.body":
+    "Six réponses, dont celles qu'une page de vente évite d'ordinaire.",
+  "landing.faq.0.q": "Et si l'audit ne trouve rien ?",
+  "landing.faq.0.a":
+    "Le dossier arrive quand même : ce qui a été mesuré, les en-têtes envoyés par votre serveur, les cookies déposés, les instruments applicables et l'observation derrière chaque constat. Un résultat propre est une preuve datée que l'on peut présenter — exactement ce qu'un auditeur ou un client réclame.",
+  "landing.faq.1.q": "Est-ce un avis juridique ?",
+  "landing.faq.1.a":
+    "Non, c'est une preuve. Chaque constat nomme l'instrument, l'observation sur laquelle il repose et la correction ; un relecteur qualifié le confirme ou le rejette. Le dossier indique aussi ce qu'il ne peut pas voir : un outil qui exagère sa couverture est pire que celui qui admet sa limite.",
+  "landing.faq.2.q": "L'audit modifie-t-il quelque chose sur mon site ?",
+  "landing.faq.2.a":
+    "Non. Il envoie un nombre borné de requêtes GET, respecte robots.txt au-delà de la page d'accueil, ne soumet aucun formulaire et ne saisit rien. Les pages qui refusent une requête simple sont relues dans un navigateur local, comme le ferait celui d'un visiteur, et des captures sont prises des pages récupérées.",
+  "landing.faq.3.q": "Où sont mes données, et pendant combien de temps ?",
+  "landing.faq.3.a":
+    "Le dossier reste sur le moteur de l'exploitant, pas dans un service d'analyse tiers, et il est envoyé à l'adresse indiquée. Les données de paiement restent chez le prestataire de paiement. Sur demande de suppression, l'enregistrement et ses captures sont retirés, et la suppression est consignée.",
+  "landing.faq.4.q":
+    "Puis-je obtenir une facture avec ma société et mon numéro de TVA ?",
+  "landing.faq.4.a":
+    "Oui. Les deux champs sont facultatifs dans le formulaire et voyagent avec le paiement, pour que la facture les porte. Le prix de 29,99 € inclut la TVA.",
+  "landing.faq.5.q": "Et si le dossier n'arrive jamais ?",
+  "landing.faq.5.a":
+    "Écrivez à erdalbirinci@gmail.com. Si la cible était injoignable ou si le fichier n'est pas arrivé, l'audit est relancé ou le paiement remboursé — un dossier en retard n'est pas un dossier livré.",
+
+  "precheck.kicker": "Vérification gratuite",
+  "precheck.heading":
+    "Voyez ce que vos pages disent déjà, avant de payer",
+  "precheck.body":
+    "Le même moteur qui rédige le dossier lit une page et signale trois choses qu'il peut prouver à partir de cette seule réponse. C'est un fragment de l'audit, et c'est dit ainsi : pas de crawl, pas de mesure du consentement, pas de registre. L'exécution complète ajoute les trois.",
+  "precheck.label": "Site web",
+  "precheck.button": "Lancer la vérification gratuite",
+  "precheck.running": "Lecture…",
+  "precheck.error": "Cela ne ressemble pas à une adresse de site.",
+  "precheck.unavailable":
+    "La vérification n'a pas joint le moteur à l'instant. Le formulaire de commande fonctionne toujours ; un audit commandé ici tourne sur le moteur de l'exploitant.",
+  "precheck.limit":
+    "Une requête par essai, quelques-unes par minute et par visiteur. Pas de compte, pas d'e-mail, rien de conservé.",
+  "precheck.self": "L'exécuter sur cette page",
+  "precheck.result.heading": "Mesuré sur {host}",
+  "precheck.result.cta": "Voir un dossier complet",
+  "precheck.pass": "présent",
+  "precheck.fail": "absent",
+  "precheck.check.csp": "Content-Security-Policy",
+  "precheck.check.hsts": "Strict-Transport-Security",
+  "precheck.check.cookies": "Cookies déposés avant consentement",
+  "precheck.check.consent": "Bandeau de consentement",
+  "precheck.check.privacy": "Lien vers la politique de confidentialité",
+  "precheck.check.framing": "Protection contre le clickjacking",
+
+  "stats.heading": "Ce que les derniers dossiers ont obtenu",
+  "stats.body":
+    "Produits par ce moteur, scellés et conservés. Aucun témoignage, aucun logo — les enregistrements sont la preuve.",
+  "stats.median": "Médiane {score} sur {count} dossiers.",
+
+  "legal.aria": "Mentions légales et vérification",
+  "legal.imprint": "Mentions légales",
+  "legal.terms": "Conditions",
+  "legal.privacy": "Confidentialité",
+  "legal.withdrawal": "Rétractation",
+  "legal.verify": "Vérifier un dossier",
+
+  "landing.pay.company": "Société (facultatif)",
+  "landing.pay.vat": "Numéro de TVA (facultatif)",
+
+  "landing.finding.afterLabel": "Après correction",
+  "landing.finding.afterTitle":
+    "La même ligne, une fois la mention complète",
+  "landing.finding.afterBody":
+    "Les éléments de l'art. 13 manquants sont nommés dans la politique de confidentialité, l'observation qui a révélé la lacune reste dans le registre, et l'audit suivant mesure le changement au lieu de déclarer l'affaire classée.",
 
   "evidence.entries": "entrées",
   "evidence.chainEntries": "Entrées de la chaîne",

@@ -42,6 +42,10 @@ primary_region = "fra"
   SERVE_UI = "0"
   CRAWL_BROWSER = "1"
   SA_BROWSER_NO_SANDBOX = "1"
+  # Where Stripe sends the customer back to. Not a secret, and not derivable
+  # from the request: Stripe returns to an absolute URL and this site lives
+  # under a project path. The checkout handler refuses rather than guessing.
+  SITE_BASE = "https://erdalbirinci.github.io/codeforwhat"
 
 [mounts]
   source = "auditor_data"

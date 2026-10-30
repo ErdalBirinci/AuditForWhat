@@ -1152,3 +1152,422 @@
     color: #000;
   }
 }
+
+/* ── The seal, pressed ────────────────────────────────────────────────────
+   One animation on the page, on the object that carries the product's whole
+   claim: the seal lands on the sheet a beat after the hero paints, the way a
+   stamp is pressed rather than floated in. It runs once, it is two properties,
+   and it is skipped entirely when the reader asked for less motion — a
+   decorative loop on a page that also prints an evidence ledger would be the
+   wrong kind of memorable. */
+@media (prefers-reduced-motion: no-preference) {
+  .pl-seal {
+    animation: pl-seal-press 780ms cubic-bezier(0.2, 0.85, 0.25, 1) 420ms both;
+  }
+}
+
+@keyframes pl-seal-press {
+  0% {
+    opacity: 0;
+    transform: translateZ(90px) rotateY(-6deg) scale(1.5) rotate(-8deg);
+  }
+  62% {
+    opacity: 1;
+    transform: translateZ(90px) rotateY(-6deg) scale(0.96) rotate(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateZ(90px) rotateY(-6deg) scale(1) rotate(-3deg);
+  }
+}
+
+/* ── The free check ─────────────────────────────────────────────────────── */
+
+.pl-check-section {
+  scroll-margin-top: 92px;
+}
+
+.pl-check-panel {
+  margin-top: 22px;
+}
+
+.pl-check-form {
+  display: grid;
+  gap: 12px;
+  align-items: end;
+}
+@media (min-width: 720px) {
+  .pl-check-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.pl-check-field {
+  min-width: 0;
+}
+
+.pl-check-go {
+  min-height: 48px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.pl-check-go:disabled {
+  cursor: progress;
+  opacity: 0.72;
+}
+
+.pl-check-note {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--color-ink-3);
+}
+
+/* A button that reads as a sentence link: the self-check is an offer inside a
+   note, not a second call to action competing with the one above it. */
+.pl-linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.pl-check-out {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-line);
+  animation: pl-rise 260ms ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-check-out {
+    animation: none;
+  }
+}
+
+.pl-check-host {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ink-3);
+}
+
+.pl-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.pl-check-list li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line-soft);
+  font-size: 13.5px;
+}
+
+.pl-check-list b {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.pl-check-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+}
+.pl-check-list li[data-ok="true"] .pl-check-mark {
+  color: var(--color-pass);
+  background: var(--color-tint-green);
+}
+.pl-check-list li[data-ok="false"] .pl-check-mark {
+  color: var(--color-fail);
+  background: var(--color-tint-red);
+}
+
+.pl-check-detail {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-ink-3);
+  text-align: right;
+}
+
+.pl-check-out .pl-actions {
+  margin-top: 16px;
+}
+
+/* ── What real dossiers scored ──────────────────────────────────────────── */
+
+.pl-scores {
+  display: grid;
+  gap: 14px;
+  margin: 30px 0 0;
+  padding: 20px 20px 16px;
+  border-radius: var(--pl-radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-soft);
+}
+@media (min-width: 860px) {
+  .pl-scores {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: end;
+    gap: 30px;
+  }
+}
+
+.pl-scores h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pl-scores-body {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+
+.pl-scores-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 92px;
+}
+
+.pl-scores-bars > span {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 6px;
+}
+
+.pl-scores-bars i {
+  display: block;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-accent) 78%, transparent),
+    color-mix(in srgb, var(--color-accent) 34%, transparent)
+  );
+}
+.pl-scores-bars em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--color-ink-3);
+  text-align: center;
+}
+
+.pl-scores figcaption {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line-soft);
+  font-size: 12.5px;
+  color: var(--color-ink-3);
+}
+
+/* ── Questions ──────────────────────────────────────────────────────────── */
+
+.pl-faq {
+  margin-top: 22px;
+  display: grid;
+  gap: 10px;
+}
+
+.pl-faq-item {
+  border-radius: 14px;
+  border: 1px solid var(--color-line-soft);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.pl-faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 14px 16px;
+  cursor: pointer;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+  list-style: none;
+}
+.pl-faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.pl-faq-item summary svg {
+  flex: 0 0 auto;
+  color: var(--color-ink-3);
+  transition: transform 200ms ease;
+}
+.pl-faq-item[open] summary svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-faq-item summary svg {
+    transition: none;
+  }
+}
+.pl-faq-item p {
+  margin: 0;
+  padding: 0 16px 16px;
+  max-width: 74ch;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--color-ink-2);
+}
+
+/* ── Chrome: progress and the sticky bar ────────────────────────────────── */
+
+.pl-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 60;
+  pointer-events: none;
+  background: transparent;
+}
+.pl-progress span {
+  display: block;
+  height: 100%;
+  transform-origin: 0 50%;
+  background: var(--gradient-accent);
+}
+
+/* The bar repeats a control that is already in the nav and beside the form, so
+   it is hidden from assistive tech in the markup and only ever a convenience
+   for a thumb. */
+.pl-sticky {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 55;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pl-stage) 92%, transparent);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: 0 18px 40px -20px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(14px);
+  transform: translateY(120%);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (max-width: 719px) {
+  .pl-sticky {
+    display: flex;
+  }
+}
+.pl-sticky.is-on {
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-sticky {
+    transition: none;
+    transform: none;
+  }
+  .pl-sticky:not(.is-on) {
+    display: none;
+  }
+}
+
+.pl-sticky-price {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--pl-on-stage);
+}
+
+.pl-sticky .pl-cta {
+  padding: 10px 16px;
+  font-size: 13.5px;
+}
+
+/* ── Footer: the legal line ─────────────────────────────────────────────── */
+
+.pl-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 16px;
+  font-size: 12.5px;
+}
+
+/* ── The order form's optional fields ──────────────────────────────────── */
+
+.pl-pay-extra {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+@media (min-width: 520px) {
+  .pl-pay-extra {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+
+/* ── A finding, after the fix ──────────────────────────────────────────── */
+
+.landing-after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-tint-green);
+  border: 1px solid color-mix(in srgb, var(--color-pass) 26%, transparent);
+}
+.landing-after h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.landing-after p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+.landing-after-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid color-mix(in srgb, var(--color-pass) 30%, transparent);
+  color: var(--color-pass);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}

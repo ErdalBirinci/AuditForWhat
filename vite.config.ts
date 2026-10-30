@@ -67,6 +67,10 @@ export default defineConfig({
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         demo: fileURLToPath(new URL("./demo/index.html", import.meta.url)),
         mpr: fileURLToPath(new URL("./MPR/index.html", import.meta.url)),
+        // The legal page is a shell with no bundle of its own: an imprint has
+        // to render when the application does not. Declared here so the build
+        // emits it at /legal/ and rewrites its icon path like the others.
+        legal: fileURLToPath(new URL("./legal/index.html", import.meta.url)),
       },
     },
   },

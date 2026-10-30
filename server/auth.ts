@@ -39,7 +39,20 @@ import { config } from "./config.js";
  * back to the caller — it reads no stored audit, reaches no network — so the
  * exposure is a bounded echo of what was posted, rate-limited like the rest.
  */
-const OPEN_PATHS = new Set(["/api/health", "/api/download"]);
+const OPEN_PATHS = new Set([
+  "/api/health",
+  "/api/download",
+  // The sales page's three anonymous calls. The first makes this process fetch
+  // one public page on a caller's behalf and is limited and SSRF-checked for
+  // exactly that reason; the other two read counts and write a count.
+  "/api/precheck",
+  "/api/stats/distribution",
+  "/api/funnel",
+  // The two order endpoints. A customer has no token and Stripe has no token:
+  // what guards them is the rate limit and, for the webhook, the signature.
+  "/api/checkout",
+  "/api/webhook",
+]);
 /** Read-only, token-addressed routes that exist to be opened by someone who is
  *  not the operator: the customer checking a dossier, and the person a share
  *  link was handed to. Their secret is the id or the token itself. */

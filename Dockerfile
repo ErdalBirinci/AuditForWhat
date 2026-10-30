@@ -27,6 +27,10 @@ COPY public ./public
 COPY src ./src
 COPY server ./server
 COPY scripts ./scripts
+# The order endpoints. They were written for a serverless host, and this image
+# mounts the same two handlers so the sales page's buy button and Stripe's
+# webhook have somewhere to land (see the note in server/routes.ts).
+COPY api ./api
 
 # VITE_BASE is left at "/" because the container serves the app from its own
 # root. A build for a project page on GitHub Pages sets it in that workflow.
