@@ -141,7 +141,7 @@ export function precheckChecks(input: PrecheckInput): PrecheckReport {
         detail:
           names.length === 0
             ? "0 cookies"
-            : `${names.length} cookies${thirdParty > 0 ? ` · ${thirdParty} third-party` : ""}`,
+            : `${names.length} ${names.length === 1 ? "cookie" : "cookies"}${thirdParty > 0 ? ` · ${thirdParty} third-party` : ""}`,
       },
       {
         id: "consent",

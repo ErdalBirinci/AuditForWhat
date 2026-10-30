@@ -81,6 +81,14 @@ describe("the free check", () => {
     assert.equal(cookies.detail, "2 cookies");
   });
 
+  it("counts one cookie as a cookie, not as cookies", () => {
+    const cookies = check(
+      response({ setCookies: ["_ga=1; Domain=.example.eu"] }),
+      "cookies",
+    );
+    assert.equal(cookies.detail, "1 cookie");
+  });
+
   it("names a cookie minted for another host as third-party", () => {
     const { thirdParty } = readCookies(
       ["_fbp=1; Domain=.facebook.com", "session=1; Domain=example.eu"],
