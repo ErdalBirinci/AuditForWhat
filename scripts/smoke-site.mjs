@@ -1188,11 +1188,28 @@ async function verifyCategoryParity(tab, spec, record) {
  * publishes against, two records of fifty-three carry one, and both are older
  * runs of a site whose newest record is clean. The newest record of each target
  * is what the rail opens, so a walk that stops there can honestly report "no
- * disagreement to find" on every row and never exercise the table at all. Twelve
- * is comfortable for one site's history and small enough that a store without a
- * single conflict cannot turn one run into fifty reads.
+ * disagreement to find" on every row and never exercise the table at all.
+ *
+ * The budget is therefore derived from the store rather than fixed at one
+ * store's size. A fixed dozen covered the fifty-three-record store this was
+ * written against and would have read a sixth of a store six times its size: an
+ * archive walk that stops short of the records it holds is the one failure the
+ * number cannot report as a failure, because the tenth record of a truncated
+ * walk looks exactly like the last record of a complete one. Two records per
+ * target of history, floored at the dozen that covers a single site, and
+ * ceilinged at a cost one run can still afford to pay in seconds; when the
+ * ceiling is reached the surplus is printed, so a bounded walk is described as
+ * bounded rather than as complete.
  */
-const MAX_HISTORY_PROBES = 12;
+const HISTORY_PROBES_PER_TARGET = 2;
+const MIN_HISTORY_PROBES = 12;
+const MAX_HISTORY_PROBES = 80;
+
+/** The archive read budget for a store covering `targets` distinct targets. */
+function historyProbeBudget(targets) {
+  const wanted = Math.max(0, targets) * HISTORY_PROBES_PER_TARGET;
+  return Math.max(MIN_HISTORY_PROBES, Math.min(MAX_HISTORY_PROBES, wanted));
+}
 
 /**
  * Ask the archive which records have a category conflict, before opening one.
@@ -1206,7 +1223,8 @@ const MAX_HISTORY_PROBES = 12;
  * Every candidate is read rather than stopping at the first hit, because the
  * count is the point as much as the choice: a store that holds a conflict the
  * run never opened is a run that could have been green about nothing, and "0 of
- * 12" is the only way to tell that apart from "we did not look".
+ * the twelve offered" is the only way to tell that apart from "we did not
+ * look". What did not fit the budget is printed beside it for the same reason.
  *
  * Returns the first hit, how many of the records read carry a conflict, and how
  * many answered at all. A record that will not answer is neither: it is counted
@@ -1966,6 +1984,7 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
   let probed = 0;
   let archivedRead = 0;
   let archivedConflicts = 0;
+  let archivedBeyond = 0;
   let viaHistory = false;
   if (categories && categories.rows === 0) {
     /* A notice describes a site rather than a page, so the records of hosts that
@@ -1981,16 +2000,26 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
       }
     };
     const hosting = new Set([...withTable].map(hostOf).filter(Boolean));
-    const candidates = audits
+    const budget = historyProbeBudget(
+      new Set(
+        audits
+          .map((audit) => String(audit?.target ?? ""))
+          .filter((target) => target !== ""),
+      ).size,
+    );
+    const wanted = audits
       .filter((audit) => typeof audit?.id === "string" && !opened.has(audit.id))
       .map((audit) => ({
         id: audit.id,
         first: hosting.has(hostOf(audit.target)) ? 0 : 1,
       }))
-      .sort((a, b) => a.first - b.first)
-      .slice(0, MAX_HISTORY_PROBES)
-      .map((candidate) => candidate.id);
+      .sort((a, b) => a.first - b.first);
+    const candidates = wanted.slice(0, budget).map((candidate) => candidate.id);
     probed = candidates.length;
+    // What the budget left unread. A store bigger than the ceiling keeps this
+    // above zero, and a conflict sitting in the surplus would go unseen — so it
+    // is reported rather than left as an inference from two equal numbers.
+    archivedBeyond = Math.max(0, wanted.length - candidates.length);
     const found = await probeHistory(tab, candidates);
     archivedRead = found?.read ?? 0;
     archivedConflicts = found?.conflicts ?? 0;
@@ -2047,6 +2076,8 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     probed,
     archivedRead,
     archivedConflicts,
+    // Records the run's budget did not reach; zero on every store that fits.
+    archivedBeyond,
     viaHistory,
     // The record behind the report on screen, so a later pass (the zoom one) can
     // hold that report against it again without re-opening the row.
@@ -2368,9 +2399,15 @@ try {
         // conflict and a run that verified no row for it is exactly the silent
         // stop this line exists to make visible, and "0 of 12" beside a green
         // comparison is the reading that distinguishes it from "not looked at".
+        // The surplus is named too, because a bounded walk and a complete one
+        // print the same two numbers otherwise.
         if (engineSections.probed > 0) {
+          const beyond =
+            engineSections.archivedBeyond > 0
+              ? `, ${engineSections.archivedBeyond} beyond this run's budget so a conflict among them would go unseen`
+              : "";
           process.stdout.write(
-            `  archive: ${engineSections.archivedRead} of ${engineSections.probed} archived record(s) read, ${engineSections.archivedConflicts} carry a category conflict\n`,
+            `  archive: ${engineSections.archivedRead} of ${engineSections.probed} archived record(s) read, ${engineSections.archivedConflicts} carry a category conflict${beyond}\n`,
           );
         }
       }
