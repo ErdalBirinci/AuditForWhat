@@ -210,6 +210,41 @@ function repairedRerun(base, id) {
   return record;
 }
 
+/**
+ * A site audited many times over.
+ *
+ * The archive walk reads a target's strand to its end, up to a dozen runs, and a
+ * store with two records of one target cannot tell that rule from a walk that
+ * reads a single run of each: both read "1 of 1". So the fixture holds one site
+ * with fourteen runs, two more than the depth cap, which makes the run show both
+ * halves of the rule at once — twelve read, and the surplus counted instead of
+ * silently dropped. A change that collapsed the strand to its newest run, or
+ * that lifted the cap, moves a number this file's assertions read.
+ *
+ * The runs are the repaired record with a different identity, because the shape
+ * being exercised is depth rather than disagreement: a second conflicted site
+ * would change what the category check counts, and the fixture already holds the
+ * one conflict it needs.
+ */
+const HISTORY_TARGET = "https://history.example/";
+const HISTORY_RUNS = 14;
+
+function historyRuns(base) {
+  return Array.from({ length: HISTORY_RUNS }, (_, index) => {
+    const run = { ...base };
+    run.id = `audit_5e1f0a${String(index).padStart(2, "0")}-2222-4000-8000-${String(index).padStart(12, "0")}`;
+    run.target = HISTORY_TARGET;
+    // Oldest first in the listing, and the store lists newest first: the runs the
+    // depth cap drops have to be the ones at the far end of the strand, or the
+    // check would be reading a record the console would never have reached.
+    run.finishedAt = new Date(
+      Date.parse("2026-10-10T08:00:00.000Z") - index * 7 * 60_000,
+    ).toISOString();
+    run.startedAt = new Date(Date.parse(run.finishedAt) - 6_000).toISOString();
+    return run;
+  });
+}
+
 export function createStubEngine() {
   const audit = withCookieComparison(SAMPLE("audit.json"));
   const summary = SAMPLE("summary.json");
@@ -218,11 +253,20 @@ export function createStubEngine() {
 
   const rerunId = "audit_0c7b5e51-8a4d-4f36-b2d2-6f9a1e4c8d70";
   const rerun = repairedRerun(audit, rerunId);
+  const history = historyRuns(rerun);
   // Newest first: the rail draws the list in the order the engine sends it, and
-  // the row a reader clicks is the newest record of its target.
+  // the row a reader clicks is the newest record of its target. The long strand
+  // goes last so the rail still reaches the target with the cookie table on its
+  // first row, which is what the report checks are written against.
   const summaries = [
     { ...summary, id: rerunId, finishedAt: rerun.finishedAt },
     summary,
+    ...history.map((run) => ({
+      ...summary,
+      id: run.id,
+      target: run.target,
+      finishedAt: run.finishedAt,
+    })),
   ];
 
   return {
@@ -264,6 +308,9 @@ export function createStubEngine() {
         "/api/audits": summaries,
         [`/api/audits/${rerun.id}`]: rerun,
         [`/api/audits/${audit.id}`]: audit,
+        ...Object.fromEntries(
+          history.map((run) => [`/api/audits/${run.id}`, run]),
+        ),
         "/api/audits/deleted": { count: 0, deletions: [] },
         "/api/orders/language": { ordered: null },
         // The sales page's own counters. Answered rather than refused because a

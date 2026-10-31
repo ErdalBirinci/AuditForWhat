@@ -1266,7 +1266,10 @@ function historyOrder(listed, skip, withTable) {
   }
 
   // The store lists newest first, so the runs a shallow read drops are its
-  // oldest ones — and each group is cut before the rounds are walked.
+  // oldest ones — and each group is cut before the rounds are walked. How many
+  // runs the strand held before that cut travels with every entry, because the
+  // claim being checked is "read as deep as the rule allows", which needs both
+  // numbers side by side.
   const ranked = [...groups]
     .map(([target, ids]) => [target, ids.slice(0, probesFor(ids.length))])
     .sort(
@@ -1285,6 +1288,7 @@ function historyOrder(listed, skip, withTable) {
       order.push({
         id: ids[depth],
         strand: strand.startsWith("record:") ? "" : strand,
+        held: (groups.get(strand) ?? []).length,
       });
     }
   }
@@ -2093,11 +2097,42 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     const byStrand = new Map();
     for (const entry of candidates) {
       if (!entry.strand) continue;
-      byStrand.set(entry.strand, (byStrand.get(entry.strand) ?? 0) + 1);
+      const row = byStrand.get(entry.strand) ?? {
+        read: 0,
+        held: entry.held,
+      };
+      row.read += 1;
+      byStrand.set(entry.strand, row);
     }
-    for (const [strand, count] of byStrand) {
-      if (!deepestStrand || count > deepestStrand.read) {
-        deepestStrand = { strand, read: count };
+    for (const [strand, { read }] of byStrand) {
+      if (!deepestStrand || read > deepestStrand.read) {
+        deepestStrand = { strand, read };
+      }
+    }
+
+    /* What the depth rule promises, strand by strand: as many of a target's runs
+       as its own history holds, and never more than the cap. Both halves are
+       checked because both failures are silent — a walk that reads one run of
+       each target prints the same "N of N" as one that reads a strand to its
+       end, and a cap that is lifted reads deeper than the run was allowed to.
+       The equality only holds while the whole walk fits under the ceiling: past
+       it, a strand short of the cap is the ceiling doing its job, which the
+       surplus on the printed line already reports. */
+    const withinCeiling = eligible <= MAX_HISTORY_PROBES;
+    for (const [strand, { read, held }] of byStrand) {
+      const allowed = Math.min(held, MAX_PROBES_PER_TARGET);
+      if (read > allowed) {
+        note(
+          spec.name,
+          `the archive walk read ${read} run(s) of ${strand} where the depth rule allows ${allowed} (${held} in the store, cap ${MAX_PROBES_PER_TARGET})`,
+        );
+        continue;
+      }
+      if (withinCeiling && read < allowed) {
+        note(
+          spec.name,
+          `the archive walk read ${read} of the ${allowed} run(s) ${strand} holds within its depth while the store fitted the walk, so the rest went unread`,
+        );
       }
     }
     const found = await probeHistory(
