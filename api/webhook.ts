@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { ApiRequest, ApiResponse, header, orderInbox, stripe } from "./_lib";
 import { recordSubscription } from "../server/subscriptions";
 import { createSchedule, listSchedules, updateSchedule } from "../server/schedules";
+import { recordOrderedLanguage } from "../server/orderLanguages";
 import {
   isReportLanguage,
   reportLanguageName,
@@ -164,6 +165,34 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
          that did not move money — an accelerated checkout, not a charge. */
       if (session.payment_status === "paid") {
         await notify(session);
+        /*
+         * The language the buyer chose, kept where the dossier is printed.
+         *
+         * The metadata on the session is the record of the sale, but the
+         * console is what builds the PDF — and it does so weeks later, from a
+         * page that has never heard of Stripe. Writing it here, against the
+         * site, is what lets the print language follow the order instead of
+         * depending on somebody remembering which language was bought.
+         *
+         * Failures are swallowed for the same reason the mail's are: the money
+         * has moved, and a 500 here makes Stripe retry a webhook that has
+         * nothing left to do. An order with no stored language simply prints in
+         * the console's own, which is the behaviour that existed before this.
+         */
+        try {
+          recordOrderedLanguage({
+            sessionId: session.id,
+            target: session.metadata?.site ?? "",
+            email:
+              session.metadata?.email ?? session.customer_details?.email ?? "",
+            language: session.metadata?.language,
+            orderedAt: session.created
+              ? new Date(session.created * 1000).toISOString()
+              : undefined,
+          });
+        } catch (error) {
+          console.error("[order] could not record the report language", error);
+        }
       }
       /* A monitoring plan is a subscription, and the console has to be able to
          say which sites are being watched without opening Stripe. Recording it

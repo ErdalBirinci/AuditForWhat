@@ -25,7 +25,14 @@ import {
 import type { AuditResult, RestoreRefusal } from "../types";
 import { api, type DeletionEntry } from "../api";
 import { isUnparsableSpam, splitUnparsable } from "../shared/unparsable";
-import { FRAMEWORK_SHORT, verdictLabel, type Locale, type T } from "../i18n";
+import {
+  FRAMEWORK_SHORT,
+  LOCALES,
+  verdictLabel,
+  type Locale,
+  type T,
+} from "../i18n";
+import type { ReportLanguage } from "../shared/reportLanguage";
 import type { SaveOutcome } from "../lib/pdf";
 import { endpoint, knownRuntime, probeRuntime } from "../api";
 import { authorizationHeader } from "../lib/token";
@@ -389,6 +396,50 @@ export function Report({
     };
   }, [canDeliver]);
 
+  /*
+   * The language this dossier was bought in.
+   *
+   * A customer who pays for a German report is not served by a PDF that comes
+   * out in whatever language the operator's console was last set to, and the
+   * console cannot know which language was bought unless it asks. The engine
+   * learned it from the payment webhook, so it is asked once per record.
+   *
+   * A failed read is silence rather than an error banner: it falls back to the
+   * console's own language, which is the behaviour that existed before any of
+   * this, and a warning about an order lookup would be noise on every dossier
+   * that was never sold.
+   */
+  const [orderedIn, setOrderedIn] = useState<{
+    language: ReportLanguage;
+    orderedAt: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!canDeliver) return;
+    let alive = true;
+    void api
+      .orderedLanguage(result.canonicalUrl || result.target)
+      .then((row) => {
+        if (!alive) return;
+        setOrderedIn(
+          row ? { language: row.language, orderedAt: row.orderedAt } : null,
+        );
+      })
+      .catch(() => {
+        if (alive) setOrderedIn(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [canDeliver, result.canonicalUrl, result.target]);
+  /* Set when the operator decides this copy should read like the console
+     rather than like the order. Deliberately not remembered: the next record
+     they open asks the same question again, because the next record is
+     somebody else's order. */
+  const [printInConsoleLanguage, setPrintInConsoleLanguage] = useState(false);
+  /** The language every export and delivery below is built in. */
+  const printLocale: Locale =
+    orderedIn && !printInConsoleLanguage ? orderedIn.language : locale;
+
   /**
    * Mail the dossier the operator has just been looking at.
    *
@@ -411,7 +462,7 @@ export function Report({
       const { dossierAttachment } = await import("../lib/pdf");
       const attachment = await dossierAttachment(
         result,
-        locale,
+        printLocale,
         restoreRefusals,
         baseline ?? null,
         await storeBenchmark(),
@@ -426,6 +477,8 @@ export function Report({
         body: JSON.stringify({
           auditId: result.id,
           email,
+          // The attachment was built in `printLocale`; sending it is the whole
+          // job here — the engine does not rebuild the file.
           pdf: attachment.base64,
         }),
       });
@@ -679,6 +732,45 @@ export function Report({
         t={t}
       />
 
+      {/*
+        The order's language, said out loud before anything is exported.
+
+        The PDF follows what was bought while the console stays in the
+        operator's own language, which means the two disagree on purpose — and
+        a document that silently disagrees with the screen it was made from is
+        how the wrong language gets mailed to a client. So the difference is
+        stated, and the operator can take the console's language for this copy
+        instead.
+      */}
+      {orderedIn && (
+        <Notice tone={printInConsoleLanguage ? "warn" : "info"}>
+          <strong className="mr-1.5">
+            {t("order.language.title").replace(
+              "{language}",
+              LOCALES.find((entry) => entry.id === orderedIn.language)
+                ?.native ?? orderedIn.language,
+            )}
+          </strong>
+          {(printInConsoleLanguage
+            ? t("order.language.bodyOwn")
+            : t("order.language.body")
+          ).replace(
+            "{language}",
+            LOCALES.find((entry) => entry.id === orderedIn.language)?.native ??
+              orderedIn.language,
+          )}{" "}
+          <button
+            type="button"
+            className="btn btn-quiet !ml-1 !min-h-[26px] !px-2 text-[12px] underline underline-offset-2"
+            onClick={() => setPrintInConsoleLanguage((current) => !current)}
+          >
+            {printInConsoleLanguage
+              ? t("order.language.restore")
+              : t("order.language.override")}
+          </button>
+        </Notice>
+      )}
+
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -697,7 +789,7 @@ export function Report({
               .then(([{ exportDossier }, benchmark]) =>
                 exportDossier(
                   result,
-                  locale,
+                  printLocale,
                   restoreRefusals,
                   baseline ?? null,
                   benchmark,

@@ -36,6 +36,7 @@ import { buildPreReport } from "./preReport.js";
 import { countLeads, listLeads, recordLead } from "./leads.js";
 import { liveCaseStudies } from "./cases.js";
 import { cancelSubscription, listSubscriptions } from "./subscriptions.js";
+import { orderedLanguageFor } from "./orderLanguages.js";
 import {
   DEFAULT_SHARE_TTL_DAYS,
   shareExpiry,
@@ -858,6 +859,27 @@ export function buildApp(): express.Express {
   app.get("/api/subscriptions", (_req, res) => {
     const subscriptions = listSubscriptions();
     res.json({ count: subscriptions.length, subscriptions });
+  });
+
+  /**
+   * The language the newest paid order of one site asked for.
+   *
+   * The webhook writes it when the money moves; this is how the console learns
+   * it when a dossier is opened, so the PDF it builds is the language the buyer
+   * bought rather than the language the operator's interface happens to be in.
+   * Operator-only by the global guard, and it carries no audit content — a site,
+   * a language, an address and a date.
+   *
+   * `ordered: null` is a real answer: the site was never sold, or was sold
+   * before the sales page asked, and both mean "print in the console's own".
+   */
+  app.get("/api/orders/language", (req, res) => {
+    const site = typeof req.query.site === "string" ? req.query.site : "";
+    if (!site.trim()) {
+      res.status(400).json({ error: "A site is required." });
+      return;
+    }
+    res.json({ ordered: orderedLanguageFor(site) });
   });
 
   app.delete("/api/subscriptions/:id", writeLimiter, (req, res) => {

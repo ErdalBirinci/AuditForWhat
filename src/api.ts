@@ -8,6 +8,7 @@ import type {
   TriageState,
 } from "./types";
 import type { Locale } from "./i18n";
+import type { ReportLanguage } from "./shared/reportLanguage";
 import sampleAudit from "./sample/audit.json";
 import summaryJson from "./sample/summary.json";
 import { announceUnauthorized, authorizationHeader } from "./lib/token";
@@ -93,6 +94,22 @@ export interface SubscriptionView {
   status: "active" | "canceled";
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * What one paid order asked of the dossier it bought.
+ *
+ * Read by the console when a record is opened, so the PDF it builds is in the
+ * language the buyer chose. `null` means nothing was ever ordered for this site
+ * — or it was ordered before the sales page asked — and then the console's own
+ * language stands, which is what happened for every dossier before this.
+ */
+export interface OrderedLanguageView {
+  sessionId: string;
+  target: string;
+  email: string;
+  language: ReportLanguage;
+  orderedAt: string;
 }
 
 /** A picture the engine would not file, and why it would not. */
@@ -636,6 +653,14 @@ export const api = {
     serverOnly<{ count: number; deletions: DeletionEntry[] }>(
       "/api/audits/deleted",
     ),
+
+  /** The language the newest paid order of this site asked for, or nothing. */
+  orderedLanguage: async (target: string) => {
+    const payload = await serverOnly<{ ordered: OrderedLanguageView | null }>(
+      `/api/orders/language?site=${encodeURIComponent(target)}`,
+    );
+    return payload.ordered;
+  },
 
   verifyEvidence: (id: string) =>
     serve(

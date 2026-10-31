@@ -34,6 +34,13 @@ const en: Dict = {
   "action.newAudit": "New audit",
   "action.cancel": "Stop",
   "action.exportPdf": "Export dossier (PDF)",
+  "order.language.title": "Ordered in {language}",
+  "order.language.body":
+    "This dossier was bought in {language}, so the PDF export and the delivery below are printed in it. The console stays in your own language.",
+  "order.language.bodyOwn":
+    "This dossier was bought in {language}; this copy is printed in the console's language instead.",
+  "order.language.override": "Use this console's language",
+  "order.language.restore": "Print in the ordered language again",
   "action.exporting": "Preparing PDF...",
   "action.exportFailed": "The PDF could not be exported:",
   "action.exportJson": "Export JSON",
@@ -1248,6 +1255,13 @@ const tr: Dict = {
   "action.newAudit": "Yeni denetim",
   "action.cancel": "Durdur",
   "action.exportPdf": "Dosyayı dışa aktar (PDF)",
+  "order.language.title": "Sipariş dili: {language}",
+  "order.language.body":
+    "Bu dosya {language} dilinde satın alındı; PDF çıktısı ve aşağıdaki gönderim bu dilde basılır. Konsol kendi dilinizde kalır.",
+  "order.language.bodyOwn":
+    "Bu dosya {language} dilinde satın alındı; bu kopya konsolun dilinde basılıyor.",
+  "order.language.override": "Konsolun dilini kullan",
+  "order.language.restore": "Yeniden sipariş dilinde bas",
   "action.exporting": "PDF hazırlanıyor...",
   "action.exportFailed": "PDF dışa aktarılamadı:",
   "action.exportJson": "JSON olarak dışa aktar",
@@ -2451,6 +2465,13 @@ const de: Dict = {
   "action.newAudit": "Neue Prüfung",
   "action.cancel": "Stoppen",
   "action.exportPdf": "Dossier exportieren (PDF)",
+  "order.language.title": "Bestellt in {language}",
+  "order.language.body":
+    "Dieses Dossier wurde in {language} gekauft; PDF-Export und Versand unten erscheinen in dieser Sprache. Die Konsole bleibt in deiner Sprache.",
+  "order.language.bodyOwn":
+    "Dieses Dossier wurde in {language} gekauft; diese Fassung erscheint stattdessen in der Sprache der Konsole.",
+  "order.language.override": "Sprache der Konsole verwenden",
+  "order.language.restore": "Wieder in der bestellten Sprache drucken",
   "action.exporting": "PDF wird erstellt...",
   "action.exportFailed": "Das PDF konnte nicht exportiert werden:",
   "action.exportJson": "JSON exportieren",
@@ -3681,6 +3702,13 @@ const fr: Dict = {
   "action.newAudit": "Nouvel audit",
   "action.cancel": "Arrêter",
   "action.exportPdf": "Exporter le dossier (PDF)",
+  "order.language.title": "Commandé en {language}",
+  "order.language.body":
+    "Ce dossier a été acheté en {language} : l'export PDF et l'envoi ci-dessous sont produits dans cette langue. La console reste dans la vôtre.",
+  "order.language.bodyOwn":
+    "Ce dossier a été acheté en {language} ; cette copie est produite dans la langue de la console.",
+  "order.language.override": "Utiliser la langue de la console",
+  "order.language.restore": "Repasser à la langue commandée",
   "action.exporting": "Préparation du PDF...",
   "action.exportFailed": "Impossible d'exporter le PDF :",
   "action.exportJson": "Exporter en JSON",
