@@ -1062,7 +1062,7 @@
 }
 
 /* ── The film ────────────────────────────────────────────────────────────
-   The system played back: six scenes, one screen, no video file. It is the
+   The system played back: nine scenes, one screen, no video file. It is the
    first thing under the hero because a reader who has just been told what the
    audit finds should be shown the machine that finds it.
 
@@ -1075,7 +1075,8 @@
    state, and the animation only describes how it arrives. A reader who asked
    for reduced motion gets the finished frames — a readable storyboard — rather
    than a stack of invisible elements waiting for an animation that will never
-   run. */
+   run. That is also why nothing here needs a second markup for the still
+   version: the same nine frames serve both. */
 
 .pl-film-section {
   padding-top: clamp(48px, 7vw, 88px);
@@ -1116,11 +1117,26 @@
   pointer-events: none;
 }
 
+/* The faint vertical rules every scene is drawn on: without them the dark
+   stage reads as empty space rather than as a screen with something on it. */
+.pl-film-bars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.045) 0 1px,
+    transparent 1px 64px
+  );
+  mask-image: linear-gradient(180deg, transparent, #000 26%, #000 74%, transparent);
+}
+
 .pl-film-visual {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: clamp(156px, 21vw, 188px);
+  min-height: clamp(184px, 24vw, 232px);
 }
 
 /* A scene is remounted by its key, so its entrance animations restart on a
@@ -1132,6 +1148,7 @@
 }
 
 .pl-film-card {
+  position: relative;
   width: min(100%, 430px);
   border-radius: 14px;
   background: rgb(255 255 255 / 0.045);
@@ -1144,11 +1161,11 @@
   color: rgb(220 230 248 / 0.82);
 }
 
-/* ── Scene 1: the target ────────────────────────────────────────────────── */
+/* ── 01 · The target ────────────────────────────────────────────────────── */
 
 .pl-film-console {
   display: grid;
-  gap: 12px;
+  gap: 11px;
   padding: 14px 15px;
 }
 .pl-film-line {
@@ -1176,21 +1193,57 @@
   background: var(--pl-teal);
   animation: pl-film-blink 1s steps(2, end) 1.1s infinite;
 }
+
+/* The resolver chain: four hops, lit one after another, because "the address
+   is resolved" is the least visible and most consequential step. */
+.pl-film-hops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-film-hop {
+  position: relative;
+  padding: 3px 6px;
+  border-radius: 5px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.04);
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+  color: rgb(210 222 244 / 0.72);
+  animation: pl-film-hop 0.4s ease-out var(--d) both;
+}
+.pl-film-hop + .pl-film-hop {
+  margin-left: 10px;
+}
+.pl-film-hop + .pl-film-hop::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -10px;
+  width: 10px;
+  height: 1px;
+  background: rgb(56 224 200 / 0.4);
+}
+
 .pl-film-rows {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   margin: 0;
 }
 .pl-film-row {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-columns: 50px minmax(0, 1fr);
   gap: 10px;
   align-items: baseline;
   padding-top: 6px;
   border-top: 1px solid rgb(255 255 255 / 0.07);
 }
 .pl-film-row dt {
-  font-size: 9px;
+  font-size: 8.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: rgb(159 173 201 / 0.75);
@@ -1202,61 +1255,87 @@
   color: rgb(232 240 255 / 0.9);
   overflow-wrap: anywhere;
 }
-.pl-film-chips {
+
+/* ── 02 · The walk ──────────────────────────────────────────────────────── */
+
+.pl-film-walk {
+  display: grid;
+  gap: 12px;
+  padding: 13px 14px;
+  overflow: hidden;
+}
+.pl-film-page-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  align-items: center;
+  gap: 6px;
 }
-.pl-film-chips b {
-  padding: 2px 6px;
-  border-radius: 5px;
-  border: 1px solid rgb(106 155 255 / 0.32);
-  background: rgb(106 155 255 / 0.12);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+.pl-film-url {
+  margin-right: auto;
+  font-size: 11px;
+  color: #eef3ff;
+  overflow-wrap: anywhere;
+}
+.pl-film-tag {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.07);
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+  color: rgb(210 222 244 / 0.78);
+}
+.pl-film-tag.is-ok {
+  background: rgb(56 224 200 / 0.16);
+  color: #bff6ee;
+}
+.pl-film-finds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr));
+  gap: 6px;
+}
+.pl-film-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  border-radius: 7px;
+  border: 1px solid rgb(106 155 255 / 0.24);
+  background: rgb(106 155 255 / 0.08);
+  font-size: 9.5px;
   color: #cfe0ff;
+  animation: pl-film-find 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
+}
+.pl-film-find i {
+  width: 4px;
+  height: 4px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--pl-blue);
+}
+/* The sweep is the difference between a screenshot and a crawl: the page is
+   read, then read again from the pages it pointed at. */
+.pl-film-scanline {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgb(106 155 255 / 0.16) 46%,
+    rgb(106 155 255 / 0.3) 50%,
+    rgb(106 155 255 / 0.16) 54%,
+    transparent 100%
+  );
+  background-size: 100% 42%;
+  background-repeat: no-repeat;
+  animation: pl-film-scan 2.6s ease-in-out 0.5s infinite;
 }
 
-/* ── Scene 2: the walk ──────────────────────────────────────────────────── */
-
-.pl-film-graph {
-  width: min(100%, 340px);
-  height: auto;
-}
-.pl-film-edge {
-  stroke: rgb(106 155 255 / 0.45);
-  stroke-width: 1;
-  stroke-dasharray: 240;
-  stroke-dashoffset: 0;
-  animation: pl-film-edge 0.5s ease-out var(--d) both;
-}
-.pl-film-node circle:first-child {
-  fill: var(--pl-blue);
-  animation: pl-film-node 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
-}
-.pl-film-node.is-root circle:first-child {
-  fill: var(--pl-teal);
-}
-.pl-film-ring {
-  fill: none;
-  stroke: rgb(56 224 200 / 0.5);
-  stroke-width: 1;
-  animation: pl-film-ring 1.6s ease-out var(--d) infinite;
-}
-.pl-film-graph-label {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  fill: rgb(159 173 201 / 0.8);
-  animation: pl-film-fade 0.6s ease-out 0.2s both;
-}
-
-/* ── Scene 3: the measurement ───────────────────────────────────────────── */
+/* ── 03 · The render ────────────────────────────────────────────────────── */
 
 .pl-film-browser {
-  position: relative;
-  width: min(100%, 400px);
+  width: min(100%, 420px);
   overflow: hidden;
   padding: 0;
 }
@@ -1279,50 +1358,116 @@
   font-size: 9.5px;
   color: rgb(220 230 248 / 0.62);
 }
+.pl-film-render {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 12px 8px;
+}
 .pl-film-page {
   display: grid;
-  gap: 7px;
-  padding: 13px 12px 52px;
+  align-content: start;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: rgb(0 0 0 / 0.16);
 }
 .pl-film-bar {
   display: block;
-  height: 5px;
-  border-radius: 3px;
-  background: rgb(255 255 255 / 0.12);
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.13);
 }
-.pl-film-slot {
+.pl-film-waterfall {
+  position: relative;
   display: grid;
-  gap: 6px;
-  margin-top: 3px;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px dashed rgb(255 255 255 / 0.14);
+  gap: 5px;
+  align-content: start;
 }
-.pl-film-banner {
+.pl-film-request {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.07);
+  overflow: hidden;
+}
+.pl-film-request i {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 10px;
+  top: 0;
+  bottom: 0;
+  left: var(--start);
+  width: var(--w);
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgb(106 155 255 / 0.85), rgb(167 139 250 / 0.65));
+  transform-origin: left center;
+  animation: pl-film-request 0.5s ease-out var(--d) both;
+}
+.pl-film-render-chips {
   display: flex;
   flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 12px 12px;
+}
+/* The capture flash: the frame the engine keeps as evidence for the dossier. */
+.pl-film-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid rgb(255 255 255 / 0.85);
+  border-radius: 14px;
+  opacity: 0;
+  animation: pl-film-flash 2.4s ease-out 1.1s infinite;
+}
+
+/* ── 04 · The consent ───────────────────────────────────────────────────── */
+
+.pl-film-consent {
+  display: grid;
   gap: 8px;
+  padding: 12px 13px;
+  width: min(100%, 380px);
+}
+.pl-film-consent-head {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 10px;
-  border-radius: 10px;
-  background: rgb(9 14 26 / 0.95);
-  border: 1px solid rgb(255 255 255 / 0.14);
-  box-shadow: 0 16px 30px -22px #000;
-  font-size: 10px;
+  gap: 8px;
+  font-size: 10.5px;
   color: #eef3ff;
-  animation: pl-film-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.85s both;
+}
+.pl-film-toggle {
+  width: 22px;
+  height: 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  position: relative;
+}
+.pl-film-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+}
+.pl-film-toggle.is-on {
+  background: rgb(56 224 200 / 0.32);
+}
+.pl-film-consent-body {
+  display: grid;
+  gap: 5px;
 }
 .pl-film-banner-btns {
   display: flex;
   gap: 5px;
+  justify-content: flex-end;
 }
 .pl-film-banner-btns b {
-  padding: 3px 7px;
+  padding: 4px 9px;
   border-radius: 6px;
   border: 1px solid rgb(255 255 255 / 0.16);
   font-size: 9px;
@@ -1334,34 +1479,237 @@
   background: var(--pl-teal);
   color: #041014;
 }
-/* The sweep is what the engine does that a screenshot cannot show: it goes
-   through the page looking, rather than looking once. */
-.pl-film-scan {
+/* A pointer that goes for "reject", because that is the answer the engine
+   tries first: a banner that only offers consent is a finding by itself. */
+.pl-film-cursor {
+  position: absolute;
+  top: 66%;
+  right: 26px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(56 224 200 / 0.35);
+  opacity: 0;
+  animation: pl-film-cursor 2s ease-in-out 0.7s infinite;
+}
+.pl-film-after {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  font-size: 9px;
+  color: rgb(210 222 244 / 0.7);
+}
+.pl-film-trackers {
+  display: flex;
+  gap: 3px;
+}
+/* Dim in the base style, lit by the animation: the still frame of this scene
+   has to show the outcome — six trackers that were dropped — not the moment
+   before the refusal. */
+.pl-film-trackers i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-vivid-red);
+  opacity: 0.18;
+  transform: scale(0.6);
+  animation: pl-film-drop 2.4s ease-in-out var(--d) infinite;
+}
+.pl-film-count {
+  position: relative;
+  display: inline-grid;
+  width: 12px;
+  height: 13px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #eef3ff;
+  font-variant-numeric: tabular-nums;
+}
+.pl-film-count i {
   position: absolute;
   inset: 0;
-  pointer-events: none;
+  font-style: normal;
+}
+/* A step, not a fade: two half-lit numerals on top of each other read as a
+   third number. */
+.pl-film-count .is-before {
   opacity: 0;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    rgb(106 155 255 / 0.16) 46%,
-    rgb(106 155 255 / 0.3) 50%,
-    rgb(106 155 255 / 0.16) 54%,
-    transparent 100%
-  );
-  background-size: 100% 42%;
-  background-repeat: no-repeat;
-  animation: pl-film-scan 2.6s ease-in-out 0.4s infinite;
+  animation: pl-film-swap-out 2.4s step-end infinite;
+}
+.pl-film-count .is-after {
+  opacity: 1;
+  animation: pl-film-swap-in 2.4s step-end infinite;
+}
+.pl-film-after-label {
+  margin-left: auto;
 }
 
-/* ── Scene 4: the binding ───────────────────────────────────────────────── */
+/* ── 05 · The headers ───────────────────────────────────────────────────── */
+
+.pl-film-headers {
+  width: min(100%, 400px);
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+}
+.pl-film-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  font-size: 9.5px;
+  color: rgb(210 222 244 / 0.8);
+  animation: pl-film-slide 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
+}
+.pl-film-head-row span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pl-film-head-row span:last-child {
+  flex: none;
+  font-weight: 700;
+  color: var(--color-vivid-red);
+}
+.pl-film-head-row.is-ok span:last-child {
+  color: var(--pl-teal);
+}
+.pl-film-head-row.is-head {
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 0;
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(159 173 201 / 0.8);
+  animation: none;
+}
+.pl-film-head-row.is-head span:last-child {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgb(210 222 244 / 0.9);
+}
+
+/* ── 06 · The binding ───────────────────────────────────────────────────── */
 
 .pl-film-bind {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: clamp(12px, 2.6vw, 24px);
+  gap: 10px;
+  width: min(100%, 470px);
+}
+.pl-film-host {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background: rgb(255 255 255 / 0.05);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #eef3ff;
+}
+.pl-film-flag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(106 155 255 / 0.22);
+  color: #d6e4ff;
+  font-weight: 700;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+}
+.pl-film-wire {
+  width: 22px;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(106 155 255 / 0.6), rgb(56 224 200 / 0.6));
+}
+.pl-film-groups {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.pl-film-group {
+  display: grid;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid rgb(56 224 200 / 0.24);
+  background: rgb(56 224 200 / 0.06);
+}
+.pl-film-group.is-off {
+  border-color: rgb(255 255 255 / 0.08);
+  background: rgb(255 255 255 / 0.025);
+}
+.pl-film-group-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(159 173 201 / 0.8);
+}
+.pl-film-group-head b {
+  font-size: 10px;
+  color: #eef3ff;
+}
+.pl-film-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pl-film-chip {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background: rgb(255 255 255 / 0.05);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgb(226 236 255 / 0.86);
+  animation: pl-film-chip 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
+}
+.pl-film-chip.is-on {
+  border-color: rgb(56 224 200 / 0.38);
+  background: rgb(56 224 200 / 0.14);
+  color: #c7fbf4;
+}
+/* Excluded, not deleted: dashed and dim rather than struck through. At 8.5 px
+   a line through the middle of "AI Act" reads as "AI-Act", which is a
+   different instrument than the one being ruled out. */
+.pl-film-chip.is-off {
+  border-style: dashed;
+  border-color: rgb(255 255 255 / 0.14);
+  background: transparent;
+  color: rgb(159 173 201 / 0.62);
+}
+.pl-film-chip.is-warn {
+  border-color: rgb(255 69 58 / 0.32);
+  background: rgb(255 69 58 / 0.12);
+  color: #ffd7d3;
+}
+
+/* ── 07 · The score ─────────────────────────────────────────────────────── */
+
+.pl-film-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3vw, 26px);
+  width: min(100%, 440px);
   padding: 14px;
 }
 .pl-film-dial {
@@ -1397,9 +1745,12 @@
 .pl-film-dial > span {
   position: absolute;
   top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: baseline;
   gap: 2px;
+  white-space: nowrap;
   color: #eef3ff;
 }
 .pl-film-dial b {
@@ -1415,57 +1766,72 @@
 .pl-film-dial em {
   font-size: 8.5px;
   font-style: normal;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-align: center;
-  color: rgb(159 173 201 / 0.85);
+  color: var(--color-vivid-red);
 }
-.pl-film-findings {
+.pl-film-families {
   display: grid;
-  gap: 6px;
-  min-width: min(100%, 196px);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 7px;
+  flex: 1 1 180px;
+  min-width: 0;
 }
-.pl-film-finding {
-  display: flex;
+.pl-film-family {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 22px;
   align-items: center;
   gap: 7px;
-  padding: 6px 9px;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 0.045);
-  border: 1px solid rgb(255 255 255 / 0.08);
-  font-size: 10px;
-  color: rgb(220 230 248 / 0.8);
-  animation: pl-film-slide 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: rgb(210 222 244 / 0.8);
 }
-.pl-film-finding i {
-  width: 5px;
+.pl-film-family i {
+  display: block;
   height: 5px;
-  flex: none;
-  border-radius: 50%;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.1);
+  overflow: hidden;
 }
-.pl-film-finding.is-high i {
-  background: var(--color-vivid-red);
-  box-shadow: 0 0 8px rgb(255 69 58 / 0.7);
+.pl-film-family i b {
+  display: block;
+  /* The bar's length is the family's score, so the finished width is the base
+     style and the animation only grows into it from zero. */
+  width: var(--w);
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgb(106 155 255 / 0.9), rgb(167 139 250 / 0.8));
+  transform-origin: left center;
+  animation: pl-film-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
 }
-.pl-film-finding.is-mid i {
-  background: var(--color-vivid-amber);
-}
-.pl-film-finding b {
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
+.pl-film-family em {
+  font-style: normal;
+  text-align: right;
   color: #eef3ff;
 }
+.pl-film-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
 
-/* ── Scene 5: the dossier ───────────────────────────────────────────────── */
+/* ── 08 · The dossier ───────────────────────────────────────────────────── */
 
+.pl-film-dossier {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3vw, 30px);
+  flex-wrap: wrap;
+  width: min(100%, 470px);
+}
 .pl-film-stack {
   position: relative;
   /* A portrait sheet, because a dossier is one: a landscape card here read as
      a business card behind the caption instead of the document being sold. */
-  width: min(100%, 152px);
-  height: 176px;
+  width: min(100%, 148px);
+  height: 172px;
+  flex: none;
 }
 .pl-film-sheet {
   position: absolute;
@@ -1487,21 +1853,22 @@
 .pl-film-sheet.is-first {
   display: grid;
   align-content: start;
-  gap: 8px;
-  padding: 14px 14px 12px;
+  gap: 7px;
+  padding: 13px 13px 11px;
   color: #12161f;
   animation: pl-film-sheet 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s both;
 }
 .pl-film-sheet-head {
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.06em;
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #4a5262;
+  overflow-wrap: anywhere;
 }
 .pl-film-sheet.is-first > b {
   font-family: var(--font-display);
-  font-size: 34px;
+  font-size: 32px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -1509,32 +1876,69 @@
 }
 .pl-film-sheet-foot {
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.06em;
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
   color: #4a5262;
 }
+.pl-film-toc {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 170px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-film-toc li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: rgb(210 222 244 / 0.78);
+  animation: pl-film-slide 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
+}
+.pl-film-toc li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pl-film-toc li i {
+  flex: 1;
+  height: 1px;
+  background: rgb(255 255 255 / 0.14);
+}
 
-/* ── Scene 6: the seal ──────────────────────────────────────────────────── */
+/* ── 09 · The seal ──────────────────────────────────────────────────────── */
 
+.pl-film-seal {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  width: min(100%, 440px);
+}
 .pl-film-chain {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  width: min(100%, 430px);
 }
 .pl-film-link {
   position: relative;
   padding: 7px 9px;
   border-radius: 8px;
-  border: 1px solid rgb(56 224 200 / 0.34);
-  background: rgb(56 224 200 / 0.09);
+  border: 1px solid rgb(56 224 200 / 0.3);
+  background: rgb(56 224 200 / 0.08);
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.05em;
   color: #bff6ee;
   animation: pl-film-slide 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
+}
+.pl-film-link.is-root {
+  border-color: rgb(56 224 200 / 0.6);
+  background: rgb(56 224 200 / 0.16);
+  color: #dcfffa;
 }
 /* The link between two hashes is the claim: each entry signs the one before
    it, so a removed row breaks the chain rather than the seal alone. */
@@ -1547,25 +1951,31 @@
   height: 1px;
   background: rgb(56 224 200 / 0.42);
 }
+.pl-film-seal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
 .pl-film-stamp {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 5px 9px;
-  margin-left: 12px;
   border-radius: 7px;
   border: 1px solid rgb(56 224 200 / 0.5);
   background: rgb(56 224 200 / 0.14);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 9px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #d8fffa;
   transform: rotate(-4deg);
-  animation: pl-film-stamp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 1.15s both;
+  animation: pl-film-stamp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s both;
 }
 
-/* ── The readout: chapter, sentence, controls ───────────────────────────── */
+/* ── The readout: chapter, sentence, clock, controls ────────────────────── */
 
 .pl-film-readout {
   display: grid;
@@ -1607,7 +2017,17 @@
 }
 .pl-film-controls {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 6px;
+}
+.pl-film-time {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: rgb(159 173 201 / 0.8);
+  font-variant-numeric: tabular-nums;
 }
 .pl-film-btn {
   display: inline-flex;
@@ -1641,14 +2061,14 @@
 
 /* The rail: one segment per scene, as wide as the scene is long. It is the
    progress bar and the table of contents at once, so a reader who wants the
-   seal does not have to wait twenty-five seconds for it. */
+   seal does not have to wait the whole film for it. */
 .pl-film-track {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
 /* The unfilled track is drawn per segment rather than once across the rail:
-   six segments of different widths are the chapter list, and an invisible
-   remainder would read as one short bar instead of six. */
+   nine segments of different widths are the chapter list, and an invisible
+   remainder would read as one short bar instead of nine. */
 .pl-film-seg {
   position: relative;
   display: flex;
@@ -1702,61 +2122,36 @@
   .pl-film-caption p {
     font-size: 12px;
   }
+  .pl-film-time {
+    display: none;
+  }
 }
+
+/* ── Keyframes ─────────────────────────────────────────────────────────── */
 
 @keyframes pl-film-type {
   from {
     clip-path: inset(0 100% 0 0);
   }
 }
-
 @keyframes pl-film-blink {
   50% {
     opacity: 0;
   }
 }
-
-@keyframes pl-film-fade {
+@keyframes pl-film-hop {
   from {
     opacity: 0;
+    transform: translateX(-5px);
+    border-color: rgb(56 224 200 / 0.6);
   }
 }
-
-@keyframes pl-film-node {
+@keyframes pl-film-find {
   from {
     opacity: 0;
-    transform: scale(0.4);
-    transform-origin: center;
+    transform: translateY(7px) scale(0.96);
   }
 }
-
-@keyframes pl-film-ring {
-  0% {
-    opacity: 0.7;
-    transform: scale(0.7);
-    transform-origin: center;
-  }
-  70%,
-  100% {
-    opacity: 0;
-    transform: scale(1.5);
-    transform-origin: center;
-  }
-}
-
-@keyframes pl-film-edge {
-  from {
-    stroke-dashoffset: 240;
-  }
-}
-
-@keyframes pl-film-rise {
-  from {
-    opacity: 0;
-    transform: translateY(26px);
-  }
-}
-
 @keyframes pl-film-scan {
   0% {
     opacity: 0;
@@ -1773,27 +2168,102 @@
     background-position: 0 160%;
   }
 }
-
+@keyframes pl-film-request {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes pl-film-flash {
+  0%,
+  62% {
+    opacity: 0;
+  }
+  66% {
+    opacity: 0.85;
+  }
+  76%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pl-film-cursor {
+  0% {
+    opacity: 0;
+    transform: translate(14px, 10px);
+  }
+  18% {
+    opacity: 1;
+  }
+  42% {
+    transform: translate(0, 0);
+  }
+  52% {
+    box-shadow: 0 0 0 9px rgb(56 224 200 / 0.22);
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+}
+@keyframes pl-film-drop {
+  0%,
+  46% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  58%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.6);
+  }
+}
+@keyframes pl-film-swap-out {
+  0% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pl-film-swap-in {
+  0% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
 @keyframes pl-film-slide {
   from {
     opacity: 0;
     transform: translateY(8px);
   }
 }
-
+@keyframes pl-film-chip {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
 @keyframes pl-film-dial {
   from {
     stroke-dashoffset: 163.4;
   }
 }
-
+@keyframes pl-film-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
 @keyframes pl-film-sheet {
   from {
     opacity: 0;
     transform: translateY(16px) rotate(0deg) scale(0.94);
   }
 }
-
 @keyframes pl-film-stamp {
   from {
     opacity: 0;

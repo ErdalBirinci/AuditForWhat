@@ -13,50 +13,72 @@ import { TOTAL_FRAMEWORKS } from "../landingCounts";
  * The system, played back.
  *
  * A visitor is asked to buy a document they cannot see yet, so the page has to
- * show the machine that makes it. This is that machine as a film: six scenes,
+ * show the machine that makes it. This is that machine as a film: nine scenes,
  * each a picture of one step of an audit, on screen long enough to read one
  * sentence about it.
  *
  * It is not a video file. A <video> here would cost a megabyte before the
- * sentence beside it could be read, would need a poster frame, captions, and a
+ * sentence beside it could be read, would need a poster frame, captions and a
  * second copy for the light theme — and the thing being explained is a shape
- * (an address resolving into a server, a banner being opened, a hash chaining
+ * (an address resolving into a server, a banner being refused, a hash chaining
  * to the next one), which DOM and SVG draw more sharply than footage does. The
  * whole film is one component, no bytes over the network, and it degrades to
  * still pictures when motion is unwelcome.
  *
- * Two rules it keeps:
+ * Every figure it prints is the recorded example.com dossier's own: the IPv6
+ * address and ASN the resolver returned, the four security headers the site
+ * does not send, the seven instruments its hosting makes binding against the
+ * twenty-eight it does not, the overall 47 with its two family scores, the nine
+ * ledger entries and the chain root they hash to. A film that invented its own
+ * numbers would be the one place on the page a reader could not check against
+ * the report the page already cites.
+ *
+ * Three rules it keeps:
  *
  * 1. It plays only while it is on screen. A film that has run to the end while
  *    the reader was further up the page is a poster, not a demonstration.
  * 2. Pausing is real. The clock lives in a ref and the progress bar is written
  *    straight to the element, so a paused film resumes where it stopped rather
- *    than restarting its sentence — and stepping through a scene does not cost
- *    a React render per frame.
- *
- * The numbers it prints are the ones the page prints everywhere else: the
- * recorded example.com dossier's score, its sealed entry count, and the
- * engine's own instrument total. A film that invented its own figures would be
- * the one place on the page a reader could not check.
+ *    than restarting its sentence — and a running one does not cost a React
+ *    render per frame.
+ * 3. It is a storyboard without motion. Every element's base style is its
+ *    finished state and the keyframes only describe the arrival, so a reader
+ *    who asked for reduced motion gets nine readable frames instead of a stack
+ *    of invisible elements waiting on an animation that will never run.
  */
 
 /** One scene's dwell time: long enough for its sentence to be read. */
 const SCENES = [
-  { ms: 4600 }, // the target
-  { ms: 5200 }, // the walk
-  { ms: 5600 }, // the measurement
-  { ms: 5200 }, // the binding
-  { ms: 4600 }, // the dossier
-  { ms: 5000 }, // the seal
+  { ms: 5400 }, // the target
+  { ms: 5800 }, // the walk
+  { ms: 5600 }, // the render
+  { ms: 6200 }, // the consent
+  { ms: 5600 }, // the headers
+  { ms: 6000 }, // the binding
+  { ms: 5800 }, // the score
+  { ms: 5400 }, // the dossier
+  { ms: 5800 }, // the seal
 ] as const;
 
-/** The address every scene is about, and the record the page already cites. */
+const TOTAL_MS = SCENES.reduce((sum, scene) => sum + scene.ms, 0);
+
+/** The record every scene is about. Values are the stored audit's, not props. */
 const TARGET = "example.com";
-const IP = "93.184.216.34";
-const HOST = "AS24940 · HETZNER · DE";
+const IPV6 = "2606:4700:10::ac42:93f3";
+const HOST = "AS13335 · CLOUDFLARE · US";
+const CITY = "Dyersburg, Tennessee";
 const SCORE = 47;
+const BINDING = 7;
+const EXCLUDED = TOTAL_FRAMEWORKS - BINDING;
 const ENTRIES = 9;
-const SEAL = "b69f…3a";
+const ROOT_HASH = "137d9743";
+const HEADER_SCORE = 12;
+
+/** mm:ss for the timecode. */
+function clock(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
 
 export function SystemFilm({ t }: { t: T }) {
   /* Reduced motion is a request, not a hint: the film opens paused at its
@@ -70,11 +92,10 @@ export function SystemFilm({ t }: { t: T }) {
   );
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(false);
+  /* Whole seconds for the timecode: read once a second, not once a frame. */
+  const [elapsed, setElapsed] = useState(0);
   const frame = useRef<HTMLDivElement | null>(null);
   const fill = useRef<HTMLSpanElement | null>(null);
-  /* Milliseconds spent on the current scene. Kept out of state on purpose: the
-     bar is rewritten every frame, and a state update per frame would re-render
-     the film — and its surroundings — sixty times a second. */
   const spent = useRef(0);
 
   useEffect(() => {
@@ -120,18 +141,37 @@ export function SystemFilm({ t }: { t: T }) {
     return () => cancelAnimationFrame(handle);
   }, [running, index]);
 
+  /* The timecode, at 1 Hz. It reads the same `spent` the bar does, so the two
+     cannot disagree about how far into the scene the film is. A chapter jump
+     sets it too, or a paused film would keep claiming 00:00 while it sits on
+     the sixth frame. */
+  useEffect(() => {
+    const before = SCENES.slice(0, index).reduce((sum, scene) => sum + scene.ms, 0);
+    setElapsed(before + spent.current);
+    if (!running) return;
+    const id = window.setInterval(
+      () => setElapsed(before + spent.current),
+      1000,
+    );
+    return () => window.clearInterval(id);
+  }, [running, index]);
+
   /* A jump resets the clock with the index, or the next scene would inherit a
      finished one's progress and advance almost immediately. */
   const jump = (next: number) => {
     spent.current = 0;
     if (fill.current) fill.current.style.transform = "scaleX(0)";
     setIndex(next);
+    setElapsed(
+      SCENES.slice(0, next).reduce((sum, entry) => sum + entry.ms, 0),
+    );
   };
 
   return (
     <div className="pl-film" ref={frame}>
       <div className="pl-film-stage">
         <div className="pl-film-glow" aria-hidden="true" />
+        <div className="pl-film-bars" aria-hidden="true" />
 
         {/* The picture. Decorative as a whole: every claim inside it is also a
             sentence in the caption below, which is the part read aloud. */}
@@ -152,6 +192,9 @@ export function SystemFilm({ t }: { t: T }) {
           </div>
 
           <div className="pl-film-controls">
+            <span className="pl-film-time" aria-hidden="true">
+              {clock(elapsed)} / {clock(TOTAL_MS)}
+            </span>
             <button
               type="button"
               className="pl-film-btn"
@@ -181,26 +224,26 @@ export function SystemFilm({ t }: { t: T }) {
         </div>
 
         {/* The chapter rail: one segment per scene, as wide as the scene is
-            long. It is the timeline and the table of contents at once — a
-            reader who wants the sealing scene skips to it instead of waiting
-            twenty-five seconds. */}
+            long. It is the progress bar and the table of contents at once, so a
+            reader who wants the seal does not have to wait fifty seconds. */}
         <div className="pl-film-track">
-          {SCENES.map((scene, at) => {
+          {SCENES.map((entry, at) => {
             const state = at < index ? " is-done" : at === index ? " is-now" : "";
             return (
               <button
                 key={at}
                 type="button"
                 className={`pl-film-seg${state}`}
-                style={{ "--grow": scene.ms } as CSSProperties}
+                style={{ "--grow": entry.ms } as CSSProperties}
                 onClick={() => jump(at)}
                 aria-label={`${t("landing.film.chapter")} ${at + 1}: ${t(`landing.film.scene.${at}.title`)}`}
                 aria-current={at === index ? "true" : undefined}
+                title={`${at + 1}. ${t(`landing.film.scene.${at}.title`)}`}
               >
                 {/* The clock writes this one's transform directly, so it is the
                     only fill whose style is left to the DOM. Handing the
-                    finished ones an explicit transform is what clears the
-                    stale value the clock left on them when they were current —
+                    finished ones an explicit transform is what clears the stale
+                    value the clock left on them when they were current —
                     otherwise a rail walked backwards shows full bars ahead of
                     the playhead. */}
                 <span
@@ -221,31 +264,7 @@ export function SystemFilm({ t }: { t: T }) {
   );
 }
 
-/* ── The six scenes ──────────────────────────────────────────────────────── */
-
-/** What the engine learned about the target before it measured anything. */
-function TargetScene() {
-  return (
-    <div className="pl-film-card pl-film-console">
-      <p className="pl-film-line">
-        <span className="pl-film-prompt">›</span>
-        <span className="pl-film-typed">audit {TARGET}</span>
-        <i className="pl-film-caret" />
-      </p>
-      <dl className="pl-film-rows">
-        <Row label="DNS">{IP}</Row>
-        <Row label="HOST">{HOST}</Row>
-        <Row label="BINDS">
-          <span className="pl-film-chips">
-            {["GDPR", "ePrivacy", "EAA", "DSA"].map((code) => (
-              <b key={code}>{code}</b>
-            ))}
-          </span>
-        </Row>
-      </dl>
-    </div>
-  );
-}
+/* ── Shared parts ────────────────────────────────────────────────────────── */
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -256,73 +275,99 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The crawl: one address widening into the pages it actually serves. */
-function WalkScene() {
-  /* Drawn as a real graph rather than a list, because the claim is that the
-     walk follows the site's own shape: one address, the pages it links to, and
-     the second hop those pages open. */
-  const nodes = [
-    { x: 46, y: 78 },
-    { x: 140, y: 26 },
-    { x: 140, y: 78 },
-    { x: 140, y: 130 },
-    { x: 236, y: 44 },
-    { x: 236, y: 106 },
-    { x: 300, y: 78 },
-  ] as const;
-  const edges = [
-    [0, 1],
-    [0, 2],
-    [0, 3],
-    [1, 4],
-    [2, 4],
-    [3, 5],
-    [5, 6],
-    [4, 6],
-  ] as const;
+function Chip({
+  children,
+  tone,
+  delay,
+}: {
+  children: ReactNode;
+  tone?: "on" | "off" | "warn";
+  delay?: number;
+}) {
   return (
-    <svg className="pl-film-graph" viewBox="0 0 330 156" role="presentation">
-      {edges.map(([from, to], at) => {
-        const a = nodes[from];
-        const b = nodes[to];
-        return (
-          <line
-            key={at}
-            className="pl-film-edge"
-            x1={a.x}
-            y1={a.y}
-            x2={b.x}
-            y2={b.y}
-            style={{ "--d": `${0.35 + at * 0.16}s` } as CSSProperties}
-          />
-        );
-      })}
-      {nodes.map((node, at) => (
-        <g
-          key={at}
-          className={`pl-film-node${at === 0 ? " is-root" : ""}`}
-          style={{ "--d": `${0.1 + at * 0.15}s` } as CSSProperties}
-        >
-          <circle cx={node.x} cy={node.y} r={at === 0 ? 9 : 5} />
-          {at === 0 ? (
-            <circle className="pl-film-ring" cx={node.x} cy={node.y} r="16" />
-          ) : null}
-        </g>
-      ))}
-      <text
-        className="pl-film-graph-label"
-        x="46"
-        y="151"
-        textAnchor="middle"
-      >
-        {TARGET}
-      </text>
-    </svg>
+    <b
+      className={`pl-film-chip${tone ? ` is-${tone}` : ""}`}
+      style={{ "--d": `${delay ?? 0}ms` } as CSSProperties}
+    >
+      {children}
+    </b>
   );
 }
 
-/** The measurement: a page, and the banner that opens over it. */
-function MeasureScene() {
+/* ── 01 · The target ─────────────────────────────────────────────────────── */
+
+/** The address resolving, before a single measurement is taken. */
+function TargetScene() {
+  const hops = ["stub", "recursive", ".com", "authority"];
+  return (
+    <div className="pl-film-card pl-film-console">
+      <p className="pl-film-line">
+        <span className="pl-film-prompt">›</span>
+        <span className="pl-film-typed">audit {TARGET}</span>
+        <i className="pl-film-caret" />
+      </p>
+      <ol className="pl-film-hops">
+        {hops.map((hop, at) => (
+          <li
+            key={hop}
+            className="pl-film-hop"
+            style={{ "--d": `${250 + at * 230}ms` } as CSSProperties}
+          >
+            {hop}
+          </li>
+        ))}
+      </ol>
+      <dl className="pl-film-rows">
+        <Row label="AAAA">{IPV6}</Row>
+        <Row label="ASN">{HOST}</Row>
+        <Row label="CITY">{CITY}</Row>
+      </dl>
+    </div>
+  );
+}
+
+/* ── 02 · The walk ───────────────────────────────────────────────────────── */
+
+/** The crawl: one page served, and the six things the walk looks for on it. */
+function WalkScene() {
+  const finds = ["href", "form", "script", "robots", "sitemap", "sub"];
+  return (
+    <div className="pl-film-card pl-film-walk">
+      <div className="pl-film-page-row">
+        <span className="pl-film-url">https://{TARGET}/</span>
+        <span className="pl-film-tag is-ok">200</span>
+        <span className="pl-film-tag">577 B</span>
+        <span className="pl-film-tag">38 ms</span>
+      </div>
+      <div className="pl-film-finds">
+        {finds.map((find, at) => (
+          <span
+            key={find}
+            className="pl-film-find"
+            style={{ "--d": `${500 + at * 170}ms` } as CSSProperties}
+          >
+            <i />
+            {find}
+          </span>
+        ))}
+      </div>
+      <div className="pl-film-scanline" />
+    </div>
+  );
+}
+
+/* ── 03 · The render ─────────────────────────────────────────────────────── */
+
+/** A real browser: DOM built, scripts run, requests made, frames captured. */
+function RenderScene() {
+  const requests = [
+    { label: "document", width: 82, start: 0 },
+    { label: "css", width: 38, start: 14 },
+    { label: "font", width: 26, start: 26 },
+    { label: "script", width: 54, start: 30 },
+    { label: "img", width: 20, start: 46 },
+    { label: "beacon", width: 12, start: 62 },
+  ];
   return (
     <div className="pl-film-card pl-film-browser">
       <div className="pl-film-chrome">
@@ -331,36 +376,163 @@ function MeasureScene() {
         <i />
         <span>{TARGET}</span>
       </div>
-      <div className="pl-film-page">
-        <span className="pl-film-bar" style={{ width: "62%" }} />
-        <span className="pl-film-bar" style={{ width: "88%" }} />
-        <span className="pl-film-bar" style={{ width: "44%" }} />
-        <span className="pl-film-slot">
-          <span className="pl-film-bar" style={{ width: "72%" }} />
-          <span className="pl-film-bar" style={{ width: "58%" }} />
-        </span>
+      <div className="pl-film-render">
+        <div className="pl-film-page">
+          <span className="pl-film-bar" style={{ width: "62%" }} />
+          <span className="pl-film-bar" style={{ width: "88%" }} />
+          <span className="pl-film-bar" style={{ width: "44%" }} />
+        </div>
+        <div className="pl-film-waterfall">
+          {requests.map((request, at) => (
+            <span
+              key={request.label}
+              className="pl-film-request"
+              style={
+                {
+                  "--w": `${request.width}%`,
+                  "--start": `${request.start}%`,
+                  "--d": `${300 + at * 150}ms`,
+                } as CSSProperties
+              }
+            >
+              <i />
+            </span>
+          ))}
+        </div>
       </div>
-      <div className="pl-film-banner">
-        <span>We value your privacy</span>
-        <span className="pl-film-banner-btns">
-          <b>Reject</b>
-          <b className="is-primary">Accept</b>
-        </span>
+      <div className="pl-film-render-chips">
+        <Chip delay={400}>DOM</Chip>
+        <Chip delay={560}>JS</Chip>
+        <Chip delay={720}>storage</Chip>
+        <Chip delay={880} tone="warn">
+          cookie jar
+        </Chip>
       </div>
-      <div className="pl-film-scan" />
+      <div className="pl-film-flash" />
     </div>
   );
 }
 
-/** The finding, and the instruments that bound it. */
-function BindScene() {
+/* ── 04 · The consent ────────────────────────────────────────────────────── */
+
+/** The banner opened, refused, and the trackers that were never allowed. */
+function ConsentScene() {
+  return (
+    <div className="pl-film-card pl-film-consent">
+      <div className="pl-film-consent-head">
+        <span>We value your privacy</span>
+        <span className="pl-film-toggle is-on" />
+      </div>
+      <div className="pl-film-consent-body">
+        <span className="pl-film-bar" style={{ width: "70%" }} />
+        <span className="pl-film-bar" style={{ width: "52%" }} />
+      </div>
+      <div className="pl-film-banner-btns">
+        <b>Accept</b>
+        <b className="is-primary">Reject</b>
+      </div>
+      <span className="pl-film-cursor" />
+      <div className="pl-film-after">
+        <span className="pl-film-trackers">
+          {[0, 1, 2, 3, 4, 5].map((dot) => (
+            <i key={dot} style={{ "--d": `${1400 + dot * 70}ms` } as CSSProperties} />
+          ))}
+        </span>
+        <span className="pl-film-count">
+          <i className="is-before">6</i>
+          <i className="is-after">0</i>
+        </span>
+        <span className="pl-film-after-label">trackers after &ldquo;reject&rdquo;</span>
+      </div>
+    </div>
+  );
+}
+
+/* ── 05 · The headers ────────────────────────────────────────────────────── */
+
+/** Four headers the site does not send, and the score that costs it. */
+function HeadersScene() {
   const rows = [
-    { sev: "high", id: "CR-04", note: "Art. 6(1)(a)" },
-    { sev: "high", id: "CR-11", note: "ePrivacy 5(3)" },
-    { sev: "mid", id: "AX-02", note: "EAA · WCAG 2.2" },
+    { name: "Strict-Transport-Security", ok: false },
+    { name: "Content-Security-Policy", ok: false },
+    { name: "X-Content-Type-Options", ok: false },
+    { name: "Referrer-Policy", ok: false },
+    { name: "Permissions-Policy", ok: false },
+    { name: "HTTPS · TLS", ok: true },
   ];
   return (
-    <div className="pl-film-card pl-film-bind">
+    <div className="pl-film-card pl-film-headers">
+      <div className="pl-film-head-row is-head">
+        <span>response header</span>
+        <span>{HEADER_SCORE} / 100</span>
+      </div>
+      {rows.map((row, at) => (
+        <div
+          key={row.name}
+          className={`pl-film-head-row${row.ok ? " is-ok" : ""}`}
+          style={{ "--d": `${220 + at * 120}ms` } as CSSProperties}
+        >
+          <span>{row.name}</span>
+          <span>{row.ok ? "✓" : "✕"}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ── 06 · The binding ────────────────────────────────────────────────────── */
+
+/** What the hosting makes binding, and what it therefore rules out. */
+function BindScene() {
+  const binding = ["GDPR", "CCPA", "ADA III", "FTC §5", "State laws", "VPPA", "CIPA"];
+  const excluded = ["ePrivacy", "EAA", "DSA", "AI Act", "NIS 2", "DDG §5"];
+  return (
+    <div className="pl-film-bind">
+      <div className="pl-film-host">
+        <span className="pl-film-flag">US</span>
+        <span>AS13335 · CLOUDFLARE</span>
+      </div>
+      <span className="pl-film-wire" />
+      <div className="pl-film-groups">
+        <div className="pl-film-group">
+          <p className="pl-film-group-head">
+            binding <b>{BINDING}</b>
+          </p>
+          <span className="pl-film-chips">
+            {binding.map((code, at) => (
+              <Chip key={code} tone="on" delay={at * 90}>
+                {code}
+              </Chip>
+            ))}
+          </span>
+        </div>
+        <div className="pl-film-group is-off">
+          <p className="pl-film-group-head">
+            excluded <b>{EXCLUDED}</b>
+          </p>
+          <span className="pl-film-chips">
+            {excluded.map((code, at) => (
+              <Chip key={code} tone="off" delay={350 + at * 90}>
+                {code}
+              </Chip>
+            ))}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── 07 · The score ──────────────────────────────────────────────────────── */
+
+/** The overall score, and the two families it is measured across. */
+function ScoreScene() {
+  const families = [
+    { name: "EU", score: 50 },
+    { name: "US", score: 69 },
+  ];
+  return (
+    <div className="pl-film-card pl-film-score">
       <div className="pl-film-dial">
         <svg viewBox="0 0 64 64" role="presentation">
           <circle className="pl-film-dial-track" cx="32" cy="32" r="26" />
@@ -376,18 +548,68 @@ function BindScene() {
           <b>{SCORE}</b>
           <small>/ 100</small>
         </span>
-        <em>{TOTAL_FRAMEWORKS} instruments</em>
+        <em>non-conforming</em>
       </div>
-      <ul className="pl-film-findings">
-        {rows.map((row, at) => (
-          <li
-            key={row.id}
-            className={`pl-film-finding is-${row.sev}`}
-            style={{ "--d": `${0.35 + at * 0.28}s` } as CSSProperties}
+      <div className="pl-film-families">
+        {families.map((family, at) => (
+          <div
+            key={family.name}
+            className="pl-film-family"
+            style={
+              {
+                "--w": `${family.score}%`,
+                "--d": `${300 + at * 220}ms`,
+              } as CSSProperties
+            }
           >
+            <span>{family.name}</span>
+            <i>
+              <b />
+            </i>
+            <em>{family.score}</em>
+          </div>
+        ))}
+        <div className="pl-film-counts">
+          <Chip tone="warn" delay={800}>
+            5 blocking
+          </Chip>
+          <Chip delay={920}>13 manual review</Chip>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── 08 · The dossier ────────────────────────────────────────────────────── */
+
+/** The sheets assembling into the document, with its own contents. */
+function DossierScene() {
+  const contents = [
+    "Scope and method",
+    "Territoriality",
+    "Infrastructure",
+    "Tracking and transfers",
+    "Evidence integrity",
+  ];
+  return (
+    <div className="pl-film-dossier">
+      <div className="pl-film-stack">
+        <div className="pl-film-sheet is-third" />
+        <div className="pl-film-sheet is-second" />
+        <div className="pl-film-sheet is-first">
+          <span className="pl-film-sheet-head">dossier · {TARGET}</span>
+          <b>{SCORE}</b>
+          <span className="pl-film-sheet-foot">{ENTRIES} entries · sealed</span>
+        </div>
+      </div>
+      <ul className="pl-film-toc">
+        {contents.map((line, at) => (
+          <li
+            key={line}
+            style={{ "--d": `${400 + at * 150}ms` } as CSSProperties}
+          >
+            <span>{line}</span>
             <i />
-            <b>{row.id}</b>
-            <span>{row.note}</span>
           </li>
         ))}
       </ul>
@@ -395,49 +617,46 @@ function BindScene() {
   );
 }
 
-/** The dossier: three sheets settling into one document. */
-function DossierScene() {
-  return (
-    <div className="pl-film-stack">
-      <div className="pl-film-sheet is-third" />
-      <div className="pl-film-sheet is-second" />
-      <div className="pl-film-sheet is-first">
-        <span className="pl-film-sheet-head">dossier · {TARGET}</span>
-        <b>{SCORE}</b>
-        <span className="pl-film-sheet-foot">
-          {ENTRIES} entries · sealed
-        </span>
-      </div>
-    </div>
-  );
-}
+/* ── 09 · The seal ───────────────────────────────────────────────────────── */
 
-/** The seal: each entry chained to the hash before it. */
+/** Every entry chained to the one before it, and the root they hash to. */
 function SealScene() {
+  const links = ["af87a6", "8b1c4e", "c07d92", ROOT_HASH];
   return (
-    <div className="pl-film-chain">
-      {["a41c", "7d02", "c58e", SEAL.slice(0, 4)].map((head, at) => (
-        <div
-          key={head}
-          className="pl-film-link"
-          style={{ "--d": `${0.2 + at * 0.22}s` } as CSSProperties}
-        >
-          <span>{head}…</span>
-        </div>
-      ))}
-      <div className="pl-film-stamp">
-        <ShieldCheck size={13} aria-hidden="true" />
-        HMAC-SHA-256
+    <div className="pl-film-seal">
+      <div className="pl-film-chain">
+        {links.map((head, at) => (
+          <div
+            key={head}
+            className={`pl-film-link${at === links.length - 1 ? " is-root" : ""}`}
+            style={{ "--d": `${180 + at * 200}ms` } as CSSProperties}
+          >
+            <span>{head}…</span>
+          </div>
+        ))}
+      </div>
+      <div className="pl-film-seal-foot">
+        <span className="pl-film-stamp">
+          <ShieldCheck size={13} aria-hidden="true" />
+          HMAC-SHA-256
+        </span>
+        <Chip delay={1100}>{ENTRIES} entries</Chip>
+        <Chip tone="on" delay={1250}>
+          signature verified
+        </Chip>
       </div>
     </div>
   );
 }
 
 const scenes: readonly ReactNode[] = [
-  <TargetScene key="t" />,
-  <WalkScene key="w" />,
-  <MeasureScene key="m" />,
-  <BindScene key="b" />,
-  <DossierScene key="d" />,
-  <SealScene key="s" />,
+  <TargetScene key="target" />,
+  <WalkScene key="walk" />,
+  <RenderScene key="render" />,
+  <ConsentScene key="consent" />,
+  <HeadersScene key="headers" />,
+  <BindScene key="bind" />,
+  <ScoreScene key="score" />,
+  <DossierScene key="dossier" />,
+  <SealScene key="seal" />,
 ];
