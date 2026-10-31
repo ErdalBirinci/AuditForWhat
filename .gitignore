@@ -15,3 +15,6 @@ data
 .env.local
 .DS_Store
 .site-publish
+
+# A copy of the smoke that scripts/check-smoke-claims.mjs mutates.
+scripts/.mutation-smoke.mjs

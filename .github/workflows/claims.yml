@@ -1,0 +1,63 @@
+name: Prove the smoke's claims
+
+# The smoke run checks the archive walk's three claims — the ceiling, the
+# surplus, and how deep each target's strand is read — and a check that cannot
+# fail is indistinguishable from one that passes. Every one of those claims was
+# written after a bug the run had reported as success, so this workflow breaks
+# each claim on purpose, one at a time, and requires the run to fail for that
+# claim rather than for something else.
+#
+# Why its own workflow rather than a step in CI: a mutation run edits a copy of
+# the smoke script and runs it four times, which is a different kind of check
+# from the type-check-and-test job. When it goes red, this is the only thing that
+# is red, and it can be dispatched on its own after a claim or a fixture changes.
+#
+# What it needs is what the smoke already needs: the bundle, the stub engine, and
+# the console's passphrase. `MPR_PASSPHRASE` is a repository secret on every
+# workflow that opens the console, because the screen behind the gate is where
+# the archive walk is checked at all.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: claims-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  claims:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build the bundle the mutations run against
+        # The same build CI uses: mounted at "/", so the smoke's default base is
+        # the one the bundle was built for. Nothing here is tested through this
+        # build except the archive walk, so the type-check, the tests and the
+        # bundle guard stay in the CI workflow where a failure is unambiguous.
+        run: npm run build
+        env:
+          VITE_BASE: /
+
+      - name: Break each archive claim and require the run to catch it
+        env:
+          SITE_BASE_PATH: /
+          SMOKE_MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
+          SMOKE_REQUIRE_UNLOCK: "1"
+          SMOKE_STUB_ENGINE: "1"
+        run: node scripts/check-smoke-claims.mjs dist
