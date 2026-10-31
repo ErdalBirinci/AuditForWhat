@@ -183,6 +183,23 @@ const RULE_MUTATIONS = [
     expect: "and the letterhead names",
   },
   {
+    name: "letterhead-url",
+    file: "src/components/Masthead.tsx",
+    // The address line is the page the audit ran on. Printing the site root
+    // instead leaves the letterhead introducing an address nobody audited,
+    // while the host line above it stays correct — so only the address claim
+    // can see this one.
+    edits: [
+      {
+        from: "{result.canonicalUrl}",
+        to: '{result.canonicalUrl.split("/").slice(0, 3).join("/")}',
+      },
+    ],
+    because:
+      "the letterhead prints the site's root where it should print the audited page",
+    expect: "the letterhead prints",
+  },
+  {
     name: "tile-score",
     file: "src/components/Report.tsx",
     edits: [{ from: "{framework.score}", to: "{framework.score - 1}" }],

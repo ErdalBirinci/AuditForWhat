@@ -872,7 +872,11 @@ async function openRow(tab, spec, calls, row) {
       (head?.querySelector(`[${name}]`)?.textContent ?? "")
         .replace(/\s+/g, " ")
         .trim();
-    return { id: field("data-record-id"), host: field("data-record-host") };
+    return {
+      id: field("data-record-id"),
+      host: field("data-record-host"),
+      url: field("data-record-url"),
+    };
   }, id);
 
   /* The same reading the letterhead makes of its own target: a URL answers with
@@ -894,6 +898,21 @@ async function openRow(tab, spec, calls, row) {
     note(
       spec.name,
       `record ${id} was audited at ${host} and the letterhead names ${letterhead.host || "no host"}`,
+    );
+  }
+
+  /* The page the audit ran on, not the site it belongs to: a letterhead that
+     prints the origin has dropped the path, so a record opened from the rail is
+     introduced by an address nobody audited while the host line still reads
+     right. A record that carries no canonical address is not held to one. */
+  const address =
+    typeof opened.canonicalUrl === "string"
+      ? opened.canonicalUrl.replace(/\s+/g, " ").trim()
+      : "";
+  if (address.length > 0 && letterhead.url !== address) {
+    note(
+      spec.name,
+      `the letterhead prints ${letterhead.url || "no address"} for a record audited at ${address}`,
     );
   }
 

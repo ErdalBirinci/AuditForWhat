@@ -20,7 +20,8 @@ import type { Locale, T } from "../i18n";
  * fields a reader would otherwise have to guess at.
  *
  * `data-record` marks this element as the place the record's identity is
- * stated, and the two fields under it carry the id and the host as fields. The
+ * stated, and the fields under it carry the id, the host and the address the
+ * audit ran on. The
  * same id is printed again by the share panel, the evidence seal and the
  * accessibility documents, so a check that read the page's whole text would
  * still find it after this line had stopped naming the record at all. Marking
@@ -121,7 +122,7 @@ export function Masthead({
         >
           {hostname}
         </p>
-        <p className="mt-1 truncate text-[12.5px] text-ink-2">
+        <p data-record-url className="mt-1 truncate text-[12.5px] text-ink-2">
           {result.canonicalUrl}
         </p>
       </div>
