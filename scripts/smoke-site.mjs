@@ -171,13 +171,28 @@ const REQUIRE_UNLOCK = process.env.SMOKE_REQUIRE_UNLOCK === "1";
  *   so the band has stacked while the scene has not collapsed — a combination
  *   neither of the other two produces, on a screen only 390px tall.
  *
+ * - 160×284, the design's phone at 200% zoom. A browser's zoom does one thing
+ *   to layout: it halves the CSS viewport per doubling, so a reader who zooms a
+ *   320px screen to 200% lays the page out at 160 CSS px with twice the device
+ *   pixels. That is below the width WCAG asks a page to reflow to, so moving
+ *   sideways is allowed here and hiding content is not — the pass asks whether
+ *   everything the page draws can still be reached, which is the failure it
+ *   found: the page clipped 399px of content to 160px at the root.
+ *
  * Each is a separately named pass (`landing@320`, `landing@390`,
- * `landing@landscape`) so a failure says which screen saw it.
+ * `landing@landscape`, `landing@zoom`) so a failure says which screen saw it.
  */
 const SCREENS = [
   { slug: "320", size: "320×568", width: 320, height: 568 },
   { slug: "390", size: "390×844", width: 390, height: 844 },
   { slug: "landscape", size: "844×390 (landscape)", width: 844, height: 390 },
+  {
+    slug: "zoom",
+    size: "160×284 (320 phone at 200% zoom)",
+    width: 160,
+    height: 284,
+    zoom: 2,
+  },
 ];
 
 /**
@@ -972,7 +987,7 @@ async function verifyCookies(tab, spec, record) {
  * say the same thing, and that the accessible wiring is intact — not what any of
  * them says.
  */
-async function verifyTabs(tab, spec) {
+async function verifyTabs(tab, spec, scrollable = false) {
   const strip = await tab.evaluate(() => {
     const list = document.querySelector('[role="tablist"]');
     if (!list) return null;
@@ -997,11 +1012,19 @@ async function verifyTabs(tab, spec) {
   }
   // Inside its viewport, not merely present: a strip wider than the screen it
   // is on scrolls the whole page sideways, which is the mobile failure a text
-  // count and an element count both miss.
-  if (strip.width > strip.viewport + 1 || strip.right > strip.viewport + 1) {
+  // count and an element count both miss. `scrollable` is true only on the
+  // zoomed screen, where the caller has already scrolled the page to its right
+  // end: there the strip may be wider than the screen, and `right` is the answer
+  // to whether a reader can pan to the last tab.
+  const stripOff = scrollable
+    ? strip.right > strip.viewport + 1
+    : strip.width > strip.viewport + 1 || strip.right > strip.viewport + 1;
+  if (stripOff) {
     note(
       spec.name,
-      `the tab strip is ${strip.width}px wide ending at ${strip.right} in a ${strip.viewport}px viewport, so it runs off the screen`,
+      scrollable
+        ? `the tab strip still ends at ${strip.right}px after scrolling, in a ${strip.viewport}px viewport, so its right-hand side cannot be reached`
+        : `the tab strip is ${strip.width}px wide ending at ${strip.right} in a ${strip.viewport}px viewport, so it runs off the screen`,
     );
   }
   if (strip.count < 2) {
@@ -1107,10 +1130,15 @@ async function verifyTabs(tab, spec) {
         `tab ${index + 1} draws a panel ${panel.height}px tall, so nothing is visible in it`,
       );
     }
-    if (panel.width > panel.viewport + 1 || panel.right > panel.viewport + 1) {
+    const panelOff = scrollable
+      ? panel.right > panel.viewport + 1
+      : panel.width > panel.viewport + 1 || panel.right > panel.viewport + 1;
+    if (panelOff) {
       note(
         spec.name,
-        `tab ${index + 1}'s panel is ${panel.width}px wide ending at ${panel.right} in a ${panel.viewport}px viewport, so its right edge is off the screen`,
+        scrollable
+          ? `tab ${index + 1}'s panel still ends at ${panel.right}px after scrolling, in a ${panel.viewport}px viewport, so the rest of it cannot be reached`
+          : `tab ${index + 1}'s panel is ${panel.width}px wide ending at ${panel.right} in a ${panel.viewport}px viewport, so its right edge is off the screen`,
       );
     }
 
@@ -1138,7 +1166,7 @@ async function verifyTabs(tab, spec) {
  * argument into a list of two things, and the page still carries thousands of
  * characters while it does it — so it is counted, not read.
  */
-async function verifyContrast(tab, spec) {
+async function verifyContrast(tab, spec, scrollable = false) {
   const band = await tab.evaluate(() => {
     const heading = document.getElementById("contrast-heading");
     const section = heading?.closest("section") ?? null;
@@ -1218,11 +1246,18 @@ async function verifyContrast(tab, spec) {
     }
     // The band stacks below 900px, so a card that keeps a desktop width shows
     // up here rather than in the desktop pass: on the phone the card has to be
-    // the width of the screen, not of the column it used to sit in.
-    if (card.width > band.viewport + 1 || card.right > band.viewport + 1) {
+    // the width of the screen, not of the column it used to sit in. On the
+    // zoomed screen the card may be wider than the screen; what it may not be
+    // is wider than the page can be scrolled to.
+    const cardOff = scrollable
+      ? card.right > band.viewport + 1
+      : card.width > band.viewport + 1 || card.right > band.viewport + 1;
+    if (cardOff) {
       note(
         spec.name,
-        `contrast card ${index + 1} is ${card.width}px wide ending at ${card.right} in a ${band.viewport}px viewport, so its right edge is off the screen`,
+        scrollable
+          ? `contrast card ${index + 1} still ends at ${card.right}px after scrolling, in a ${band.viewport}px viewport, so the rest of it cannot be reached`
+          : `contrast card ${index + 1} is ${card.width}px wide ending at ${card.right} in a ${band.viewport}px viewport, so its right edge is off the screen`,
       );
     }
     rows += card.rows.filter((row) => row.shown && row.text.length >= 4).length;
@@ -1257,7 +1292,9 @@ async function verifyContrast(tab, spec) {
  * the screen it was seen on. Nothing about the assertions changes — that is the
  * point: the structures have to survive the reflow, not just exist at one size.
  * The document is also checked for sideways scroll, which is what a card wider
- * than its screen actually does to a reader.
+ * than its screen actually does to a reader — except on the zoomed screen,
+ * where a page wider than the screen is expected and the question becomes
+ * whether the overhang can be scrolled to.
  *
  * Two animation frames rather than a sleep: the media queries apply with the
  * layout, and reading geometry before the new viewport has been laid out would
@@ -1288,7 +1325,10 @@ async function verifyScreenLayout(tab, spec, screen) {
   await tab.setViewport({
     width: screen.width,
     height: screen.height,
-    deviceScaleFactor: 1,
+    // 200% zoom is the same CSS viewport at twice the device pixels: a zoomed
+    // browser halves the layout width and doubles the ratio. Emulating only the
+    // width would run the 320px layout a second time under a second name.
+    deviceScaleFactor: screen.zoom ?? 1,
   });
 
   await tab
@@ -1305,6 +1345,7 @@ async function verifyScreenLayout(tab, spec, screen) {
   const doc = await tab.evaluate(() => ({
     width: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,
+    dpr: window.devicePixelRatio,
   }));
 
   // A browser that quietly refuses the width (a minimum set by a stylesheet, a
@@ -1316,18 +1357,73 @@ async function verifyScreenLayout(tab, spec, screen) {
       `the viewport would not lay out to ${screen.width}px (it reports ${doc.width}px), so this screen went unchecked`,
     );
   }
+  if (screen.zoom && Math.abs(doc.dpr - screen.zoom) > 0.01) {
+    note(
+      here.name,
+      `the screen rendered at ${doc.dpr}× rather than ${screen.zoom}×, so the zoom was not emulated and this pass repeats another one`,
+    );
+  }
 
   const sideways = doc.scrollWidth > doc.width + 1;
-  if (sideways) {
+  // On the zoomed screen a page wider than the screen is expected — 160 CSS px
+  // is below the width the page reflows to — so scrolling is not the failure
+  // there. Losing content is. Scrolling every container to its right end turns
+  // the geometry the checks read into "what a reader can pan to": an element an
+  // ancestor clips without scrolling stays out of the viewport and fails, one
+  // that is merely wider than the screen comes back into view and passes.
+  const scrollable = Boolean(screen.zoom);
+  if (sideways && !scrollable) {
     note(
       here.name,
       `the page scrolls sideways: ${doc.scrollWidth}px of content in a ${doc.width}px viewport`,
     );
   }
 
-  const tabs = await verifyTabs(tab, here);
-  const band = await verifyContrast(tab, here);
-  return { ...screen, actualWidth: doc.width, sideways, tabs, band };
+  if (scrollable) {
+    await tab
+      .evaluate(() => {
+        const containers = [
+          document.documentElement,
+          ...document.querySelectorAll("body *"),
+        ];
+        for (const node of containers) {
+          const style = getComputedStyle(node);
+          if (style.overflowX === "auto" || style.overflowX === "scroll") {
+            node.scrollLeft = node.scrollWidth;
+          }
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  const tabs = await verifyTabs(tab, here, scrollable);
+  const band = await verifyContrast(tab, here, scrollable);
+
+  if (scrollable) {
+    await tab
+      .evaluate(() => {
+        const containers = [
+          document.documentElement,
+          ...document.querySelectorAll("body *"),
+        ];
+        for (const node of containers) {
+          const style = getComputedStyle(node);
+          if (style.overflowX === "auto" || style.overflowX === "scroll") {
+            node.scrollLeft = 0;
+          }
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  return {
+    ...screen,
+    actualWidth: doc.width,
+    sideways,
+    scrollable,
+    tabs,
+    band,
+  };
 }
 
 /**
@@ -1629,9 +1725,11 @@ try {
             (screen.band
               ? `, ${screen.band.cards} contrast card(s) × ${screen.band.rows} row(s)`
               : ", band not checked") +
-            (screen.sideways
-              ? ", scrolls sideways\n"
-              : ", nothing overflows the screen\n"),
+            (screen.scrollable
+              ? ", scrolls sideways; every panel and card can be scrolled to\n"
+              : screen.sideways
+                ? ", scrolls sideways\n"
+                : ", nothing overflows the screen\n"),
         );
       }
     }

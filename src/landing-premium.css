@@ -35,6 +35,20 @@
   color: var(--color-ink);
 }
 
+/* Clipped above this on purpose: the scene's washes and tilted sheets overhang
+   their column by a few percent, and that overhang is scenery, not content.
+   The exception is below the smallest screen the page supports — at 2× zoom on
+   a 320px phone the reader gets 160 CSS px, where there is no layout left to
+   fold and the page is wider than the screen by definition. Clipping there is
+   not decoration: it hid the third tab and half of the order form with no way
+   to reach either. A page that scrolls can be panned to; a page that clips
+   cannot. */
+@media (max-width: 300px) {
+  .pl {
+    overflow-x: auto;
+  }
+}
+
 /* ── Stage ─────────────────────────────────────────────────────────────── */
 
 .pl-stage {
