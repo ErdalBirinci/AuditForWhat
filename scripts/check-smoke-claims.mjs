@@ -200,6 +200,21 @@ const RULE_MUTATIONS = [
     expect: "the letterhead prints",
   },
   {
+    name: "letterhead-clip",
+    file: "src/components/Masthead.tsx",
+    // An address that ends in an ellipsis names the page only up to where it was
+    // cut. A 140px line makes the cut certain at every width the run uses, so
+    // the failure is the claim's rather than the viewport's.
+    edits: [
+      {
+        from: 'className="mt-1 break-all text-[12.5px] text-ink-2"',
+        to: 'className="mt-1 max-w-[140px] overflow-hidden whitespace-nowrap text-[12.5px] text-ink-2"',
+      },
+    ],
+    because: "the address line clips a long address to a 140px line",
+    expect: "cuts the address it prints",
+  },
+  {
     name: "tile-score",
     file: "src/components/Report.tsx",
     edits: [{ from: "{framework.score}", to: "{framework.score - 1}" }],

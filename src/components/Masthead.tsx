@@ -9,7 +9,10 @@ import type { Locale, T } from "../i18n";
  * a monogram derived from its hostname for the case where it serves none.
  * A record carries no legal name for the controller (the impressum and
  * notice checks record *what* they found, never who was found), so the
- * hostname is the honest identity and the full URL stays visible beneath it.
+ * hostname is the honest identity and the full URL stays visible beneath it,
+ * wrapped rather than ellipsised: an address that ends in an ellipsis names the
+ * page only up to where it was cut, and nobody can check half of it against the
+ * record.
  *
  * `result.operator` is the party that RAN the audit — the name carried on
  * the evidence seal — so it reads here as the issuer of this document, not
@@ -122,7 +125,7 @@ export function Masthead({
         >
           {hostname}
         </p>
-        <p data-record-url className="mt-1 truncate text-[12.5px] text-ink-2">
+        <p data-record-url className="mt-1 break-all text-[12.5px] text-ink-2">
           {result.canonicalUrl}
         </p>
       </div>

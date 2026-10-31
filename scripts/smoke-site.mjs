@@ -872,10 +872,15 @@ async function openRow(tab, spec, calls, row) {
       (head?.querySelector(`[${name}]`)?.textContent ?? "")
         .replace(/\s+/g, " ")
         .trim();
+    const urlNode = head?.querySelector("[data-record-url]") ?? null;
     return {
       id: field("data-record-id"),
       host: field("data-record-host"),
       url: field("data-record-url"),
+      /* Laid out wider than the line it sits in leaves the rest of the address
+         outside the clip. An ellipsis is not an address, and half of one cannot
+         be held against the record. */
+      cut: urlNode ? urlNode.scrollWidth - urlNode.clientWidth : 0,
     };
   }, id);
 
@@ -913,6 +918,13 @@ async function openRow(tab, spec, calls, row) {
     note(
       spec.name,
       `the letterhead prints ${letterhead.url || "no address"} for a record audited at ${address}`,
+    );
+  }
+
+  if (letterhead.cut > 1) {
+    note(
+      spec.name,
+      `the letterhead cuts the address it prints: ${letterhead.url || "nothing"} needs ${letterhead.cut}px more than the line it sits in`,
     );
   }
 

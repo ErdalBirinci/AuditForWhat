@@ -285,10 +285,12 @@ export function createStubEngine() {
       `5e1f${String(strand + 1).padStart(2, "0")}`,
     ),
   ).flat();
-  /* The page the audit ran on, with a path. The sample's canonical address is
-     the site root, where losing the path and losing a trailing slash look the
-     same; the letterhead claims the page, so the fixture has one. */
-  rerun.canonicalUrl = "https://example.com/pricing";
+  /* The page the audit ran on, with a path long enough to test the line it is
+     printed on: the sample's canonical address is the site root, where losing
+     the path and losing a trailing slash look the same, and a short path fits
+     any line, so an address cut short would look complete. */
+  rerun.canonicalUrl =
+    "https://example.com/pricing/enterprise/compliance/audit-trail";
   const strands = [...history, ...crowded];
   // Newest first: the rail draws the list in the order the engine sends it, and
   // the row a reader clicks is the newest record of its target. The long strand
