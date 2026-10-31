@@ -1195,13 +1195,22 @@ async function verifyCategoryParity(tab, spec, record) {
 const MAX_HISTORY_PROBES = 12;
 
 /**
- * Ask the archive which record has a category conflict, before opening one.
+ * Ask the archive which records have a category conflict, before opening one.
  *
  * The records are read through the page's own fetch with the console's own
  * token, so this is the console reading the engine it is already signed in to,
  * not the test holding a credential of its own. Nothing is drawn from the
- * answer: it only decides which record is worth opening, which is the choice an
+ * answer: it decides which record is worth opening, which is the choice an
  * operator makes when they go looking for a dossier to read.
+ *
+ * Every candidate is read rather than stopping at the first hit, because the
+ * count is the point as much as the choice: a store that holds a conflict the
+ * run never opened is a run that could have been green about nothing, and "0 of
+ * 12" is the only way to tell that apart from "we did not look".
+ *
+ * Returns the first hit, how many of the records read carry a conflict, and how
+ * many answered at all. A record that will not answer is neither: it is counted
+ * as read only when it was.
  */
 async function probeHistory(tab, ids) {
   if (ids.length === 0 || !ENGINE) return null;
@@ -1210,25 +1219,30 @@ async function probeHistory(tab, ids) {
       async (base, wanted) => {
         const token = window.localStorage.getItem("sa.operatorToken") ?? "";
         const headers = token ? { authorization: `Bearer ${token}` } : {};
-        for (const id of wanted) {
+        let read = 0;
+        let conflicts = 0;
+        let id = null;
+        for (const candidate of wanted) {
           try {
             const response = await fetch(
-              `${base}/api/audits/${encodeURIComponent(id)}`,
+              `${base}/api/audits/${encodeURIComponent(candidate)}`,
               { headers },
             );
             if (!response.ok) continue;
             const body = await response.json();
+            read += 1;
             const issues =
               body?.deepInspection?.cookieTable?.categories?.issues;
             if (Array.isArray(issues) && issues.length > 0) {
-              return { id: String(body.id ?? id) };
+              conflicts += 1;
+              if (id === null) id = String(body.id ?? candidate);
             }
           } catch {
             // A record that will not answer is not evidence either way, and the
             // next candidate is cheaper to try than to explain.
           }
         }
-        return null;
+        return { id, conflicts, read };
       },
       ENGINE,
       ids,
@@ -1950,6 +1964,8 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
      store that holds some, so the archive is asked which record is worth
      opening, and that one is opened the way a shared link opens it. */
   let probed = 0;
+  let archivedRead = 0;
+  let archivedConflicts = 0;
   let viaHistory = false;
   if (categories && categories.rows === 0) {
     /* A notice describes a site rather than a page, so the records of hosts that
@@ -1976,7 +1992,9 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
       .map((candidate) => candidate.id);
     probed = candidates.length;
     const found = await probeHistory(tab, candidates);
-    if (found) {
+    archivedRead = found?.read ?? 0;
+    archivedConflicts = found?.conflicts ?? 0;
+    if (found?.id) {
       const record = await openDeepLinked(tab, spec, calls, found.id);
       if (record) {
         const parity = await verifyCategoryParity(tab, spec, record);
@@ -2004,6 +2022,18 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     );
   }
 
+  /* The same reading without the fixture: a store that answered with a conflict
+     and a screen where no such row was verified is a failure whether or not the
+     store was written for this run. It is the difference between "there was
+     nothing to check" and "there was and it went unread", which is the one thing
+     a green run over an archive cannot otherwise tell apart. */
+  if (archivedConflicts > 0 && !(categories && categories.rows > 0)) {
+    note(
+      spec.name,
+      `the store answered with ${archivedConflicts} archived record(s) carrying a category conflict and the run verified no such row in ${viaHistory ? "the record it opened" : "any record"}`,
+    );
+  }
+
   return {
     id: String(head.id),
     score: head.scorecard?.overall,
@@ -2012,9 +2042,11 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     cookies,
     categories,
     attempts,
-    // How many archived records were read while looking for a conflict, and
-    // whether the one on screen is one of them.
+    // How many archived records were read while looking for a conflict, how
+    // many of them carried one, and whether the one on screen is one of them.
     probed,
+    archivedRead,
+    archivedConflicts,
     viaHistory,
     // The record behind the report on screen, so a later pass (the zoom one) can
     // hold that report against it again without re-opening the row.
@@ -2322,18 +2354,25 @@ try {
         const fromArchive = engineSections.viaHistory
           ? " (opened from the store's archive)"
           : "";
-        const read = engineSections.probed
-          ? ` — ${engineSections.probed} archived record(s) read, none carries a conflict`
-          : "";
         process.stdout.write(
           parity.status === "compared"
             ? `  categories: ${parity.declared} declared / ${parity.offered} key(s) offered, ${parity.rows} conflict row(s) verified by name${inRecord}${fromArchive}\n`
             : parity.status === "clean"
               ? `  categories: ${parity.declared} declared / ${parity.offered} key(s) offered, no disagreement to find${inRecord}${fromArchive}\n`
               : parity.status === "one-side"
-                ? `  categories: one side of the comparison missing, so nothing is claimed either way${inRecord}${read}\n`
-                : `  categories: not measured in the record opened${read}\n`,
+                ? `  categories: one side of the comparison missing, so nothing is claimed either way${inRecord}${fromArchive}\n`
+                : `  categories: not measured in the record opened${fromArchive}\n`,
         );
+        // Printed whichever way the comparison went, not only when it fails: the
+        // number is what says the archive was read at all. A store that holds a
+        // conflict and a run that verified no row for it is exactly the silent
+        // stop this line exists to make visible, and "0 of 12" beside a green
+        // comparison is the reading that distinguishes it from "not looked at".
+        if (engineSections.probed > 0) {
+          process.stdout.write(
+            `  archive: ${engineSections.archivedRead} of ${engineSections.probed} archived record(s) read, ${engineSections.archivedConflicts} carry a category conflict\n`,
+          );
+        }
       }
     } else if (PASSPHRASE) {
       process.stdout.write(
