@@ -867,6 +867,11 @@ async function verifyTiles(tab, spec, record) {
       .map((article) => ({
         name: article.querySelector("h3")?.textContent?.trim() ?? "",
         score: article.querySelector("span.tabular")?.textContent?.trim() ?? "",
+        // Matching text is not the same as a tile a reader can see: a breakpoint
+        // that hides the tiles leaves every name and score in the markup. This
+        // is the check the zoom pass leans on, where a report can collapse to a
+        // summary while still carrying all of its numbers in the DOM.
+        drawn: article.getClientRects().length > 0,
       }))
       .filter((tile) => tile.name.length > 0),
   );
@@ -878,6 +883,13 @@ async function verifyTiles(tab, spec, record) {
       note(
         spec.name,
         `record ${id} scores ${framework.short} at ${framework.score} and the report has no tile for it`,
+      );
+      continue;
+    }
+    if (!tile.drawn) {
+      note(
+        spec.name,
+        `record ${id}'s tile for ${framework.short} carries ${tile.score || "no score"} but is not drawn`,
       );
       continue;
     }
@@ -1451,7 +1463,7 @@ async function verifyScreenLayout(tab, spec, screen) {
  * rather than whether it happened to fit. `aria-hidden` scenery is skipped: it
  * overhangs by design and nobody is meant to read it.
  */
-async function verifyZoom(tab, spec) {
+async function verifyZoom(tab, spec, atZoom = null) {
   const here = { ...spec, name: `${spec.name}@zoom` };
 
   await tab.setViewport({
@@ -1527,7 +1539,12 @@ async function verifyZoom(tab, spec) {
     );
   }
 
-  return { viewport: measured.viewport, cut: measured.cut.length };
+  // Whatever the page was showing when it was zoomed stays the subject: the
+  // console's opened report is measured here rather than at the width it was
+  // opened at, so a layout that drops a column under zoom is caught.
+  const inner = atZoom ? await atZoom(here) : null;
+
+  return { viewport: measured.viewport, cut: measured.cut.length, inner };
 }
 
 /**
@@ -1574,6 +1591,10 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
   let tiles = null;
   let cookies = null;
   let attempts = 0;
+  // The record the screen is showing when the rail walk ends, which is the last
+  // one opened rather than the first: the walk stops on a record with a declared
+  // cookie table, and that is the report a reader would be looking at.
+  let shown = null;
 
   for (const row of ordered) {
     attempts += 1;
@@ -1581,6 +1602,7 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     // Whatever went wrong has already been written down; opening the next row
     // would only add to a pile the reader has to sort out.
     if (!record) break;
+    shown = record;
     if (!head) {
       head = record;
       tiles = await verifyTiles(tab, spec, record);
@@ -1602,6 +1624,9 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     tiles,
     cookies,
     attempts,
+    // The record behind the report on screen, so a later pass (the zoom one) can
+    // hold that report against it again without re-opening the row.
+    shown: shown ?? head,
   };
 }
 
@@ -1619,6 +1644,7 @@ try {
   const zooms = [];
   let engineRecords = 0;
   let engineOpened = null;
+  let engineRecord = null;
   let engineSections = null;
   let landingSections = null;
   for (const spec of PAGES) {
@@ -1792,16 +1818,34 @@ try {
             if (opened) {
               suffix += `, opened ${opened.id.slice(0, 14)}… at ${opened.score ?? "?"}/100 (${opened.findings} finding(s))`;
               engineOpened = opened.id;
+              engineRecord = opened.shown;
               engineSections = opened;
             }
           }
         }
       }
 
-      const zoom = await verifyZoom(tab, spec);
+      // The console is measured after its record has been opened, and that is
+      // the screen the zoom belongs to as well: the report is the thing a reader
+      // zooms in to read, and a report that loses its tiles or its cookie table
+      // at 160 CSS px is a report they cannot read.
+      const report = engineRecord;
+      const zoom = await verifyZoom(
+        tab,
+        spec,
+        report
+          ? async (here) => ({
+              tiles: await verifyTiles(tab, here, report),
+              cookies: await verifyCookies(tab, here, report),
+            })
+          : null,
+      );
       suffix += zoom.cut
         ? `; at 200% zoom ${zoom.cut} element(s) out of reach`
         : ", at 200% zoom nothing cut off";
+      if (zoom.inner) {
+        suffix += `, report redrawn at 200% zoom (${zoom.inner.tiles.drawn}/${zoom.inner.tiles.total} score(s), cookie table ${zoom.inner.cookies.status})`;
+      }
       zooms.push({ name: spec.name, ...zoom });
 
       reports.push(
