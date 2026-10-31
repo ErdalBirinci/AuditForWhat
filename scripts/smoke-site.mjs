@@ -1063,34 +1063,47 @@ async function verifyCategoryParity(tab, spec, record) {
     : 0;
   const issues = Array.isArray(categories.issues) ? categories.issues : [];
 
-  if (categories.compared === false && issues.length === 0) {
-    return { status: "one-side", declared, offered, rows: 0 };
-  }
+  /* The report prints the five counts whenever a comparison ran at all
+     (`compared !== false`) and a note instead when a side was missing, so the
+     summary is expected exactly then. On a record where `compared` is false the
+     report draws no counts, and asking for them would report a missing sentence
+     the design never promised. */
+  if (categories.compared !== false) {
+    const counts = [
+      declared,
+      offered,
+      categories.notOffered,
+      categories.observedWithoutKey,
+      categories.unusedKeys,
+    ].map((value) => String(value ?? "?"));
+    const sequence = counts.join("[^0-9]*");
+    const summary = await tab.evaluate((pattern) => {
+      const re = new RegExp(pattern);
+      return [...document.querySelectorAll("p")].some((node) =>
+        re.test((node.textContent ?? "").replace(/\s+/g, " ").trim()),
+      );
+    }, sequence);
 
-  const counts = [
-    declared,
-    offered,
-    categories.notOffered,
-    categories.observedWithoutKey,
-    categories.unusedKeys,
-  ].map((value) => String(value ?? "?"));
-  const sequence = counts.join("[^0-9]*");
-  const summary = await tab.evaluate((pattern) => {
-    const re = new RegExp(pattern);
-    return [...document.querySelectorAll("p")].some((node) =>
-      re.test((node.textContent ?? "").replace(/\s+/g, " ").trim()),
-    );
-  }, sequence);
-
-  if (!summary) {
-    note(
-      spec.name,
-      `record ${id} compares ${counts[0]} declared categor(ies) with ${counts[1]} banner key(s) and the report draws no such summary`,
-    );
+    if (!summary) {
+      note(
+        spec.name,
+        `record ${id} compares ${counts[0]} declared categor(ies) with ${counts[1]} banner key(s) and the report draws no such summary`,
+      );
+    }
   }
 
   if (issues.length === 0) {
-    return { status: "clean", declared, offered, rows: 0 };
+    return {
+      /* A clean verdict is the report's own sentence, and it prints that only
+         when `compared` is explicitly true. An empty issue list on a record
+         where one side was missing means nothing was compared, so it is
+         reported as missing rather than as agreement — the same reading the
+         report makes, and the reason the two cannot disagree silently. */
+      status: categories.compared === true ? "clean" : "one-side",
+      declared,
+      offered,
+      rows: 0,
+    };
   }
 
   /* One read of the whole table: each cell's first text node (the row's own
@@ -1134,6 +1147,131 @@ async function verifyCategoryParity(tab, spec, record) {
   }
 
   return { status: "compared", declared, offered, rows: verified };
+}
+
+/**
+ * How many archived records one run will read while looking for a category
+ * conflict to hold the screen against.
+ *
+ * A conflict needs a notice that describes a purpose and a banner that offers no
+ * key for it, which is rarer than a declared cookie table: on the store this
+ * publishes against, two records of fifty-three carry one, and both are older
+ * runs of a site whose newest record is clean. The newest record of each target
+ * is what the rail opens, so a walk that stops there can honestly report "no
+ * disagreement to find" on every row and never exercise the table at all. Twelve
+ * is comfortable for one site's history and small enough that a store without a
+ * single conflict cannot turn one run into fifty reads.
+ */
+const MAX_HISTORY_PROBES = 12;
+
+/**
+ * Ask the archive which record has a category conflict, before opening one.
+ *
+ * The records are read through the page's own fetch with the console's own
+ * token, so this is the console reading the engine it is already signed in to,
+ * not the test holding a credential of its own. Nothing is drawn from the
+ * answer: it only decides which record is worth opening, which is the choice an
+ * operator makes when they go looking for a dossier to read.
+ */
+async function probeHistory(tab, ids) {
+  if (ids.length === 0 || !ENGINE) return null;
+  return tab
+    .evaluate(
+      async (base, wanted) => {
+        const token = window.localStorage.getItem("sa.operatorToken") ?? "";
+        const headers = token ? { authorization: `Bearer ${token}` } : {};
+        for (const id of wanted) {
+          try {
+            const response = await fetch(
+              `${base}/api/audits/${encodeURIComponent(id)}`,
+              { headers },
+            );
+            if (!response.ok) continue;
+            const body = await response.json();
+            const issues =
+              body?.deepInspection?.cookieTable?.categories?.issues;
+            if (Array.isArray(issues) && issues.length > 0) {
+              return { id: String(body.id ?? id) };
+            }
+          } catch {
+            // A record that will not answer is not evidence either way, and the
+            // next candidate is cheaper to try than to explain.
+          }
+        }
+        return null;
+      },
+      ENGINE,
+      ids,
+    )
+    .catch(() => null);
+}
+
+/**
+ * Open one record by the address the console gives it.
+ *
+ * `?audit=<id>` is how the console tells one operator about a record another one
+ * is looking at, so it is a real way into the screen rather than a test hook,
+ * and it is the only way to reach a record that is not the newest for its
+ * target. The record the page reads back is returned, so the caller can hold the
+ * report on screen against it exactly as it does after a click.
+ */
+async function openDeepLinked(tab, spec, calls, id) {
+  let address;
+  try {
+    address = new URL(tab.url());
+  } catch {
+    note(
+      spec.name,
+      `the console's address could not be read back: ${tab.url()}`,
+    );
+    return null;
+  }
+  address.searchParams.set("audit", id);
+
+  const from = calls.length;
+  const document = await tab
+    .goto(address.toString(), { waitUntil: "networkidle2", timeout: 30_000 })
+    .catch((error) => {
+      note(spec.name, `navigation to record ${id}: ${error.message}`);
+      return null;
+    });
+  if (!document) return null;
+
+  const path = `/api/audits/${encodeURIComponent(id)}`;
+  const deadline = Date.now() + 25_000;
+  for (;;) {
+    for (const call of calls.slice(from)) {
+      if (call.status !== 200 || call.path !== path) continue;
+      let body = null;
+      try {
+        body = JSON.parse(await call.response.text());
+      } catch {
+        body = null;
+      }
+      if (body && String(body.id) === id) {
+        // The report is drawn from that answer, so the screen is only read once
+        // the record's own target has reached the page.
+        if (typeof body.target === "string" && body.target.length > 0) {
+          await tab
+            .waitForFunction(
+              (text) => (document.body?.innerText ?? "").includes(text),
+              { timeout: 10_000 },
+              body.target,
+            )
+            .catch(() => undefined);
+        }
+        return body;
+      }
+    }
+    if (Date.now() > deadline) break;
+    await sleep(200);
+  }
+
+  note(
+    spec.name,
+    `the console was asked for record ${id} and never read it back`,
+  );
+  return null;
 }
 
 /**
@@ -1741,6 +1879,11 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
   // one opened rather than the first: the walk stops on a record with a declared
   // cookie table, and that is the report a reader would be looking at.
   let shown = null;
+  // What the walk already read, so the archive is not asked about a record that
+  // was just opened, and which targets published a table at all: a record whose
+  // notice declared none has no categories to compare.
+  const opened = new Set();
+  const withTable = new Set();
 
   for (const row of ordered) {
     attempts += 1;
@@ -1749,6 +1892,10 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     // would only add to a pile the reader has to sort out.
     if (!record) break;
     shown = record;
+    opened.add(String(record.id));
+    if (Number(record.deepInspection?.cookieTable?.declaredCount) > 0) {
+      withTable.add(row.target);
+    }
     if (!head) {
       head = record;
       tiles = await verifyTiles(tab, spec, record);
@@ -1766,6 +1913,52 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
 
   if (!head) return null;
 
+  /* The rail opens the newest record of each target, and a category conflict is
+     often older than that: a site audited again after it fixed its banner has a
+     clean newest record and the disagreement still in its history. A walk that
+     stopped there would report "no disagreement to find" over every row of a
+     store that holds some, so the archive is asked which record is worth
+     opening, and that one is opened the way a shared link opens it. */
+  let probed = 0;
+  let viaHistory = false;
+  if (categories && categories.rows === 0) {
+    /* A notice describes a site rather than a page, so the records of hosts that
+       published a table are asked first — the disagreement is usually the same
+       site's other pages and its own earlier runs. The rest of the archive
+       follows, because a conflict can also live on a target the walk never
+       opened, and stopping at the host would miss it. */
+    const hostOf = (target) => {
+      try {
+        return new URL(String(target)).hostname;
+      } catch {
+        return "";
+      }
+    };
+    const hosting = new Set([...withTable].map(hostOf).filter(Boolean));
+    const candidates = audits
+      .filter((audit) => typeof audit?.id === "string" && !opened.has(audit.id))
+      .map((audit) => ({
+        id: audit.id,
+        first: hosting.has(hostOf(audit.target)) ? 0 : 1,
+      }))
+      .sort((a, b) => a.first - b.first)
+      .slice(0, MAX_HISTORY_PROBES)
+      .map((candidate) => candidate.id);
+    probed = candidates.length;
+    const found = await probeHistory(tab, candidates);
+    if (found) {
+      const record = await openDeepLinked(tab, spec, calls, found.id);
+      if (record) {
+        const parity = await verifyCategoryParity(tab, spec, record);
+        categories = { ...parity, recordId: String(record.id) };
+        // The report on screen is that record, so the zoom pass reads the
+        // dossier the rows were just checked in rather than the one before it.
+        shown = record;
+        viaHistory = true;
+      }
+    }
+  }
+
   return {
     id: String(head.id),
     score: head.scorecard?.overall,
@@ -1774,6 +1967,10 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     cookies,
     categories,
     attempts,
+    // How many archived records were read while looking for a conflict, and
+    // whether the one on screen is one of them.
+    probed,
+    viaHistory,
     // The record behind the report on screen, so a later pass (the zoom one) can
     // hold that report against it again without re-opening the row.
     shown: shown ?? head,
@@ -2071,14 +2268,26 @@ try {
         );
 
         const parity = engineSections.categories;
+        // Where the rows were read, and how the screen got to that record: a
+        // record opened from the store's archive is not the newest one for its
+        // target, and saying so is the difference between "the rail's record was
+        // checked" and "a record of this store was checked".
+        const inRecord =
+          parity.recordId === undefined ? "" : ` in ${parity.recordId}`;
+        const fromArchive = engineSections.viaHistory
+          ? " (opened from the store's archive)"
+          : "";
+        const read = engineSections.probed
+          ? ` — ${engineSections.probed} archived record(s) read, none carries a conflict`
+          : "";
         process.stdout.write(
           parity.status === "compared"
-            ? `  categories: ${parity.declared} declared / ${parity.offered} key(s) offered, ${parity.rows} conflict row(s) verified by name\n`
+            ? `  categories: ${parity.declared} declared / ${parity.offered} key(s) offered, ${parity.rows} conflict row(s) verified by name${inRecord}${fromArchive}\n`
             : parity.status === "clean"
-              ? `  categories: ${parity.declared} declared / ${parity.offered} key(s) offered, no disagreement to find\n`
+              ? `  categories: ${parity.declared} declared / ${parity.offered} key(s) offered, no disagreement to find${inRecord}${fromArchive}\n`
               : parity.status === "one-side"
-                ? `  categories: one side of the comparison missing, so nothing is claimed either way\n`
-                : "  categories: not measured in the record opened\n",
+                ? `  categories: one side of the comparison missing, so nothing is claimed either way${inRecord}${read}\n`
+                : `  categories: not measured in the record opened${read}\n`,
         );
       }
     } else if (PASSPHRASE) {
