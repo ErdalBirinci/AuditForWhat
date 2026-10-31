@@ -113,6 +113,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
+import { createStubEngine } from "./smoke-engine-stub.mjs";
 
 const ROOT = join(
   fileURLToPath(new URL("..", import.meta.url)),
@@ -222,6 +223,18 @@ let ENGINE_ORIGIN = ENGINE ? new URL(ENGINE).origin : "";
  * else would be grading a deployment nobody is using.
  */
 const POINTER = (process.env.SMOKE_ENGINE_POINTER ?? "").trim();
+
+/**
+ * Serve a stand-in engine from this run's own origin.
+ *
+ * What this is for: CI has no engine, and pointing it at the production one
+ * would make every pull request depend on a process it does not own. With this
+ * on, `/api/` is answered from `scripts/smoke-engine-stub.mjs` — the repository's
+ * own frozen dossier — and the console's record and report checks run in CI
+ * exactly as they do against a real deployment, on every push.
+ */
+const STUB = process.env.SMOKE_STUB_ENGINE === "1";
+const stub = STUB ? createStubEngine() : null;
 
 /** Is this request the pointer, rather than the bundle or the engine? */
 function isPointerCall(target) {
@@ -335,6 +348,11 @@ function fileFor(pathname) {
 
 function serve() {
   const server = createServer((req, res) => {
+    // The stub answers `/api/` from the bundle's own origin, so the console's
+    // same-origin deployment path is what gets exercised: no baked address, no
+    // CORS, and nothing outside this process involved in the run.
+    if (STUB && stub.handle(req, res)) return;
+
     const pathname = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
     const file = fileFor(pathname);
     if (!file) {
@@ -389,10 +407,20 @@ if (PAGES.some((page) => page.unlock) && !PASSPHRASE && REQUIRE_UNLOCK) {
   process.exit(1);
 }
 
-await adoptEnginePointer();
+// The stub is the address; a pointer would send the run at somebody else's
+// engine and the stub would never be asked anything.
+if (!STUB) await adoptEnginePointer();
 
 const server = remote ? null : await serve();
 const origin = remote || `http://127.0.0.1:${server.address().port}`;
+
+// A stub run has an engine by definition — the one just mounted at `/api/` on
+// this run's own origin — so the console checks below treat it like any other
+// engine: it has to list its record, open it, and show that record's numbers.
+if (STUB && !ENGINE) {
+  ENGINE = origin;
+  ENGINE_ORIGIN = origin;
+}
 const failures = [];
 let browser = null;
 
