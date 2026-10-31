@@ -1,27 +1,35 @@
 /*
- * Break each of the smoke run's archive claims in turn, and require the run to
- * fail for that claim.
+ * Break each claim the smoke run makes, in turn, and require the run to fail for
+ * that claim.
  *
  * This exists because a check that cannot fail is indistinguishable from a check
- * that passes. Every claim the archive walk makes — the ceiling, the surplus, the
- * depth of each strand — was added after a bug that the run had reported as
- * success, and each one is a few lines of arithmetic: an `if` whose condition
- * drifts, a slice that stops being applied, a count taken from the wrong list.
- * A green smoke over that arithmetic says nothing on its own.
+ * that passes. Every claim here was added after a bug the run had reported as
+ * success, and each one is a handful of arithmetic or a selector: an `if` whose
+ * condition drifts, a slice that stops being applied, a cell matched against the
+ * wrong thing. A green smoke over that says nothing on its own.
  *
- * So the script applies one mutation at a time to a copy of `smoke-site.mjs`,
- * runs it against the stub fixture exactly as CI does, and requires two things:
- * the run must exit non-zero, and its first reported failure must be the claim
- * that was broken. A mutant that fails for some other reason would prove the
- * bundle broken, not the check sharp.
+ * Two kinds of mutation, because the claims are of two kinds.
  *
- * The baseline run comes first: if the unmutated smoke does not pass, a mutation
- * that "fails" proves nothing, and the script says so instead of reporting four
- * successes.
+ * The archive walk's claims — the ceiling, the surplus, the depth of each strand
+ * — are about the run's own arithmetic, so the mutation is in the run: a copy of
+ * `smoke-site.mjs` reads one run of each target, or stops clamping at eighty,
+ * and the check that watches that arithmetic has to catch it.
  *
- * The fixture is not touched. `SMOKE_STUB_ENGINE`, the passphrase and the mount
- * path come from the environment, the same way `smoke:site` takes them, so this
- * is the same test with the same prerequisites:
+ * The page's claims — the cookie summary and the category conflict rows — are
+ * about what the report draws from a record the engine served, so the mutation
+ * is in the page: the report prints one fewer declared cookie than the record
+ * holds, or drops every conflict row but the first. Only a rebuild can put that
+ * in front of the run, which is why this script builds a second bundle.
+ *
+ * In both cases the run has to fail, and the first failure it reports has to be
+ * the claim the mutation was aimed at: a mutant caught by some other assertion
+ * proves the bundle broken, not the check sharp. The unmutated run goes first,
+ * because four "failures" over a baseline that never passed prove nothing, and
+ * a mutation whose anchor has moved fails the harness instead of being skipped —
+ * a claim nobody can mutate is a claim nobody is testing.
+ *
+ * Prerequisites are the smoke's own, from the environment the way `smoke:site`
+ * takes them:
  *
  *   SITE_BASE_PATH=/ SMOKE_STUB_ENGINE=1 SMOKE_REQUIRE_UNLOCK=1 \
  *   SMOKE_MPR_PASSPHRASE=… node scripts/check-smoke-claims.mjs dist
@@ -31,24 +39,26 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SCRIPTS = fileURLToPath(new URL(".", import.meta.url));
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const SCRIPTS = join(ROOT, "scripts");
 const SOURCE = join(SCRIPTS, "smoke-site.mjs");
 // Beside the real script, because the copy imports `./smoke-engine-stub.mjs`
 // and resolves the bundle from its own directory.
 const COPY = join(SCRIPTS, ".mutation-smoke.mjs");
+const MUTANT_BUNDLE = "dist-mutation";
 const bundle = process.argv[2] ?? "dist";
 
 const base = readFileSync(SOURCE, "utf8");
 
 /**
- * One mutation per claim, each the shape the bug actually had.
+ * Mutations in the run, for the claims the run makes about its own arithmetic.
  *
  * `expect` is the sentence the run has to print: the claim that caught it. It is
- * a fragment rather than the whole message because the messages carry numbers,
- * and a check that pins the numbers here would fail for the wrong reason when a
- * fixture legitimately changes.
+ * a fragment rather than the whole message, because the messages carry numbers
+ * and a check that pinned those here would fail for the wrong reason the first
+ * time a fixture legitimately changed.
  */
-const MUTATIONS = [
+const RULE_MUTATIONS = [
   {
     name: "ceiling",
     from: "walk.order.slice(0, MAX_HISTORY_PROBES)",
@@ -72,14 +82,70 @@ const MUTATIONS = [
   },
 ];
 
-/** Run one copy of the smoke and return its status and its output. */
-function run(file) {
+/**
+ * Mutations in the page, for the claims the run makes about what the report
+ * draws. Each one is a defect a reader would notice: a count that does not match
+ * the record, a finding the record names and the table does not print.
+ */
+const PAGE_MUTATIONS = [
+  {
+    name: "cookie-count",
+    file: "src/components/Report.tsx",
+    from: '{inspection.cookieTable.declaredCount}{" "}',
+    to: '{inspection.cookieTable.declaredCount - 1}{" "}',
+    because:
+      "the report prints one fewer declared cookie than the record holds",
+    expect: "cookie(s) and the report draws no such summary",
+  },
+  {
+    name: "category-row",
+    file: "src/components/Report.tsx",
+    from: "{inspection.cookieTable.categories.issues.map(",
+    to: "{inspection.cookieTable.categories.issues.slice(0, 1).map(",
+    because: "the report prints only the first category conflict row",
+    expect: "reports a category conflict for",
+  },
+];
+
+/** Run one bundle with one copy of the smoke; return its status and output. */
+function run(file, target) {
   try {
-    const output = execFileSync(process.execPath, [file, bundle], {
+    const output = execFileSync(process.execPath, [file, target], {
       encoding: "utf8",
+      cwd: ROOT,
       env: process.env,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    return { status: 0, output };
+  } catch (error) {
+    return {
+      status: error.status ?? 1,
+      output: `${error.stdout ?? ""}${error.stderr ?? ""}`,
+    };
+  }
+}
+
+/** Build the page into `outDir`; the smoke reads the files, not the dev server. */
+function build(outDir) {
+  try {
+    const output = execFileSync(
+      process.execPath,
+      [
+        join(ROOT, "node_modules/vite/bin/vite.js"),
+        "build",
+        "--outDir",
+        outDir,
+        "--emptyOutDir",
+      ],
+      {
+        encoding: "utf8",
+        cwd: ROOT,
+        // The bundle the smoke reads has to be mounted where the run looks for
+        // it, so the build's base is the run's own.
+        env: { ...process.env, VITE_BASE: process.env.SITE_BASE_PATH ?? "/" },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
     return { status: 0, output };
   } catch (error) {
     return {
@@ -97,10 +163,49 @@ function firstFailure(output) {
   ).trim();
 }
 
+/**
+ * Apply one page mutation, rebuild, run, and put the page back.
+ *
+ * The source is restored from what was read before the build, in a `finally`, so
+ * a build that throws cannot leave a mutated report in the working tree. The
+ * mutant bundle is deleted for the same reason: a directory full of a report
+ * that lies is not something to leave behind for the next resolver.
+ */
+function tryPageMutation(mutation) {
+  const path = join(ROOT, mutation.file);
+  const page = readFileSync(path, "utf8");
+  const result = { status: null, output: "", note: "" };
+
+  try {
+    if (!page.includes(mutation.from)) {
+      return {
+        missing: `${mutation.name}: the code this mutation edits is gone, so the claim is untested — update scripts/check-smoke-claims.mjs`,
+      };
+    }
+    writeFileSync(path, page.split(mutation.from).join(mutation.to));
+
+    const built = build(MUTANT_BUNDLE);
+    if (built.status !== 0) {
+      return {
+        missing: `${mutation.name}: the mutated page did not build, so nothing was put in front of the run\n    ${built.output.split("\n").slice(-3).join("\n    ")}`,
+      };
+    }
+
+    const ran = run(SOURCE, MUTANT_BUNDLE);
+    result.status = ran.status;
+    result.output = ran.output;
+    result.note = firstFailure(ran.output);
+    return result;
+  } finally {
+    writeFileSync(path, page);
+    rmSync(join(ROOT, MUTANT_BUNDLE), { recursive: true, force: true });
+  }
+}
+
 if (existsSync(COPY)) rmSync(COPY);
 
 const failures = [];
-const baseline = run(SOURCE);
+const baseline = run(SOURCE, bundle);
 if (baseline.status !== 0) {
   process.stderr.write(
     `the unmutated smoke does not pass, so a mutation proving anything is not on the table.\n  ${firstFailure(baseline.output)}\n`,
@@ -109,10 +214,25 @@ if (baseline.status !== 0) {
 }
 process.stdout.write("baseline: the unmutated smoke passes\n");
 
-for (const mutation of MUTATIONS) {
+/** Shared verdict for a mutant: it failed, and it failed naming its claim. */
+function judge(mutation, status, note) {
+  if (status === 0) {
+    failures.push(
+      `${mutation.name}: the run passed while ${mutation.because}, so the claim does not hold`,
+    );
+    return;
+  }
+  if (!note.includes(mutation.expect)) {
+    failures.push(
+      `${mutation.name}: the run failed, but for another reason than the claim — expected "${mutation.expect}", got ${note}`,
+    );
+    return;
+  }
+  process.stdout.write(`${mutation.name}: ${mutation.because}\n  ${note}\n`);
+}
+
+for (const mutation of RULE_MUTATIONS) {
   if (!base.includes(mutation.from)) {
-    // A claim whose mutation no longer applies is a claim nobody is testing:
-    // the code moved, and this harness has to move with it rather than pass.
     failures.push(
       `${mutation.name}: the code this mutation edits is gone, so the claim is untested — update scripts/check-smoke-claims.mjs`,
     );
@@ -122,35 +242,29 @@ for (const mutation of MUTATIONS) {
   writeFileSync(COPY, base.split(mutation.from).join(mutation.to));
   let result;
   try {
-    result = run(COPY);
+    result = run(COPY, bundle);
   } finally {
     rmSync(COPY, { force: true });
   }
+  judge(mutation, result.status, firstFailure(result.output));
+}
 
-  const note = firstFailure(result.output);
-  if (result.status === 0) {
-    failures.push(
-      `${mutation.name}: the run passed while ${mutation.because}, so the claim does not hold`,
-    );
+for (const mutation of PAGE_MUTATIONS) {
+  const result = tryPageMutation(mutation);
+  if (result.missing) {
+    failures.push(result.missing);
     continue;
   }
-  if (!note.includes(mutation.expect)) {
-    failures.push(
-      `${mutation.name}: the run failed, but for another reason than the claim — expected "${mutation.expect}", got ${note}`,
-    );
-    continue;
-  }
-  process.stdout.write(`${mutation.name}: ${mutation.because}\n  ${note}\n`);
+  judge(mutation, result.status, result.note);
 }
 
 if (failures.length > 0) {
-  process.stderr.write(
-    "claims: the smoke's archive claims are not all holding\n",
-  );
+  process.stderr.write("claims: the smoke's claims are not all holding\n");
   for (const failure of failures) process.stderr.write(`  - ${failure}\n`);
   process.exit(1);
 }
 
+const total = RULE_MUTATIONS.length + PAGE_MUTATIONS.length;
 process.stdout.write(
-  `claims OK: ${MUTATIONS.length} mutation(s), each caught by the claim it breaks\n`,
+  `claims OK: ${total} mutation(s), each caught by the claim it breaks\n`,
 );
