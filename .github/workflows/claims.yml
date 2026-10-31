@@ -1,8 +1,10 @@
 name: Prove the smoke's claims
 
 # The smoke run checks the archive walk's three claims — the ceiling, the
-# surplus, and how deep each target's strand is read — and two about the page:
-# the cookie summary the report prints and the category conflict rows it draws.
+# surplus, and how deep each target's strand is read — and nine about the page:
+# the tabs, the contrast band, the instrument tiles and the zoom pass, then the
+# number under the letterhead, the cookie summary, the cookie rows, the category
+# summary and the category conflict rows.
 # A check that cannot fail is indistinguishable from one that passes, and every
 # one of those claims was written after a bug the run had reported as success.
 # So this workflow breaks each claim on purpose, one at a time, and requires the
@@ -11,7 +13,8 @@ name: Prove the smoke's claims
 # the harness rebuilds before putting it in front of the run.
 #
 # Why its own workflow rather than a step in CI: a mutation run edits a copy of
-# the smoke script and runs it four times, which is a different kind of check
+# the smoke script once per archive claim and rebuilds the page once per page
+# claim, which is a different kind of check
 # from the type-check-and-test job. When it goes red, this is the only thing that
 # is red, and it can be dispatched on its own after a claim or a fixture changes.
 #

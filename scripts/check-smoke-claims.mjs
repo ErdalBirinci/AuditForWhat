@@ -15,11 +15,13 @@
  * `smoke-site.mjs` reads one run of each target, or stops clamping at eighty,
  * and the check that watches that arithmetic has to catch it.
  *
- * The page's claims — the cookie summary and the category conflict rows — are
- * about what the report draws from a record the engine served, so the mutation
- * is in the page: the report prints one fewer declared cookie than the record
- * holds, or drops every conflict row but the first. Only a rebuild can put that
- * in front of the run, which is why this script builds a second bundle.
+ * The page's claims — the number under the letterhead, the cookie summary, the
+ * cookie rows and the category conflict rows — are about what the report draws
+ * from a record the engine served, so the mutation is in the page: the gauges
+ * label themselves out of ninety-nine, the report prints one fewer declared
+ * cookie than the record holds, the rows print their names in another case, or
+ * every conflict row but the first is dropped. Only a rebuild can put that in
+ * front of the run, which is why this script builds a second bundle.
  *
  * In both cases the run has to fail, and the first failure it reports has to be
  * the claim the mutation was aimed at: a mutant caught by some other assertion
@@ -85,8 +87,26 @@ const RULE_MUTATIONS = [
 /**
  * Mutations in the page, for the claims the run makes about what the report
  * draws. Each one is a defect a reader would notice: a count that does not match
- * the record, a finding the record names and the table does not print.
+ * the record, a finding the record names and the table does not print, a number
+ * under the letterhead that is no longer this record's.
  */ const PAGE_MUTATIONS = [
+  {
+    name: "identity-gauge",
+    file: "src/components/charts.tsx",
+    // A gauge's label carries both the value and the scale it is out of. The
+    // mutant keeps every value and changes the scale, which is the drift the
+    // letterhead check exists for: the report names this record correctly while
+    // the figure printed under that name is no longer on the record's scale.
+    edits: [
+      {
+        from: "aria-label={`${label}: ${valueText} / ${max}`}",
+        to: "aria-label={`${label}: ${valueText} / 99`}",
+      },
+    ],
+    because:
+      "every gauge labels itself out of ninety-nine instead of a hundred",
+    expect: "no gauge on the report reads",
+  },
   {
     name: "cookie-count",
     file: "src/components/Report.tsx",
@@ -111,6 +131,29 @@ const RULE_MUTATIONS = [
     ],
     because: "the report prints only the first category conflict row",
     expect: "reports a category conflict for",
+  },
+  {
+    name: "cookie-row-name",
+    file: "src/components/Report.tsx",
+    // Rows are matched on the name cell, so the mutant makes that cell print the
+    // name in another case: the row is still there, the count of rows is still
+    // right, and only the name the record wrote is gone — the failure a
+    // count-based check would wave through.
+    edits: [{ from: "{issue.name}", to: "{issue.name.toUpperCase()}" }],
+    because: "the cookie rows print their names in a different case",
+    expect: "and the table has no row for it",
+  },
+  {
+    name: "category-count",
+    file: "src/components/Report.tsx",
+    edits: [
+      {
+        from: '{inspection.cookieTable.categories.declared.length}{" "}',
+        to: '{inspection.cookieTable.categories.declared.length - 1}{" "}',
+      },
+    ],
+    because: "the category summary prints one fewer declared category",
+    expect: "banner key(s) and the report draws no such summary",
   },
   {
     name: "tile-score",
