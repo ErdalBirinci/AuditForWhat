@@ -168,15 +168,68 @@ function withCookieComparison(audit) {
   };
 }
 
+/**
+ * The same target audited again, after its banner was repaired.
+ *
+ * A store that holds one record per target cannot show what a repaired site
+ * looks like: the newest record is the only one, so it is either clean or
+ * conflicted. A site fixed in a later run has both — the conflict in the record
+ * before, and nothing in the one the rail opens. That shape is why the run looks
+ * into the archive at all, so the fixture has to have it: with a single record,
+ * the archive route is never entered and a change that broke it would stay
+ * green on every push.
+ *
+ * Nothing else about the record differs. It is the same dossier with the
+ * comparison counted down to zero, so the screen it draws is one the report
+ * already knows how to fill, and the only thing the check can learn from it is
+ * whether the run went looking for the older one.
+ */
+function repairedRerun(base, id) {
+  const record = { ...base };
+  record.id = id;
+  record.startedAt = "2026-10-18T09:11:58.402Z";
+  record.finishedAt = "2026-10-18T09:12:04.512Z";
+  record.deepInspection = {
+    ...base.deepInspection,
+    cookieTable: {
+      ...base.deepInspection.cookieTable,
+      // The banner now offers a key for every purpose the notice describes, so
+      // the counts are zero because nothing disagrees — not because nothing was
+      // compared. `compared: true` is what tells the two apart on screen.
+      categories: {
+        ...base.deepInspection.cookieTable.categories,
+        compared: true,
+        issues: [],
+        notOffered: 0,
+        unusedKeys: 0,
+        observedWithoutKey: 0,
+        notes: [],
+      },
+    },
+  };
+  return record;
+}
+
 export function createStubEngine() {
   const audit = withCookieComparison(SAMPLE("audit.json"));
   const summary = SAMPLE("summary.json");
   const health = SAMPLE("health.json");
   const verification = SAMPLE("verify.json");
 
+  const rerunId = "audit_0c7b5e51-8a4d-4f36-b2d2-6f9a1e4c8d70";
+  const rerun = repairedRerun(audit, rerunId);
+  // Newest first: the rail draws the list in the order the engine sends it, and
+  // the row a reader clicks is the newest record of its target.
+  const summaries = [
+    { ...summary, id: rerunId, finishedAt: rerun.finishedAt },
+    summary,
+  ];
+
   return {
     /** The record this stub lists and serves; used by the run's own reporting. */
     audit,
+    /** The later run of the same target, which the rail opens first. */
+    rerun,
 
     /**
      * Answer one request. Returns false when the path is not the API's, so the
@@ -208,7 +261,8 @@ export function createStubEngine() {
 
       const routes = {
         "/api/health": health,
-        "/api/audits": [summary],
+        "/api/audits": summaries,
+        [`/api/audits/${rerun.id}`]: rerun,
         [`/api/audits/${audit.id}`]: audit,
         "/api/audits/deleted": { count: 0, deletions: [] },
         "/api/orders/language": { ordered: null },

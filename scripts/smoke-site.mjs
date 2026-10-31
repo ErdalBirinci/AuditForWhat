@@ -738,7 +738,13 @@ async function openRow(tab, spec, calls, row) {
     );
 
   const deadline = Date.now() + 25_000;
-  let opened = null;
+  // Every record this click's answers carried, in the order they arrived. More
+  // than one is normal on a store that holds several audits of the same site:
+  // the report asks for the previous audit of its target on the way, and that
+  // answer sits beside the record the row stands for. Keeping the last one would
+  // compare the screen with the baseline it was drawn against — a comparison
+  // that fails when a site has history and passes when it has none.
+  const matched = new Map();
   // Records that answered for another site. The baseline load answers for the
   // same site and is not one of these, so a wrong row stays distinguishable from
   // a comparison that was simply fetched too.
@@ -754,13 +760,37 @@ async function openRow(tab, spec, calls, row) {
         body = null;
       }
       if (!body || typeof body !== "object") continue;
-      if (row.ids.has(String(body.id))) opened = body;
-      else if (typeof body.target === "string" && body.target !== row.target) {
+      if (row.ids.has(String(body.id))) {
+        if (!matched.has(String(body.id))) matched.set(String(body.id), body);
+      } else if (
+        typeof body.target === "string" &&
+        body.target !== row.target
+      ) {
         elsewhere.add(String(body.id));
       }
     }
-    if (opened || Date.now() > deadline) break;
+    if (matched.size > 0 || Date.now() > deadline) break;
     await sleep(250);
+  }
+
+  // The record on the screen decides: the report prints its own id, so an answer
+  // carrying an id the page never shows is a record this click did not open.
+  // When nothing is on the page yet, the first answer is the one the click asked
+  // for — the baseline is requested after that record has loaded.
+  let opened = null;
+  if (matched.size === 1) {
+    opened = [...matched.values()][0];
+  } else if (matched.size > 1) {
+    const shownId = await tab
+      .evaluate(
+        (ids) => {
+          const text = document.body?.innerText ?? "";
+          return ids.find((id) => text.includes(id)) ?? null;
+        },
+        [...matched.keys()],
+      )
+      .catch(() => null);
+    opened = shownId ? matched.get(shownId) : [...matched.values()][0];
   }
 
   if (!opened) {
@@ -1957,6 +1987,21 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
         viaHistory = true;
       }
     }
+  }
+
+  /* The fixture is the one store whose contents this run knows before it looks:
+     it holds two records for one target, and the older one carries the conflict.
+     So a run against it that verifies no such row did not merely find nothing to
+     check — it failed to reach the record, which is the failure this fixture
+     exists to make loud. Without this, a broken archive route would report "no
+     disagreement to find" and pass, which is the shape of the bug it was written
+     for. The production store is not held to this: it is nobody's fixture, and a
+     store with no conflict in it is a store with nothing to verify. */
+  if (STUB && probed > 0 && !(categories && categories.rows > 0)) {
+    note(
+      spec.name,
+      `the fixture holds a conflicting record for this target and the run verified no such row (${attempts} record(s) opened from the rail, ${probed} archived record(s) offered, ${viaHistory ? "the one opened carried none" : "none opened"})`,
+    );
   }
 
   return {
