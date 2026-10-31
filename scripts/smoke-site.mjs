@@ -44,14 +44,17 @@
  * translated into four languages and edited freely, so nothing here reads a
  * sentence.
  *
- * Both structures are then checked a second time at phone width, because the
- * layouts that break them are different ones: the band's two columns collapse
- * to a stack below 900px and its cards keep a fixed padding, and the strip's
- * three flex tabs have to share 390px rather than 1440. A page can pass every
- * desktop check while its fourth row is cut off on a phone, and the two
- * structures are the ones a mobile reader scrolls past. Every panel and card
- * is also held to the viewport it was measured in on both passes, so a width
- * that escapes its screen fails wherever it happens rather than only at 390px.
+ * Both structures are then checked again at each screen in `SCREENS`, because
+ * the layouts that break them are different ones: the band's two columns
+ * collapse to a stack below 900px and its cards keep a fixed padding, and the
+ * strip's three flex tabs have to share 390px rather than 1440. A page can pass
+ * every desktop check while its fourth row is cut off on a phone, and the two
+ * structures are the ones a mobile reader scrolls past. The screens are a
+ * narrow phone, the design's own phone, and a phone held sideways — the width
+ * where the band has stacked but the scene has not, which neither of the other
+ * two produces. Every panel and card is also held to the viewport it was
+ * measured in on every pass, so a width that escapes its screen fails wherever
+ * it happens rather than only at one size.
  *
  * What is deliberately out of scope: requests to anything but this bundle's own
  * files. The published bundle points at an audit engine whose address is baked
@@ -152,14 +155,30 @@ const PASSPHRASE = process.env.SMOKE_MPR_PASSPHRASE ?? "";
 const REQUIRE_UNLOCK = process.env.SMOKE_REQUIRE_UNLOCK === "1";
 
 /**
- * The phone the sales page is also held to.
+ * The screens the sales page is also held to, beyond the desktop one.
  *
- * 390 rather than 360 or 414: it is the width the page's own narrowest
- * breakpoints were written against (620px collapses the scene, 900px stacks the
- * contrast band), and it sits under all of them with room to spare. iPhone-class
- * CSS width, so the number is stable across devices that all report ~390.
+ * The page's own breakpoints are 620px (the scene behind the preview loses its
+ * fan) and 900px (the contrast band stops being two columns), so three sizes
+ * cover every side of them:
+ *
+ * - 390×844, the phone the design was written against. Under both breakpoints,
+ *   and the width where three flex tabs have to share 390 rather than 1440.
+ * - 320×568, the narrowest screen the page still claims to support: five pixels
+ *   under the iPhone SE and the width where a heading, a card's padding or the
+ *   language picker runs out of room first. Nothing is expected to be bought on
+ *   it; it is the width below which a layout has nowhere left to fold.
+ * - 844×390, a phone held sideways. Wider than a phone but still under 900px,
+ *   so the band has stacked while the scene has not collapsed — a combination
+ *   neither of the other two produces, on a screen only 390px tall.
+ *
+ * Each is a separately named pass (`landing@320`, `landing@390`,
+ * `landing@landscape`) so a failure says which screen saw it.
  */
-const PHONE = { width: 390, height: 844 };
+const SCREENS = [
+  { slug: "320", size: "320×568", width: 320, height: 568 },
+  { slug: "390", size: "390×844", width: 390, height: 844 },
+  { slug: "landscape", size: "844×390 (landscape)", width: 844, height: 390 },
+];
 
 /**
  * The engine this run is allowed to reach, if any.
@@ -1223,31 +1242,52 @@ async function verifyContrast(tab, spec) {
 }
 
 /**
- * Run both structure checks again with the page laid out at phone width.
+ * Run both structure checks again with the page laid out at each screen size.
  *
  * The desktop pass proves the strip and the band render where there is room for
- * them. Neither is the layout a phone gets: the band's two columns stop being
- * columns below 900px and stack, the strip's three flex tabs split 390px instead
- * of 1440, and the scene behind the preview loses its fan. Each of those is a
- * CSS breakpoint, and a breakpoint that is edited or removed leaves the desktop
- * pass green while the phone gets a card whose fourth row is off the screen.
+ * them. None of those is the layout a phone gets: the band's two columns stop
+ * being columns below 900px and stack, the strip's three flex tabs split 390px
+ * instead of 1440, and the scene behind the preview loses its fan. Each of those
+ * is a CSS breakpoint, and a breakpoint that is edited or removed leaves the
+ * desktop pass green while the phone gets a card whose fourth row is off the
+ * screen.
  *
- * So the viewport is narrowed and the same two functions run again, reporting
- * under `landing@390` so a failure names the layout it failed in. Nothing about
- * the assertions changes — that is the point: the structures have to survive the
- * reflow, not just exist at one size. The document is also checked for sideways
- * scroll, which is what a card wider than its screen actually does to a reader.
+ * So every screen in `SCREENS` is laid out in turn and the same two functions
+ * run against it, reporting under `landing@390` and friends so a failure names
+ * the screen it was seen on. Nothing about the assertions changes — that is the
+ * point: the structures have to survive the reflow, not just exist at one size.
+ * The document is also checked for sideways scroll, which is what a card wider
+ * than its screen actually does to a reader.
  *
  * Two animation frames rather than a sleep: the media queries apply with the
  * layout, and reading geometry before the new viewport has been laid out would
- * measure the desktop boxes under the phone's name.
+ * measure the previous screen's boxes under this screen's name.
+ *
+ * The desktop box is put back afterwards, because the console behind the gate
+ * is measured next and it has always been measured at 1440px. Leaving the tab at
+ * the last screen would quietly change that measurement rather than the one
+ * this loop is about.
  */
-async function verifyPhoneLayout(tab, spec) {
-  const phone = { ...spec, name: `${spec.name}@${PHONE.width}` };
+async function verifyScreenLayouts(tab, spec) {
+  const passes = [];
+  for (const screen of SCREENS) {
+    passes.push(await verifyScreenLayout(tab, spec, screen));
+  }
+
+  await tab
+    .setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 })
+    .catch(() => undefined);
+
+  return passes;
+}
+
+/** One screen: lay it out, hold the strip and the band to it, and report. */
+async function verifyScreenLayout(tab, spec, screen) {
+  const here = { ...spec, name: `${spec.name}@${screen.slug}` };
 
   await tab.setViewport({
-    width: PHONE.width,
-    height: PHONE.height,
+    width: screen.width,
+    height: screen.height,
     deviceScaleFactor: 1,
   });
 
@@ -1266,17 +1306,28 @@ async function verifyPhoneLayout(tab, spec) {
     width: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,
   }));
+
+  // A browser that quietly refuses the width (a minimum set by a stylesheet, a
+  // page zoomed in) would run the whole screen against boxes it never applied,
+  // and pass or fail for the wrong reason.
+  if (Math.abs(doc.width - screen.width) > 1) {
+    note(
+      here.name,
+      `the viewport would not lay out to ${screen.width}px (it reports ${doc.width}px), so this screen went unchecked`,
+    );
+  }
+
   const sideways = doc.scrollWidth > doc.width + 1;
   if (sideways) {
     note(
-      phone.name,
+      here.name,
       `the page scrolls sideways: ${doc.scrollWidth}px of content in a ${doc.width}px viewport`,
     );
   }
 
-  const tabs = await verifyTabs(tab, phone);
-  const band = await verifyContrast(tab, phone);
-  return { width: doc.width, sideways, tabs, band };
+  const tabs = await verifyTabs(tab, here);
+  const band = await verifyContrast(tab, here);
+  return { ...screen, actualWidth: doc.width, sideways, tabs, band };
 }
 
 /**
@@ -1509,21 +1560,17 @@ try {
         const band = await verifyContrast(tab, spec);
         if (band) suffix += `, contrast ${band.cards}×${band.rows}`;
 
-        const phone = await verifyPhoneLayout(tab, spec);
-        if (phone.width !== PHONE.width) {
-          note(
-            spec.name,
-            `the viewport would not narrow to ${PHONE.width}px (it reports ${phone.width}px), so the phone layout went unchecked`,
-          );
-        }
-        if (phone.tabs) {
-          suffix += `; at ${PHONE.width}px ${phone.tabs.read}/${phone.tabs.tabs} tab panel(s)`;
-        }
-        if (phone.band) {
-          suffix += `, contrast ${phone.band.cards}×${phone.band.rows}`;
+        const screens = await verifyScreenLayouts(tab, spec);
+        for (const screen of screens) {
+          if (screen.tabs) {
+            suffix += `; at ${screen.size} ${screen.tabs.read}/${screen.tabs.tabs} tab panel(s)`;
+          }
+          if (screen.band) {
+            suffix += `, contrast ${screen.band.cards}×${screen.band.rows}`;
+          }
         }
 
-        landingSections = { tabs, band, phone };
+        landingSections = { tabs, band, screens };
       }
       if (spec.unlock) {
         const unlocked = PASSPHRASE ? await unlockConsole(tab, spec) : null;
@@ -1569,21 +1616,21 @@ try {
     for (const report of reports) process.stdout.write(`${report}\n`);
     process.stdout.write("  console errors: 0, failed bundle requests: 0\n");
     if (landingSections) {
-      const { tabs, band, phone } = landingSections;
+      const { tabs, band, screens } = landingSections;
       process.stdout.write(
         `  landing: ${tabs ? `${tabs.read} of ${tabs.tabs} tab panel(s) clicked and drawn from their own tab` : "tab strip not checked"}` +
           (band
             ? `, ${band.cards} contrast card(s) × ${band.rows} row(s)\n`
             : ", contrast band not checked\n"),
       );
-      if (phone) {
+      for (const screen of screens ?? []) {
         process.stdout.write(
-          `  at ${PHONE.width}px: ${phone.tabs ? `${phone.tabs.read} of ${phone.tabs.tabs} tab panel(s)` : "strip not checked"}` +
-            (phone.band
-              ? `, ${phone.band.cards} contrast card(s) × ${phone.band.rows} row(s)`
+          `  at ${screen.size}: ${screen.tabs ? `${screen.tabs.read} of ${screen.tabs.tabs} tab panel(s)` : "strip not checked"}` +
+            (screen.band
+              ? `, ${screen.band.cards} contrast card(s) × ${screen.band.rows} row(s)`
               : ", band not checked") +
-            (phone.sideways
-              ? ", scrolls sideways"
+            (screen.sideways
+              ? ", scrolls sideways\n"
               : ", nothing overflows the screen\n"),
         );
       }
