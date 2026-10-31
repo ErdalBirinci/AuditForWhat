@@ -5,14 +5,13 @@ import type { Locale, T } from "../i18n";
 /**
  * The report's letterhead: whose site this is, and which document this is.
  *
- * The audited service appears as its own face — the favicon it serves, over
- * a monogram derived from its hostname for the case where it serves none.
- * A record carries no legal name for the controller (the impressum and
- * notice checks record *what* they found, never who was found), so the
- * hostname is the honest identity and the full URL stays visible beneath it,
- * wrapped rather than ellipsised: an address that ends in an ellipsis names the
- * page only up to where it was cut, and nobody can check half of it against the
- * record.
+ * The audited service appears as its own face — the favicon it serves, over a
+ * monogram derived from its hostname for the case where it serves none. A record
+ * carries no legal name for the controller (the impressum and notice checks
+ * record *what* they found, never who was found), so the hostname is the honest
+ * identity, with the address the audit ran on beneath it. That address wraps
+ * rather than ellipsising: an address cut with an ellipsis names the page only up
+ * to where it was cut, and half of one cannot be checked against the record.
  *
  * `result.operator` is the party that RAN the audit — the name carried on
  * the evidence seal — so it reads here as the issuer of this document, not
@@ -22,13 +21,12 @@ import type { Locale, T } from "../i18n";
  * flat, with the meta set as a definition list whose small labels name
  * fields a reader would otherwise have to guess at.
  *
- * `data-record` marks this element as the place the record's identity is
- * stated, and the fields under it carry the id, the host and the address the
- * audit ran on. The
- * same id is printed again by the share panel, the evidence seal and the
- * accessibility documents, so a check that read the page's whole text would
- * still find it after this line had stopped naming the record at all. Marking
- * it is what lets the identity be held as a claim about the letterhead.
+ * `data-record` marks the element whose identity this is, and the fields under
+ * it carry the id, the host and the address. The same id is printed again by the
+ * share panel, the evidence seal and the accessibility documents, so a check over
+ * the page's whole text would still find it after this line had stopped naming
+ * the record at all — which is why the identity is held as a claim about this
+ * element.
  */
 export function Masthead({
   result,

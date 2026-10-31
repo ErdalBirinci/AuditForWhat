@@ -19,3 +19,7 @@ data
 # A copy of the smoke that scripts/check-smoke-claims.mjs mutates.
 scripts/.mutation-smoke.mjs
 dist-mutation
+
+# A page the claims harness is mutating, saved beside itself so a killed run
+# can put it back. Never a source file to commit.
+*.smoke-original

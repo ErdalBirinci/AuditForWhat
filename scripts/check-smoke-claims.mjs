@@ -15,20 +15,23 @@
  * `smoke-site.mjs` reads one run of each target, or stops clamping at eighty,
  * and the check that watches that arithmetic has to catch it.
  *
- * The page's claims — the number under the letterhead, the cookie summary, the
- * cookie rows and the category conflict rows — are about what the report draws
- * from a record the engine served, so the mutation is in the page: the gauges
- * label themselves out of ninety-nine, the report prints one fewer declared
- * cookie than the record holds, the rows print their names in another case, or
- * every conflict row but the first is dropped. Only a rebuild can put that in
- * front of the run, which is why this script builds a second bundle.
+ * The page's claims are about what the report and the landing page draw, so the
+ * mutation is in the page: each entry below names the defect it plants, rather
+ * than this header keeping a second list of them that would go stale. Only a
+ * rebuild can put that in front of the run, which is why this script builds a
+ * second bundle.
  *
  * In both cases the run has to fail, and the first failure it reports has to be
  * the claim the mutation was aimed at: a mutant caught by some other assertion
  * proves the bundle broken, not the check sharp. The unmutated run goes first,
- * because four "failures" over a baseline that never passed prove nothing, and
- * a mutation whose anchor has moved fails the harness instead of being skipped —
+ * because failures over a baseline that never passed prove nothing, and a
+ * mutation whose anchor has moved fails the harness instead of being skipped —
  * a claim nobody can mutate is a claim nobody is testing.
+ *
+ * A run that is killed does not reach its `finally`, so each page is backed up
+ * beside itself before it is edited, and a backup found at startup is put back
+ * before anything else runs: a killed run must not leave a mutated report on
+ * disk for the next build to publish.
  *
  * Prerequisites are the smoke's own, from the environment the way `smoke:site`
  * takes them:
@@ -266,6 +269,34 @@ const RULE_MUTATIONS = [
   },
 ];
 
+/* Every file a page mutation edits, each backed up beside itself while edited. */
+const PAGE_FILES = [
+  ...new Set(PAGE_MUTATIONS.map((mutation) => mutation.file)),
+];
+const backupOf = (file) => join(ROOT, `${file}.smoke-original`);
+
+/**
+ * Put back anything a killed run left mutated.
+ *
+ * `tryPageMutation` restores the page in a `finally`, but a `SIGKILL`, a runner
+ * timeout or an out-of-memory kill never reaches it. A backup found at startup
+ * belongs to a run that did not finish, so the original goes back first; leaving
+ * a mutated report on disk is how a broken page gets built, and published, by
+ * something that never meant to touch it.
+ */
+function restoreKilledRun() {
+  const restored = PAGE_FILES.filter((file) => existsSync(backupOf(file)));
+  for (const file of restored) {
+    writeFileSync(join(ROOT, file), readFileSync(backupOf(file), "utf8"));
+    rmSync(backupOf(file), { force: true });
+  }
+  if (restored.length > 0) {
+    process.stdout.write(
+      `restored ${restored.join(", ")} from a run that did not finish\n`,
+    );
+  }
+}
+
 /** Run one bundle with one copy of the smoke; return its status and output. */
 function run(file, target) {
   try {
@@ -367,6 +398,7 @@ function tryPageMutation(mutation) {
         mutated = mutated.split(edit.from).join(edit.to);
       }
     }
+    writeFileSync(backupOf(mutation.file), page);
     writeFileSync(path, mutated);
 
     const built = build(MUTANT_BUNDLE);
@@ -383,11 +415,15 @@ function tryPageMutation(mutation) {
     return result;
   } finally {
     writeFileSync(path, page);
+    rmSync(backupOf(mutation.file), { force: true });
     rmSync(join(ROOT, MUTANT_BUNDLE), { recursive: true, force: true });
   }
 }
 
 if (existsSync(COPY)) rmSync(COPY);
+
+/* A backup on disk means the previous run never reached its `finally`. */
+restoreKilledRun();
 
 const failures = [];
 const baseline = run(SOURCE, bundle);
