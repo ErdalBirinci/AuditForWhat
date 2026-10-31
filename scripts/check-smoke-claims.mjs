@@ -86,13 +86,16 @@ const RULE_MUTATIONS = [
  * Mutations in the page, for the claims the run makes about what the report
  * draws. Each one is a defect a reader would notice: a count that does not match
  * the record, a finding the record names and the table does not print.
- */
-const PAGE_MUTATIONS = [
+ */ const PAGE_MUTATIONS = [
   {
     name: "cookie-count",
     file: "src/components/Report.tsx",
-    from: '{inspection.cookieTable.declaredCount}{" "}',
-    to: '{inspection.cookieTable.declaredCount - 1}{" "}',
+    edits: [
+      {
+        from: '{inspection.cookieTable.declaredCount}{" "}',
+        to: '{inspection.cookieTable.declaredCount - 1}{" "}',
+      },
+    ],
     because:
       "the report prints one fewer declared cookie than the record holds",
     expect: "cookie(s) and the report draws no such summary",
@@ -100,10 +103,64 @@ const PAGE_MUTATIONS = [
   {
     name: "category-row",
     file: "src/components/Report.tsx",
-    from: "{inspection.cookieTable.categories.issues.map(",
-    to: "{inspection.cookieTable.categories.issues.slice(0, 1).map(",
+    edits: [
+      {
+        from: "{inspection.cookieTable.categories.issues.map(",
+        to: "{inspection.cookieTable.categories.issues.slice(0, 1).map(",
+      },
+    ],
     because: "the report prints only the first category conflict row",
     expect: "reports a category conflict for",
+  },
+  {
+    name: "tile-score",
+    file: "src/components/Report.tsx",
+    edits: [{ from: "{framework.score}", to: "{framework.score - 1}" }],
+    because: "a framework tile reads one point below the record's score",
+    expect: "and its tile reads",
+  },
+  {
+    name: "tabs",
+    file: "src/Landing.tsx",
+    // The second tab draws the first tab's panel by rendering the first panel's
+    // block instead of its own. `aria-labelledby` still names the right tab, so
+    // the accessible wiring stays intact and the only thing wrong is what the
+    // reader sees: the strip stops switching copy.
+    edits: [
+      {
+        from: "{moment === 0 && (",
+        to: "{(moment === 0 || moment === 1) && (",
+      },
+      { from: "{moment === 1 && (", to: "{moment === 99 && (" },
+    ],
+    because: "the second tab draws the first tab's panel",
+    expect: "shows the same panel as tab",
+  },
+  {
+    name: "contrast-rows",
+    file: "src/Landing.tsx",
+    edits: [
+      {
+        from: "{[0, 1, 2, 3].map((index) => (",
+        to: "{[0, 1, 2].map((index) => (",
+      },
+    ],
+    because: "a contrast card carries three rows where it claims four",
+    expect: "row(s), not the four it claims",
+  },
+  {
+    name: "zoom-clip",
+    file: "src/index.css",
+    // Only the 200%-of-320px screen: the layout is unchanged at every other
+    // width, so the failure can only be the zoom pass's own claim.
+    edits: [
+      {
+        from: "@media (prefers-reduced-motion: reduce) {",
+        to: "@media (max-width: 200px) {\n  html {\n    overflow-x: hidden;\n  }\n  h2 {\n    min-width: 900px;\n  }\n}\n@media (prefers-reduced-motion: reduce) {",
+      },
+    ],
+    because: "a heading wider than the zoomed screen is clipped by the root",
+    expect: "cannot be reached",
   },
 ];
 
@@ -177,12 +234,16 @@ function tryPageMutation(mutation) {
   const result = { status: null, output: "", note: "" };
 
   try {
-    if (!page.includes(mutation.from)) {
-      return {
-        missing: `${mutation.name}: the code this mutation edits is gone, so the claim is untested — update scripts/check-smoke-claims.mjs`,
-      };
+    let mutated = page;
+    for (const edit of mutation.edits) {
+      if (!mutated.includes(edit.from)) {
+        return {
+          missing: `${mutation.name}: the code this mutation edits is gone, so the claim is untested — update scripts/check-smoke-claims.mjs`,
+        };
+      }
+      mutated = mutated.split(edit.from).join(edit.to);
     }
-    writeFileSync(path, page.split(mutation.from).join(mutation.to));
+    writeFileSync(path, mutated);
 
     const built = build(MUTANT_BUNDLE);
     if (built.status !== 0) {
