@@ -68,6 +68,33 @@ function withCookieComparison(audit) {
   ];
 
   const count = (kind) => issues.filter((issue) => issue.kind === kind).length;
+
+  // Two disagreements of different kinds, so a screen check has to find each of
+  // them by name rather than be satisfied by any row at all: `functional` has
+  // storage described and no key to refuse it, `advertising` has a key for a
+  // purpose the notice never describes. The counts beside them are derived from
+  // this list below, for the reason the cookie counts are.
+  const categoryIssues = [
+    {
+      category: "functional",
+      kind: "not-offered",
+      declared: "1 cookie(s)",
+      offered: "no key",
+      detail:
+        "The table puts 1 cookie(s) in the functional category, but the banner offers no key for that purpose.",
+    },
+    {
+      category: "advertising",
+      kind: "unused-key",
+      declared: "not described",
+      offered: "Advertising",
+      detail:
+        "The banner offers a key for advertising, a purpose the notice's table never describes.",
+    },
+  ];
+  const categoryCount = (kind) =>
+    categoryIssues.filter((issue) => issue.kind === kind).length;
+
   const cookieTable = {
     tablesRead: 1,
     declaredCount: 4,
@@ -82,24 +109,20 @@ function withCookieComparison(audit) {
     unverified: 0,
     notes: [],
     categories: {
-      declared: ["essential", "analytics"],
+      declared: ["essential", "analytics", "functional"],
       offered: ["essential", "analytics", "advertising"],
       labels: ["Strictly necessary", "Analytics", "Advertising"],
-      source: "markup",
+      // `rendered`, because the two absences below only become findings when the
+      // banner was actually looked at. A markup-only read cannot tell a key the
+      // page never served from one its consent platform builds on demand
+      // (`server/engine/cookieTable.ts` says so at length), so a fixture claiming
+      // `not-offered` from markup would be a record the engine refuses to write.
+      source: "rendered",
       compared: true,
-      issues: [
-        {
-          category: "advertising",
-          kind: "unused-key",
-          declared: "not described",
-          offered: "Advertising",
-          detail:
-            "The banner offers a key for advertising, a purpose the notice's table never describes.",
-        },
-      ],
-      notOffered: 0,
-      unusedKeys: 1,
-      observedWithoutKey: 0,
+      issues: categoryIssues,
+      notOffered: categoryCount("not-offered"),
+      unusedKeys: categoryCount("unused-key"),
+      observedWithoutKey: categoryCount("observed-without-key"),
       notes: [],
     },
   };

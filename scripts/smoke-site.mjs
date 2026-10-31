@@ -78,10 +78,12 @@
  * way an operator opens it: the record the console asks the engine for is read
  * back, and the report on screen has to be that record — its document id, its
  * target, its overall score, a finding from its own body, every binding
- * framework's score in its tile, and the cookie table's counts and conflict
- * rows. A rail that renders and a report that renders are both compatible with
- * an engine that answered nothing; a report whose numbers came out of the
- * answer is not.
+ * framework's score in its tile, the cookie table's counts and conflict rows,
+ * and every category disagreement the record names — the notice's purposes held
+ * against the banner's keys, found on screen under the name the record gave it.
+ * A rail that renders and a report that renders are both compatible with an
+ * engine that answered nothing; a report whose numbers came out of the answer is
+ * not.
  *
  * Without the variable none of that runs and the engine stays blocked, on
  * purpose: a render check that goes red because somebody's tunnel lapsed would
@@ -1020,6 +1022,121 @@ async function verifyCookies(tab, spec, record) {
 }
 
 /**
+ * Hold the category comparison against the record it was drawn from, row by row.
+ *
+ * The cookie block asks whether a cookie is described; this one asks whether a
+ * purpose can be refused at all, and it is a second document because the two
+ * fail separately: a notice can list its cookies exhaustively while the banner
+ * offers a single accept button. Its rows are keyed by category rather than by
+ * name, so a row is matched on the first cell — the category, which is a plain
+ * word in the record's own language of categories and not translated — and its
+ * finding cell has to be the sentence the record wrote, verbatim. Matching the
+ * sentence is what makes the check per-row instead of per-table: a report that
+ * printed the right number of rows, all of them the same one, would pass a count
+ * and fails this.
+ *
+ * The summary is five counts in a fixed order, matched as that order because the
+ * labels around them are translated. `compared: false` is reported as one side
+ * missing, never as agreement: the report says so too, and a record where the
+ * banner was never read must not be held to a clean verdict.
+ */
+async function verifyCategoryParity(tab, spec, record) {
+  const id = String(record.id);
+  const cookieTable = record.deepInspection?.cookieTable;
+  const categories = cookieTable?.categories;
+
+  if (!categories || !Array.isArray(categories.declared)) {
+    return { status: "unmeasured", declared: 0, offered: 0, rows: 0 };
+  }
+
+  /* The report draws this comparison inside the section it belongs to, which it
+     only draws when the notice published a table with rows in it. A record whose
+     notice published none is a record where these rows are absent by design, so
+     that absence is reported as unmeasured rather than as a missing row. */
+  if (!(Number(cookieTable?.declaredCount) > 0)) {
+    return { status: "unmeasured", declared: 0, offered: 0, rows: 0 };
+  }
+
+  const declared = categories.declared.length;
+  const offered = Array.isArray(categories.offered)
+    ? categories.offered.length
+    : 0;
+  const issues = Array.isArray(categories.issues) ? categories.issues : [];
+
+  if (categories.compared === false && issues.length === 0) {
+    return { status: "one-side", declared, offered, rows: 0 };
+  }
+
+  const counts = [
+    declared,
+    offered,
+    categories.notOffered,
+    categories.observedWithoutKey,
+    categories.unusedKeys,
+  ].map((value) => String(value ?? "?"));
+  const sequence = counts.join("[^0-9]*");
+  const summary = await tab.evaluate((pattern) => {
+    const re = new RegExp(pattern);
+    return [...document.querySelectorAll("p")].some((node) =>
+      re.test((node.textContent ?? "").replace(/\s+/g, " ").trim()),
+    );
+  }, sequence);
+
+  if (!summary) {
+    note(
+      spec.name,
+      `record ${id} compares ${counts[0]} declared categor(ies) with ${counts[1]} banner key(s) and the report draws no such summary`,
+    );
+  }
+
+  if (issues.length === 0) {
+    return { status: "clean", declared, offered, rows: 0 };
+  }
+
+  /* One read of the whole table: each cell's first text node (the row's own
+     subject, before the translated kind label) and its full text (where the
+     record's sentence lives). Both normalised, because the report wraps a
+     sentence across lines in narrow layouts and whitespace is not evidence. */
+  const rows = await tab.evaluate(() =>
+    [...document.querySelectorAll("tr")].map((row) =>
+      [...row.children].map((cell) => ({
+        head: (cell.firstChild?.textContent ?? "").trim(),
+        text: (cell.textContent ?? "").replace(/\s+/g, " ").trim(),
+      })),
+    ),
+  );
+  const table = rows.filter((cells) => cells.length >= 2);
+
+  let verified = 0;
+  for (const issue of issues.slice(0, 5)) {
+    const wanted = String(issue.category ?? "").toLowerCase();
+    const row = table.find(
+      (cells) => (cells[0]?.head ?? "").toLowerCase() === wanted,
+    );
+    if (!row) {
+      note(
+        spec.name,
+        `record ${id} reports a category conflict for "${issue.category}" (${issue.kind}) and the report has no row for it`,
+      );
+      continue;
+    }
+    const sentence = String(issue.detail ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!row.some((cell) => cell.text.includes(sentence))) {
+      note(
+        spec.name,
+        `record ${id}'s "${issue.category}" row does not carry the finding the record wrote, which reads: ${sentence.slice(0, 90)}`,
+      );
+      continue;
+    }
+    verified += 1;
+  }
+
+  return { status: "compared", declared, offered, rows: verified };
+}
+
+/**
  * Click every tab in the dossier preview and hold each panel to its own tab.
  *
  * The preview is the page's proof: three views of one real dossier, selected by
@@ -1618,6 +1735,7 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
   let head = null;
   let tiles = null;
   let cookies = null;
+  let categories = null;
   let attempts = 0;
   // The record the screen is showing when the rail walk ends, which is the last
   // one opened rather than the first: the walk stops on a record with a declared
@@ -1637,8 +1755,11 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     }
     const check = await verifyCookies(tab, spec, record);
     if (!cookies) cookies = { ...check, recordId: String(record.id) };
+    const parity = await verifyCategoryParity(tab, spec, record);
+    if (!categories) categories = { ...parity, recordId: String(record.id) };
     if (check.status === "compared") {
       cookies = { ...check, recordId: String(record.id) };
+      categories = { ...parity, recordId: String(record.id) };
       break;
     }
   }
@@ -1651,6 +1772,7 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     findings: bindingFindings(head).length,
     tiles,
     cookies,
+    categories,
     attempts,
     // The record behind the report on screen, so a later pass (the zoom one) can
     // hold that report against it again without re-opening the row.
@@ -1865,6 +1987,7 @@ try {
           ? async (here) => ({
               tiles: await verifyTiles(tab, here, report),
               cookies: await verifyCookies(tab, here, report),
+              categories: await verifyCategoryParity(tab, here, report),
             })
           : null,
       );
@@ -1872,7 +1995,7 @@ try {
         ? `; at 200% zoom ${zoom.cut} element(s) out of reach`
         : ", at 200% zoom nothing cut off";
       if (zoom.inner) {
-        suffix += `, report redrawn at 200% zoom (${zoom.inner.tiles.drawn}/${zoom.inner.tiles.total} score(s), cookie table ${zoom.inner.cookies.status})`;
+        suffix += `, report redrawn at 200% zoom (${zoom.inner.tiles.drawn}/${zoom.inner.tiles.total} score(s), cookie table ${zoom.inner.cookies.status}, categories ${zoom.inner.categories.status})`;
       }
       zooms.push({ name: spec.name, ...zoom });
 
@@ -1945,6 +2068,17 @@ try {
             : status === "no-table"
               ? `  cookie table: none of the ${engineSections.attempts} record(s) opened carries a declared table to compare\n`
               : "  cookie table: not measured in the record opened\n",
+        );
+
+        const parity = engineSections.categories;
+        process.stdout.write(
+          parity.status === "compared"
+            ? `  categories: ${parity.declared} declared / ${parity.offered} key(s) offered, ${parity.rows} conflict row(s) verified by name\n`
+            : parity.status === "clean"
+              ? `  categories: ${parity.declared} declared / ${parity.offered} key(s) offered, no disagreement to find\n`
+              : parity.status === "one-side"
+                ? `  categories: one side of the comparison missing, so nothing is claimed either way\n`
+                : "  categories: not measured in the record opened\n",
         );
       }
     } else if (PASSPHRASE) {
