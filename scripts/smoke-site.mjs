@@ -182,16 +182,23 @@ const REQUIRE_UNLOCK = process.env.SMOKE_REQUIRE_UNLOCK === "1";
  * Each is a separately named pass (`landing@320`, `landing@390`,
  * `landing@landscape`, `landing@zoom`) so a failure says which screen saw it.
  */
+/**
+ * The zoom every page is held to: 200% of a 320px screen is 160 CSS px at twice
+ * the device pixels. Named once so the landing page's detailed zoom screen and
+ * the whole-page zoom check are the same measurement.
+ */
+const ZOOM = { width: 160, height: 284, factor: 2 };
+
 const SCREENS = [
   { slug: "320", size: "320×568", width: 320, height: 568 },
   { slug: "390", size: "390×844", width: 390, height: 844 },
   { slug: "landscape", size: "844×390 (landscape)", width: 844, height: 390 },
   {
     slug: "zoom",
-    size: "160×284 (320 phone at 200% zoom)",
-    width: 160,
-    height: 284,
-    zoom: 2,
+    size: `${ZOOM.width}×${ZOOM.height} (320 phone at 200% zoom)`,
+    width: ZOOM.width,
+    height: ZOOM.height,
+    zoom: ZOOM.factor,
   },
 ];
 
@@ -1392,6 +1399,7 @@ async function verifyScreenLayout(tab, spec, screen) {
             node.scrollLeft = node.scrollWidth;
           }
         }
+        window.scrollTo(document.documentElement.scrollWidth, window.scrollY);
       })
       .catch(() => undefined);
   }
@@ -1412,6 +1420,7 @@ async function verifyScreenLayout(tab, spec, screen) {
             node.scrollLeft = 0;
           }
         }
+        window.scrollTo(0, window.scrollY);
       })
       .catch(() => undefined);
   }
@@ -1424,6 +1433,101 @@ async function verifyScreenLayout(tab, spec, screen) {
     tabs,
     band,
   };
+}
+
+/**
+ * Lay any page out at 200% zoom and ask whether anything is cut off.
+ *
+ * The landing page's own zoom screen checks the tab strip and the band in
+ * detail; this is the pass the other pages get, since they have no such
+ * structures to count but do have content that can be hidden. A reader who
+ * zooms a 320px screen to 200% is given 160 CSS px, which is below the width
+ * WCAG asks a page to reflow to, so a page that scrolls sideways is fine here.
+ * A page whose root clips its overflow is not: that content is not narrow, it is
+ * gone, with no scrollbar to find it by.
+ *
+ * Every scroll container is scrolled to its right end before measuring, so the
+ * question the check answers is the one a reader asks — can I reach this? —
+ * rather than whether it happened to fit. `aria-hidden` scenery is skipped: it
+ * overhangs by design and nobody is meant to read it.
+ */
+async function verifyZoom(tab, spec) {
+  const here = { ...spec, name: `${spec.name}@zoom` };
+
+  await tab.setViewport({
+    width: ZOOM.width,
+    height: ZOOM.height,
+    deviceScaleFactor: ZOOM.factor,
+  });
+
+  await tab
+    .evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve(null)),
+          );
+        }),
+    )
+    .catch(() => undefined);
+
+  const measured = await tab.evaluate(() => {
+    const containers = [
+      document.documentElement,
+      ...document.querySelectorAll("body *"),
+    ];
+    const scrollable = containers.filter((node) => {
+      const style = getComputedStyle(node);
+      return style.overflowX === "auto" || style.overflowX === "scroll";
+    });
+    for (const node of scrollable) node.scrollLeft = node.scrollWidth;
+    // Nothing between some elements and the root clips at all, so the page
+    // itself scrolls — that is a scrollbar the reader has, and measuring before
+    // using it would report reachable content as unreachable.
+    window.scrollTo(document.documentElement.scrollWidth, window.scrollY);
+
+    const viewport = document.documentElement.clientWidth;
+    const cut = [];
+    for (const node of document.querySelectorAll("#root *")) {
+      if (node.closest('[aria-hidden="true"]')) continue;
+      const box = node.getBoundingClientRect();
+      if (box.width === 0 && box.height === 0) continue;
+      if (box.right <= viewport + 1) continue;
+      cut.push({
+        tag: node.tagName.toLowerCase(),
+        cls:
+          typeof node.className === "string"
+            ? (node.className.trim().split(/\s+/)[0] ?? "")
+            : "",
+        right: Math.round(box.right),
+        text: (node.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 32),
+      });
+    }
+
+    // Back to the left edge: the checks that follow read a page the way a reader
+    // first meets it.
+    for (const node of scrollable) node.scrollLeft = 0;
+    window.scrollTo(0, window.scrollY);
+
+    return { viewport, dpr: window.devicePixelRatio, cut };
+  });
+
+  if (Math.abs(measured.dpr - ZOOM.factor) > 0.01) {
+    note(
+      here.name,
+      `the screen rendered at ${measured.dpr}× rather than ${ZOOM.factor}×, so the zoom was not emulated`,
+    );
+  }
+
+  const first = measured.cut[0];
+  if (first) {
+    note(
+      here.name,
+      `${measured.cut.length} element(s) still end past the ${measured.viewport}px screen after scrolling, so they cannot be reached — the first is <${first.tag}${first.cls ? ` class="${first.cls}"` : ""}> ending at ${first.right}px ("${first.text}")`,
+    );
+  }
+
+  return { viewport: measured.viewport, cut: measured.cut.length };
 }
 
 /**
@@ -1512,6 +1616,7 @@ try {
   });
 
   const reports = [];
+  const zooms = [];
   let engineRecords = 0;
   let engineOpened = null;
   let engineSections = null;
@@ -1692,6 +1797,12 @@ try {
           }
         }
       }
+
+      const zoom = await verifyZoom(tab, spec);
+      suffix += zoom.cut
+        ? `; at 200% zoom ${zoom.cut} element(s) out of reach`
+        : ", at 200% zoom nothing cut off";
+      zooms.push({ name: spec.name, ...zoom });
 
       reports.push(
         `  ${spec.name.padEnd(8)} ${String(shape.textLength).padStart(5)} characters${suffix}  ${shape.heading}`,
