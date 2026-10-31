@@ -1201,23 +1201,25 @@ async function verifyCategoryParity(tab, spec, record) {
  * allowance per target is the same shape of mistake one level down: the site
  * that has been audited fifty times is exactly the site whose older runs hold
  * the disagreement, and two records of its fifty would read the runs either side
- * of the fix and none of what came before. Half of a target's runs, never fewer
- * than the newest pair and never more than a dozen of one site, with a ceiling
- * on the whole walk that a single run can still afford. When the ceiling is
- * reached the surplus is printed, so a bounded walk is described as bounded
- * rather than as complete.
+ * of the fix and none of what came before. So a target's strand is read to its
+ * end — up to a dozen runs of one site — with a ceiling on the whole walk that a
+ * single run can still afford. When the ceiling is reached the surplus is
+ * printed, so a bounded walk is described as bounded rather than as complete.
+ *
+ * A share of a target's runs rather than all of them was tried first, and it
+ * lost coverage instead of gaining it: on the store this publishes against it
+ * read twenty-one records where the plain budget read thirty-one, and the two
+ * records that carry the disagreement were among the ten it left out — a walk
+ * that reads deeper into long histories must not buy that by reading less
+ * anywhere. So the strand is read whole, and the ceiling is the only thing that
+ * ever stops the walk short.
  */
-const MIN_PROBES_PER_TARGET = 2;
 const MAX_PROBES_PER_TARGET = 12;
 const MAX_HISTORY_PROBES = 80;
 
 /** How deep to read into a target that holds `count` archived records. */
 function probesFor(count) {
-  const half = Math.ceil(count / 2);
-  return Math.min(
-    count,
-    Math.max(MIN_PROBES_PER_TARGET, Math.min(half, MAX_PROBES_PER_TARGET)),
-  );
+  return Math.min(count, MAX_PROBES_PER_TARGET);
 }
 
 /**
