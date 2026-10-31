@@ -1277,22 +1277,126 @@ function historyOrder(listed, skip, withTable) {
         Number(!hosting.has(hostOf(a))) - Number(!hosting.has(hostOf(b))),
     );
 
+  // The store's own shape, before any walk: every strand with how many runs it
+  // holds. The claims below are checked against this rather than against the
+  // order the walk produced, or a rule that changed its own depth would move the
+  // expectation with it and every check would agree with every bug.
+  const strands = [...groups].map(([group, ids]) => ({
+    group,
+    name: group.startsWith("record:") ? "" : group,
+    held: ids.length,
+  }));
+
   const deepest = ranked.reduce(
     (most, [, ids]) => Math.max(most, ids.length),
     0,
   );
   const order = [];
   for (let depth = 0; depth < deepest; depth += 1) {
-    for (const [strand, ids] of ranked) {
+    for (const [group, ids] of ranked) {
       if (!ids[depth]) continue;
-      order.push({
-        id: ids[depth],
-        strand: strand.startsWith("record:") ? "" : strand,
-        held: (groups.get(strand) ?? []).length,
-      });
+      order.push({ id: ids[depth], group });
     }
   }
-  return order;
+  return { order, strands };
+}
+
+/**
+ * What the archive walk claims about the store, checked in one place.
+ *
+ * Three numbers are printed and each can be wrong in a way that reads like
+ * success: the walk can offer more records than one run may read; it can call
+ * something complete because it stopped counting what it skipped; and it can
+ * read one run of each target and print the same "N of N" as a walk that read a
+ * strand to its end. They are checked together because they are one claim —
+ * "this is what the store held, this is how much of it was read, this is what
+ * was left" — and because whoever asks why a green run finished an archive it
+ * did not read should find all of it in one place rather than three.
+ *
+ * Depth is checked per strand and against that strand's own history: as many
+ * runs as the target holds, never more than the cap, and never fewer while the
+ * whole store fits under the ceiling. Past that, a strand short of the cap is
+ * the ceiling doing its job, which the surplus beside it already reports.
+ *
+ * Returns the strand the walk read deepest into, so the caller can print it:
+ * that is the number no total can stand in for.
+ */
+function checkArchiveWalk(spec, { eligible, candidates, beyond, strands }) {
+  const label = (strand) => strand.name || "a record with no target";
+  // What the rule owes the store, worked out from the store: each strand read to
+  // its end, up to the per-target cap. The band below is the walk's share of
+  // that, and it is the only expectation the fixture can be wrong about.
+  const allowed = strands.map((strand) => ({
+    ...strand,
+    runs: Math.min(strand.held, MAX_PROBES_PER_TARGET),
+  }));
+  const capacity = allowed.reduce((total, strand) => total + strand.runs, 0);
+  const expected = Math.min(capacity, MAX_HISTORY_PROBES);
+
+  // The walk offered exactly what the store's shape and the ceiling allow: no
+  // more (a ceiling that is not enforced), no fewer (a depth rule that reads
+  // one run of each target, or half of every strand, offers fewer).
+  if (candidates.length !== expected) {
+    note(
+      spec.name,
+      `the archive walk offered ${candidates.length} record(s) where ${capacity} run(s) fit each target's depth and the ${MAX_HISTORY_PROBES} ceiling allows ${expected}`,
+    );
+  }
+
+  // The arithmetic of the surplus: what the store held minus what was offered.
+  // Counted against the walk's own order instead, the records a target's depth
+  // left out go unreported, which is how a bounded run prints "0 beyond" over an
+  // archive it never finished.
+  if (beyond !== eligible - candidates.length) {
+    note(
+      spec.name,
+      `the walk offered ${candidates.length} record(s) and reported ${beyond} beyond its budget, which does not add up to the ${eligible} the store holds`,
+    );
+  }
+
+  const read = new Map();
+  for (const entry of candidates) {
+    read.set(entry.group, (read.get(entry.group) ?? 0) + 1);
+  }
+
+  // Fair share, because the walk goes breadth first: no strand is read less than
+  // its share of the rounds the ceiling paid for, and none past its own depth.
+  // A walk that read one strand to completion would fail the first bound even
+  // though its total matched.
+  const floor = Math.floor(candidates.length / Math.max(1, allowed.length));
+  const spare = capacity <= MAX_HISTORY_PROBES;
+  for (const strand of allowed) {
+    const got = read.get(strand.group) ?? 0;
+    if (got > strand.runs) {
+      note(
+        spec.name,
+        `the archive walk read ${got} run(s) of ${label(strand)} where the depth rule allows ${strand.runs} (${strand.held} in the store, cap ${MAX_PROBES_PER_TARGET})`,
+      );
+      continue;
+    }
+    if (spare && got < strand.runs) {
+      note(
+        spec.name,
+        `the archive walk read ${got} of the ${strand.runs} run(s) ${label(strand)} holds within its depth, and the whole store fitted the walk, so the rest went unread`,
+      );
+      continue;
+    }
+    if (got < Math.min(strand.runs, floor)) {
+      note(
+        spec.name,
+        `the archive walk read ${got} run(s) of ${label(strand)} where breadth first reading owes it at least ${Math.min(strand.runs, floor)} before the ceiling stops the walk`,
+      );
+    }
+  }
+
+  let deepest = null;
+  for (const strand of allowed) {
+    const got = read.get(strand.group) ?? 0;
+    if (!deepest || got > deepest.read) {
+      deepest = { strand: label(strand), read: got };
+    }
+  }
+  return deepest;
 }
 
 /**
@@ -2083,80 +2187,23 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     const eligible = audits.filter(
       (audit) => typeof audit?.id === "string" && !opened.has(audit.id),
     ).length;
-    const wanted = historyOrder(audits, opened, [...withTable]);
-    const candidates = wanted.slice(0, MAX_HISTORY_PROBES);
+    const walk = historyOrder(audits, opened, [...withTable]);
+    const candidates = walk.order.slice(0, MAX_HISTORY_PROBES);
     probed = candidates.length;
     // What the budget left unread. A store bigger than the ceiling keeps this
     // above zero, and a conflict sitting in the surplus would go unseen — so it
     // is reported rather than left as an inference from two equal numbers.
     archivedBeyond = Math.max(0, eligible - candidates.length);
-
-    /* The ceiling, and the arithmetic that has to come with it. A walk that
-       offers more records than one run may read is bounded by nothing, and a
-       walk whose surplus is not the difference between what the store held and
-       what was offered under-reports what it skipped — which is how a bounded
-       run ends up printing the same line as a complete one. The second check is
-       what pins that difference to the store rather than to the walk's own
-       order: counting the surplus as the records the ceiling cut, and not the
-       ones a target's depth left out, is the version that reads "0 beyond" over
-       an archive it did not finish. */
-    if (probed > MAX_HISTORY_PROBES) {
-      note(
-        spec.name,
-        `the archive walk offered ${probed} record(s), past the ${MAX_HISTORY_PROBES} one run may read`,
-      );
-    }
-    if (archivedBeyond !== eligible - probed) {
-      note(
-        spec.name,
-        `the walk offered ${probed} record(s) and reported ${archivedBeyond} beyond its budget, which does not add up to the ${eligible} the store holds`,
-      );
-    }
-    // How deep the walk went into its deepest strand. The total says the walk
-    // happened; this says whether it went anywhere, and it is the only reading
-    // that can tell a store with thirteen runs of one site read to twelve apart
-    // from one read to two.
-    const byStrand = new Map();
-    for (const entry of candidates) {
-      if (!entry.strand) continue;
-      const row = byStrand.get(entry.strand) ?? {
-        read: 0,
-        held: entry.held,
-      };
-      row.read += 1;
-      byStrand.set(entry.strand, row);
-    }
-    for (const [strand, { read }] of byStrand) {
-      if (!deepestStrand || read > deepestStrand.read) {
-        deepestStrand = { strand, read };
-      }
-    }
-
-    /* What the depth rule promises, strand by strand: as many of a target's runs
-       as its own history holds, and never more than the cap. Both halves are
-       checked because both failures are silent — a walk that reads one run of
-       each target prints the same "N of N" as one that reads a strand to its
-       end, and a cap that is lifted reads deeper than the run was allowed to.
-       The equality only holds while the whole walk fits under the ceiling: past
-       it, a strand short of the cap is the ceiling doing its job, which the
-       surplus on the printed line already reports. */
-    const withinCeiling = eligible <= MAX_HISTORY_PROBES;
-    for (const [strand, { read, held }] of byStrand) {
-      const allowed = Math.min(held, MAX_PROBES_PER_TARGET);
-      if (read > allowed) {
-        note(
-          spec.name,
-          `the archive walk read ${read} run(s) of ${strand} where the depth rule allows ${allowed} (${held} in the store, cap ${MAX_PROBES_PER_TARGET})`,
-        );
-        continue;
-      }
-      if (withinCeiling && read < allowed) {
-        note(
-          spec.name,
-          `the archive walk read ${read} of the ${allowed} run(s) ${strand} holds within its depth while the store fitted the walk, so the rest went unread`,
-        );
-      }
-    }
+    // Every claim the line makes about the store, held against the walk that
+    // made it: the ceiling, the surplus, and the depth of each strand. How deep
+    // the walk went is the one reading no total can stand in for, so it comes
+    // back for the line.
+    deepestStrand = checkArchiveWalk(spec, {
+      eligible,
+      candidates,
+      beyond: archivedBeyond,
+      strands: walk.strands,
+    });
     const found = await probeHistory(
       tab,
       candidates.map((entry) => entry.id),
