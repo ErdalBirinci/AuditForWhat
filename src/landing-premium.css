@@ -1061,6 +1061,755 @@
   color: var(--color-accent-ink);
 }
 
+/* ── The film ────────────────────────────────────────────────────────────
+   The system played back: six scenes, one screen, no video file. It is the
+   first thing under the hero because a reader who has just been told what the
+   audit finds should be shown the machine that finds it.
+
+   The screen is dark in both appearances — a film is a dark rectangle, and the
+   light page around it is the room. Everything inside is drawn from DOM and
+   SVG, so the picture is crisp at any density, follows the language of the
+   page, and costs the bundle nothing beyond this stylesheet.
+
+   Motion rule for this block: the base style of every element is its finished
+   state, and the animation only describes how it arrives. A reader who asked
+   for reduced motion gets the finished frames — a readable storyboard — rather
+   than a stack of invisible elements waiting for an animation that will never
+   run. */
+
+.pl-film-section {
+  padding-top: clamp(48px, 7vw, 88px);
+  scroll-margin-top: 88px;
+}
+
+.pl-film {
+  margin-top: clamp(22px, 3.4vw, 34px);
+  perspective: 1400px;
+}
+
+.pl-film-stage {
+  position: relative;
+  display: grid;
+  gap: clamp(10px, 1.6vw, 16px);
+  padding: clamp(14px, 2.2vw, 24px);
+  border-radius: 20px;
+  overflow: hidden;
+  color: var(--pl-on-stage);
+  background:
+    radial-gradient(90% 120% at 88% -20%, rgb(106 155 255 / 0.22), transparent 62%),
+    radial-gradient(80% 110% at 6% 118%, rgb(56 224 200 / 0.16), transparent 60%),
+    linear-gradient(168deg, #0b1220, #05070d 72%);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    0 2px 4px rgb(16 24 40 / 0.08),
+    0 44px 84px -52px rgb(8 12 22 / 0.8);
+}
+
+/* One light source, a few percent stronger than the stage behind it. */
+.pl-film-glow {
+  position: absolute;
+  inset: -40% 20% auto;
+  height: 240px;
+  background: radial-gradient(50% 100% at 50% 0%, rgb(167 139 250 / 0.22), transparent 70%);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.pl-film-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(156px, 21vw, 188px);
+}
+
+/* A scene is remounted by its key, so its entrance animations restart on a
+   chapter jump without the component tracking a single timer for them. */
+.pl-film-scene {
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
+.pl-film-card {
+  width: min(100%, 430px);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.045);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 22px 44px -32px #000;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: rgb(220 230 248 / 0.82);
+}
+
+/* ── Scene 1: the target ────────────────────────────────────────────────── */
+
+.pl-film-console {
+  display: grid;
+  gap: 12px;
+  padding: 14px 15px;
+}
+.pl-film-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  color: #eef3ff;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pl-film-prompt {
+  color: var(--pl-teal);
+}
+.pl-film-typed {
+  animation: pl-film-type 1.1s steps(18, end) both;
+}
+.pl-film-caret {
+  width: 6px;
+  height: 13px;
+  flex: none;
+  border-radius: 1px;
+  background: var(--pl-teal);
+  animation: pl-film-blink 1s steps(2, end) 1.1s infinite;
+}
+.pl-film-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.pl-film-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding-top: 6px;
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+}
+.pl-film-row dt {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(159 173 201 / 0.75);
+}
+.pl-film-row dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 10.5px;
+  color: rgb(232 240 255 / 0.9);
+  overflow-wrap: anywhere;
+}
+.pl-film-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.pl-film-chips b {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgb(106 155 255 / 0.32);
+  background: rgb(106 155 255 / 0.12);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #cfe0ff;
+}
+
+/* ── Scene 2: the walk ──────────────────────────────────────────────────── */
+
+.pl-film-graph {
+  width: min(100%, 340px);
+  height: auto;
+}
+.pl-film-edge {
+  stroke: rgb(106 155 255 / 0.45);
+  stroke-width: 1;
+  stroke-dasharray: 240;
+  stroke-dashoffset: 0;
+  animation: pl-film-edge 0.5s ease-out var(--d) both;
+}
+.pl-film-node circle:first-child {
+  fill: var(--pl-blue);
+  animation: pl-film-node 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
+}
+.pl-film-node.is-root circle:first-child {
+  fill: var(--pl-teal);
+}
+.pl-film-ring {
+  fill: none;
+  stroke: rgb(56 224 200 / 0.5);
+  stroke-width: 1;
+  animation: pl-film-ring 1.6s ease-out var(--d) infinite;
+}
+.pl-film-graph-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  fill: rgb(159 173 201 / 0.8);
+  animation: pl-film-fade 0.6s ease-out 0.2s both;
+}
+
+/* ── Scene 3: the measurement ───────────────────────────────────────────── */
+
+.pl-film-browser {
+  position: relative;
+  width: min(100%, 400px);
+  overflow: hidden;
+  padding: 0;
+}
+.pl-film-chrome {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  background: rgb(255 255 255 / 0.04);
+}
+.pl-film-chrome i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.22);
+}
+.pl-film-chrome span {
+  margin-left: 6px;
+  font-size: 9.5px;
+  color: rgb(220 230 248 / 0.62);
+}
+.pl-film-page {
+  display: grid;
+  gap: 7px;
+  padding: 13px 12px 52px;
+}
+.pl-film-bar {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.12);
+}
+.pl-film-slot {
+  display: grid;
+  gap: 6px;
+  margin-top: 3px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px dashed rgb(255 255 255 / 0.14);
+}
+.pl-film-banner {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgb(9 14 26 / 0.95);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: 0 16px 30px -22px #000;
+  font-size: 10px;
+  color: #eef3ff;
+  animation: pl-film-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.85s both;
+}
+.pl-film-banner-btns {
+  display: flex;
+  gap: 5px;
+}
+.pl-film-banner-btns b {
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.pl-film-banner-btns b.is-primary {
+  border-color: transparent;
+  background: var(--pl-teal);
+  color: #041014;
+}
+/* The sweep is what the engine does that a screenshot cannot show: it goes
+   through the page looking, rather than looking once. */
+.pl-film-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgb(106 155 255 / 0.16) 46%,
+    rgb(106 155 255 / 0.3) 50%,
+    rgb(106 155 255 / 0.16) 54%,
+    transparent 100%
+  );
+  background-size: 100% 42%;
+  background-repeat: no-repeat;
+  animation: pl-film-scan 2.6s ease-in-out 0.4s infinite;
+}
+
+/* ── Scene 4: the binding ───────────────────────────────────────────────── */
+
+.pl-film-bind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2.6vw, 24px);
+  padding: 14px;
+}
+.pl-film-dial {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 84px;
+  flex: none;
+}
+.pl-film-dial svg {
+  width: 70px;
+  height: 70px;
+  transform: rotate(-90deg);
+}
+.pl-film-dial-track,
+.pl-film-dial-arc {
+  fill: none;
+  stroke-width: 6;
+}
+.pl-film-dial-track {
+  stroke: rgb(255 255 255 / 0.12);
+}
+.pl-film-dial-arc {
+  stroke: var(--color-vivid-red);
+  stroke-linecap: round;
+  stroke-dasharray: 163.4;
+  /* The finished arc is the base style: 47 of 100 is 53 % of the circle left
+     unlit, and the animation starts from the empty ring. */
+  stroke-dashoffset: calc(163.4 * (1 - var(--score) / 100));
+  animation: pl-film-dial 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both;
+}
+.pl-film-dial > span {
+  position: absolute;
+  top: 22px;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  color: #eef3ff;
+}
+.pl-film-dial b {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.pl-film-dial small {
+  font-size: 9px;
+  color: rgb(159 173 201 / 0.9);
+}
+.pl-film-dial em {
+  font-size: 8.5px;
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: rgb(159 173 201 / 0.85);
+}
+.pl-film-findings {
+  display: grid;
+  gap: 6px;
+  min-width: min(100%, 196px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-film-finding {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.045);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  font-size: 10px;
+  color: rgb(220 230 248 / 0.8);
+  animation: pl-film-slide 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
+}
+.pl-film-finding i {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+}
+.pl-film-finding.is-high i {
+  background: var(--color-vivid-red);
+  box-shadow: 0 0 8px rgb(255 69 58 / 0.7);
+}
+.pl-film-finding.is-mid i {
+  background: var(--color-vivid-amber);
+}
+.pl-film-finding b {
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: #eef3ff;
+}
+
+/* ── Scene 5: the dossier ───────────────────────────────────────────────── */
+
+.pl-film-stack {
+  position: relative;
+  /* A portrait sheet, because a dossier is one: a landscape card here read as
+     a business card behind the caption instead of the document being sold. */
+  width: min(100%, 152px);
+  height: 176px;
+}
+.pl-film-sheet {
+  position: absolute;
+  inset: 0 8px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f8faff, #dde4f2);
+  box-shadow: 0 20px 38px -26px #000;
+}
+.pl-film-sheet.is-third {
+  transform: translate(-14px, 8px) rotate(-7deg);
+  opacity: 0.45;
+  animation: pl-film-sheet 0.5s ease-out 0.1s both;
+}
+.pl-film-sheet.is-second {
+  transform: translate(10px, 3px) rotate(4deg);
+  opacity: 0.75;
+  animation: pl-film-sheet 0.5s ease-out 0.3s both;
+}
+.pl-film-sheet.is-first {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  color: #12161f;
+  animation: pl-film-sheet 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s both;
+}
+.pl-film-sheet-head {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4a5262;
+}
+.pl-film-sheet.is-first > b {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #12161f;
+}
+.pl-film-sheet-foot {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: #4a5262;
+}
+
+/* ── Scene 6: the seal ──────────────────────────────────────────────────── */
+
+.pl-film-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(100%, 430px);
+}
+.pl-film-link {
+  position: relative;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgb(56 224 200 / 0.34);
+  background: rgb(56 224 200 / 0.09);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: #bff6ee;
+  animation: pl-film-slide 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both;
+}
+/* The link between two hashes is the claim: each entry signs the one before
+   it, so a removed row breaks the chain rather than the seal alone. */
+.pl-film-link + .pl-film-link::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -12px;
+  width: 12px;
+  height: 1px;
+  background: rgb(56 224 200 / 0.42);
+}
+.pl-film-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  margin-left: 12px;
+  border-radius: 7px;
+  border: 1px solid rgb(56 224 200 / 0.5);
+  background: rgb(56 224 200 / 0.14);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d8fffa;
+  transform: rotate(-4deg);
+  animation: pl-film-stamp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 1.15s both;
+}
+
+/* ── The readout: chapter, sentence, controls ───────────────────────────── */
+
+.pl-film-readout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: clamp(10px, 2vw, 18px);
+  padding: 0 2px;
+}
+.pl-film-step {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: rgb(159 173 201 / 0.7);
+}
+.pl-film-step span {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--pl-teal);
+}
+.pl-film-caption h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #eef3ff;
+}
+.pl-film-caption p {
+  margin: 4px 0 0;
+  max-width: 64ch;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgb(210 222 244 / 0.74);
+}
+.pl-film-controls {
+  display: flex;
+  gap: 6px;
+}
+.pl-film-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.06);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #eef3ff;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+.pl-film-btn:hover {
+  background: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.24);
+}
+.pl-film-btn:focus-visible {
+  outline: 2px solid var(--pl-blue);
+  outline-offset: 2px;
+}
+.pl-film-btn-icon {
+  padding: 6px;
+}
+
+/* The rail: one segment per scene, as wide as the scene is long. It is the
+   progress bar and the table of contents at once, so a reader who wants the
+   seal does not have to wait twenty-five seconds for it. */
+.pl-film-track {
+  display: flex;
+  gap: 5px;
+}
+/* The unfilled track is drawn per segment rather than once across the rail:
+   six segments of different widths are the chapter list, and an invisible
+   remainder would read as one short bar instead of six. */
+.pl-film-seg {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: var(--grow) 1 0%;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.pl-film-seg::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.13);
+}
+.pl-film-seg:focus-visible {
+  outline: 2px solid var(--pl-blue);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.pl-film-seg-fill {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.16);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.pl-film-seg.is-done .pl-film-seg-fill {
+  background: rgb(106 155 255 / 0.5);
+  transform: scaleX(1);
+}
+.pl-film-seg.is-now .pl-film-seg-fill {
+  background: var(--pl-teal);
+}
+
+@media (max-width: 700px) {
+  .pl-film-readout {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pl-film-step {
+    display: none;
+  }
+  .pl-film-caption p {
+    font-size: 12px;
+  }
+}
+
+@keyframes pl-film-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes pl-film-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes pl-film-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pl-film-node {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+    transform-origin: center;
+  }
+}
+
+@keyframes pl-film-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.7);
+    transform-origin: center;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+    transform-origin: center;
+  }
+}
+
+@keyframes pl-film-edge {
+  from {
+    stroke-dashoffset: 240;
+  }
+}
+
+@keyframes pl-film-rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+@keyframes pl-film-scan {
+  0% {
+    opacity: 0;
+    background-position: 0 -60%;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    background-position: 0 160%;
+  }
+}
+
+@keyframes pl-film-slide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes pl-film-dial {
+  from {
+    stroke-dashoffset: 163.4;
+  }
+}
+
+@keyframes pl-film-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(16px) rotate(0deg) scale(0.94);
+  }
+}
+
+@keyframes pl-film-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.35) rotate(-12deg);
+  }
+}
+
+/* The storyboard, for a reader who asked for less motion: every frame in its
+   finished state, and no clock running (the component starts paused there). */
+@media (prefers-reduced-motion: reduce) {
+  .pl-film-scene *,
+  .pl-film-glow {
+    animation: none;
+  }
+}
+
 /* ── Motion ────────────────────────────────────────────────────────────── */
 
 @keyframes pl-float {

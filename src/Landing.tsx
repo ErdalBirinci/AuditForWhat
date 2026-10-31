@@ -13,6 +13,7 @@ import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
 import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker, ThemeToggle } from "./components/Chrome";
+import { SystemFilm } from "./components/SystemFilm";
 import { normalizeSite, validEmail } from "./shared/url";
 import { PLANS, formatPrice, type PlanId } from "./shared/plans";
 import {
@@ -2619,6 +2620,22 @@ export function Landing() {
       </div>
 
       <main className="pl-main">
+        {/* Before the money and before the method: the whole machine, played
+            back in six scenes. A reader who has read the headline knows what
+            the audit finds; this is the first place the page shows how. */}
+        <section
+          id="film"
+          aria-labelledby="film-heading"
+          className="pl-section pl-film-section"
+        >
+          <p className="pl-kicker">{t("landing.film.kicker")}</p>
+          <h2 id="film-heading" className="pl-h2">
+            {t("landing.film.heading")}
+          </h2>
+          <p className="pl-sub">{t("landing.film.body")}</p>
+          <SystemFilm t={t} />
+        </section>
+
         <section
           id="order"
           aria-labelledby="order-heading"

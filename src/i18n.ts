@@ -938,6 +938,33 @@ const en: Dict = {
   "landing.confirm.quote": ", quoting the address you ordered with.",
   "landing.confirm.again": "Order another audit",
 
+  "landing.film.kicker": "The whole system",
+  "landing.film.heading": "One audit, end to end",
+  "landing.film.body":
+    "From the order to the sealed dossier: the address is resolved, its pages are walked in a real browser, the consent banner and the cookies are measured, every observation becomes a finding bound to an article, and the report is sealed before it leaves.",
+  "landing.film.play": "Play",
+  "landing.film.pause": "Pause",
+  "landing.film.restart": "Replay",
+  "landing.film.chapter": "Chapter",
+  "landing.film.scene.0.title": "Target",
+  "landing.film.scene.0.note":
+    "Nothing is measured before the hostname is resolved: DNS, the hosting network and the country decide which instruments bind.",
+  "landing.film.scene.1.title": "Walk",
+  "landing.film.scene.1.note":
+    "The pages are walked in a real browser — links, forms, subdomains, scripts — so what is examined is the site as it is served, not as its HTML reads.",
+  "landing.film.scene.2.title": "Measure",
+  "landing.film.scene.2.note":
+    "The consent banner is opened and both answers are tried. The cookies that survive, the headers sent and the trackers loaded are kept as evidence.",
+  "landing.film.scene.3.title": "Bind",
+  "landing.film.scene.3.note":
+    "Each observation becomes a finding with a control, an article and a severity. What the hosting does not make binding is excluded, with the reason written down.",
+  "landing.film.scene.4.title": "Write",
+  "landing.film.scene.4.note":
+    "The measurements score the sections and the sections make the dossier: verdict, findings, cookie table, evidence, and the changes since the last run.",
+  "landing.film.scene.5.title": "Seal",
+  "landing.film.scene.5.note":
+    "Every entry in the ledger is sealed with HMAC-SHA-256 and chained to the one before it, so a dossier altered afterwards cannot be verified.",
+
   "landing.steps.heading": "How it works",
   "landing.examines.heading": "What it examines",
   "landing.limits.heading": "What this audit cannot see",
@@ -2191,6 +2218,33 @@ const tr: Dict = {
     "Ulaşmadıysa önce gereksiz klasörü kontrol edin, ardından şu adrese yazın",
   "landing.confirm.quote": " — sipariş verdiğiniz adresi belirterek.",
   "landing.confirm.again": "Başka bir denetim sipariş edin",
+
+  "landing.film.kicker": "Sistemin tamamı",
+  "landing.film.heading": "Bir denetim, baştan sona",
+  "landing.film.body":
+    "Siparişten mühürlü dossieye: adres çözümlenir, sayfaları gerçek bir tarayıcıda gezilir, onay afişi ve çerezler ölçülür, her gözlem bir maddeye bağlanan bir bulguya dönüşür ve rapor yola çıkmadan önce mühürlenir.",
+  "landing.film.play": "Oynat",
+  "landing.film.pause": "Duraklat",
+  "landing.film.restart": "Baştan",
+  "landing.film.chapter": "Bölüm",
+  "landing.film.scene.0.title": "Hedef",
+  "landing.film.scene.0.note":
+    "Hiçbir şey ölçülmeden önce adres çözümlenir: DNS, barındırma ağı ve ülke, hangi mevzuatın bağlayıcı olduğunu belirler.",
+  "landing.film.scene.1.title": "Tarama",
+  "landing.film.scene.1.note":
+    "Sayfalar gerçek bir tarayıcıda gezilir — bağlantılar, formlar, alt alanlar, betikler — yani incelenen şey HTML'in okunuşu değil, sitenin sunulduğu hâlidir.",
+  "landing.film.scene.2.title": "Ölçüm",
+  "landing.film.scene.2.note":
+    "Onay afişi açılır ve iki cevap da denenir. Hayatta kalan çerezler, gönderilen başlıklar ve yüklenen izleyiciler kanıt olarak saklanır.",
+  "landing.film.scene.3.title": "Bağlama",
+  "landing.film.scene.3.note":
+    "Her gözlem bir kontrol, bir madde ve bir önem derecesiyle bulguya dönüşür. Barındırmanın bağlayıcı kılmadığı mevzuat, gerekçesi yazılarak dışarıda bırakılır.",
+  "landing.film.scene.4.title": "Yazım",
+  "landing.film.scene.4.note":
+    "Ölçümler bölümleri puanlar, bölümler dossieyi kurar: karar, bulgular, çerez tablosu, kanıtlar ve son koşudan bu yana değişenler.",
+  "landing.film.scene.5.title": "Mühür",
+  "landing.film.scene.5.note":
+    "Defterdeki her girdi HMAC-SHA-256 ile ve kendinden öncekine zincirlenerek mühürlenir; sonradan değiştirilmiş bir dossie doğrulanamaz.",
 
   "landing.steps.heading": "Nasıl çalışır",
   "landing.examines.heading": "Neyi inceler",
@@ -3464,6 +3518,33 @@ const de: Dict = {
   "landing.confirm.quote":
     " — mit Angabe der Adresse, mit der Sie bestellt haben.",
   "landing.confirm.again": "Ein weiteres Audit bestellen",
+
+  "landing.film.kicker": "Das ganze System",
+  "landing.film.heading": "Ein Audit, von Anfang bis Ende",
+  "landing.film.body":
+    "Vom Auftrag bis zum versiegelten Dossier: die Adresse wird aufgelöst, ihre Seiten werden in einem echten Browser abgelaufen, Banner und Cookies werden gemessen, jede Beobachtung wird ein Befund mit Artikel — und der Bericht wird versiegelt, bevor er das Haus verlässt.",
+  "landing.film.play": "Abspielen",
+  "landing.film.pause": "Pause",
+  "landing.film.restart": "Neu abspielen",
+  "landing.film.chapter": "Kapitel",
+  "landing.film.scene.0.title": "Ziel",
+  "landing.film.scene.0.note":
+    "Nichts wird gemessen, bevor der Hostname aufgelöst ist: DNS, Hosting-Netz und Land entscheiden, welche Regelwerke binden.",
+  "landing.film.scene.1.title": "Ablauf",
+  "landing.film.scene.1.note":
+    "Die Seiten werden in einem echten Browser abgelaufen — Links, Formulare, Subdomains, Skripte. Geprüft wird die ausgelieferte Seite, nicht ihr HTML-Text.",
+  "landing.film.scene.2.title": "Messung",
+  "landing.film.scene.2.note":
+    "Das Consent-Banner wird geöffnet und beide Antworten werden versucht. Die überlebenden Cookies, die gesendeten Header und die geladenen Tracker bleiben als Beleg.",
+  "landing.film.scene.3.title": "Bindung",
+  "landing.film.scene.3.note":
+    "Jede Beobachtung wird ein Befund mit Kontrolle, Artikel und Schweregrad. Was das Hosting nicht bindend macht, entfällt — mit Begründung.",
+  "landing.film.scene.4.title": "Schrift",
+  "landing.film.scene.4.note":
+    "Die Messungen bewerten die Abschnitte, die Abschnitte bilden das Dossier: Urteil, Befunde, Cookie-Tabelle, Belege und die Änderungen seit dem letzten Lauf.",
+  "landing.film.scene.5.title": "Siegel",
+  "landing.film.scene.5.note":
+    "Jeder Eintrag im Register wird mit HMAC-SHA-256 versiegelt und an den vorigen gekettet; ein nachträglich verändertes Dossier lässt sich nicht verifizieren.",
 
   "landing.steps.heading": "So funktioniert es",
   "landing.examines.heading": "Was es prüft",
@@ -4741,6 +4822,33 @@ const fr: Dict = {
     "S'il n'est pas arrivé, vérifiez d'abord les indésirables, puis écrivez à",
   "landing.confirm.quote": " en indiquant l'adresse utilisée pour commander.",
   "landing.confirm.again": "Commander un autre audit",
+
+  "landing.film.kicker": "Le système entier",
+  "landing.film.heading": "Un audit, de bout en bout",
+  "landing.film.body":
+    "De la commande au dossier scellé : l'adresse est résolue, ses pages sont parcourues par un vrai navigateur, la bannière et les cookies sont mesurés, chaque observation devient un constat rattaché à un article, et le rapport est scellé avant de partir.",
+  "landing.film.play": "Lire",
+  "landing.film.pause": "Pause",
+  "landing.film.restart": "Rejouer",
+  "landing.film.chapter": "Chapitre",
+  "landing.film.scene.0.title": "Cible",
+  "landing.film.scene.0.note":
+    "Rien n'est mesuré avant que le nom d'hôte soit résolu : DNS, réseau d'hébergement et pays décident des textes qui s'appliquent.",
+  "landing.film.scene.1.title": "Parcours",
+  "landing.film.scene.1.note":
+    "Les pages sont parcourues dans un vrai navigateur — liens, formulaires, sous-domaines, scripts. On examine le site tel qu'il est servi, pas son HTML.",
+  "landing.film.scene.2.title": "Mesure",
+  "landing.film.scene.2.note":
+    "La bannière de consentement est ouverte et les deux réponses sont essayées. Les cookies qui survivent, les en-têtes envoyés et les traceurs chargés restent comme preuves.",
+  "landing.film.scene.3.title": "Rattachement",
+  "landing.film.scene.3.note":
+    "Chaque observation devient un constat avec un contrôle, un article et une gravité. Ce que l'hébergement ne rend pas applicable est écarté, motif écrit.",
+  "landing.film.scene.4.title": "Rédaction",
+  "landing.film.scene.4.note":
+    "Les mesures notent les sections, les sections composent le dossier : verdict, constats, tableau des cookies, preuves et changements depuis le dernier passage.",
+  "landing.film.scene.5.title": "Sceau",
+  "landing.film.scene.5.note":
+    "Chaque entrée du registre est scellée en HMAC-SHA-256 et chaînée à la précédente : un dossier modifié après coup ne se vérifie plus.",
 
   "landing.steps.heading": "Comment cela fonctionne",
   "landing.examines.heading": "Ce qu'il examine",
