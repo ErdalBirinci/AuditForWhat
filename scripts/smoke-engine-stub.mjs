@@ -15,6 +15,17 @@
  * Everything else gets a 404, deliberately: a stub that inventing plausible
  * answers for endpoints nobody implemented would hide exactly the breakage this
  * is meant to find.
+ *
+ * The sample itself predates the deep-inspection layer and says so on the page
+ * ("this record predates the cookie-table comparison"), which is a true
+ * statement about a 2026-10 dossier and the reason the landing page previews
+ * it. But a check that reports "unmeasured" every time is a check that never
+ * measured anything, and the cookie block is the part of the report most likely
+ * to break silently: its summary is six counts in a fixed order and its rows are
+ * matched cell by cell. So the record served here carries a comparison composed
+ * in this file — see `withCookieComparison`. The numbers are invented; the
+ * shape, and the coherence between them (two issues, one undeclared and one
+ * purpose, counted once each), are not.
  */
 import { readFileSync } from "node:fs";
 
@@ -23,8 +34,119 @@ const SAMPLE = (name) =>
     readFileSync(new URL(`../src/sample/${name}`, import.meta.url), "utf8"),
   );
 
+/**
+ * The sample record, plus the one layer it was written before.
+ *
+ * Every count below is derived from the issue list beside it rather than typed
+ * twice: a fixture whose summary says "2 undeclared" while its table lists one
+ * undeclared row tests nothing, because the console would then be held against
+ * a record no engine could have produced. `tablesRead` is 1, and the counts are
+ * those of a single notice page: four declared names, three cookies set by the
+ * responses, two of them disagreeing with the table.
+ */
+function withCookieComparison(audit) {
+  const issues = [
+    {
+      name: "ad_session",
+      kind: "undeclared",
+      // The record's own words, not the interface's: these cells are evidence a
+      // reader checks, and a translated fixture would prove the renderer only
+      // against itself.
+      declared: "not declared",
+      observed: "1 year",
+      detail:
+        "A first-party response sets this cookie, and the notice's table lists no such name.",
+    },
+    {
+      name: "_ga",
+      kind: "purpose",
+      declared: "analytics",
+      observed: "advertising",
+      detail:
+        "The table describes this cookie as analytics; the page loads it from a tag the audit recognises as advertising.",
+    },
+  ];
+
+  const count = (kind) => issues.filter((issue) => issue.kind === kind).length;
+  const cookieTable = {
+    tablesRead: 1,
+    declaredCount: 4,
+    observedCount: 3,
+    issues,
+    undeclared: count("undeclared"),
+    durationMismatches: count("duration"),
+    purposeMismatches: count("purpose"),
+    // Nothing was left unchecked: a lifetime the table states is a lifetime the
+    // header was compared with, so the remaining column is zero rather than "we
+    // did not look".
+    unverified: 0,
+    notes: [],
+    categories: {
+      declared: ["essential", "analytics"],
+      offered: ["essential", "analytics", "advertising"],
+      labels: ["Strictly necessary", "Analytics", "Advertising"],
+      source: "markup",
+      compared: true,
+      issues: [
+        {
+          category: "advertising",
+          kind: "unused-key",
+          declared: "not described",
+          offered: "Advertising",
+          detail:
+            "The banner offers a key for advertising, a purpose the notice's table never describes.",
+        },
+      ],
+      notOffered: 0,
+      unusedKeys: 1,
+      observedWithoutKey: 0,
+      notes: [],
+    },
+  };
+
+  return {
+    ...audit,
+    deepInspection: {
+      claims: [],
+      forms: [],
+      cookieTable,
+      csp: {
+        present: false,
+        enforced: false,
+        reportOnly: false,
+        grade: "F",
+        score: 0,
+        directives: [],
+        defects: [],
+        nonceOrHash: false,
+        strictDynamic: false,
+      },
+      integrity: {
+        externalScripts: 0,
+        scriptsWithSri: 0,
+        externalStyles: 0,
+        stylesWithSri: 0,
+        unprotectedHosts: [],
+      },
+      mixedContent: [],
+      // Said plainly rather than filled in: a certificate reading is evidence,
+      // and the smoke record has none to show.
+      certificate: null,
+      certificateError: "The smoke record carries no certificate reading.",
+      summary: {
+        claimsChecked: 0,
+        contradicted: 0,
+        forms: 0,
+        sensitiveForms: 0,
+        cookieDiscrepancies: issues.length,
+        cspGrade: "F",
+      },
+    },
+  };
+}
+
 export function createStubEngine() {
-  const audit = SAMPLE("audit.json");
+  const audit = withCookieComparison(SAMPLE("audit.json"));
   const summary = SAMPLE("summary.json");
   const health = SAMPLE("health.json");
   const verification = SAMPLE("verify.json");
