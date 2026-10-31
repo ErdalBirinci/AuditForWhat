@@ -603,10 +603,12 @@
 /* The seal, lifted off the sheet. This is the one object that floats in front
    of the report, because it is the one claim the product makes about the
    report itself. */
+/* Below the sheet rather than under its corner: at 74% the stamp's label sat
+   half behind the card, which read as a mistake rather than as a seal. */
 .pl-seal {
   position: absolute;
-  right: 6%;
-  top: 74%;
+  right: 7%;
+  top: 86%;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1733,4 +1735,408 @@
   margin: 6px 0 0;
   font-size: 12px;
   color: var(--color-ink-3);
+}
+
+/* ── The four confirmations under the hero button ─────────────────────────
+   Glass pills, the same material as the eyebrow above the headline, because
+   they answer the same question at a different resolution: what am I buying,
+   and what is it made of. They wrap rather than scroll: a horizontal strip
+   under a call to action is a row somebody can miss on a phone. */
+
+/* A 2×2 block rather than a wrapping row: at 1440 the four labels do not fit
+   on one line beside the headline, and three-then-one reads as a wrap that
+   went wrong. Two columns of equal width read as a set. */
+.pl-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 452px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pl-chip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  min-width: 0;
+  padding: 7px 12px 7px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background: rgb(255 255 255 / 0.045);
+  color: #c5d2ea;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  /* German carries the longest label ("Hash-verkettetes Journal"); wrapping
+     inside a pill is quieter than truncating a claim. */
+  white-space: normal;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    color 150ms ease;
+}
+
+.pl-chip svg {
+  flex: none;
+  color: var(--pl-teal);
+}
+
+.pl-chip:hover {
+  border-color: rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.075);
+  color: #eef3ff;
+}
+
+@media (max-width: 430px) {
+  .pl-chip {
+    font-size: 11px;
+    padding: 6px 10px 6px 9px;
+  }
+}
+
+/* ── The dossier, in three moments ────────────────────────────────────────
+   The panel beside the order form is the product, not a screenshot of it: a
+   tab strip over one finished dossier. The height is reserved so switching
+   tabs does not move the checkout beside it — a form that jumps while
+   somebody is filling it is a form that gets abandoned. */
+
+.pl-moment-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--color-line-soft);
+  background: var(--color-surface-2);
+}
+
+.pl-moment-tab {
+  flex: 1 1 0;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.pl-moment-tab:hover {
+  color: var(--color-ink);
+}
+
+.pl-moment-tab[aria-selected="true"] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 0.08),
+    0 0 0 1px var(--color-line-soft);
+}
+
+.pl-moment-tab:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.pl-moment-body {
+  min-height: 214px;
+  margin-top: 14px;
+  border-radius: var(--r-inner, 14px);
+}
+
+.pl-moment-body:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+.pl-moment-find-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pl-moment-sev {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+}
+
+.pl-moment-fw {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-3);
+}
+
+.pl-moment-title {
+  margin: 10px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.pl-moment-copy {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+
+.pl-moment-evidence {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-surface-2);
+}
+
+.pl-moment-evidence span {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-3);
+}
+
+.pl-moment-evidence code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.pl-moment-cite {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-ink-3);
+}
+
+.pl-moment-chain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pl-moment-chain li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  font-size: 12.5px;
+}
+
+.pl-moment-chain li + li {
+  border-top: 1px dashed var(--color-line-soft);
+}
+
+.pl-moment-bond {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--color-accent) 72%, transparent);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.pl-moment-link {
+  flex: 1 1 auto;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.pl-moment-chain code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-ink-3);
+}
+
+.pl-moment-note {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+
+.pl-moment-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-accent-ink);
+}
+
+/* ── A banner is not an audit ─────────────────────────────────────────────
+   Two ledgers and the seam between them. The left card is deliberately the
+   quieter object — dashed hairline, muted ink, no accent — because it is the
+   thing the page is not selling, and the eye should arrive at the right card
+   second. The medallion is the argument, so it gets the only round shape on
+   the page at this size. */
+
+.pl-contrast {
+  margin-top: clamp(56px, 8vw, 104px);
+  padding: clamp(22px, 3.4vw, 40px);
+  border-radius: 26px;
+  border: 1px solid var(--color-line-soft);
+  background:
+    radial-gradient(
+      80% 70% at 100% 0%,
+      color-mix(in srgb, var(--color-accent) 9%, transparent),
+      transparent 62%
+    ),
+    var(--color-surface);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+}
+
+.pl-compare {
+  display: grid;
+  gap: 12px;
+  margin-top: clamp(20px, 3vw, 28px);
+}
+
+@media (min-width: 900px) {
+  .pl-compare {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.pl-compare-card {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 18px 16px;
+  border-radius: 18px;
+}
+
+.pl-compare-a {
+  border: 1px dashed var(--color-line);
+  background: var(--color-surface-2);
+}
+
+.pl-compare-b {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 34%, var(--color-line-soft));
+  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface));
+  box-shadow: 0 22px 54px -36px color-mix(in srgb, var(--color-accent) 65%, transparent);
+}
+
+.pl-compare-card h3 {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pl-compare-a h3 {
+  color: var(--color-ink-3);
+}
+
+.pl-compare-b h3 {
+  color: var(--color-accent-ink);
+}
+
+.pl-compare-card ul {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pl-compare-card li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pl-compare-a li {
+  color: var(--color-ink-3);
+}
+
+.pl-compare-b li {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.pl-compare-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--color-ink-3);
+  opacity: 0.55;
+}
+
+.pl-compare-b li svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--color-vivid-green);
+}
+
+.pl-compare-foot {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line-soft);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-ink-3);
+}
+
+.pl-compare-a .pl-compare-foot {
+  border-top-style: dashed;
+}
+
+.pl-compare-seam {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+@media (min-width: 900px) {
+  .pl-compare-seam {
+    padding: 0 18px;
+  }
+}
+
+.pl-compare-seam b {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  box-shadow: 0 10px 24px -16px rgb(16 24 40 / 0.5);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.pl-contrast-note {
+  max-width: 74ch;
+  margin: 18px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--color-ink-2);
 }

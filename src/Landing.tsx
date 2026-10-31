@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type CSSProperties,
 } from "react";
 import { LOCALES, translate, type Locale, type T } from "./i18n";
@@ -25,10 +26,12 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  Cpu,
   CreditCard,
   FileDown,
   FileText,
   Globe,
+  Link2,
   Scale,
   ShieldCheck,
   X,
@@ -90,6 +93,25 @@ function priceOf(plan: PlanId): string {
 }
 /** The one-off audit, which is still what the sticky bar and the hero quote. */
 const PRICE = priceOf("single");
+
+/*
+ * The four facts a buyer checks before reading the argument, drawn as chips
+ * under the button: what scores, how the evidence is kept, how many
+ * instruments stand behind the number, and what is actually delivered.
+ *
+ * Each chip is a sentence further down the page rather than a claim of its
+ * own, and none of them carries a verdict hue — the row is an index, and the
+ * page would read as decoration if it borrowed the report's colour for it.
+ */
+const CHIP_ICONS = [Cpu, Link2, Scale, FileText] as const;
+
+/** The three moments the order preview steps through. A constant rather than a
+ *  prop because the tab strip and its keyboard handler have to agree on it. */
+const MOMENTS = 3;
+
+/** Hash prefixes on the ledger moment — the same shape the report prints, so
+ *  the mini and the dossier read as one document at two scales. */
+const SEAL_HASHES = ["3f9c…a1", "b69f…3a", "0d47…f2"] as const;
 
 /*
  * The two things this page asks the engine for, and one it only tells it.
@@ -679,6 +701,27 @@ function ReportPreview({ t }: { t: T }) {
     { name: "DSA", score: 38 },
     { name: "NIS 2", score: 61 },
   ];
+  /*
+   * The same finished dossier, in three moments: the score it earned, one
+   * finding with the observation behind it, and the ledger that seals both.
+   *
+   * The tabs are chosen, never advanced on a timer — a panel that slides while
+   * somebody is reading it is a panel they have to chase, and the reader is
+   * one step from paying. Arrow keys move between tabs because the strip is a
+   * tablist to a keyboard, not three buttons that happen to sit in a row.
+   */
+  const [moment, setMoment] = useState(0);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const moveTab = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const step =
+      event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const next = (moment + step + MOMENTS) % MOMENTS;
+    setMoment(next);
+    tabRefs.current[next]?.focus();
+  };
+
   const barColor = (score: number) =>
     score >= 80
       ? "var(--color-vivid-green)"
@@ -788,13 +831,48 @@ function ReportPreview({ t }: { t: T }) {
         </div>
 
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 18,
-            marginTop: INSET,
-          }}
+          className="pl-moment-tabs"
+          role="tablist"
+          aria-label={t("landing.preview.tabs.aria")}
         >
+          {Array.from({ length: MOMENTS }, (_, index) => (
+            <button
+              key={index}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
+              type="button"
+              role="tab"
+              id={`dossier-tab-${index}`}
+              aria-selected={moment === index}
+              aria-controls="dossier-moment"
+              tabIndex={moment === index ? 0 : -1}
+              className="pl-moment-tab"
+              onKeyDown={moveTab}
+              onClick={() => setMoment(index)}
+            >
+              {t(`landing.preview.tab.${index}`)}
+            </button>
+          ))}
+        </div>
+
+        <div
+          id="dossier-moment"
+          role="tabpanel"
+          aria-labelledby={`dossier-tab-${moment}`}
+          tabIndex={0}
+          className="pl-moment-body"
+        >
+          {moment === 0 && (
+            <>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 18,
+                  marginTop: INSET,
+                }}
+              >
           {/* The accessible name is the same sentence as the caption below:
               `role="img"` hides the `<text>` glyph from a screen reader, so
               if the label were the bare number the reader would hear "48"
@@ -902,7 +980,52 @@ function ReportPreview({ t }: { t: T }) {
               </span>
             </li>
           ))}
-        </ul>
+              </ul>
+            </>
+          )}
+
+          {moment === 1 && (
+            <div className="pl-moment-find">
+              <div className="pl-moment-find-head">
+                <span className="badge badge-fail pl-moment-sev">
+                  {t("landing.preview.finding.severity")}
+                </span>
+                <span className="pl-moment-fw">ePrivacy · Art. 5(3)</span>
+              </div>
+              <p className="pl-moment-title">
+                {t("landing.preview.finding.title")}
+              </p>
+              <p className="pl-moment-copy">{t("landing.preview.finding.body")}</p>
+              <p className="pl-moment-evidence">
+                <span>{t("landing.preview.finding.label")}</span>
+                <code>{t("landing.preview.finding.evidence")}</code>
+              </p>
+              <p className="pl-moment-cite">
+                {t("landing.preview.finding.cite")}
+              </p>
+            </div>
+          )}
+
+          {moment === 2 && (
+            <div className="pl-moment-seal">
+              <ol className="pl-moment-chain">
+                {[0, 1, 2].map((index) => (
+                  <li key={index}>
+                    <span className="pl-moment-bond" aria-hidden="true" />
+                    <span className="pl-moment-link">
+                      {t(`landing.preview.seal.${index}`)}
+                    </span>
+                    <code>{SEAL_HASHES[index]}</code>
+                  </li>
+                ))}
+              </ol>
+              <p className="pl-moment-note">
+                <ShieldCheck size={13} aria-hidden="true" />
+                {t("landing.preview.seal.note")}
+              </p>
+            </div>
+          )}
+        </div>
 
         <figcaption
           style={{
@@ -2057,6 +2180,64 @@ function ScoreStrip({ t }: { t: T }) {
   );
 }
 
+/**
+ * A cookie banner is not an audit — the comparison the buyer is actually
+ * making, drawn as two ledgers with the seam between them.
+ *
+ * Every competitor in this category sells a banner, so the page argues the
+ * one thing a banner cannot do rather than naming anybody: it records a
+ * click, while this measures what happened before the click. Both columns are
+ * limited to facts the product can show in a dossier — the left column is not
+ * a straw man, it is what a consent tool genuinely reports, and the last line
+ * says the two are not rivals, because a page that has to insult the cheaper
+ * option reads as the one with less to say.
+ */
+function BannerContrast({ t }: { t: T }) {
+  return (
+    <section aria-labelledby="contrast-heading" className="pl-contrast">
+      <p className="pl-kicker">{t("landing.contrast.kicker")}</p>
+      <h2 id="contrast-heading" className="pl-h2">
+        {t("landing.contrast.heading")}
+      </h2>
+      <p className="pl-sub">{t("landing.contrast.body")}</p>
+
+      <div className="pl-compare">
+        <article className="pl-compare-card pl-compare-a">
+          <h3>{t("landing.contrast.a.title")}</h3>
+          <ul>
+            {[0, 1, 2, 3].map((index) => (
+              <li key={index}>
+                <span className="pl-compare-dot" aria-hidden="true" />
+                {t(`landing.contrast.a.${index}`)}
+              </li>
+            ))}
+          </ul>
+          <p className="pl-compare-foot">{t("landing.contrast.a.foot")}</p>
+        </article>
+
+        <span className="pl-compare-seam" aria-hidden="true">
+          <b>≠</b>
+        </span>
+
+        <article className="pl-compare-card pl-compare-b">
+          <h3>{t("landing.contrast.b.title")}</h3>
+          <ul>
+            {[0, 1, 2, 3].map((index) => (
+              <li key={index}>
+                <Check size={13} strokeWidth={2.6} aria-hidden="true" />
+                {t(`landing.contrast.b.${index}`)}
+              </li>
+            ))}
+          </ul>
+          <p className="pl-compare-foot">{t("landing.contrast.b.foot")}</p>
+        </article>
+      </div>
+
+      <p className="pl-contrast-note">{t("landing.contrast.note")}</p>
+    </section>
+  );
+}
+
 /* ── Questions ────────────────────────────────────────────────────────────
  *
  * Six answers to the six objections that actually stop a payment: a clean
@@ -2338,6 +2519,17 @@ export function Landing() {
             </div>
             <p className="pl-fineprint">{t("landing.pay.note")}</p>
 
+            {/* What the price buys, four confirmations deep, before the reader
+                has to scroll for any of it. */}
+            <ul className="pl-chips">
+              {CHIP_ICONS.map((ChipIcon, index) => (
+                <li key={index} className="pl-chip">
+                  <ChipIcon size={13} strokeWidth={1.7} aria-hidden="true" />
+                  {t(`landing.chip.${index}`)}
+                </li>
+              ))}
+            </ul>
+
             <ul className="pl-stats">
               {proof.map((item) => (
                 <li key={item.label} className="pl-stat">
@@ -2530,6 +2722,8 @@ export function Landing() {
             <InspectionPicture t={t} />
           </div>
         </section>
+
+        <BannerContrast t={t} />
 
         <section
           id="instruments"

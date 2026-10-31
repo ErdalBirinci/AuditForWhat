@@ -917,6 +917,10 @@ const en: Dict = {
     "Enter a web address, for example example.com or https://example.com.",
   "landing.pay.error.email": "Enter the address the report should go to.",
   "landing.pay.note": "All taxes included. Delivery within 24 hours.",
+  "landing.chip.0": "Deterministic scoring",
+  "landing.chip.1": "Hash-chained ledger",
+  "landing.chip.2": "35 instruments",
+  "landing.chip.3": "PDF · JSON · CSV",
   "landing.pay.button": "Pay {price} and start",
   "landing.pay.busy": "Opening secure checkout…",
   "landing.pay.status":
@@ -1093,6 +1097,47 @@ const en: Dict = {
     "Overall score across the instruments your hosting makes binding.",
   "landing.preview.caption": "A real finished dossier.",
   "landing.preview.open": "Open the full report",
+  "landing.preview.tabs.aria": "The dossier, in three moments",
+  "landing.preview.tab.0": "Score",
+  "landing.preview.tab.1": "A finding",
+  "landing.preview.tab.2": "The seal",
+  "landing.preview.finding.severity": "Critical",
+  "landing.preview.finding.title":
+    "Storage before any consent record existed",
+  "landing.preview.finding.body":
+    "Measured in a browser that received no interaction at all: two storage keys were written and seven third-party requests left the page before the banner was answered.",
+  "landing.preview.finding.label": "The observation behind it",
+  "landing.preview.finding.evidence":
+    "storage: RabbitCookie · requests: googletagmanager.com, google-analytics.com",
+  "landing.preview.finding.cite":
+    "A reviewer can confirm or reject this from the line above, which is the point of printing it.",
+  "landing.preview.seal.0": "Observation",
+  "landing.preview.seal.1": "Finding",
+  "landing.preview.seal.2": "Score",
+  "landing.preview.seal.note":
+    "Every entry carries the hash of the one before it. Editing a finding breaks every link after it.",
+  "landing.contrast.kicker": "The difference",
+  "landing.contrast.heading": "A cookie banner is not an audit.",
+  "landing.contrast.body":
+    "Both get called \"cookie compliance\". One records that a button was pressed; the other measures what the site did before anybody pressed it.",
+  "landing.contrast.a.title": "A consent banner records",
+  "landing.contrast.a.0": "That a button was pressed",
+  "landing.contrast.a.1": "Which categories were switched on",
+  "landing.contrast.a.2": "A consent entry with a timestamp",
+  "landing.contrast.a.3": "A tag that was held back",
+  "landing.contrast.a.foot":
+    "Enough to prove consent, and silent about everything that happened before it.",
+  "landing.contrast.b.title": "This audit measures",
+  "landing.contrast.b.0": "Requests that left before any consent existed",
+  "landing.contrast.b.1":
+    "The notice text against the cookies actually set",
+  "landing.contrast.b.2": "Headers as sent, and the page as rendered",
+  "landing.contrast.b.3":
+    "Hosting, transfers and accessibility markers",
+  "landing.contrast.b.foot":
+    "Each with the observation behind it, sealed into one dossier.",
+  "landing.contrast.note":
+    "The two are not rivals: a banner is how consent is collected, and this is how the result is checked.",
 
   "landing.step.0.title": "You pay.",
   "landing.step.0.body":
@@ -2126,6 +2171,10 @@ const tr: Dict = {
     "Bir web adresi girin, örneğin example.com veya https://example.com.",
   "landing.pay.error.email": "Raporun gideceği adresi girin.",
   "landing.pay.note": "Tüm vergiler dahil. 24 saatte teslim.",
+  "landing.chip.0": "Deterministik puanlama",
+  "landing.chip.1": "Hash zincirli defter",
+  "landing.chip.2": "35 mevzuat",
+  "landing.chip.3": "PDF · JSON · CSV",
   "landing.pay.button": "{price} öde ve başla",
   "landing.pay.busy": "Güvenli ödeme açılıyor…",
   "landing.pay.status":
@@ -2303,6 +2352,44 @@ const tr: Dict = {
   "landing.preview.score": "Barındırmanızı bağlayan araçlara göre genel puan.",
   "landing.preview.caption": "Gerçek ve tamamlanmış bir dosya.",
   "landing.preview.open": "Tam raporu açın",
+  "landing.preview.tabs.aria": "Dosya, üç anda",
+  "landing.preview.tab.0": "Puan",
+  "landing.preview.tab.1": "Bir bulgu",
+  "landing.preview.tab.2": "Mühür",
+  "landing.preview.finding.severity": "Kritik",
+  "landing.preview.finding.title": "Onay kaydı yokken yazılan depolama",
+  "landing.preview.finding.body":
+    "Hiç etkileşim almamış bir tarayıcıda ölçüldü: afiş yanıtlanmadan önce iki depolama anahtarı yazıldı ve sayfadan yedi üçüncü taraf isteği çıktı.",
+  "landing.preview.finding.label": "Arkasındaki gözlem",
+  "landing.preview.finding.evidence":
+    "depolama: RabbitCookie · istekler: googletagmanager.com, google-analytics.com",
+  "landing.preview.finding.cite":
+    "İnceleyen kişi bulguyu yukarıdaki satırdan doğrulayabilir ya da reddedebilir; o satırın basılmasının nedeni tam olarak bu.",
+  "landing.preview.seal.0": "Gözlem",
+  "landing.preview.seal.1": "Bulgu",
+  "landing.preview.seal.2": "Puan",
+  "landing.preview.seal.note":
+    "Her kayıt kendinden öncekinin hash'ini taşır. Bir bulguyu değiştirmek sonrasındaki bütün bağları koparır.",
+  "landing.contrast.kicker": "Fark",
+  "landing.contrast.heading": "Çerez bandı bir denetim değildir.",
+  "landing.contrast.body":
+    "İkisine de \"çerez uyumu\" deniyor. Biri bir düğmeye basıldığını kaydeder; diğeri siteyi kimse basmadan önce ne yaptığını ölçer.",
+  "landing.contrast.a.title": "Onay afişinin kaydettiği",
+  "landing.contrast.a.0": "Bir düğmeye basıldığı",
+  "landing.contrast.a.1": "Hangi kategorilerin açıldığı",
+  "landing.contrast.a.2": "Zaman damgalı bir onay kaydı",
+  "landing.contrast.a.3": "Geri tutulan bir etiket",
+  "landing.contrast.a.foot":
+    "Onayı kanıtlamaya yeter; ondan önce olan her şeye sessizdir.",
+  "landing.contrast.b.title": "Bu denetimin ölçtüğü",
+  "landing.contrast.b.0": "Onay yokken çıkan istekler",
+  "landing.contrast.b.1": "Bildirim metni ile gerçekten yazılan çerezler",
+  "landing.contrast.b.2": "Gönderilen başlıklar ve çizilen sayfa",
+  "landing.contrast.b.3": "Barındırma, aktarımlar ve erişilebilirlik işaretleri",
+  "landing.contrast.b.foot":
+    "Her biri arkasındaki gözlemle birlikte tek bir dosyada mühürlenir.",
+  "landing.contrast.note":
+    "İkisi rakip değil: afiş onayın nasıl toplandığıdır, bu ise sonucun nasıl denetlendiğidir.",
 
   "landing.step.0.title": "Ödersiniz.",
   "landing.step.0.body":
@@ -3356,6 +3443,10 @@ const de: Dict = {
     "Geben Sie die Adresse ein, an die der Bericht gehen soll.",
   "landing.pay.note":
     "Alle Steuern enthalten. Lieferung innerhalb von 24 Stunden.",
+  "landing.chip.0": "Deterministische Bewertung",
+  "landing.chip.1": "Hash-verkettetes Journal",
+  "landing.chip.2": "35 Regelwerke",
+  "landing.chip.3": "PDF · JSON · CSV",
   "landing.pay.button": "Für {price} beauftragen",
   "landing.pay.busy": "Sichere Zahlung wird geöffnet…",
   "landing.pay.status":
@@ -3538,6 +3629,46 @@ const de: Dict = {
     "Gesamtergebnis über die Instrumente, die Ihr Hosting verbindlich macht.",
   "landing.preview.caption": "Eine echte fertige Akte.",
   "landing.preview.open": "Vollständigen Bericht öffnen",
+  "landing.preview.tabs.aria": "Das Dossier in drei Momenten",
+  "landing.preview.tab.0": "Bewertung",
+  "landing.preview.tab.1": "Ein Befund",
+  "landing.preview.tab.2": "Das Siegel",
+  "landing.preview.finding.severity": "Kritisch",
+  "landing.preview.finding.title":
+    "Speicherung ohne jede Spur einer Einwilligung",
+  "landing.preview.finding.body":
+    "Gemessen in einem Browser ohne jede Interaktion: zwei Speicherschlüssel wurden geschrieben und sieben Drittanbieter-Anfragen verließen die Seite, bevor das Banner beantwortet war.",
+  "landing.preview.finding.label": "Die Beobachtung dahinter",
+  "landing.preview.finding.evidence":
+    "Speicher: RabbitCookie · Anfragen: googletagmanager.com, google-analytics.com",
+  "landing.preview.finding.cite":
+    "Eine prüfende Person kann den Befund an der Zeile darüber bestätigen oder verwerfen — genau dafür steht sie dort.",
+  "landing.preview.seal.0": "Beobachtung",
+  "landing.preview.seal.1": "Befund",
+  "landing.preview.seal.2": "Bewertung",
+  "landing.preview.seal.note":
+    "Jeder Eintrag trägt den Hash des vorigen. Wird ein Befund geändert, bricht jede Verbindung danach.",
+  "landing.contrast.kicker": "Der Unterschied",
+  "landing.contrast.heading": "Ein Cookie-Banner ist kein Audit.",
+  "landing.contrast.body":
+    "Beides heißt \"Cookie-Compliance\". Das eine hält fest, dass eine Schaltfläche gedrückt wurde; das andere misst, was die Seite tat, bevor jemand sie drückte.",
+  "landing.contrast.a.title": "Was ein Einwilligungsbanner festhält",
+  "landing.contrast.a.0": "Dass eine Schaltfläche gedrückt wurde",
+  "landing.contrast.a.1": "Welche Kategorien aktiviert wurden",
+  "landing.contrast.a.2": "Einen Einwilligungseintrag mit Zeitstempel",
+  "landing.contrast.a.3": "Ein Tag, das zurückgehalten wurde",
+  "landing.contrast.a.foot":
+    "Genug, um eine Einwilligung zu belegen — und stumm über alles, was davor geschah.",
+  "landing.contrast.b.title": "Was dieses Audit misst",
+  "landing.contrast.b.0": "Anfragen, die vor jeder Einwilligung hinausgingen",
+  "landing.contrast.b.1": "Den Hinweistext gegen die tatsächlich gesetzten Cookies",
+  "landing.contrast.b.2": "Header wie gesendet — und die Seite wie gerendert",
+  "landing.contrast.b.3":
+    "Hosting, Übermittlungen und Barrierefreiheits-Marker",
+  "landing.contrast.b.foot":
+    "Jeweils mit der Beobachtung dahinter, versiegelt in einem Dossier.",
+  "landing.contrast.note":
+    "Die beiden sind keine Rivalen: Das Banner sammelt die Einwilligung, das Audit prüft das Ergebnis.",
 
   "landing.step.0.title": "Sie zahlen.",
   "landing.step.0.body":
@@ -4590,6 +4721,10 @@ const fr: Dict = {
   "landing.pay.error.email":
     "Saisissez l'adresse à laquelle le rapport doit être envoyé.",
   "landing.pay.note": "Toutes taxes comprises. Livraison sous 24 heures.",
+  "landing.chip.0": "Notation déterministe",
+  "landing.chip.1": "Registre chaîné par hachage",
+  "landing.chip.2": "35 référentiels",
+  "landing.chip.3": "PDF · JSON · CSV",
   "landing.pay.button": "Payer {price} et commencer",
   "landing.pay.busy": "Ouverture du paiement sécurisé…",
   "landing.pay.status":
@@ -4768,6 +4903,47 @@ const fr: Dict = {
     "Score global sur les instruments rendus contraignants par votre hébergement.",
   "landing.preview.caption": "Un dossier réellement terminé.",
   "landing.preview.open": "Ouvrir le rapport complet",
+  "landing.preview.tabs.aria": "Le dossier en trois moments",
+  "landing.preview.tab.0": "Score",
+  "landing.preview.tab.1": "Un constat",
+  "landing.preview.tab.2": "Le sceau",
+  "landing.preview.finding.severity": "Critique",
+  "landing.preview.finding.title":
+    "Un stockage écrit sans aucune trace de consentement",
+  "landing.preview.finding.body":
+    "Mesuré dans un navigateur resté sans aucune interaction : deux clés de stockage ont été écrites et sept requêtes tierces ont quitté la page avant que la bannière soit renseignée.",
+  "landing.preview.finding.label": "L'observation qui le porte",
+  "landing.preview.finding.evidence":
+    "stockage : RabbitCookie · requêtes : googletagmanager.com, google-analytics.com",
+  "landing.preview.finding.cite":
+    "Un relecteur peut confirmer ou rejeter ce constat depuis la ligne ci-dessus : c'est précisément pourquoi elle est imprimée.",
+  "landing.preview.seal.0": "Observation",
+  "landing.preview.seal.1": "Constat",
+  "landing.preview.seal.2": "Score",
+  "landing.preview.seal.note":
+    "Chaque entrée porte le hachage de la précédente. Modifier un constat rompt tous les liens qui suivent.",
+  "landing.contrast.kicker": "La différence",
+  "landing.contrast.heading": "Une bannière cookies n'est pas un audit.",
+  "landing.contrast.body":
+    "On appelle les deux « conformité cookies ». L'une note qu'un bouton a été pressé ; l'autre mesure ce que le site a fait avant que quiconque le presse.",
+  "landing.contrast.a.title": "Ce qu'enregistre une bannière",
+  "landing.contrast.a.0": "Qu'un bouton a été pressé",
+  "landing.contrast.a.1": "Quelles catégories ont été activées",
+  "landing.contrast.a.2": "Une entrée de consentement horodatée",
+  "landing.contrast.a.3": "Un tag qui a été retenu",
+  "landing.contrast.a.foot":
+    "Assez pour prouver un consentement, et muet sur tout ce qui a précédé.",
+  "landing.contrast.b.title": "Ce que mesure cet audit",
+  "landing.contrast.b.0": "Les requêtes parties avant tout consentement",
+  "landing.contrast.b.1":
+    "Le texte de la mention face aux cookies réellement déposés",
+  "landing.contrast.b.2": "Les en-têtes tels qu'envoyés, la page telle que rendue",
+  "landing.contrast.b.3":
+    "Hébergement, transferts et marqueurs d'accessibilité",
+  "landing.contrast.b.foot":
+    "Chacun avec l'observation qui le porte, scellé dans un seul dossier.",
+  "landing.contrast.note":
+    "Les deux ne s'opposent pas : la bannière recueille le consentement, l'audit en vérifie le résultat.",
 
   "landing.step.0.title": "Vous payez.",
   "landing.step.0.body":
