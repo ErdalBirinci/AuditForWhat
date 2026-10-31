@@ -2090,6 +2090,28 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     // above zero, and a conflict sitting in the surplus would go unseen — so it
     // is reported rather than left as an inference from two equal numbers.
     archivedBeyond = Math.max(0, eligible - candidates.length);
+
+    /* The ceiling, and the arithmetic that has to come with it. A walk that
+       offers more records than one run may read is bounded by nothing, and a
+       walk whose surplus is not the difference between what the store held and
+       what was offered under-reports what it skipped — which is how a bounded
+       run ends up printing the same line as a complete one. The second check is
+       what pins that difference to the store rather than to the walk's own
+       order: counting the surplus as the records the ceiling cut, and not the
+       ones a target's depth left out, is the version that reads "0 beyond" over
+       an archive it did not finish. */
+    if (probed > MAX_HISTORY_PROBES) {
+      note(
+        spec.name,
+        `the archive walk offered ${probed} record(s), past the ${MAX_HISTORY_PROBES} one run may read`,
+      );
+    }
+    if (archivedBeyond !== eligible - probed) {
+      note(
+        spec.name,
+        `the walk offered ${probed} record(s) and reported ${archivedBeyond} beyond its budget, which does not add up to the ${eligible} the store holds`,
+      );
+    }
     // How deep the walk went into its deepest strand. The total says the walk
     // happened; this says whether it went anywhere, and it is the only reading
     // that can tell a store with thirteen runs of one site read to twelve apart

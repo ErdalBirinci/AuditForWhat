@@ -229,16 +229,30 @@ function repairedRerun(base, id) {
 const HISTORY_TARGET = "https://history.example/";
 const HISTORY_RUNS = 14;
 
-function historyRuns(base) {
-  return Array.from({ length: HISTORY_RUNS }, (_, index) => {
+/**
+ * Enough further sites, each with enough runs, that the store no longer fits
+ * under the walk's ceiling.
+ *
+ * The depth cap is what makes this arithmetic worth stating: a strand is read to
+ * twelve runs at most, so the ceiling of eighty is only reached with seven such
+ * strands in the store — six beside the fourteen-run one. Without them the
+ * ceiling is a number no run could ever test: the walk would always fit, and a
+ * change that deleted the slice would read the whole store and print "N of N",
+ * indistinguishable from a complete walk of a small store.
+ */
+const CROWDED_STRANDS = 6;
+const CROWDED_RUNS = 12;
+
+function historyRuns(base, target, count, newest, seed) {
+  return Array.from({ length: count }, (_, index) => {
     const run = { ...base };
-    run.id = `audit_5e1f0a${String(index).padStart(2, "0")}-2222-4000-8000-${String(index).padStart(12, "0")}`;
-    run.target = HISTORY_TARGET;
+    run.id = `audit_${seed}${String(index).padStart(2, "0")}-2222-4000-8000-${String(index).padStart(12, "0")}`;
+    run.target = target;
     // Oldest first in the listing, and the store lists newest first: the runs the
     // depth cap drops have to be the ones at the far end of the strand, or the
     // check would be reading a record the console would never have reached.
     run.finishedAt = new Date(
-      Date.parse("2026-10-10T08:00:00.000Z") - index * 7 * 60_000,
+      Date.parse(newest) - index * 7 * 60_000,
     ).toISOString();
     run.startedAt = new Date(Date.parse(run.finishedAt) - 6_000).toISOString();
     return run;
@@ -253,7 +267,25 @@ export function createStubEngine() {
 
   const rerunId = "audit_0c7b5e51-8a4d-4f36-b2d2-6f9a1e4c8d70";
   const rerun = repairedRerun(audit, rerunId);
-  const history = historyRuns(rerun);
+  const history = historyRuns(
+    rerun,
+    HISTORY_TARGET,
+    HISTORY_RUNS,
+    "2026-10-10T08:00:00.000Z",
+    "5e1f0a",
+  );
+  const crowded = Array.from({ length: CROWDED_STRANDS }, (_, strand) =>
+    historyRuns(
+      rerun,
+      `https://strand${strand + 2}.example/`,
+      CROWDED_RUNS,
+      new Date(
+        Date.parse("2026-10-09T08:00:00.000Z") - strand * 60 * 60_000,
+      ).toISOString(),
+      `5e1f${String(strand + 1).padStart(2, "0")}`,
+    ),
+  ).flat();
+  const strands = [...history, ...crowded];
   // Newest first: the rail draws the list in the order the engine sends it, and
   // the row a reader clicks is the newest record of its target. The long strand
   // goes last so the rail still reaches the target with the cookie table on its
@@ -261,7 +293,7 @@ export function createStubEngine() {
   const summaries = [
     { ...summary, id: rerunId, finishedAt: rerun.finishedAt },
     summary,
-    ...history.map((run) => ({
+    ...strands.map((run) => ({
       ...summary,
       id: run.id,
       target: run.target,
@@ -309,7 +341,7 @@ export function createStubEngine() {
         [`/api/audits/${rerun.id}`]: rerun,
         [`/api/audits/${audit.id}`]: audit,
         ...Object.fromEntries(
-          history.map((run) => [`/api/audits/${run.id}`, run]),
+          strands.map((run) => [`/api/audits/${run.id}`, run]),
         ),
         "/api/audits/deleted": { count: 0, deletions: [] },
         "/api/orders/language": { ordered: null },
