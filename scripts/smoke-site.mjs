@@ -1239,6 +1239,12 @@ function probesFor(count) {
  * history, so it stands alone as a group of one rather than being dropped: it
  * may still carry a conflict, and "we could not file it" is not a reason to
  * read nothing.
+ *
+ * Each entry carries the strand it belongs to, because the total is not the
+ * claim being made: the walk's depth is per target, and "40 of 40 records read"
+ * says nothing about whether the site with thirteen runs was read to twelve or
+ * to two. The strand travels with the record so the caller can say which one it
+ * went deepest into, which is the only place the depth rule is visible.
  */
 function historyOrder(listed, skip, withTable) {
   const hostOf = (target) => {
@@ -1274,7 +1280,13 @@ function historyOrder(listed, skip, withTable) {
   );
   const order = [];
   for (let depth = 0; depth < deepest; depth += 1) {
-    for (const [, ids] of ranked) if (ids[depth]) order.push(ids[depth]);
+    for (const [strand, ids] of ranked) {
+      if (!ids[depth]) continue;
+      order.push({
+        id: ids[depth],
+        strand: strand.startsWith("record:") ? "" : strand,
+      });
+    }
   }
   return order;
 }
@@ -2053,6 +2065,7 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
   let archivedRead = 0;
   let archivedConflicts = 0;
   let archivedBeyond = 0;
+  let deepestStrand = null;
   let viaHistory = false;
   if (categories && categories.rows === 0) {
     /* A notice describes a site rather than a page, so the records of hosts that
@@ -2073,7 +2086,24 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     // above zero, and a conflict sitting in the surplus would go unseen — so it
     // is reported rather than left as an inference from two equal numbers.
     archivedBeyond = Math.max(0, eligible - candidates.length);
-    const found = await probeHistory(tab, candidates);
+    // How deep the walk went into its deepest strand. The total says the walk
+    // happened; this says whether it went anywhere, and it is the only reading
+    // that can tell a store with thirteen runs of one site read to twelve apart
+    // from one read to two.
+    const byStrand = new Map();
+    for (const entry of candidates) {
+      if (!entry.strand) continue;
+      byStrand.set(entry.strand, (byStrand.get(entry.strand) ?? 0) + 1);
+    }
+    for (const [strand, count] of byStrand) {
+      if (!deepestStrand || count > deepestStrand.read) {
+        deepestStrand = { strand, read: count };
+      }
+    }
+    const found = await probeHistory(
+      tab,
+      candidates.map((entry) => entry.id),
+    );
     archivedRead = found?.read ?? 0;
     archivedConflicts = found?.conflicts ?? 0;
     if (found?.id) {
@@ -2131,6 +2161,8 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
     archivedConflicts,
     // Records the run's budget did not reach; zero on every store that fits.
     archivedBeyond,
+    // The strand the walk read deepest into, and how many of its runs it read.
+    deepestStrand,
     viaHistory,
     // The record behind the report on screen, so a later pass (the zoom one) can
     // hold that report against it again without re-opening the row.
@@ -2459,8 +2491,12 @@ try {
             engineSections.archivedBeyond > 0
               ? `, ${engineSections.archivedBeyond} beyond this run's budget so a conflict among them would go unseen`
               : "";
+          const deepest = engineSections.deepestStrand;
+          const strand = deepest
+            ? ` (deepest strand ${deepest.strand || "a record with no target"}, ${deepest.read} run(s))`
+            : "";
           process.stdout.write(
-            `  archive: ${engineSections.archivedRead} of ${engineSections.probed} archived record(s) read, ${engineSections.archivedConflicts} carry a category conflict${beyond}\n`,
+            `  archive: ${engineSections.archivedRead} of ${engineSections.probed} archived record(s) read, ${engineSections.archivedConflicts} carry a category conflict${beyond}${strand}\n`,
           );
         }
       }
