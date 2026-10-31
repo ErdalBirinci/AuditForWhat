@@ -1195,20 +1195,86 @@ async function verifyCategoryParity(tab, spec, record) {
  * written against and would have read a sixth of a store six times its size: an
  * archive walk that stops short of the records it holds is the one failure the
  * number cannot report as a failure, because the tenth record of a truncated
- * walk looks exactly like the last record of a complete one. Two records per
- * target of history, floored at the dozen that covers a single site, and
- * ceilinged at a cost one run can still afford to pay in seconds; when the
- * ceiling is reached the surplus is printed, so a bounded walk is described as
- * bounded rather than as complete.
+ * walk looks exactly like the last record of a complete one.
+ *
+ * The depth is per target and follows that target's own history, because a flat
+ * allowance per target is the same shape of mistake one level down: the site
+ * that has been audited fifty times is exactly the site whose older runs hold
+ * the disagreement, and two records of its fifty would read the runs either side
+ * of the fix and none of what came before. Half of a target's runs, never fewer
+ * than the newest pair and never more than a dozen of one site, with a ceiling
+ * on the whole walk that a single run can still afford. When the ceiling is
+ * reached the surplus is printed, so a bounded walk is described as bounded
+ * rather than as complete.
  */
-const HISTORY_PROBES_PER_TARGET = 2;
-const MIN_HISTORY_PROBES = 12;
+const MIN_PROBES_PER_TARGET = 2;
+const MAX_PROBES_PER_TARGET = 12;
 const MAX_HISTORY_PROBES = 80;
 
-/** The archive read budget for a store covering `targets` distinct targets. */
-function historyProbeBudget(targets) {
-  const wanted = Math.max(0, targets) * HISTORY_PROBES_PER_TARGET;
-  return Math.max(MIN_HISTORY_PROBES, Math.min(MAX_HISTORY_PROBES, wanted));
+/** How deep to read into a target that holds `count` archived records. */
+function probesFor(count) {
+  const half = Math.ceil(count / 2);
+  return Math.min(
+    count,
+    Math.max(MIN_PROBES_PER_TARGET, Math.min(half, MAX_PROBES_PER_TARGET)),
+  );
+}
+
+/**
+ * The records the archive walk will read, in the order it reads them.
+ *
+ * Breadth before depth, because the two failures are not equally expensive: a
+ * store of many sites where one site's whole history is read first would spend
+ * the ceiling on that site and never reach the others, while a site with a long
+ * history that is never read deeper is the case this is for. So every target's
+ * newest record is offered before any target's second, and so on, and the
+ * targets that published a table come first inside each round — a notice
+ * describes a site rather than a page, and a conflict needs a notice that
+ * declares a purpose, so a site with no table has nothing to disagree about.
+ *
+ * `skip` holds the records the rail already opened, which have been read
+ * already. A record the store lists without a target cannot be grouped with a
+ * history, so it stands alone as a group of one rather than being dropped: it
+ * may still carry a conflict, and "we could not file it" is not a reason to
+ * read nothing.
+ */
+function historyOrder(listed, skip, withTable) {
+  const hostOf = (target) => {
+    try {
+      return new URL(String(target)).hostname;
+    } catch {
+      return "";
+    }
+  };
+  const hosting = new Set((withTable ?? []).map(hostOf).filter(Boolean));
+
+  const groups = new Map();
+  for (const audit of listed) {
+    const id = audit?.id;
+    if (typeof id !== "string" || skip.has(id)) continue;
+    const target = String(audit?.target ?? "");
+    const group = target || `record:${id}`;
+    groups.set(group, [...(groups.get(group) ?? []), id]);
+  }
+
+  // The store lists newest first, so the runs a shallow read drops are its
+  // oldest ones — and each group is cut before the rounds are walked.
+  const ranked = [...groups]
+    .map(([target, ids]) => [target, ids.slice(0, probesFor(ids.length))])
+    .sort(
+      ([a], [b]) =>
+        Number(!hosting.has(hostOf(a))) - Number(!hosting.has(hostOf(b))),
+    );
+
+  const deepest = ranked.reduce(
+    (most, [, ids]) => Math.max(most, ids.length),
+    0,
+  );
+  const order = [];
+  for (let depth = 0; depth < deepest; depth += 1) {
+    for (const [, ids] of ranked) if (ids[depth]) order.push(ids[depth]);
+  }
+  return order;
 }
 
 /**
@@ -1992,34 +2058,19 @@ async function verifyEngineRecord(tab, spec, calls, audits) {
        site's other pages and its own earlier runs. The rest of the archive
        follows, because a conflict can also live on a target the walk never
        opened, and stopping at the host would miss it. */
-    const hostOf = (target) => {
-      try {
-        return new URL(String(target)).hostname;
-      } catch {
-        return "";
-      }
-    };
-    const hosting = new Set([...withTable].map(hostOf).filter(Boolean));
-    const budget = historyProbeBudget(
-      new Set(
-        audits
-          .map((audit) => String(audit?.target ?? ""))
-          .filter((target) => target !== ""),
-      ).size,
-    );
-    const wanted = audits
-      .filter((audit) => typeof audit?.id === "string" && !opened.has(audit.id))
-      .map((audit) => ({
-        id: audit.id,
-        first: hosting.has(hostOf(audit.target)) ? 0 : 1,
-      }))
-      .sort((a, b) => a.first - b.first);
-    const candidates = wanted.slice(0, budget).map((candidate) => candidate.id);
+    // Everything the store holds that the rail has not already opened, which is
+    // what the walk could have read — a record a target's depth left out counts
+    // here too, because it went unread for the same kind of reason.
+    const eligible = audits.filter(
+      (audit) => typeof audit?.id === "string" && !opened.has(audit.id),
+    ).length;
+    const wanted = historyOrder(audits, opened, [...withTable]);
+    const candidates = wanted.slice(0, MAX_HISTORY_PROBES);
     probed = candidates.length;
     // What the budget left unread. A store bigger than the ceiling keeps this
     // above zero, and a conflict sitting in the surplus would go unseen — so it
     // is reported rather than left as an inference from two equal numbers.
-    archivedBeyond = Math.max(0, wanted.length - candidates.length);
+    archivedBeyond = Math.max(0, eligible - candidates.length);
     const found = await probeHistory(tab, candidates);
     archivedRead = found?.read ?? 0;
     archivedConflicts = found?.conflicts ?? 0;
