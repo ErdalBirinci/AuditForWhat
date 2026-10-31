@@ -44,6 +44,15 @@
  * translated into four languages and edited freely, so nothing here reads a
  * sentence.
  *
+ * Both structures are then checked a second time at phone width, because the
+ * layouts that break them are different ones: the band's two columns collapse
+ * to a stack below 900px and its cards keep a fixed padding, and the strip's
+ * three flex tabs have to share 390px rather than 1440. A page can pass every
+ * desktop check while its fourth row is cut off on a phone, and the two
+ * structures are the ones a mobile reader scrolls past. Every panel and card
+ * is also held to the viewport it was measured in on both passes, so a width
+ * that escapes its screen fails wherever it happens rather than only at 390px.
+ *
  * What is deliberately out of scope: requests to anything but this bundle's own
  * files. The published bundle points at an audit engine whose address is baked
  * in at build time, and a smoke test that fails when somebody's tunnel is down
@@ -141,6 +150,16 @@ const PASSPHRASE = process.env.SMOKE_MPR_PASSPHRASE ?? "";
 
 /** Both workflows set this: a missing secret must fail rather than skip. */
 const REQUIRE_UNLOCK = process.env.SMOKE_REQUIRE_UNLOCK === "1";
+
+/**
+ * The phone the sales page is also held to.
+ *
+ * 390 rather than 360 or 414: it is the width the page's own narrowest
+ * breakpoints were written against (620px collapses the scene, 900px stacks the
+ * contrast band), and it sits under all of them with room to spare. iPhone-class
+ * CSS width, so the number is stable across devices that all report ~390.
+ */
+const PHONE = { width: 390, height: 844 };
 
 /**
  * The engine this run is allowed to reach, if any.
@@ -939,16 +958,32 @@ async function verifyTabs(tab, spec) {
     const list = document.querySelector('[role="tablist"]');
     if (!list) return null;
     const tabs = [...list.querySelectorAll('[role="tab"]')];
+    const box = list.getBoundingClientRect();
     return {
       count: tabs.length,
       ids: tabs.map((node) => node.id),
       labels: tabs.map((node) => node.textContent?.trim() ?? ""),
+      // A tab that a breakpoint hides is still in the strip's markup; the count
+      // that matters is the one a reader can press.
+      shown: tabs.filter((node) => node.getClientRects().length > 0).length,
+      width: Math.round(box.width),
+      right: Math.round(box.right),
+      viewport: document.documentElement.clientWidth,
     };
   });
 
   if (!strip) {
     note(spec.name, "the dossier preview has no tab strip");
     return null;
+  }
+  // Inside its viewport, not merely present: a strip wider than the screen it
+  // is on scrolls the whole page sideways, which is the mobile failure a text
+  // count and an element count both miss.
+  if (strip.width > strip.viewport + 1 || strip.right > strip.viewport + 1) {
+    note(
+      spec.name,
+      `the tab strip is ${strip.width}px wide ending at ${strip.right} in a ${strip.viewport}px viewport, so it runs off the screen`,
+    );
   }
   if (strip.count < 2) {
     note(
@@ -964,6 +999,12 @@ async function verifyTabs(tab, spec) {
   }
   if (strip.labels.some((label) => label.length === 0)) {
     note(spec.name, "a tab in the dossier preview is labelled with nothing");
+  }
+  if (strip.shown < strip.count) {
+    note(
+      spec.name,
+      `the strip holds ${strip.count} tab(s) but draws ${strip.shown}, so ${strip.count - strip.shown} cannot be pressed`,
+    );
   }
 
   const seen = new Map();
@@ -1019,6 +1060,9 @@ async function verifyTabs(tab, spec) {
         labelledby: node.getAttribute("aria-labelledby") ?? "",
         text: (node.innerText ?? "").replace(/\s+/g, " ").trim(),
         height: Math.round(box.height),
+        width: Math.round(box.width),
+        right: Math.round(box.right),
+        viewport: document.documentElement.clientWidth,
       };
     });
 
@@ -1042,6 +1086,12 @@ async function verifyTabs(tab, spec) {
       note(
         spec.name,
         `tab ${index + 1} draws a panel ${panel.height}px tall, so nothing is visible in it`,
+      );
+    }
+    if (panel.width > panel.viewport + 1 || panel.right > panel.viewport + 1) {
+      note(
+        spec.name,
+        `tab ${index + 1}'s panel is ${panel.width}px wide ending at ${panel.right} in a ${panel.viewport}px viewport, so its right edge is off the screen`,
       );
     }
 
@@ -1074,18 +1124,28 @@ async function verifyContrast(tab, spec) {
     const heading = document.getElementById("contrast-heading");
     const section = heading?.closest("section") ?? null;
     if (!section) return null;
+    // `shown` rather than presence: a breakpoint that hides a row on small
+    // screens leaves the row in the DOM with its text intact, which is why the
+    // count is taken from geometry and not from `querySelectorAll`.
+    const drawn = (node) => (node?.getClientRects().length ?? 0) > 0;
     const cards = [...section.querySelectorAll("article")].map((card) => ({
       title: card.querySelector("h3")?.textContent?.trim() ?? "",
-      rows: [...card.querySelectorAll("ul > li")].map((row) =>
-        (row.textContent ?? "").replace(/\s+/g, " ").trim(),
-      ),
+      titleShown: drawn(card.querySelector("h3")),
+      rows: [...card.querySelectorAll("ul > li")].map((row) => ({
+        text: (row.textContent ?? "").replace(/\s+/g, " ").trim(),
+        shown: drawn(row),
+      })),
+      width: Math.round(card.getBoundingClientRect().width),
+      right: Math.round(card.getBoundingClientRect().right),
     }));
     const seam = section.querySelector(".pl-compare-seam");
     const box = section.getBoundingClientRect();
     return {
       cards,
       seam: (seam?.textContent ?? "").trim(),
+      seamShown: drawn(seam),
       height: Math.round(box.height),
+      viewport: document.documentElement.clientWidth,
     };
   });
 
@@ -1111,20 +1171,42 @@ async function verifyContrast(tab, spec) {
     if (card.title.length === 0) {
       note(spec.name, `contrast card ${index + 1} has no heading`);
     }
+    if (card.title.length > 0 && !card.titleShown) {
+      note(
+        spec.name,
+        `contrast card ${index + 1} has the heading "${card.title}" in its markup but does not show it`,
+      );
+    }
     if (card.rows.length !== 4) {
       note(
         spec.name,
         `contrast card ${index + 1} carries ${card.rows.length} row(s), not the four it claims`,
       );
     }
-    const blank = card.rows.findIndex((row) => row.length < 4);
+    const hidden = card.rows.filter((row) => !row.shown);
+    if (hidden.length > 0) {
+      note(
+        spec.name,
+        `contrast card ${index + 1} keeps ${hidden.length} of its ${card.rows.length} row(s) in the markup but does not draw them, e.g. "${hidden[0].text.slice(0, 60)}"`,
+      );
+    }
+    const blank = card.rows.findIndex((row) => row.text.length < 4);
     if (blank >= 0) {
       note(
         spec.name,
-        `contrast card ${index + 1} row ${blank + 1} reads "${card.rows[blank]}"`,
+        `contrast card ${index + 1} row ${blank + 1} reads "${card.rows[blank].text}"`,
       );
     }
-    rows += card.rows.filter((row) => row.length >= 4).length;
+    // The band stacks below 900px, so a card that keeps a desktop width shows
+    // up here rather than in the desktop pass: on the phone the card has to be
+    // the width of the screen, not of the column it used to sit in.
+    if (card.width > band.viewport + 1 || card.right > band.viewport + 1) {
+      note(
+        spec.name,
+        `contrast card ${index + 1} is ${card.width}px wide ending at ${card.right} in a ${band.viewport}px viewport, so its right edge is off the screen`,
+      );
+    }
+    rows += card.rows.filter((row) => row.shown && row.text.length >= 4).length;
   }
 
   if (band.seam !== "≠") {
@@ -1133,8 +1215,68 @@ async function verifyContrast(tab, spec) {
       `the seam between the two contrast cards reads "${band.seam}" rather than the claim they differ`,
     );
   }
+  if (band.seam === "≠" && !band.seamShown) {
+    note(spec.name, "the seam between the contrast cards is not drawn");
+  }
 
   return { cards: band.cards.length, rows };
+}
+
+/**
+ * Run both structure checks again with the page laid out at phone width.
+ *
+ * The desktop pass proves the strip and the band render where there is room for
+ * them. Neither is the layout a phone gets: the band's two columns stop being
+ * columns below 900px and stack, the strip's three flex tabs split 390px instead
+ * of 1440, and the scene behind the preview loses its fan. Each of those is a
+ * CSS breakpoint, and a breakpoint that is edited or removed leaves the desktop
+ * pass green while the phone gets a card whose fourth row is off the screen.
+ *
+ * So the viewport is narrowed and the same two functions run again, reporting
+ * under `landing@390` so a failure names the layout it failed in. Nothing about
+ * the assertions changes — that is the point: the structures have to survive the
+ * reflow, not just exist at one size. The document is also checked for sideways
+ * scroll, which is what a card wider than its screen actually does to a reader.
+ *
+ * Two animation frames rather than a sleep: the media queries apply with the
+ * layout, and reading geometry before the new viewport has been laid out would
+ * measure the desktop boxes under the phone's name.
+ */
+async function verifyPhoneLayout(tab, spec) {
+  const phone = { ...spec, name: `${spec.name}@${PHONE.width}` };
+
+  await tab.setViewport({
+    width: PHONE.width,
+    height: PHONE.height,
+    deviceScaleFactor: 1,
+  });
+
+  await tab
+    .evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve(null)),
+          );
+        }),
+    )
+    .catch(() => undefined);
+
+  const doc = await tab.evaluate(() => ({
+    width: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+  }));
+  const sideways = doc.scrollWidth > doc.width + 1;
+  if (sideways) {
+    note(
+      phone.name,
+      `the page scrolls sideways: ${doc.scrollWidth}px of content in a ${doc.width}px viewport`,
+    );
+  }
+
+  const tabs = await verifyTabs(tab, phone);
+  const band = await verifyContrast(tab, phone);
+  return { width: doc.width, sideways, tabs, band };
 }
 
 /**
@@ -1226,8 +1368,7 @@ try {
   let engineRecords = 0;
   let engineOpened = null;
   let engineSections = null;
-  let landingTabs = null;
-  let landingContrast = null;
+  let landingSections = null;
   for (const spec of PAGES) {
     const url = `${origin}${BASE}${spec.path}`;
     const tab = await browser.newPage();
@@ -1364,15 +1505,25 @@ try {
       let suffix = "";
       if (spec.sections) {
         const tabs = await verifyTabs(tab, spec);
-        if (tabs) {
-          suffix += `, ${tabs.read}/${tabs.tabs} tab panel(s) drawn`;
-          landingTabs = tabs;
-        }
+        if (tabs) suffix += `, ${tabs.read}/${tabs.tabs} tab panel(s) drawn`;
         const band = await verifyContrast(tab, spec);
-        if (band) {
-          suffix += `, contrast ${band.cards}×${band.rows}`;
-          landingContrast = band;
+        if (band) suffix += `, contrast ${band.cards}×${band.rows}`;
+
+        const phone = await verifyPhoneLayout(tab, spec);
+        if (phone.width !== PHONE.width) {
+          note(
+            spec.name,
+            `the viewport would not narrow to ${PHONE.width}px (it reports ${phone.width}px), so the phone layout went unchecked`,
+          );
         }
+        if (phone.tabs) {
+          suffix += `; at ${PHONE.width}px ${phone.tabs.read}/${phone.tabs.tabs} tab panel(s)`;
+        }
+        if (phone.band) {
+          suffix += `, contrast ${phone.band.cards}×${phone.band.rows}`;
+        }
+
+        landingSections = { tabs, band, phone };
       }
       if (spec.unlock) {
         const unlocked = PASSPHRASE ? await unlockConsole(tab, spec) : null;
@@ -1417,13 +1568,25 @@ try {
     process.stdout.write(`smoke OK: ${origin}${BASE}\n`);
     for (const report of reports) process.stdout.write(`${report}\n`);
     process.stdout.write("  console errors: 0, failed bundle requests: 0\n");
-    if (landingTabs || landingContrast) {
+    if (landingSections) {
+      const { tabs, band, phone } = landingSections;
       process.stdout.write(
-        `  landing: ${landingTabs ? `${landingTabs.read} of ${landingTabs.tabs} tab panel(s) clicked and drawn from their own tab` : "tab strip not checked"}` +
-          (landingContrast
-            ? `, ${landingContrast.cards} contrast card(s) × ${landingContrast.rows} row(s)\n`
+        `  landing: ${tabs ? `${tabs.read} of ${tabs.tabs} tab panel(s) clicked and drawn from their own tab` : "tab strip not checked"}` +
+          (band
+            ? `, ${band.cards} contrast card(s) × ${band.rows} row(s)\n`
             : ", contrast band not checked\n"),
       );
+      if (phone) {
+        process.stdout.write(
+          `  at ${PHONE.width}px: ${phone.tabs ? `${phone.tabs.read} of ${phone.tabs.tabs} tab panel(s)` : "strip not checked"}` +
+            (phone.band
+              ? `, ${phone.band.cards} contrast card(s) × ${phone.band.rows} row(s)`
+              : ", band not checked") +
+            (phone.sideways
+              ? ", scrolls sideways"
+              : ", nothing overflows the screen\n"),
+        );
+      }
     }
     if (!PASSPHRASE && PAGES.some((page) => page.unlock)) {
       process.stdout.write(
