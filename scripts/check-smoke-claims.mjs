@@ -88,7 +88,10 @@ const RULE_MUTATIONS = [
  * Mutations in the page, for the claims the run makes about what the report
  * draws. Each one is a defect a reader would notice: a count that does not match
  * the record, a finding the record names and the table does not print, a number
- * under the letterhead that is no longer this record's.
+ * under the letterhead that is no longer this record's. An edit replaces every
+ * occurrence of its anchor unless it names `at`: the record's id is both
+ * declared on the letterhead and printed in it, and only the printed copy is
+ * the defect.
  */ const PAGE_MUTATIONS = [
   {
     name: "identity-gauge",
@@ -154,6 +157,30 @@ const RULE_MUTATIONS = [
     ],
     because: "the category summary prints one fewer declared category",
     expect: "banner key(s) and the report draws no such summary",
+  },
+  {
+    name: "letterhead-id",
+    file: "src/components/Masthead.tsx",
+    // The letterhead declares this record and then prints a cut-down id, which
+    // is how a report ends up being read as another record's: the page still
+    // carries the full id in the share panel and the seal, so only a check that
+    // reads the letterhead itself can see it.
+    // The second occurrence: the first is the `data-record` attribute the run
+    // waits on, so mutating that one would fail the open instead of the claim.
+    edits: [{ from: "{result.id}", to: "{result.id.slice(0, 8)}", at: 1 }],
+    because: "the letterhead prints a truncated id over the record it declares",
+    expect: "the letterhead declares record",
+  },
+  {
+    name: "letterhead-host",
+    file: "src/components/Masthead.tsx",
+    // The face line is the host, not the URL: a letterhead that prints the full
+    // target under the monogram is introducing a document whose subject is a
+    // path rather than a service.
+    edits: [{ from: "{hostname}", to: "{result.target}" }],
+    because:
+      "the letterhead names the audited URL where it should name the host",
+    expect: "and the letterhead names",
   },
   {
     name: "tile-score",
@@ -263,6 +290,16 @@ function firstFailure(output) {
   ).trim();
 }
 
+/** Replace one occurrence of an anchor, counted from zero, or null if absent. */
+function replaceOnce(text, from, to, at) {
+  let index = -1;
+  for (let seen = 0; seen <= at; seen += 1) {
+    index = text.indexOf(from, index + 1);
+    if (index === -1) return null;
+  }
+  return text.slice(0, index) + to + text.slice(index + from.length);
+}
+
 /**
  * Apply one page mutation, rebuild, run, and put the page back.
  *
@@ -279,12 +316,24 @@ function tryPageMutation(mutation) {
   try {
     let mutated = page;
     for (const edit of mutation.edits) {
-      if (!mutated.includes(edit.from)) {
+      /* Every occurrence, unless the mutation names one: an id that is both
+         declared on the letterhead and printed in it needs only the printed
+         copy changed, and replacing both would fail the open instead. */
+      if ("at" in edit) {
+        const once = replaceOnce(mutated, edit.from, edit.to, edit.at);
+        if (once === null) {
+          return {
+            missing: `${mutation.name}: occurrence ${edit.at + 1} of the code this mutation edits is gone, so the claim is untested — update scripts/check-smoke-claims.mjs`,
+          };
+        }
+        mutated = once;
+      } else if (!mutated.includes(edit.from)) {
         return {
           missing: `${mutation.name}: the code this mutation edits is gone, so the claim is untested — update scripts/check-smoke-claims.mjs`,
         };
+      } else {
+        mutated = mutated.split(edit.from).join(edit.to);
       }
-      mutated = mutated.split(edit.from).join(edit.to);
     }
     writeFileSync(path, mutated);
 

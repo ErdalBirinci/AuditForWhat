@@ -829,18 +829,21 @@ async function openRow(tab, spec, calls, row) {
     );
   }
 
-  // The report is what has to agree with the record, and it mounts before it is
-  // filled: it asks the engine for a baseline on the way. Waiting for the id and
-  // the target to appear is waiting for that record's screen specifically.
+  // The letterhead is where the report states what it is, and it is the only
+  // place the identity is read from: the same id is printed again by the share
+  // panel, the seal and the accessibility documents, so a check over the page's
+  // whole text finds it after the masthead has stopped naming the record at
+  // all. `data-record` marks the letterhead itself, which makes waiting on it
+  // waiting for this record's screen rather than for any screen that repeats
+  // the id somewhere.
   const drawn = await tab
     .waitForFunction(
-      (wantedId, wantedTarget) => {
-        const text = document.body?.innerText ?? "";
-        return text.includes(wantedId) && text.includes(wantedTarget);
-      },
+      (wantedId) =>
+        [...document.querySelectorAll("[data-record]")].some(
+          (node) => node.getAttribute("data-record") === wantedId,
+        ),
       { timeout: 25_000 },
       id,
-      target,
     )
     .then(() => true)
     .catch(() => false);
@@ -855,6 +858,43 @@ async function openRow(tab, spec, calls, row) {
       `the engine answered with record ${id} and the screen never showed it (${seen.length} character(s), heading "${seen.heading}")`,
     );
     return null;
+  }
+
+  // The two things the letterhead prints, read as fields rather than as text:
+  // the face line names the host and the meta names the id, and either one
+  // printed from another record leaves the document introducing a service that
+  // is not the one audited.
+  const letterhead = await tab.evaluate((wantedId) => {
+    const head = [...document.querySelectorAll("[data-record]")].find(
+      (node) => node.getAttribute("data-record") === wantedId,
+    );
+    const field = (name) =>
+      (head?.querySelector(`[${name}]`)?.textContent ?? "")
+        .replace(/\s+/g, " ")
+        .trim();
+    return { id: field("data-record-id"), host: field("data-record-host") };
+  }, id);
+
+  /* The same reading the letterhead makes of its own target: a URL answers with
+     its host, and a bare string is its own host. */
+  let host = target;
+  try {
+    host = new URL(target).hostname;
+  } catch {
+    /* Target left as written. */
+  }
+
+  if (letterhead.id !== id) {
+    note(
+      spec.name,
+      `the letterhead declares record ${id} and prints ${letterhead.id || "no id"}`,
+    );
+  }
+  if (letterhead.host !== host) {
+    note(
+      spec.name,
+      `record ${id} was audited at ${host} and the letterhead names ${letterhead.host || "no host"}`,
+    );
   }
 
   // The score, read off the gauge rather than the text: the same figure appears
