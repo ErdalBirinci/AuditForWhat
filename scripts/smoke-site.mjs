@@ -33,6 +33,17 @@
  *   - a bundle file that failed or answered 4xx/5xx, except the browser's own
  *     `/favicon.ico` probe, which is not the site's business.
  *
+ * The sales page has two structures that carry copy the reader is meant to
+ * compare and read, and both fail in a way a text count cannot see: the dossier
+ * preview's three tabs can draw one panel three times, and the banner-contrast
+ * band can lose a card or a row. So `landing` declares `sections: true` and the
+ * run clicks every tab before counting anything: each panel has to be its own
+ * text, the tab has to be the one selected, and the panel has to be the one its
+ * `aria-labelledby` names. The band has to hold two captioned cards of four
+ * rows each with the seam between them. Structure, not wording — the copy is
+ * translated into four languages and edited freely, so nothing here reads a
+ * sentence.
+ *
  * What is deliberately out of scope: requests to anything but this bundle's own
  * files. The published bundle points at an audit engine whose address is baked
  * in at build time, and a smoke test that fails when somebody's tunnel is down
@@ -110,7 +121,7 @@ const BASE = (process.argv[3] ?? process.env.SITE_BASE_PATH ?? "/").replace(
  * shell, which is what they are there to catch.
  */
 const PAGES = [
-  { path: "", name: "landing", minText: 500 },
+  { path: "", name: "landing", minText: 500, sections: true },
   { path: "demo/", name: "demo", minText: 200 },
   {
     path: "MPR/",
@@ -909,6 +920,224 @@ async function verifyCookies(tab, spec, record) {
 }
 
 /**
+ * Click every tab in the dossier preview and hold each panel to its own tab.
+ *
+ * The preview is the page's proof: three views of one real dossier, selected by
+ * a tab strip. The ways that breaks are quiet ones — a panel that renders empty,
+ * a click that leaves the previous moment standing, `aria-selected` that never
+ * moves, or a panel whose `aria-labelledby` points at a tab other than the active
+ * one, which is what a screen reader announces. All four pass a text count, so
+ * this drives the strip the way a reader does and reads back what changed.
+ *
+ * Text-only, deliberately: the tab labels and the panel copy are translated, so
+ * the check is that each panel says something substantial, that no two panels
+ * say the same thing, and that the accessible wiring is intact — not what any of
+ * them says.
+ */
+async function verifyTabs(tab, spec) {
+  const strip = await tab.evaluate(() => {
+    const list = document.querySelector('[role="tablist"]');
+    if (!list) return null;
+    const tabs = [...list.querySelectorAll('[role="tab"]')];
+    return {
+      count: tabs.length,
+      ids: tabs.map((node) => node.id),
+      labels: tabs.map((node) => node.textContent?.trim() ?? ""),
+    };
+  });
+
+  if (!strip) {
+    note(spec.name, "the dossier preview has no tab strip");
+    return null;
+  }
+  if (strip.count < 2) {
+    note(
+      spec.name,
+      `the dossier preview has ${strip.count} tab(s), so there is nothing to switch between`,
+    );
+  }
+  if (strip.ids.some((id) => id.length === 0)) {
+    note(
+      spec.name,
+      "a tab in the dossier preview has no id, so its panel cannot name it",
+    );
+  }
+  if (strip.labels.some((label) => label.length === 0)) {
+    note(spec.name, "a tab in the dossier preview is labelled with nothing");
+  }
+
+  const seen = new Map();
+  let read = 0;
+  for (let index = 0; index < strip.count; index += 1) {
+    const clicked = await tab
+      .evaluate((wanted) => {
+        const tabs = [...document.querySelectorAll('[role="tab"]')];
+        const node = tabs[wanted];
+        if (!node) return false;
+        node.click();
+        return true;
+      }, index)
+      .catch(() => false);
+    if (!clicked) {
+      note(spec.name, `tab ${index + 1} could not be clicked`);
+      continue;
+    }
+
+    // The panel is re-rendered on selection rather than hidden and shown, so the
+    // wait is for this tab to be the selected one and a panel to be there.
+    const state = await tab
+      .waitForFunction(
+        (wanted) => {
+          const tabs = [...document.querySelectorAll('[role="tab"]')];
+          const node = tabs[wanted];
+          if (!node || node.getAttribute("aria-selected") !== "true") {
+            return false;
+          }
+          const panel = document.querySelector('[role="tabpanel"]');
+          if (!panel) return false;
+          return (panel.innerText ?? "").trim().length > 0;
+        },
+        { timeout: 8_000 },
+        index,
+      )
+      .then(() => true)
+      .catch(() => false);
+
+    if (!state) {
+      note(
+        spec.name,
+        `clicking tab ${index + 1} left no panel with text, or did not select the tab`,
+      );
+      continue;
+    }
+
+    const panel = await tab.evaluate(() => {
+      const node = document.querySelector('[role="tabpanel"]');
+      if (!node) return null;
+      const box = node.getBoundingClientRect();
+      return {
+        labelledby: node.getAttribute("aria-labelledby") ?? "",
+        text: (node.innerText ?? "").replace(/\s+/g, " ").trim(),
+        height: Math.round(box.height),
+      };
+    });
+
+    if (!panel) {
+      note(spec.name, `tab ${index + 1} selected but drew no tabpanel`);
+      continue;
+    }
+    if (panel.labelledby !== strip.ids[index]) {
+      note(
+        spec.name,
+        `tab ${index + 1} (${strip.ids[index] || "no id"}) draws the panel labelled by "${panel.labelledby || "nothing"}"`,
+      );
+    }
+    if (panel.text.length < 40) {
+      note(
+        spec.name,
+        `tab ${index + 1} draws ${panel.text.length} character(s) — an empty panel, not a moment`,
+      );
+    }
+    if (panel.height < 40) {
+      note(
+        spec.name,
+        `tab ${index + 1} draws a panel ${panel.height}px tall, so nothing is visible in it`,
+      );
+    }
+
+    const twin = [...seen.entries()].find(([, text]) => text === panel.text);
+    if (twin) {
+      note(
+        spec.name,
+        `tab ${index + 1} shows the same panel as tab ${twin[0] + 1}, so the strip does not switch what it names`,
+      );
+    }
+    seen.set(index, panel.text);
+    read += 1;
+  }
+
+  return { tabs: strip.count, read, ids: strip.ids };
+}
+
+/**
+ * Hold the banner-contrast band to two captioned cards of four rows.
+ *
+ * The band is the page's argument that a cookie banner is not an audit: four
+ * things a banner reports on the left, four things a dossier reports on the
+ * right, between them the seam that says they are different. A card that loses
+ * its heading, a row that empties, or a whole side that did not render turns the
+ * argument into a list of two things, and the page still carries thousands of
+ * characters while it does it — so it is counted, not read.
+ */
+async function verifyContrast(tab, spec) {
+  const band = await tab.evaluate(() => {
+    const heading = document.getElementById("contrast-heading");
+    const section = heading?.closest("section") ?? null;
+    if (!section) return null;
+    const cards = [...section.querySelectorAll("article")].map((card) => ({
+      title: card.querySelector("h3")?.textContent?.trim() ?? "",
+      rows: [...card.querySelectorAll("ul > li")].map((row) =>
+        (row.textContent ?? "").replace(/\s+/g, " ").trim(),
+      ),
+    }));
+    const seam = section.querySelector(".pl-compare-seam");
+    const box = section.getBoundingClientRect();
+    return {
+      cards,
+      seam: (seam?.textContent ?? "").trim(),
+      height: Math.round(box.height),
+    };
+  });
+
+  if (!band) {
+    note(spec.name, "the banner-contrast band is missing");
+    return null;
+  }
+  if (band.height < 80) {
+    note(
+      spec.name,
+      `the banner-contrast band renders ${band.height}px tall, so nothing in it is visible`,
+    );
+  }
+  if (band.cards.length !== 2) {
+    note(
+      spec.name,
+      `the banner-contrast band has ${band.cards.length} card(s), not the two it compares`,
+    );
+  }
+
+  let rows = 0;
+  for (const [index, card] of band.cards.entries()) {
+    if (card.title.length === 0) {
+      note(spec.name, `contrast card ${index + 1} has no heading`);
+    }
+    if (card.rows.length !== 4) {
+      note(
+        spec.name,
+        `contrast card ${index + 1} carries ${card.rows.length} row(s), not the four it claims`,
+      );
+    }
+    const blank = card.rows.findIndex((row) => row.length < 4);
+    if (blank >= 0) {
+      note(
+        spec.name,
+        `contrast card ${index + 1} row ${blank + 1} reads "${card.rows[blank]}"`,
+      );
+    }
+    rows += card.rows.filter((row) => row.length >= 4).length;
+  }
+
+  if (band.seam !== "≠") {
+    note(
+      spec.name,
+      `the seam between the two contrast cards reads "${band.seam}" rather than the claim they differ`,
+    );
+  }
+
+  return { cards: band.cards.length, rows };
+}
+
+/**
  * Open listed records until one of them carries something to compare.
  *
  * Every record opened is checked the same way — its report against its own
@@ -997,6 +1226,8 @@ try {
   let engineRecords = 0;
   let engineOpened = null;
   let engineSections = null;
+  let landingTabs = null;
+  let landingContrast = null;
   for (const spec of PAGES) {
     const url = `${origin}${BASE}${spec.path}`;
     const tab = await browser.newPage();
@@ -1131,6 +1362,18 @@ try {
       }
 
       let suffix = "";
+      if (spec.sections) {
+        const tabs = await verifyTabs(tab, spec);
+        if (tabs) {
+          suffix += `, ${tabs.read}/${tabs.tabs} tab panel(s) drawn`;
+          landingTabs = tabs;
+        }
+        const band = await verifyContrast(tab, spec);
+        if (band) {
+          suffix += `, contrast ${band.cards}×${band.rows}`;
+          landingContrast = band;
+        }
+      }
       if (spec.unlock) {
         const unlocked = PASSPHRASE ? await unlockConsole(tab, spec) : null;
         suffix = unlocked
@@ -1174,6 +1417,14 @@ try {
     process.stdout.write(`smoke OK: ${origin}${BASE}\n`);
     for (const report of reports) process.stdout.write(`${report}\n`);
     process.stdout.write("  console errors: 0, failed bundle requests: 0\n");
+    if (landingTabs || landingContrast) {
+      process.stdout.write(
+        `  landing: ${landingTabs ? `${landingTabs.read} of ${landingTabs.tabs} tab panel(s) clicked and drawn from their own tab` : "tab strip not checked"}` +
+          (landingContrast
+            ? `, ${landingContrast.cards} contrast card(s) × ${landingContrast.rows} row(s)\n`
+            : ", contrast band not checked\n"),
+      );
+    }
     if (!PASSPHRASE && PAGES.some((page) => page.unlock)) {
       process.stdout.write(
         "  console unlock not checked: SMOKE_MPR_PASSPHRASE is empty\n",
