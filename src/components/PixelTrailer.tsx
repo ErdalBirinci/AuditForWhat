@@ -137,18 +137,18 @@ export function PixelTrailer({ t }: { t: T }) {
         <div className="pl-pixel-scan" aria-hidden="true" />
       </div>
 
-      <div className="pl-film-caption">
+      <div className="pl-pixel-caption">
         <h3>{t(`landing.pixel.scene.${index}.title`)}</h3>
         <p>{t(`landing.pixel.scene.${index}.note`)}</p>
       </div>
 
-      <div className="pl-film-controls">
-        <span className="pl-film-time" aria-hidden="true">
+      <div className="pl-pixel-controls">
+        <span className="pl-pixel-time" aria-hidden="true">
           {pixelClock(elapsed)} / {pixelClock(PIXEL_TOTAL_MS)}
         </span>
         <button
           type="button"
-          className="pl-film-btn"
+          className="pl-pixel-btn"
           onClick={() => setPlaying((current) => !current)}
           aria-label={t(playing ? "landing.pixel.pause" : "landing.pixel.play")}
         >
@@ -163,7 +163,7 @@ export function PixelTrailer({ t }: { t: T }) {
         </button>
         <button
           type="button"
-          className="pl-film-btn pl-film-btn-icon"
+          className="pl-pixel-btn pl-pixel-btn-icon"
           onClick={() => {
             jump(0);
             setPlaying(true);

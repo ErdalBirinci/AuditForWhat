@@ -2030,7 +2030,8 @@
   letter-spacing: -0.02em;
   color: var(--pl-teal);
 }
-.pl-film-caption h3 {
+.pl-film-caption h3,
+.pl-pixel-caption h3 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 13.5px;
@@ -2038,28 +2039,32 @@
   letter-spacing: -0.01em;
   color: #eef3ff;
 }
-.pl-film-caption p {
+.pl-film-caption p,
+.pl-pixel-caption p {
   margin: 4px 0 0;
   max-width: 64ch;
   font-size: 12.5px;
   line-height: 1.55;
   color: rgb(210 222 244 / 0.74);
 }
-.pl-film-controls {
+.pl-film-controls,
+.pl-pixel-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
 }
-.pl-film-time {
+.pl-film-time,
+.pl-pixel-time {
   font-family: var(--font-mono);
   font-size: 9.5px;
   letter-spacing: 0.06em;
   color: rgb(159 173 201 / 0.8);
   font-variant-numeric: tabular-nums;
 }
-.pl-film-btn {
+.pl-film-btn,
+.pl-pixel-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2077,15 +2082,18 @@
     background 160ms ease,
     border-color 160ms ease;
 }
-.pl-film-btn:hover {
+.pl-film-btn:hover,
+.pl-pixel-btn:hover {
   background: rgb(255 255 255 / 0.12);
   border-color: rgb(255 255 255 / 0.24);
 }
-.pl-film-btn:focus-visible {
+.pl-film-btn:focus-visible,
+.pl-pixel-btn:focus-visible {
   outline: 2px solid var(--pl-blue);
   outline-offset: 2px;
 }
-.pl-film-btn-icon {
+.pl-film-btn-icon,
+.pl-pixel-btn-icon {
   padding: 6px;
 }
 
@@ -2149,10 +2157,12 @@
   .pl-film-step {
     display: none;
   }
-  .pl-film-caption p {
+  .pl-film-caption p,
+  .pl-pixel-caption p {
     font-size: 12px;
   }
-  .pl-film-time {
+  .pl-film-time,
+  .pl-pixel-time {
     display: none;
   }
 }
