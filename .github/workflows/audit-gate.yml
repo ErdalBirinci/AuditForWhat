@@ -59,9 +59,9 @@ jobs:
       FLOOR: ${{ inputs.min_score || vars.AUDIT_MIN_SCORE || '60' }}
       FAIL_ON: ${{ inputs.fail_on || vars.AUDIT_FAIL_ON || 'critical' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
           cache: npm
@@ -74,7 +74,7 @@ jobs:
         # writes a new one under its run id and restore picks the newest match.
         # A cache that never expires is fine here: the baseline is a JSON
         # document that the next run replaces by being newer.
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .audit
           key: audit-baseline-${{ env.TARGET }}-${{ github.run_id }}
@@ -93,7 +93,7 @@ jobs:
 
       - name: Keep the new baseline
         if: success()
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .audit
           key: audit-baseline-${{ env.TARGET }}-${{ github.run_id }}
@@ -103,7 +103,7 @@ jobs:
         # a reader wants, and a step that only uploads when green uploads
         # exactly the runs nobody needs.
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: audit-report
           path: |

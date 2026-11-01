@@ -20,6 +20,13 @@ updates:
     commit-message:
       prefix: deps
 
+  # Every action is pinned to the commit its tag points at, because a tag is a
+  # pointer somebody can move and a commit is not. This ecosystem is what keeps
+  # those pins alive: the trailing `# v7` on each `uses:` line is the tag the
+  # commit belongs to, and a bump moves both the SHA and that comment. Without
+  # the comment the SHA still moves, but nobody reading the file can tell which
+  # release is pinned without looking the commit up — so the comment is part of
+  # the pin, not a nicety.
   - package-ecosystem: github-actions
     directory: /
     schedule:
