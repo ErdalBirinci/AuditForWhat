@@ -304,6 +304,43 @@ const RULE_MUTATIONS = [
     because: "pressing a chapter leaves the film where it was",
     expect: "left the film on chapter",
   },
+  {
+    name: "film-rail-hidden",
+    file: "src/landing-premium.css",
+    // Below 700px the counter and the timecode are hidden and the rail is the
+    // whole of the chapter list. Hiding it under 340px leaves the film playing,
+    // the caption still naming the scene and no way to jump — and every desktop
+    // claim stays green, because the desktop never lays out this narrow.
+    edits: [
+      {
+        // After the rail's own rule, or the `display: flex` in it would win over
+        // the hide and the mutant would prove nothing.
+        from: ".pl-film-seg {",
+        to: "@media (max-width: 340px) {\n  .pl-film-track {\n    display: none;\n  }\n}\n.pl-film-seg {",
+      },
+    ],
+    because: "the chapter rail is hidden on a 320px screen",
+    expect: "chapter(s) at this screen, so",
+  },
+  {
+    name: "film-clock-clip",
+    file: "src/landing-premium.css",
+    // Above the 700px rule that hides the clock, so the defect only exists on a
+    // screen that shows it — 844px held sideways here. The reading is still the
+    // rail's sum; it is the box around it that stopped being wide enough to read
+    // in, which is why the claims that read the text cannot see this one and the
+    // claim that measures its geometry can.
+    edits: [
+      {
+        // Anchored on the rule that hides the clock, so the mutant sits on the
+        // other side of the same breakpoint the claim turns on.
+        from: "@media (max-width: 700px) {",
+        to: "@media (min-width: 701px) {\n  .pl-film-time {\n    max-width: 30px;\n    overflow: hidden;\n    white-space: nowrap;\n  }\n}\n@media (max-width: 700px) {",
+      },
+    ],
+    because: "the clock is clipped to thirty pixels wherever it is shown",
+    expect: "clock is cut off at this screen",
+  },
 ];
 
 /* Every file a page mutation edits, each backed up beside itself while edited. */

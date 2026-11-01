@@ -1923,6 +1923,16 @@ async function verifyContrast(tab, spec, scrollable = false) {
 const FILM_CHAPTERS = 9;
 const FILM_CLOCK_WAIT = 4_000;
 const FILM_STEP_WAIT = 9_000;
+/**
+ * The narrowest a rail segment may be measured at and still be pressable.
+ *
+ * The rail is one flex row of nine segments sharing the screen's width, so they
+ * scale with the dwell time of the scene they stand for; at 320px the shortest
+ * is about nineteen pixels wide. What this catches is not a small target but a
+ * collapsed one — a segment that has kept its height and lost its width, which
+ * is what a layout that has nowhere left to fold produces.
+ */
+const RAIL_SEGMENT_FLOOR = 2;
 
 /** mm:ss, the way the film's own clock writes it. */
 function mmss(seconds) {
@@ -1944,7 +1954,16 @@ function filmState(tab) {
     const rail = root.querySelector(".pl-film-track");
     const railBox = rail ? rail.getBoundingClientRect() : null;
     const box = root.getBoundingClientRect();
+    const time = root.querySelector(".pl-film-time");
     return {
+      // Under 700px the counter and the timecode are hidden on purpose — the rail
+      // is what says where the film is — so which of the two a screen shows
+      // decides which claims can be read on it.
+      visible: root.getClientRects().length > 0,
+      shown: {
+        step: Boolean(step?.getClientRects().length),
+        time: Boolean(time?.getClientRects().length),
+      },
       // The rail's segments carry their scene's dwell time as `--grow`, so the
       // clock can be checked against the rail rather than against a number
       // written a second time in this file.
@@ -1952,13 +1971,22 @@ function filmState(tab) {
         (node) => ({
           weight: Number(node.style.getPropertyValue("--grow")) || 0,
           label: (node.getAttribute("aria-label") ?? "").trim(),
+          width: Math.round(node.getBoundingClientRect().width),
           current: node.getAttribute("aria-current") === "true",
           drawn: node.getClientRects().length > 0,
         }),
       ),
       now,
       total,
-      time: (root.querySelector(".pl-film-time")?.textContent ?? "").trim(),
+      time: (time?.textContent ?? "").trim(),
+      // The timecode's own box: the reading can be the rail's sum and still be
+      // unreadable where a narrow column clips it. Hidden windows read zero.
+      clock: time
+        ? {
+            client: time.clientWidth,
+            scroll: time.scrollWidth,
+          }
+        : null,
       caption: {
         title: (
           root.querySelector(".pl-film-caption h3")?.textContent ?? ""
@@ -1981,6 +2009,24 @@ function filmState(tab) {
       viewport: document.documentElement.clientWidth,
     };
   });
+}
+
+/**
+ * Wait for two animation frames.
+ *
+ * Layout applies with the frame, not with the call that changed it, so geometry
+ * read before the frame comes back is the previous layout's — measured under the
+ * new screen's name.
+ */
+function settle(tab) {
+  return tab
+    .evaluate(
+      () =>
+        new Promise((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => done(null)));
+        }),
+    )
+    .catch(() => undefined);
 }
 
 /** Press the nth button matching `selector`; false when there is none. */
@@ -2027,14 +2073,7 @@ async function verifyFilm(tab, spec) {
       document.querySelector(".pl-film")?.scrollIntoView({ block: "center" }),
     )
     .catch(() => undefined);
-  await tab
-    .evaluate(
-      () =>
-        new Promise((done) => {
-          requestAnimationFrame(() => requestAnimationFrame(() => done(null)));
-        }),
-    )
-    .catch(() => undefined);
+  await settle(tab);
   // The observer that starts the clock is delivered after layout, not with it.
   await sleep(400);
 
@@ -2256,19 +2295,278 @@ async function verifyFilm(tab, spec) {
 }
 
 /**
- * Run both structure checks again with the page laid out at each screen size.
+ * Put every horizontal scroll container at one end, and the window with them.
  *
- * The desktop pass proves the strip and the band render where there is room for
- * them. None of those is the layout a phone gets: the band's two columns stop
+ * At 200% zoom the page is allowed to be wider than the screen, so a box that
+ * ends past it is only out of reach if nothing can scroll to it. Scrolling
+ * everything to its right end turns the geometry the checks read into what a
+ * reader can actually pan to.
+ */
+async function scrollSideways(tab, right) {
+  await tab
+    .evaluate((toRight) => {
+      const containers = [
+        document.documentElement,
+        ...document.querySelectorAll("body *"),
+      ];
+      for (const node of containers) {
+        const style = getComputedStyle(node);
+        if (style.overflowX === "auto" || style.overflowX === "scroll") {
+          node.scrollLeft = toRight ? node.scrollWidth : 0;
+        }
+      }
+      window.scrollTo(
+        toRight ? document.documentElement.scrollWidth : 0,
+        window.scrollY,
+      );
+    }, right)
+    .catch(() => undefined);
+}
+
+/**
+ * The film, held to each screen the page is laid out on.
+ *
+ * The passes above play it on a desktop: a clock that moves, a pause button that
+ * reports itself, a scene that advances on its own. None of those is on a phone.
+ * Under 700px the counter and the timecode are hidden outright and the rail is
+ * the only thing that says where the film is, so the question this pass asks is
+ * the one that survives the reflow — does the rail still hold nine pressable
+ * chapters, and does each one still draw its own scene?
+ *
+ * What only a screen can catch: a flex row of nine segments whose narrowest
+ * chapter collapses below the width of the gap between them at 320px, a rail
+ * that stops responding once the readout beside it is hidden, a stage that keeps
+ * its height while drawing nothing, and, at 200% zoom, a rail clipped by an
+ * ancestor that does not scroll — its last chapters then have no way of being
+ * reached at all.
+ *
+ * The chapters are pressed the way the desktop pass presses them and read back
+ * off the rail's own `aria-current`, not off the counter: on these screens the
+ * counter is not there to read.
+ */
+async function verifyFilmAtScreen(tab, spec, screen, scrollable) {
+  const name = `${spec.name}@${screen.slug}`;
+
+  const framed = await tab
+    .evaluate(() => {
+      const root = document.querySelector(".pl-film");
+      if (!root) return null;
+      return {
+        visible: root.getClientRects().length > 0,
+        height: Math.round(root.getBoundingClientRect().height),
+      };
+    })
+    .catch(() => null);
+  if (!framed) {
+    note(name, "the film is gone at this screen");
+    return null;
+  }
+  if (!framed.visible) {
+    note(
+      name,
+      `the film is in the markup but draws nothing at this screen (${framed.height}px tall)`,
+    );
+    return null;
+  }
+
+  await tab
+    .evaluate(() =>
+      document.querySelector(".pl-film")?.scrollIntoView({ block: "center" }),
+    )
+    .catch(() => undefined);
+  await settle(tab);
+  await sleep(400);
+
+  // Chapter one, from the rail's own control: every press below resets the
+  // chapter's dwell time with the index, so no scene can advance under a read.
+  if (!(await press(tab, ".pl-film-controls button", 1))) {
+    note(name, "the film has no restart button at this screen");
+    return null;
+  }
+  await sleep(200);
+
+  const state = await filmState(tab);
+  if (!state) {
+    note(name, "the film disappeared once this screen scrolled to it");
+    return null;
+  }
+
+  const count = state.chapters.length;
+  if (count !== FILM_CHAPTERS) {
+    note(
+      name,
+      `the film's rail holds ${count} chapter(s) at this screen, not the nine scenes it plays`,
+    );
+  }
+  const undrawn = state.chapters.filter((chapter) => !chapter.drawn).length;
+  if (undrawn > 0) {
+    note(
+      name,
+      `the film's rail draws ${count - undrawn} of its ${count} chapter(s) at this screen, so ${undrawn} cannot be pressed`,
+    );
+  }
+  const nameless = state.chapters.findIndex(
+    (chapter) => chapter.label.length === 0,
+  );
+  if (nameless >= 0) {
+    note(
+      name,
+      `chapter ${nameless + 1} in the film's rail has no name at this screen`,
+    );
+  }
+
+  // The rail is one row of nine segments sharing whatever width the screen has,
+  // so at 320px a segment can end up narrower than the gap it is separated by.
+  const crushed = state.chapters.findIndex(
+    (chapter) => chapter.drawn && chapter.width < RAIL_SEGMENT_FLOOR,
+  );
+  if (crushed >= 0) {
+    note(
+      name,
+      `chapter ${crushed + 1} in the film's rail is ${state.chapters[crushed].width}px wide at this screen, so it has no width left to be pressed in`,
+    );
+  }
+
+  // A rail that ends past the screen counts as lost only where nothing scrolls:
+  // at 200% zoom the page is allowed to be wider than the screen, so the same
+  // measurement is taken again from the right-hand end of everything that pans.
+  let rail = state.rail;
+  if (rail && rail.right > state.viewport + 1 && scrollable) {
+    await scrollSideways(tab, true);
+    await settle(tab);
+    const reached = await filmState(tab);
+    if (reached?.rail) rail = reached.rail;
+  }
+  if (rail && rail.right > state.viewport + 1) {
+    note(
+      name,
+      scrollable
+        ? `the film's rail still ends at ${rail.right}px after scrolling, in a ${state.viewport}px viewport, so its last chapters cannot be reached`
+        : `the film's rail is ${rail.width}px wide ending at ${rail.right} in a ${state.viewport}px viewport, so its last chapters are off the screen`,
+    );
+  }
+  if (state.height < 160) {
+    note(
+      name,
+      `the film renders ${state.height}px tall at this screen, so its picture is not on the page`,
+    );
+  }
+
+  // Whatever the readout chooses to show has to agree with the rail. At 844px
+  // the clock is still on screen — above the 700px rule that hides it — and a
+  // total that stops being the sum of the segments is the same lie the desktop
+  // pass catches, on the only other screen that can read it.
+  const summed = Math.floor(
+    state.chapters.reduce((sum, chapter) => sum + chapter.weight, 0) / 1000,
+  );
+  if (state.shown.time) {
+    const spelled = /^(\d\d):(\d\d) \/ (\d\d):(\d\d)$/.exec(state.time);
+    if (!spelled) {
+      note(
+        name,
+        `the film's clock is shown at this screen but reads "${state.time}", not a position and a length`,
+      );
+    } else if (Number(spelled[3]) * 60 + Number(spelled[4]) !== summed) {
+      note(
+        name,
+        `the film's clock ends at ${spelled[3]}:${spelled[4]} at this screen while its chapters add up to ${mmss(summed)}`,
+      );
+    }
+    // A clock the reader cannot finish reading is not a clock, whatever it says.
+    if (state.clock && state.clock.scroll > state.clock.client + 1) {
+      note(
+        name,
+        `the film's clock is cut off at this screen: ${state.clock.scroll}px of timecode in a ${state.clock.client}px box`,
+      );
+    }
+  }
+  if (state.shown.step) {
+    if (state.total !== String(count).padStart(2, "0")) {
+      note(
+        name,
+        `the film's step counter reads "${state.now} of ${state.total}" over ${count} chapter(s) at this screen`,
+      );
+    }
+  } else if (!state.chapters.some((chapter) => chapter.current)) {
+    note(
+      name,
+      "the counter is hidden at this screen and the rail marks no chapter as current, so nothing says where the film is",
+    );
+  }
+  if (state.caption.title.length === 0) {
+    note(name, "the film's caption has no title at this screen");
+  }
+  if (!state.picture) {
+    note(name, "the film draws no picture at this screen");
+  } else if (state.picture.height < 40) {
+    note(
+      name,
+      `the film's picture is ${state.picture.height}px tall at this screen, so nothing is drawn in it`,
+    );
+  }
+
+  // One press per chapter: a segment that exists is not a segment that works,
+  // and the rail is the whole of this screen's chapter list.
+  const pictures = new Map();
+  for (let index = 0; index < count; index += 1) {
+    if (!(await press(tab, ".pl-film-track button", index))) {
+      note(name, `chapter ${index + 1} could not be pressed at this screen`);
+      continue;
+    }
+    await sleep(120);
+    const jumped = await filmState(tab);
+    if (!jumped) {
+      note(name, `chapter ${index + 1} left no film behind at this screen`);
+      continue;
+    }
+    const marked = jumped.chapters.findIndex((chapter) => chapter.current);
+    if (marked !== index) {
+      note(
+        name,
+        `pressing chapter ${index + 1} left the rail marking ${marked < 0 ? "no chapter" : `chapter ${marked + 1}`} at this screen`,
+      );
+      continue;
+    }
+    if (!jumped.picture || jumped.picture.text.length === 0) {
+      note(name, `chapter ${index + 1} draws an empty picture at this screen`);
+      continue;
+    }
+    const twin = [...pictures.entries()].find(
+      ([, text]) => text === jumped.picture.text,
+    );
+    if (twin) {
+      note(
+        name,
+        `chapter ${index + 1} draws the same picture as chapter ${twin[0] + 1} at this screen, so the film does not change scene`,
+      );
+    }
+    pictures.set(index, jumped.picture.text);
+  }
+
+  // Left where the next screen expects to find it: chapter one, panned back to
+  // the left, from the top of the page.
+  await press(tab, ".pl-film-controls button", 1);
+  if (scrollable) await scrollSideways(tab, false);
+  await tab.evaluate(() => window.scrollTo(0, 0)).catch(() => undefined);
+  await settle(tab);
+
+  return { chapters: count, pictures: pictures.size };
+}
+
+/**
+ * Run the structure checks again with the page laid out at each screen size.
+ *
+ * The desktop pass proves the strip, the band and the film render and work where
+ * there is room for them. None of those is the layout a phone gets: the band's two columns stop
  * being columns below 900px and stack, the strip's three flex tabs split 390px
  * instead of 1440, and the scene behind the preview loses its fan. Each of those
  * is a CSS breakpoint, and a breakpoint that is edited or removed leaves the
  * desktop pass green while the phone gets a card whose fourth row is off the
  * screen.
  *
- * So every screen in `SCREENS` is laid out in turn and the same two functions
- * run against it, reporting under `landing@390` and friends so a failure names
- * the screen it was seen on. Nothing about the assertions changes — that is the
+ * So every screen in `SCREENS` is laid out in turn and the same checks run
+ * against it — the strip, the band, and the film's rail — reporting under
+ * `landing@390` and friends so a failure names the screen it was seen on. Nothing about the assertions changes — that is the
  * point: the structures have to survive the reflow, not just exist at one size.
  * The document is also checked for sideways scroll, which is what a card wider
  * than its screen actually does to a reader — except on the zoomed screen,
@@ -2310,16 +2608,7 @@ async function verifyScreenLayout(tab, spec, screen) {
     deviceScaleFactor: screen.zoom ?? 1,
   });
 
-  await tab
-    .evaluate(
-      () =>
-        new Promise((resolve) => {
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => resolve(null)),
-          );
-        }),
-    )
-    .catch(() => undefined);
+  await settle(tab);
 
   const doc = await tab.evaluate(() => ({
     width: document.documentElement.clientWidth,
@@ -2358,44 +2647,16 @@ async function verifyScreenLayout(tab, spec, screen) {
     );
   }
 
-  if (scrollable) {
-    await tab
-      .evaluate(() => {
-        const containers = [
-          document.documentElement,
-          ...document.querySelectorAll("body *"),
-        ];
-        for (const node of containers) {
-          const style = getComputedStyle(node);
-          if (style.overflowX === "auto" || style.overflowX === "scroll") {
-            node.scrollLeft = node.scrollWidth;
-          }
-        }
-        window.scrollTo(document.documentElement.scrollWidth, window.scrollY);
-      })
-      .catch(() => undefined);
-  }
+  if (scrollable) await scrollSideways(tab, true);
 
   const tabs = await verifyTabs(tab, here, scrollable);
   const band = await verifyContrast(tab, here, scrollable);
 
-  if (scrollable) {
-    await tab
-      .evaluate(() => {
-        const containers = [
-          document.documentElement,
-          ...document.querySelectorAll("body *"),
-        ];
-        for (const node of containers) {
-          const style = getComputedStyle(node);
-          if (style.overflowX === "auto" || style.overflowX === "scroll") {
-            node.scrollLeft = 0;
-          }
-        }
-        window.scrollTo(0, window.scrollY);
-      })
-      .catch(() => undefined);
-  }
+  if (scrollable) await scrollSideways(tab, false);
+
+  // The film last, because pressing nine chapters leaves the page scrolled to
+  // the film and the two above measure the document.
+  const film = await verifyFilmAtScreen(tab, spec, screen, scrollable);
 
   return {
     ...screen,
@@ -2404,6 +2665,7 @@ async function verifyScreenLayout(tab, spec, screen) {
     scrollable,
     tabs,
     band,
+    film,
   };
 }
 
@@ -2869,6 +3131,9 @@ try {
           if (screen.band) {
             suffix += `, contrast ${screen.band.cards}×${screen.band.rows}`;
           }
+          if (screen.film) {
+            suffix += `, film ${screen.film.pictures}/${screen.film.chapters} scene(s) from the rail`;
+          }
         }
 
         landingSections = { tabs, band, film, screens };
@@ -2960,6 +3225,9 @@ try {
             (screen.band
               ? `, ${screen.band.cards} contrast card(s) × ${screen.band.rows} row(s)`
               : ", band not checked") +
+            (screen.film
+              ? `, film rail ${screen.film.chapters} chapter(s) pressed, ${screen.film.pictures} picture(s)`
+              : ", film not checked") +
             (screen.scrollable
               ? ", scrolls sideways; every panel and card can be scrolled to\n"
               : screen.sideways
