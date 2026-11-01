@@ -59,7 +59,7 @@ jobs:
       FLOOR: ${{ inputs.min_score || vars.AUDIT_MIN_SCORE || '60' }}
       FAIL_ON: ${{ inputs.fail_on || vars.AUDIT_FAIL_ON || 'critical' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
