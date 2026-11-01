@@ -309,6 +309,112 @@ export const SECURITY_CASES: TruthCase[] = [
     expect: { "GDPR-A32": "fail" },
   },
   {
+    id: "dmarc-records-but-enforces-nothing",
+    because:
+      "A DMARC record with p=none asks receiving servers to report and deliver anyway, so a forged sender still arrives under the domain's name; Art. 21(2)(h) is a policy control and this policy does nothing.",
+    observation: [
+      emptyHeaders({
+        hsts: {
+          present: true,
+          value: "max-age=31536000; includeSubDomains",
+          maxAge: 31_536_000,
+          includeSubDomains: true,
+          preload: false,
+        },
+      }),
+      emptyInfra({
+        mailPolicy: {
+          spf: "v=spf1 include:_spf.example -all",
+          dmarc: "v=DMARC1; p=none; rua=mailto:d@example.eu",
+          mtasts: "_mta-sts.example.eu",
+        },
+      }),
+    ],
+    expect: { "NIS-21H": "warn" },
+  },
+  {
+    id: "spf-authorises-every-sender",
+    because:
+      "An SPF record ending in +all authorises the whole internet, so an enforcing DMARC policy has no authentication result to act on.",
+    observation: [
+      emptyHeaders({
+        hsts: {
+          present: true,
+          value: "max-age=31536000; includeSubDomains",
+          maxAge: 31_536_000,
+          includeSubDomains: true,
+          preload: false,
+        },
+      }),
+      emptyInfra({
+        mailPolicy: {
+          spf: "v=spf1 +all",
+          dmarc: "v=DMARC1; p=reject;",
+          mtasts: "_mta-sts.example.eu",
+        },
+      }),
+    ],
+    expect: { "NIS-21H": "warn" },
+  },
+  {
+    id: "lapsed-certificate",
+    because:
+      "A certificate that expired hands every visitor a browser interstitial, so the transport encryption Art. 32 relies on is not in place however strict the HSTS value is.",
+    observation: [
+      emptyHeaders({
+        hsts: {
+          present: true,
+          value: "max-age=31536000; includeSubDomains",
+          maxAge: 31_536_000,
+          includeSubDomains: true,
+          preload: false,
+        },
+      }),
+      emptyInfra(),
+      {
+        issuer: "Example CA",
+        subject: "example.eu",
+        validFrom: "2025-01-01T00:00:00.000Z",
+        validTo: "2025-04-01T00:00:00.000Z",
+        daysRemaining: -200,
+        protocol: "TLSv1.3",
+        cipher: "TLS_AES_256_GCM_SHA384",
+        altNames: 2,
+        selfSigned: false,
+      },
+    ],
+    expect: { "GDPR-A32": "fail" },
+  },
+  {
+    id: "certificate-inside-the-renewal-window",
+    because:
+      "A certificate with twelve days left still works today, and the failure is scheduled rather than present, so the control is a warning and not a pass.",
+    observation: [
+      emptyHeaders({
+        hsts: {
+          present: true,
+          value: "max-age=31536000; includeSubDomains",
+          maxAge: 31_536_000,
+          includeSubDomains: true,
+          preload: false,
+        },
+      }),
+      emptyInfra(),
+      {
+        issuer: "Example CA",
+        subject: "example.eu",
+        validFrom: "2025-01-01T00:00:00.000Z",
+        validTo: "2026-11-13T00:00:00.000Z",
+        daysRemaining: 12,
+        protocol: "TLSv1.3",
+        cipher: "TLS_AES_256_GCM_SHA384",
+        altNames: 2,
+        selfSigned: false,
+      },
+    ],
+    expect: { "GDPR-A32": "warn" },
+  },
+  {
     id: "hsts-below-the-default",
     because:
       "A max-age below the six-month default leaves the downgrade window HSTS exists to close, so transport is a warn and not a pass.",

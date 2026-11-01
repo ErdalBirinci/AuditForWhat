@@ -1,6 +1,7 @@
 import type {
   A11yObservation,
   AiActObservation,
+  CertificateFact,
   Confidence,
   ConsentObservation,
   DarkPatternObservation,
@@ -12,6 +13,7 @@ import type {
   TransparencyObservation,
   Verdict,
 } from "../types.js";
+import { certificatePosture, readMailPolicy } from "./transport.js";
 
 export interface ControlEval {
   verdict: Verdict;
@@ -49,6 +51,9 @@ export function manualControls(reason: Record<string, string>): EvalMap {
 export function evalSecurity(
   h: SecurityHeadersReport,
   infra: Infrastructure,
+  // The certificate the origin served, when the inspection layer read one.
+  // Optional so a caller that only holds headers still gets a security reading.
+  certificate: CertificateFact | null = null,
 ): EvalMap {
   const out: EvalMap = {};
 
@@ -73,17 +78,59 @@ export function evalSecurity(
       : "Permissions-Policy absent",
   ];
 
+  /**
+   * The certificate the origin actually served.
+   *
+   * HSTS and a TLS handshake describe how the connection is meant to work; the
+   * certificate says whether it still works today. An expiry inside the renewal
+   * window is the failure that arrives without anyone changing anything, and a
+   * lapsed certificate hands every visitor an interstitial to click through, so
+   * the encryption Art. 32 relies on becomes a warning people are trained to
+   * ignore.
+   */
+  const cert = certificatePosture(certificate);
+  const certSentence =
+    cert.state === "expired"
+      ? ` The certificate the origin served expired ${Math.abs(cert.daysRemaining ?? 0)} day(s) ago${certificate?.validTo ? ` (valid until ${certificate.validTo})` : ""}: every browser now shows an interstitial, and the encryption Art. 32 relies on is one visitors are trained to click through.`
+      : cert.state === "expiring"
+        ? ` The certificate the origin served expires in ${cert.daysRemaining} day(s)${certificate?.validTo ? ` (${certificate.validTo})` : ""}, inside the ${cert.warningDays}-day renewal window this audit treats as a finding.`
+        : cert.state === "valid"
+          ? ` The certificate the origin served is valid${certificate?.validTo ? ` until ${certificate.validTo}` : ""} with ${cert.daysRemaining} day(s) remaining.`
+          : cert.state === "unknown"
+            ? " The certificate the origin served carried no readable expiry date, so whether it is about to lapse could not be established."
+            : "";
+  const certEvidence = certSentence.trim()
+    ? [
+        `Certificate: ${cert.state}${cert.daysRemaining === null ? "" : ` (${cert.daysRemaining} day(s) remaining)`}`,
+      ]
+    : [];
+
   const transportOk =
     h.https && h.hsts.present && (h.hsts.maxAge ?? 0) >= 15_552_000;
+  const transportBase: Verdict = transportOk
+    ? "pass"
+    : h.https
+      ? "warn"
+      : "fail";
+  const transportVerdict: Verdict =
+    transportBase === "fail" || cert.state === "expired"
+      ? "fail"
+      : cert.state === "expiring"
+        ? "warn"
+        : transportBase;
   out["GDPR-A32"] = ev(
-    transportOk ? "pass" : h.https ? "warn" : "fail",
-    `Article 32 requires technical measures appropriate to the risk, and encryption in transit is the floor for that assessment. Observed: ${headerSummary.join("; ")}.`,
-    transportOk
-      ? "No transport-hardening action required. Keep the HSTS value under review at each renewal."
-      : h.https
-        ? "Raise Strict-Transport-Security to max-age=31536000; includeSubDomains; preload. Add a Content-Security-Policy that omits 'unsafe-inline' and 'unsafe-eval', and set X-Content-Type-Options: nosniff."
-        : "Serve the entire origin over TLS and redirect HTTP to HTTPS before any other control is assessed. Without transport encryption, Art. 32 is not satisfied and the Art. 33 breach clock is exposed on every request.",
-    headerSummary,
+    transportVerdict,
+    `Article 32 requires technical measures appropriate to the risk, and encryption in transit is the floor for that assessment. Observed: ${headerSummary.join("; ")}.${certSentence}`,
+    transportVerdict === "pass"
+      ? "No transport-hardening action required. Keep the HSTS value under review and diarise the certificate renewal date."
+      : !h.https
+        ? "Serve the entire origin over TLS and redirect HTTP to HTTPS before any other control is assessed. Without transport encryption, Art. 32 is not satisfied and the Art. 33 breach clock is exposed on every request."
+        : cert.state === "expired"
+          ? `Renew and redeploy the certificate immediately; it lapsed ${Math.abs(cert.daysRemaining ?? 0)} day(s) ago. Then automate renewal so the next expiry cannot become an outage, and keep HSTS at max-age=31536000 with includeSubDomains.`
+          : cert.state === "expiring"
+            ? `Renew the certificate before ${certificate?.validTo ?? "it lapses"} and automate the renewal, because a certificate inside its last ${cert.warningDays} days is an outage scheduled by a calendar. Then raise Strict-Transport-Security to max-age=31536000; includeSubDomains.`
+            : "Raise Strict-Transport-Security to max-age=31536000; includeSubDomains; preload. Add a Content-Security-Policy that omits 'unsafe-inline' and 'unsafe-eval', and set X-Content-Type-Options: nosniff.",
+    [...headerSummary, ...certEvidence],
   );
 
   /**
@@ -116,20 +163,40 @@ export function evalSecurity(
     headerSummary,
   );
 
+  const mail = readMailPolicy(infra.mailPolicy);
   const cryptoOk =
     h.https &&
     (h.hsts.maxAge ?? 0) >= 10_368_000 &&
-    infra.mailPolicy.mtasts !== null;
+    infra.mailPolicy.mtasts !== null &&
+    mail.enforced;
+  const spfSentence = mail.spf.present
+    ? `SPF published with a ${mail.spf.all ?? "missing"} all-qualifier`
+    : "SPF not published";
+  const dmarcSentence = mail.dmarc.present
+    ? mail.dmarc.policy
+      ? `DMARC published with p=${mail.dmarc.policy}${mail.dmarc.reports ? " and aggregate reporting" : " but no aggregate reporting"}`
+      : "DMARC published without a readable policy tag"
+    : "DMARC not published";
   out["NIS-21H"] = ev(
     cryptoOk ? "pass" : "warn",
-    `Art. 21(2)(h) covers policies on the use of cryptography. ${h.https ? "Transport encryption is in use." : "Transport encryption is absent."} Mail transfer authentication: SPF ${infra.mailPolicy.spf ? "published" : "not found"}, DMARC ${infra.mailPolicy.dmarc ? "published" : "not found"}, MTA-STS ${infra.mailPolicy.mtasts ? "published" : "not found"}.`,
+    `Art. 21(2)(h) covers policies on the use of cryptography. ${h.https ? "Transport encryption is in use." : "Transport encryption is absent."} Mail transfer authentication: ${spfSentence}; ${dmarcSentence}; MTA-STS ${infra.mailPolicy.mtasts ? "published" : "not found"}.${
+      mail.dmarc.policy === "none"
+        ? " A p=none policy requests no action from a receiving server, so a forged sender is still delivered under the domain's name."
+        : mail.spf.allowsAll
+          ? " An SPF record ending in +all or ?all authorises every sender, so SPF cannot contradict a forged envelope."
+          : ""
+    }`,
     cryptoOk
       ? "Document the cryptography policy as a governed artefact so the control can be evidenced at audit."
-      : "Publish MTA-STS and a DMARC policy with p=reject to make mail transport encryption enforceable rather than opportunistic. Document a cryptography policy covering TLS versions, cipher suites and key rotation.",
+      : !mail.enforced
+        ? "Publish a DMARC policy that asks for a verdict (p=reject, or p=quarantine while a rollout is watched) and an SPF record that ends in -all rather than +all or ?all; a policy that authorises everything authenticates nothing. Then add MTA-STS so mail transport encryption is enforceable rather than opportunistic."
+        : "Publish MTA-STS and raise Strict-Transport-Security to at least max-age=10368000 so mail and web transport are both enforced rather than opportunistic. Document a cryptography policy covering TLS versions, cipher suites and key rotation.",
     [
       `SPF: ${infra.mailPolicy.spf ?? "not found"}`,
       `DMARC: ${infra.mailPolicy.dmarc ?? "not found"}`,
       `MTA-STS: ${infra.mailPolicy.mtasts ?? "not found"}`,
+      `DMARC policy: ${mail.dmarc.policy ?? "not readable"}`,
+      `SPF all-qualifier: ${mail.spf.all ?? "not readable"}`,
     ],
   );
 

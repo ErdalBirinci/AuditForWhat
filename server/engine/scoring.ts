@@ -2,6 +2,7 @@ import type {
   AttestationResult,
   AttestedScore,
   AuditResult,
+  CertificateFact,
   ControlDef,
   DossierSection,
   FrameworkAssessment,
@@ -12,6 +13,7 @@ import type {
   Verdict,
 } from "../types.js";
 import { FRAMEWORKS, controlsFor } from "./frameworks.js";
+import { certificatePosture } from "./transport.js";
 import type { EvalMap } from "./evaluators.js";
 
 const SEVERITY_WEIGHT: Record<Severity, number> = {
@@ -28,6 +30,26 @@ const VERDICT_VALUE: Record<Verdict, number> = {
   unknown: 0.5,
   na: -1,
 };
+
+/**
+ * The certificate row a reader can act on.
+ *
+ * The dossier already printed the infrastructure; what it did not say was how
+ * long the certificate has left. "Valid to" is a date the reader has to compare
+ * against today, and a row they have to compute themselves is a row that does
+ * not raise the finding.
+ */
+function certificateSummary(cert: CertificateFact | null): string {
+  if (!cert) return "not read";
+  const posture = certificatePosture(cert);
+  const until = cert.validTo ?? "expiry unreadable";
+  if (posture.state === "expiring")
+    return `${posture.daysRemaining} day(s) remaining, expires ${until}`;
+  if (posture.state === "expired")
+    return `expired ${Math.abs(posture.daysRemaining ?? 0)} day(s) ago (${until})`;
+  if (posture.state === "unknown") return `expires ${until}`;
+  return `valid, ${posture.daysRemaining} day(s) remaining (${until})`;
+}
 
 function controlVerdict(
   control: ControlDef,
@@ -339,6 +361,13 @@ export function buildDossier(
               ? "yes"
               : "no",
         ],
+        [
+          "Certificate",
+          certificateSummary(result.deepInspection?.certificate ?? null),
+        ],
+        ["SPF", result.infrastructure.mailPolicy.spf ?? "not found"],
+        ["DMARC", result.infrastructure.mailPolicy.dmarc ?? "not found"],
+        ["MTA-STS", result.infrastructure.mailPolicy.mtasts ?? "not found"],
       ],
     },
     body: result.infrastructure.notes.map((n) => `Note: ${n}`),

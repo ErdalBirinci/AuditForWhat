@@ -855,7 +855,11 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
 
   const euHosted = territory.euish;
   const evals: EvalMap = {
-    ...evalSecurity(securityHeaders, infrastructure),
+    ...evalSecurity(
+      securityHeaders,
+      infrastructure,
+      deepInspection.certificate,
+    ),
     ...evalConsent(consent, hosting),
     ...evalTrackers(trackers, euHosted, hosting),
     ...evalTransparency(transparency),
