@@ -42,10 +42,17 @@ export function EvidenceCaptures({
   result,
   locale,
   t,
+  shareToken,
 }: {
   result: AuditResult;
   locale: Locale;
   t: T;
+  /** The link this report was opened under, when it was opened from one. A
+   *  share link is opened by somebody with no operator token, so the link's own
+   *  token is the credential on the capture route (see /api/share/:token/
+   *  captures/:file). Without it, a shared report showed every picture as a
+   *  failed tile. */
+  shareToken?: string;
 }) {
   const [sources, setSources] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -62,20 +69,25 @@ export function EvidenceCaptures({
     void (async () => {
       for (const file of files) {
         try {
-          const response = await fetch(
-            endpoint(
-              `/api/audits/${result.id}/screenshots/${encodeURIComponent(file)}`,
-            ),
-            { headers: authorizationHeader(), cache: "no-store" },
-          );
+          const captureUrl = shareToken
+            ? endpoint(
+                `/api/share/${encodeURIComponent(shareToken)}/captures/${encodeURIComponent(file)}`,
+              )
+            : endpoint(
+                `/api/audits/${result.id}/screenshots/${encodeURIComponent(file)}`,
+              );
+          const response = await fetch(captureUrl, {
+            headers: shareToken ? undefined : authorizationHeader(),
+            cache: "no-store",
+          });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const url = URL.createObjectURL(await response.blob());
+          const objectUrl = URL.createObjectURL(await response.blob());
           if (cancelled) {
-            URL.revokeObjectURL(url);
+            URL.revokeObjectURL(objectUrl);
             return;
           }
-          created.push(url);
-          setSources((current) => ({ ...current, [file]: url }));
+          created.push(objectUrl);
+          setSources((current) => ({ ...current, [file]: objectUrl }));
         } catch {
           if (!cancelled) setFailed((current) => new Set(current).add(file));
         }
@@ -86,7 +98,7 @@ export function EvidenceCaptures({
       cancelled = true;
       for (const url of created) URL.revokeObjectURL(url);
     };
-  }, [result]);
+  }, [result, shareToken]);
 
   const captures = result.crawl.pages.flatMap((page) =>
     capturesOf(page)
@@ -108,54 +120,54 @@ export function EvidenceCaptures({
         const blurred = captureRedactionLine(capture.capture, t);
         const unread = captureUnseenLine(capture.capture, t);
         return (
-        <li
-          key={capture.file}
-          className="overflow-hidden rounded-[var(--r-control)] border border-line-soft bg-surface"
-        >
-          {sources[capture.file] ? (
-            <img
-              src={sources[capture.file]}
-              alt={`${t("captures.alt")}: ${capture.url}`}
-              className="block w-full bg-surface-2"
-            />
-          ) : (
-            <div
-              className="h-40 w-full animate-pulse bg-surface-2"
-              aria-hidden="true"
-            />
-          )}
-          <div className="px-3.5 py-3">
-            <p className="truncate text-[12.5px] font-medium text-ink">
-              {capture.title ?? capture.url}
-            </p>
-            <p className="tabular mt-0.5 truncate text-[11.5px] text-ink-3">
-              {capture.status} · {capture.url}
-              {/* Two cards share a page when the probe filed a refusal, so the
+          <li
+            key={capture.file}
+            className="overflow-hidden rounded-[var(--r-control)] border border-line-soft bg-surface"
+          >
+            {sources[capture.file] ? (
+              <img
+                src={sources[capture.file]}
+                alt={`${t("captures.alt")}: ${capture.url}`}
+                className="block w-full bg-surface-2"
+              />
+            ) : (
+              <div
+                className="h-40 w-full animate-pulse bg-surface-2"
+                aria-hidden="true"
+              />
+            )}
+            <div className="px-3.5 py-3">
+              <p className="truncate text-[12.5px] font-medium text-ink">
+                {capture.title ?? capture.url}
+              </p>
+              <p className="tabular mt-0.5 truncate text-[11.5px] text-ink-3">
+                {capture.status} · {capture.url}
+                {/* Two cards share a page when the probe filed a refusal, so the
                   one that shows the state after it says which it is. */}
-              {capture.source === "consent-reject"
-                ? ` · ${t("consent.reject")}`
-                : ""}
-            </p>
-            {provenance && (
-              <p
-                className="tabular mt-1 break-all text-[11px] text-ink-4"
-                title={capture.capture.sha256}
-              >
-                {provenance}
+                {capture.source === "consent-reject"
+                  ? ` · ${t("consent.reject")}`
+                  : ""}
               </p>
-            )}
-            {blurred && (
-              <p className="mt-1 text-[11px] font-medium text-ink-2">
-                {blurred}
-              </p>
-            )}
-            {unread && (
-              <p className="mt-1 text-[11px] font-medium text-ink-2">
-                {unread}
-              </p>
-            )}
-          </div>
-        </li>
+              {provenance && (
+                <p
+                  className="tabular mt-1 break-all text-[11px] text-ink-4"
+                  title={capture.capture.sha256}
+                >
+                  {provenance}
+                </p>
+              )}
+              {blurred && (
+                <p className="mt-1 text-[11px] font-medium text-ink-2">
+                  {blurred}
+                </p>
+              )}
+              {unread && (
+                <p className="mt-1 text-[11px] font-medium text-ink-2">
+                  {unread}
+                </p>
+              )}
+            </div>
+          </li>
         );
       })}
     </ul>

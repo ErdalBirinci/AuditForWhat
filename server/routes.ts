@@ -33,7 +33,7 @@ import {
   scoreDistribution,
 } from "./publicInsights.js";
 import { buildPreReport } from "./preReport.js";
-import { countLeads, listLeads, recordLead } from "./leads.js";
+import { clearLeads, countLeads, listLeads, recordLead } from "./leads.js";
 import { liveCaseStudies } from "./cases.js";
 import { cancelSubscription, listSubscriptions } from "./subscriptions.js";
 import { orderedLanguageFor } from "./orderLanguages.js";
@@ -61,6 +61,7 @@ import {
 import { generate } from "./engine/remediation.js";
 import checkoutHandler from "../api/checkout.js";
 import webhookHandler from "../api/webhook.js";
+import { applyOrderStateLocally, parseOrderState } from "./orderState.js";
 import {
   clearAudits,
   deleteAudit,
@@ -73,6 +74,7 @@ import {
   storeStats,
 } from "./store.js";
 import {
+  clearSchedules,
   createSchedule,
   deleteSchedule,
   getSchedule,
@@ -143,10 +145,7 @@ const sharesFile = join(
  * ninety days counted from their creation, so the change does not silently
  * expire the links already in customers' inboxes the moment it ships.
  */
-const shareTtlDays = Number.parseInt(
-  process.env.SHARE_TTL_DAYS ?? "",
-  10,
-);
+const shareTtlDays = Number.parseInt(process.env.SHARE_TTL_DAYS ?? "", 10);
 const shareLifetime =
   Number.isFinite(shareTtlDays) && shareTtlDays > 0
     ? shareTtlDays
@@ -203,6 +202,49 @@ function loadShares(): void {
 }
 
 loadShares();
+
+/**
+ * How many live links one host keeps.
+ *
+ * A link is a pointer to a record that already exists, and five hundred of them
+ * is a list nobody is reading while every one is still a door. Past its day a
+ * link answers 410 and can never answer anything else, so it is removed rather
+ * than remembered: the file used to grow by one entry per link for the life of
+ * the deployment.
+ */
+const MAX_SHARES = 500;
+
+function pruneShares(): void {
+  let removed = 0;
+  for (const [token, row] of shares) {
+    if (shareExpired(row.expiresAt)) {
+      shares.delete(token);
+      removed += 1;
+    }
+  }
+  if (shares.size > MAX_SHARES) {
+    const oldest = [...shares].sort((a, b) =>
+      a[1].createdAt.localeCompare(b[1].createdAt),
+    );
+    for (const [token] of oldest.slice(0, shares.size - MAX_SHARES)) {
+      shares.delete(token);
+      removed += 1;
+    }
+  }
+  if (removed > 0) persistShares();
+}
+
+/** Every link this host holds, dropped. Used by the store wipe, which leaves no
+ *  record for a link to open. */
+function revokeAllShares(): number {
+  const count = shares.size;
+  if (count === 0) return 0;
+  shares.clear();
+  persistShares();
+  return count;
+}
+
+pruneShares();
 
 /**
  * The customer's copy of the result.
@@ -356,6 +398,14 @@ export function buildApp(): express.Express {
     name: "checkout",
     max: config.server.rateLimit.checkout,
   });
+  /* The funnel counter is a disk write on every page view, and it is open. The
+     ceiling is what keeps a crawler from turning the page's own analytics into
+     a write loop; a person reading the page, even in twenty tabs, stays inside
+     it. */
+  const funnelLimiter = createRateLimiter({
+    name: "funnel",
+    max: config.server.rateLimit.funnel,
+  });
 
   /**
    * Global JSON body, except for the download endpoint.
@@ -440,6 +490,14 @@ export function buildApp(): express.Express {
       auth: { required: tokenConfigured() },
       queue: auditQueue.snapshot,
       store: storeStats(),
+      /* Whether this host can sign a dossier at all. A chain that verifies and a
+         signature nobody can check are different promises, and this is the field
+         that says which one a dossier from this host carries. */
+      seal: {
+        keyConfigured:
+          config.ledger.operatorKey.trim() !== "" ||
+          existsSync(config.ledger.keyFile),
+      },
       engine: {
         analysis: "local heuristic rule engine",
         remote: false,
@@ -652,15 +710,21 @@ export function buildApp(): express.Express {
       // step of the audit: the record is saved, the stream is about to close,
       // and a webhook that is down must not turn a finished audit into a failed
       // one.
-      void notifyDrift(result, previous).then((outcome) => {
-        if (outcome.sent)
-          write({
-            type: "log",
-            level: "info",
-            message: `Change notification sent to the configured webhook.`,
-            at: new Date().toISOString(),
-          });
-      });
+      /* Awaited rather than fired and forgotten: the line that says the
+         notification went out is written on this stream, and a stream that has
+         already ended cannot carry it — so the operator never saw the one
+         confirmation the feature produces. The call has its own ceiling
+         (ALERT_TIMEOUT_SECONDS), so a dead webhook delays the close by that and
+         not by the network's idea of forever. */
+      const notified = await notifyDrift(result, previous);
+      if (notified.sent) {
+        write({
+          type: "log",
+          level: "info",
+          message: `Change notification sent to the configured webhook.`,
+          at: new Date().toISOString(),
+        });
+      }
       clearInterval(keepAlive);
       res.end();
     } catch (err) {
@@ -734,7 +798,8 @@ export function buildApp(): express.Express {
       res.json(await runPrecheck(url));
     } catch (error) {
       res.status(502).json({
-        error: error instanceof Error ? error.message : "The site did not answer.",
+        error:
+          error instanceof Error ? error.message : "The site did not answer.",
       });
     }
   });
@@ -755,7 +820,8 @@ export function buildApp(): express.Express {
    */
   app.post("/api/precheck/report", precheckLimiter, async (req, res) => {
     const raw = typeof req.body?.site === "string" ? req.body.site.trim() : "";
-    const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+    const email =
+      typeof req.body?.email === "string" ? req.body.email.trim() : "";
     const locale =
       typeof req.body?.locale === "string" ? req.body.locale.slice(0, 5) : "en";
 
@@ -785,7 +851,8 @@ export function buildApp(): express.Express {
       report = await runPrecheck(url);
     } catch (error) {
       res.status(502).json({
-        error: error instanceof Error ? error.message : "The site did not answer.",
+        error:
+          error instanceof Error ? error.message : "The site did not answer.",
       });
       return;
     }
@@ -882,10 +949,34 @@ export function buildApp(): express.Express {
     res.json({ ordered: orderedLanguageFor(site) });
   });
 
+  /**
+   * Order state the engine has to own.
+   *
+   * The order endpoints are written for a serverless host, where the facts a
+   * webhook learns — a bought language, a paying subscription, the schedule a
+   * monitoring plan arms — would otherwise be written into a temporary
+   * directory nothing reads. This is the door `server/orderState.ts` forwards
+   * them through when it runs somewhere that cannot keep them. Same module as a
+   * local webhook: one implementation, two hosts.
+   */
+  app.post("/api/orders/state", writeLimiter, (req, res) => {
+    const state = parseOrderState(req.body);
+    if (!state) {
+      res.status(400).json({
+        error: "That is not an order state this engine knows how to apply.",
+      });
+      return;
+    }
+    applyOrderStateLocally(state);
+    res.json({ applied: true, kind: state.kind });
+  });
+
   app.delete("/api/subscriptions/:id", writeLimiter, (req, res) => {
     const updated = cancelSubscription(req.params.id ?? "");
     if (!updated) {
-      res.status(404).json({ error: "That subscription is not in this store." });
+      res
+        .status(404)
+        .json({ error: "That subscription is not in this store." });
       return;
     }
     res.json({ subscription: updated });
@@ -898,7 +989,7 @@ export function buildApp(): express.Express {
    * counter that can fail a page load is worse than no counter, and a rejected
    * name must not tell a caller which names exist.
    */
-  app.post("/api/funnel", (req, res) => {
+  app.post("/api/funnel", funnelLimiter, (req, res) => {
     recordFunnelEvent(req.body?.event);
     res.status(204).end();
   });
@@ -1035,10 +1126,23 @@ export function buildApp(): express.Express {
       forgetAudit(id);
       forgetRestoreNotes(id);
     }
+    /* A schedule outlives the record on purpose; the wipe is the one moment it
+       must not. "Forget every stored audit" that leaves the schedules armed is a
+       store that refills itself on the next tick — the operator asked for the
+       client's evidence to be gone, and a crawl of their site is the loudest
+       remaining copy of that request being ignored. The links point at records
+       that no longer exist, and the addresses the free check collected are
+       personal data with no audit attached to them any more. */
+    const schedules = clearSchedules();
+    const shareLinks = revokeAllShares();
+    const leads = clearLeads();
     res.json({
       cleared: removed,
       recorded: doomed.length,
       persisted: persistenceEnabled(),
+      schedules,
+      shares: shareLinks,
+      leads,
     });
   });
 
@@ -1537,9 +1641,10 @@ export function buildApp(): express.Express {
   app.get("/api/audits/:id/dossier", (req, res) => {
     const audit = getAudit(req.params.id);
     if (!audit) {
-      res
-        .status(404)
-        .json({ error: "That audit is not in this process's memory." });
+      res.status(404).json({
+        error:
+          "That audit is not in this store. It may have been removed, or this host never held it.",
+      });
       return;
     }
     res.setHeader(
@@ -1836,6 +1941,7 @@ export function buildApp(): express.Express {
       const token = `share_${randomUUID()}`;
       const createdAt = new Date().toISOString();
       const expiresAt = shareExpiry(createdAt, shareLifetime);
+      pruneShares();
       shares.set(token, { auditId: audit.id, createdAt, expiresAt });
       persistShares();
       /* The expiry is returned, not just stored: the console has to tell the
@@ -1890,6 +1996,33 @@ export function buildApp(): express.Express {
       return;
     }
     res.json(audit);
+  });
+
+  /**
+   * One capture of a shared dossier.
+   *
+   * A share link is opened by somebody who has no operator token, and the
+   * console fetches captures by script rather than through an `<img src>` — so a
+   * shared report used to draw every picture as a failed tile: the section was
+   * there and each capture answered 401. The link is the whole authentication
+   * on this route exactly as it is for the record: the token must exist, must
+   * not have run out, and its record must still be in the store. Nothing else
+   * is addressable through it.
+   */
+  app.get("/api/share/:token/captures/:file", (req, res) => {
+    const row = shares.get(req.params.token);
+    if (!row || shareExpired(row.expiresAt)) {
+      res.status(404).end();
+      return;
+    }
+    const bytes = readScreenshot(row.auditId, req.params.file);
+    if (!bytes) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.send(bytes);
   });
 
   app.post(

@@ -90,6 +90,7 @@ export function ShareView({
       result={state.audit}
       locale={locale}
       t={t}
+      shareToken={token}
       onNewAudit={() => undefined}
       baseline={null}
       series={[]}

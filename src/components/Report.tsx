@@ -249,10 +249,15 @@ function FrameworkTile({
  * mean the same thing to the document — say nothing rather than compare a
  * score to itself.
  */
-async function storeBenchmark(): Promise<{ count: number; median: number } | null> {
+async function storeBenchmark(): Promise<{
+  count: number;
+  median: number;
+} | null> {
   try {
     const store = await api.distribution();
-    return store.count > 1 ? { count: store.count, median: store.median } : null;
+    return store.count > 1
+      ? { count: store.count, median: store.median }
+      : null;
   } catch {
     return null;
   }
@@ -268,6 +273,7 @@ export function Report({
   onDeleted,
   baseline,
   series,
+  shareToken,
 }: {
   result: AuditResult;
   /**
@@ -302,6 +308,9 @@ export function Report({
   baseline?: AuditResult | null;
   /** Every stored score for this target, oldest first. */
   series?: { label: string; value: number }[];
+  /** The share token this report was opened under, when it came from a link.
+   *  It is what lets the pictures load without an operator token. */
+  shareToken?: string;
 }) {
   const {
     headers,
@@ -782,10 +791,7 @@ export function Report({
             // audit is a file the operator can no longer trace.
             releaseOffered();
             setSaved(null);
-            Promise.all([
-              import("../lib/pdf"),
-              storeBenchmark(),
-            ])
+            Promise.all([import("../lib/pdf"), storeBenchmark()])
               .then(([{ exportDossier }, benchmark]) =>
                 exportDossier(
                   result,
@@ -794,6 +800,7 @@ export function Report({
                   baseline ?? null,
                   benchmark,
                   priorDeletions,
+                  shareToken,
                 ),
               )
               .then((outcome) => {
@@ -1259,7 +1266,12 @@ export function Report({
 
       {hasCaptures && (
         <Section title={t("section.captures")} description={t("captures.note")}>
-          <EvidenceCaptures result={result} locale={locale} t={t} />
+          <EvidenceCaptures
+            result={result}
+            locale={locale}
+            t={t}
+            shareToken={shareToken}
+          />
         </Section>
       )}
 
@@ -2749,9 +2761,7 @@ export function Report({
                   aria-hidden
                 />
                 <span className="max-w-[80ch]">
-                  <span className="text-ink-2">
-                    {t("deleted.taken")}:{" "}
-                  </span>
+                  <span className="text-ink-2">{t("deleted.taken")}: </span>
                   <span className="font-mono text-[12px] text-ink-2">
                     {new Date(entry.finishedAt).toLocaleString(locale)}
                   </span>

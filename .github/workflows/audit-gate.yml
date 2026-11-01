@@ -22,6 +22,11 @@ name: Audit gate
 
 on:
   pull_request:
+  # A direct push to the branch the site is published from skips the pull
+  # request this gate was written for, and publishing is what the audit is
+  # about. The push is audited too rather than waiting for Monday.
+  push:
+    branches: [main]
   schedule:
     # Monday, before anyone starts reading last week's reports.
     - cron: "0 4 * * 1"
@@ -53,7 +58,7 @@ jobs:
     # A pull request with no address configured is skipped, not failed: the
     # variable is the setup step, and a red check for a missing variable trains
     # people to ignore the check.
-    if: github.event_name != 'pull_request' || vars.AUDIT_TARGET_URL != ''
+    if: inputs.url != '' || vars.AUDIT_TARGET_URL != '' || (github.event_name != 'pull_request' && github.event_name != 'push')
     env:
       TARGET: ${{ inputs.url || vars.AUDIT_TARGET_URL }}
       FLOOR: ${{ inputs.min_score || vars.AUDIT_MIN_SCORE || '60' }}

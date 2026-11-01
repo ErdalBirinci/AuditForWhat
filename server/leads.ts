@@ -1,4 +1,11 @@
-import { appendFileSync, existsSync, readFileSync, renameSync, statSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 import { config } from "./config.js";
 import { validEmail } from "../src/shared/url.js";
@@ -63,7 +70,11 @@ export function listLeads(limit = 50): Lead[] {
     return out;
   }
   const lines = body.split("\n");
-  for (let index = lines.length - 1; index >= 0 && out.length < limit; index -= 1) {
+  for (
+    let index = lines.length - 1;
+    index >= 0 && out.length < limit;
+    index -= 1
+  ) {
     const line = lines[index]?.trim();
     if (!line) continue;
     try {
@@ -88,6 +99,28 @@ export function listLeads(limit = 50): Lead[] {
     }
   }
   return out;
+}
+
+/**
+ * Remove every collected address, including the rotated file.
+ *
+ * Used by the store wipe. The one-page report promises what happens to the
+ * address it collects, and an erasure that left those lines on disk would be a
+ * wipe of the audits only — with the client's name still in a log beside them.
+ */
+export function clearLeads(): number {
+  let removed = 0;
+  for (const path of [file(), `${file()}.1`]) {
+    try {
+      removed += readFileSync(path, "utf8")
+        .split("\n")
+        .filter((line) => line.trim().startsWith("{")).length;
+      rmSync(path, { force: true });
+    } catch {
+      // Nothing at that path.
+    }
+  }
+  return removed;
 }
 
 /** How many addresses the free check has collected, for the console's header. */

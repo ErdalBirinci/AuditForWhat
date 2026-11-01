@@ -136,11 +136,12 @@ is why the key belongs in the environment, not in the image.
 | `GET` | `/api/audits/:id/dossier` | Downloadable dossier JSON |
 | `GET` | `/api/audits/:id/evidence/verify` | Recompute and verify the chain |
 | `GET` | `/api/audits/:id/screenshots/:file` | One capture, as evidence |
+| `GET` | `/api/share/:token/captures/:file` | One capture of a shared dossier, under the link's own token. Open. |
 | `GET` | `/api/verify/:id` | Public integrity check for a dossier. Open. |
 | `POST` | `/api/audits/:id/share` | Mint a revocable read-only link |
 | `DELETE` | `/api/audits/:id/share` | Revoke every link for that audit |
 | `GET` | `/api/share/:token` | The report behind a link. Open. |
-| `DELETE` | `/api/audits` | Forget every stored audit and capture |
+| `DELETE` | `/api/audits` | Forget every stored audit and capture — and with them the schedules that would crawl those targets again, every share link, and the addresses the free check collected |
 | `POST` | `/api/remediation/:id` | Generate a remediation document |
 | `POST` | `/api/deliver` | Mail the finished dossier to an address |
 | `POST` | `/api/download` | Hand a generated file to the browser's download manager. Open (a form cannot send a header). |
@@ -153,6 +154,17 @@ is why the key belongs in the environment, not in the image.
 | `GET` | `/api/knowledge/cookies` · `.csv` | The cookie name-to-purpose table `classifyCookie` uses. Open. |
 | `GET` | `/api/audits/:id/changes` | What changed since the previous audit of the same target |
 | `GET` | `/api/audits/:id/accessibility/vpat` · `/statement` | The Accessibility Conformance Report and the accessibility statement, generated from this audit. `?format=md` for markdown; the default is a printable HTML file. |
+| `DELETE` | `/api/audits/:id` | Remove one audit, its captures and the decisions recorded about it |
+| `GET` · `POST` | `/api/audits/export` · `/api/audits/import` | The whole store as one file, and back |
+| `GET` | `/api/audits/deleted` | The deletion trail, newest first |
+| `GET` · `PUT` · `DELETE` | `/api/audits/:id/triage` · `/:findingId` | The operator's decisions about this audit's findings |
+| `POST` | `/api/precheck` · `/api/precheck/report` | The free one-page check the sales page offers, and its PDF. Open and rate-limited. |
+| `GET` | `/api/stats/distribution` · `/api/stats/cases` | Score distribution and anonymised case cards. Open. |
+| `POST` | `/api/funnel` | The sales page's own counters, no identifier. Open and rate-limited. |
+| `GET` | `/api/leads` | The addresses the free check collected |
+| `GET` · `DELETE` | `/api/subscriptions` · `/:id` | Paid monitoring plans, and a local cancellation |
+| `GET` | `/api/orders/language` | The language the newest paid order of a site asked for |
+| `POST` | `/api/orders/state` | Order facts forwarded from a serverless webhook: the language, the subscription, the schedule a plan arms |
 
 ### Who may call it
 
@@ -248,10 +260,14 @@ trackers by name, cookies, the five security headers, the consent interface's
 own promises, the Sec-GPC reading and the axe rule set. The result appears on
 the report, in `GET /api/audits/:id/changes`, and in the dossier.
 
-`ALERT_WEBHOOK_URL` turns the same diff into a notification. Only regressions
-are sent — a fix is visible in the report, a regression is the reason a
-scheduled re-run exists — and a webhook that is down is logged, never allowed to
-fail an audit that succeeded.
+`ALERT_WEBHOOK_URL` turns the same diff into a notification, from a requested
+audit and from a scheduled re-run alike: the scheduled run is the case the
+endpoint exists for, and it used to be that only a manual audit reached it. Only
+regressions are sent — a fix is visible in the report, a regression is the reason
+a scheduled re-run exists — and a webhook that is down is logged, never allowed
+to fail an audit that succeeded. A finding the operator has already marked
+`accepted` in the previous audit's triage does not raise its own escalation
+again; a score that fell still does.
 
 ## Selling an audit
 

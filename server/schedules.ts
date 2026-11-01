@@ -7,6 +7,8 @@ import { runAudit } from "./engine/orchestrator.js";
 import { auditQueue } from "./queue.js";
 import { getAudit, listAudits, saveAudit } from "./store.js";
 import { regressionSignals } from "./regression.js";
+import { notifyDrift } from "./alerts.js";
+import { readTriage } from "./triage.js";
 import type { AuditResult } from "./types.js";
 
 /**
@@ -230,6 +232,17 @@ export function deleteSchedule(id: string): boolean {
   return removed;
 }
 
+/** Drop every schedule, for the store wipe. Returns how many were armed: a
+ *  standing instruction aimed at a target whose records were just deleted is
+ *  the thing a wipe must not leave running. */
+export function clearSchedules(): number {
+  const count = schedules.size;
+  if (count === 0) return 0;
+  schedules.clear();
+  persist();
+  return count;
+}
+
 /** The earliest armed-and-due schedule, or none. */
 export function nextDue(nowMs: number): Schedule | null {
   let best: Schedule | null = null;
@@ -296,6 +309,25 @@ export function startScheduler(tickMs = 60_000): () => void {
  * nobody has filed by hand has no provider, and the engine default applies,
  * exactly as it did before this existed.
  */
+/**
+ * The audit this run is compared against.
+ *
+ * Same target, finished earlier, newest first — not merely the newest record,
+ * because a schedule that was retargeted is measuring a different site and an
+ * old record of the old target is not a baseline for the new one.
+ */
+function previousFor(current: AuditResult): AuditResult | null {
+  const earlier = listAudits()
+    .filter(
+      (a) =>
+        a.target === current.target &&
+        a.id !== current.id &&
+        a.finishedAt < current.finishedAt,
+    )
+    .sort((a, b) => (a.finishedAt > b.finishedAt ? -1 : 1))[0];
+  return earlier ? (getAudit(earlier.id) ?? null) : null;
+}
+
 function providerFor(target: string): ProviderIdentity | null {
   const latest = listAudits()
     .filter((audit) => audit.target === target)
@@ -334,7 +366,21 @@ async function runSchedule(id: string): Promise<void> {
     // A notification that fails must not fail the run: the audit is saved
     // and the schedule advanced before this is attempted, and the mail is a
     // courtesy on top of a record that already exists.
-    void notifyRegression(schedule, result).catch((error: unknown) => {
+    /* Both notifications, from one predecessor.
+     *
+     * The webhook is the same one a requested audit posts to: a scheduled re-run
+     * that finds a new tracker is the case ALERT_WEBHOOK_URL exists for, and it
+     * used to be that only a manual audit ever reached it. The mail is the
+     * operator's own copy. Neither is a step of the audit — the record is saved
+     * and the schedule advanced first — so a failure is logged and swallowed. */
+    const before = previousFor(result);
+    void notifyDrift(result, before).catch((error: unknown) => {
+      console.error(
+        `[scheduler] drift webhook for ${schedule.target} failed:`,
+        error,
+      );
+    });
+    void notifyRegression(schedule, result, before).catch((error: unknown) => {
       console.error(
         `[scheduler] regression mail for ${schedule.target} failed:`,
         error,
@@ -371,44 +417,48 @@ function hostnameOf(target: string): string {
 async function notifyRegression(
   schedule: Schedule,
   current: AuditResult,
+  before: AuditResult | null,
 ): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const to = schedule.operator?.trim();
+  /* The schedule's own operator first. A plan bought through the sales page has
+     none — the buyer is not the operator — so the order inbox is the address
+     that is actually read. Before this, a paid monitoring plan produced no mail
+     at all, which is the one notification a customer has paid for. */
+  const to =
+    schedule.operator?.trim() || (process.env.ORDER_INBOX ?? "").trim();
   if (!apiKey || !to) return;
-
-  const previous = listAudits()
-    .filter(
-      (a) =>
-        a.target === current.target &&
-        a.id !== current.id &&
-        a.finishedAt < current.finishedAt,
-    )
-    .sort((a, b) => (a.finishedAt > b.finishedAt ? -1 : 1))[0];
-  if (!previous) return;
-  // The summary is enough to find the previous run; the findings are what
-  // the escalation check reads. An evicted record cannot be compared, and
-  // guessing at its contents would be worse than saying nothing.
-  const before = getAudit(previous.id);
   if (!before) return;
 
   const signals = regressionSignals(before, current);
-  if (!signals.regressed && !signals.escalated) return;
+  /* A decision is the difference between "new problem" and "the one we are
+     carrying". An `accepted` entry on the previous audit takes that finding out
+     of the escalation signal; the score-drop signal is untouched, because a
+     score measures the site and not the client's appetite for the finding. */
+  const accepted = new Set(
+    readTriage(before.id)
+      .filter((entry) => entry.state === "accepted")
+      .map((entry) => entry.findingId),
+  );
+  const escalated = signals.newCritical.filter(
+    (finding) => !accepted.has(finding.id),
+  );
+  if (!signals.regressed && escalated.length === 0) return;
 
   const hostname = hostnameOf(current.target);
   const lines = [
     `Sovereign Auditor - regression on ${hostname}`,
     "",
     `The scheduled re-audit of ${current.target} finished ${current.finishedAt}.`,
-    `Score: ${current.scorecard.overall}/100, down from ${previous.score}/100 on ${previous.finishedAt}.`,
+    `Score: ${current.scorecard.overall}/100, down from ${before.scorecard.overall}/100 on ${before.finishedAt}.`,
   ];
   if (signals.regressed) {
     lines.push(
       `The score fell by ${signals.scoreDrop} point(s) since the previous run.`,
     );
   }
-  if (signals.escalated) {
+  if (escalated.length > 0) {
     lines.push("", "New critical finding(s):");
-    for (const f of signals.newCritical.slice(0, 10)) {
+    for (const f of escalated.slice(0, 10)) {
       lines.push(`- ${f.id} ${f.title}`);
     }
   }
@@ -422,7 +472,7 @@ async function notifyRegression(
        before a domain is verified. */
     from: process.env.ORDER_FROM?.trim() || "onboarding@resend.dev",
     to,
-    subject: `Regression on ${hostname} - ${current.scorecard.overall}/100 (was ${previous.score})`,
+    subject: `Regression on ${hostname} - ${current.scorecard.overall}/100 (was ${before.scorecard.overall})`,
     text: lines.join("\n"),
   });
   // Resend answers with `{ error }` rather than throwing, and a rejected

@@ -169,6 +169,8 @@ export const config = {
       precheck: envInt("RATE_LIMIT_PRECHECK", 6),
       /** Stripe sessions per caller per minute. */
       checkout: envInt("RATE_LIMIT_CHECKOUT", 8),
+      /** Funnel events per caller per minute; one page view is one event. */
+      funnel: envInt("RATE_LIMIT_FUNNEL", 120),
     },
   },
 

@@ -700,14 +700,24 @@ interface CaptureImage {
 async function loadCapture(
   auditId: string,
   file: string,
+  shareToken?: string,
 ): Promise<CaptureImage | null> {
   try {
-    const response = await fetch(
-      endpoint(
-        `/api/audits/${encodeURIComponent(auditId)}/screenshots/${encodeURIComponent(file)}`,
-      ),
-      { cache: "no-store", headers: authorizationHeader() },
-    );
+    /* A dossier exported from a share link is read by somebody who has no
+       operator token. The link is the credential on that path, and it is the
+       only one it can be: the export button sits on the page the share reader
+       is already looking at. */
+    const url = shareToken
+      ? endpoint(
+          `/api/share/${encodeURIComponent(shareToken)}/captures/${encodeURIComponent(file)}`,
+        )
+      : endpoint(
+          `/api/audits/${encodeURIComponent(auditId)}/screenshots/${encodeURIComponent(file)}`,
+        );
+    const response = await fetch(url, {
+      cache: "no-store",
+      headers: shareToken ? undefined : authorizationHeader(),
+    });
     if (!response.ok) return null;
     const bytes = new Uint8Array(await response.arrayBuffer());
     const size = pngSize(bytes);
@@ -766,6 +776,8 @@ async function buildDossier(
    *  prints nothing: a heading over no rows would read as "we looked and found
    *  nothing", and an offline export has no trail to ask. */
   priorDeletions: DeletionEntry[] = [],
+  /** The share link this dossier was opened through, when it was one. */
+  shareToken?: string,
 ): Promise<{ blob: Blob; filename: string }> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
@@ -840,7 +852,11 @@ async function buildDossier(
     doc.setFont("Lato", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...FAINT);
-    doc.text(t("pdf.preparedBy").replace("{provider}", brand), MARGIN + 52, w.y + 27);
+    doc.text(
+      t("pdf.preparedBy").replace("{provider}", brand),
+      MARGIN + 52,
+      w.y + 27,
+    );
   }
 
   // Document identity, right-aligned — the three fields the screen
@@ -1367,7 +1383,9 @@ async function buildDossier(
   const images = new Map<string, CaptureImage>();
   if (captureRows.length > 0 && (await probeRuntime()) === "live") {
     const loaded = await Promise.all(
-      captureRows.map(({ capture }) => loadCapture(result.id, capture.file)),
+      captureRows.map(({ capture }) =>
+        loadCapture(result.id, capture.file, shareToken),
+      ),
     );
     captureRows.forEach(({ capture }, index) => {
       const image = loaded[index];
@@ -2913,6 +2931,7 @@ export async function exportDossier(
   baseline: AuditResult | null = null,
   benchmark: { count: number; median: number } | null = null,
   priorDeletions: DeletionEntry[] = [],
+  shareToken?: string,
 ): Promise<SaveOutcome> {
   const { blob, filename } = await buildDossier(
     result,
@@ -2921,6 +2940,7 @@ export async function exportDossier(
     baseline,
     benchmark,
     priorDeletions,
+    shareToken,
   );
   return saveBlob(blob, filename);
 }

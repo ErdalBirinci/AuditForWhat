@@ -15,13 +15,15 @@ import { planById, type PlanId } from "../src/shared/plans.js";
  * subscription before anybody asks. Recording is idempotent by subscription id
  * because Stripe retries a delivery for days on a 5xx.
  */
+export type SubscriptionStatus = "active" | "past_due" | "paused" | "canceled";
+
 export interface Subscription {
   /** Stripe's subscription id — the idempotency key as well as the identity. */
   id: string;
   site: string;
   email: string;
   plan: PlanId;
-  status: "active" | "canceled";
+  status: SubscriptionStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -33,6 +35,22 @@ const persisted = process.env.SA_PERSIST !== "0";
 /** A list of paying customers is bounded for the same reason the audit store is:
  *  an unbounded file read at boot is a process that does not start. */
 const MAX_SUBSCRIPTIONS = 500;
+
+const STATUSES: readonly SubscriptionStatus[] = [
+  "active",
+  "past_due",
+  "paused",
+  "canceled",
+];
+
+/** A status read back from disk. An unknown value loads as `active` rather than
+ *  hiding a paying customer from the list the console reads. */
+function statusOf(value: unknown): SubscriptionStatus {
+  return typeof value === "string" &&
+    (STATUSES as readonly string[]).includes(value)
+    ? (value as SubscriptionStatus)
+    : "active";
+}
 
 const subscriptions = new Map<string, Subscription>();
 
@@ -66,9 +84,15 @@ function load(): void {
         site: row.site,
         email: typeof row.email === "string" ? row.email : "",
         plan: planById(row.plan).id,
-        status: row.status === "canceled" ? "canceled" : "active",
-        createdAt: typeof row.createdAt === "string" ? row.createdAt : new Date().toISOString(),
-        updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : new Date().toISOString(),
+        status: statusOf(row.status),
+        createdAt:
+          typeof row.createdAt === "string"
+            ? row.createdAt
+            : new Date().toISOString(),
+        updatedAt:
+          typeof row.updatedAt === "string"
+            ? row.updatedAt
+            : new Date().toISOString(),
       });
     }
   } catch {
@@ -90,7 +114,7 @@ export function recordSubscription(input: {
   site: string;
   email?: string;
   plan?: unknown;
-  status?: "active" | "canceled";
+  status?: SubscriptionStatus;
 }): Subscription | null {
   const id = input.id.trim();
   if (!id || id.length > 120) return null;
@@ -99,7 +123,10 @@ export function recordSubscription(input: {
 
   const now = new Date().toISOString();
   const existing = subscriptions.get(id);
-  const plan = input.plan === undefined ? existing?.plan ?? planById(undefined).id : planById(input.plan).id;
+  const plan =
+    input.plan === undefined
+      ? (existing?.plan ?? planById(undefined).id)
+      : planById(input.plan).id;
   const row: Subscription = {
     id,
     site,
@@ -129,6 +156,13 @@ export function listSubscriptions(): Subscription[] {
   return [...subscriptions.values()].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
+}
+
+/** One subscription, or nothing. Used by a webhook event that names only the
+ *  subscription — an invoice, a status change — and has no session metadata on
+ *  it to say which site the plan is for. */
+export function getSubscription(id: string): Subscription | null {
+  return subscriptions.get(id.trim()) ?? null;
 }
 
 /**

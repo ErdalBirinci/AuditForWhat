@@ -1,9 +1,11 @@
 import { Resend } from "resend";
 import type Stripe from "stripe";
 import { ApiRequest, ApiResponse, header, orderInbox, stripe } from "./_lib";
-import { recordSubscription } from "../server/subscriptions";
-import { createSchedule, listSchedules, updateSchedule } from "../server/schedules";
-import { recordOrderedLanguage } from "../server/orderLanguages";
+import {
+  getSubscription,
+  type SubscriptionStatus,
+} from "../server/subscriptions";
+import { applyOrderState, type OrderState } from "../server/orderState";
 import {
   isReportLanguage,
   reportLanguageName,
@@ -49,32 +51,77 @@ function currencyCode(session: Stripe.Checkout.Session): string {
  * Failure is logged rather than thrown: the money has already moved, and a
  * 500 here would make Stripe retry a webhook that has nothing left to do.
  */
-function armMonthlyAudit(site: string): void {
-  try {
-    const url = new URL(site);
-    if (!/^https?:$/.test(url.protocol)) return;
-  } catch {
-    return;
+/**
+ * The plan's state, read from Stripe's vocabulary.
+ *
+ * `cancel_at_period_end` is deliberately not a state of its own: the customer
+ * has paid to the end of the period, so the audit runs to the end of it and the
+ * `deleted` event that arrives then is what stops the crawl. What does stop it
+ * is a subscription nobody is paying for any more.
+ */
+function statusOf(subscription: Stripe.Subscription): SubscriptionStatus {
+  if (
+    subscription.status === "canceled" ||
+    subscription.status === "incomplete_expired"
+  ) {
+    return "canceled";
   }
-  const outcome = createSchedule({ url: site, intervalHours: 720, operator: null });
-  if (outcome.error) {
-    console.error(`[order] could not arm a schedule for ${site}: ${outcome.error}`);
+  if (subscription.pause_collection || subscription.status === "paused") {
+    return "paused";
   }
+  if (subscription.status === "past_due" || subscription.status === "unpaid") {
+    return "past_due";
+  }
+  return "active";
 }
 
-/** The end of a plan stops the crawl. The record stays — it is a fact about
- *  what was sold — but nothing is measured for a site nobody is paying for. */
-function disarmMonthlyAudit(site: string): void {
-  for (const schedule of listSchedules()) {
-    if (schedule.target === site && schedule.enabled) {
-      updateSchedule(schedule.id, { enabled: false });
-    }
+/** The subscription an invoice belongs to, across the two shapes a subscription
+ *  invoice has carried: `invoice.subscription` and, since the billing rewrite,
+ *  `invoice.parent.subscription_details.subscription`. Both are read because a
+ *  webhook endpoint can be sent either, and an id read as undefined would mean
+ *  a failed payment that changes nothing. */
+function subscriptionIdOfInvoice(invoice: Stripe.Invoice): string | null {
+  const legacy = (invoice as unknown as { subscription?: unknown })
+    .subscription;
+  if (typeof legacy === "string") return legacy;
+  if (legacy && typeof legacy === "object" && "id" in legacy) {
+    const id = (legacy as { id?: unknown }).id;
+    if (typeof id === "string") return id;
   }
+  const parent = (
+    invoice as unknown as {
+      parent?: { subscription_details?: { subscription?: unknown } };
+    }
+  ).parent?.subscription_details?.subscription;
+  if (typeof parent === "string") return parent;
+  if (parent && typeof parent === "object" && "id" in parent) {
+    const id = (parent as { id?: unknown }).id;
+    if (typeof id === "string") return id;
+  }
+  return null;
+}
+
+/**
+ * Store a fact, and let Stripe retry when the failure was transport.
+ *
+ * `server/orderState.ts` decides whether this host can keep it or has to forward
+ * it to the engine. A transient failure is thrown so Stripe redelivers — that
+ * retry is what delivers a schedule the engine missed during a restart. A
+ * permanent one (no disk, no engine to forward to) is logged and answered 200:
+ * the same delivery would fail forever, and a webhook endpoint stuck in a retry
+ * loop is noise on top of the misconfiguration.
+ */
+async function keep(state: OrderState): Promise<void> {
+  const outcome = await applyOrderState(state);
+  if (outcome.error && !outcome.permanent) throw new Error(outcome.error);
 }
 
 function textBody(session: Stripe.Checkout.Session, paidAt: string): string {
   const site = session.metadata?.site ?? "(no address recorded)";
-  const customer = session.metadata?.email ?? session.customer_details?.email ?? "(no email recorded)";
+  const customer =
+    session.metadata?.email ??
+    session.customer_details?.email ??
+    "(no email recorded)";
   const amount = formatAmount(session.amount_total);
   /* The language the buyer asked for, printed as a line of its own rather than
      left inside the metadata: the dossier is printed by hand, and a term of the
@@ -107,7 +154,9 @@ async function notify(session: Stripe.Checkout.Session): Promise<void> {
      Stripe with the address and the inbox in its metadata, so a missing
      provider costs the operator a dashboard lookup, not a customer. */
   if (!apiKey) {
-    console.warn(`[order] ${session.id} paid but RESEND_API_KEY is unset; falling back to the Stripe dashboard.`);
+    console.warn(
+      `[order] ${session.id} paid but RESEND_API_KEY is unset; falling back to the Stripe dashboard.`,
+    );
     return;
   }
 
@@ -127,11 +176,19 @@ async function notify(session: Stripe.Checkout.Session): Promise<void> {
     from: process.env.ORDER_FROM?.trim() || "onboarding@resend.dev",
     to: orderInbox(),
     subject: `Audit order — ${hostname} — ${formatAmount(session.amount_total)} paid`,
-    text: textBody(session, session.created ? new Date(session.created * 1000).toISOString() : "unknown"),
+    text: textBody(
+      session,
+      session.created
+        ? new Date(session.created * 1000).toISOString()
+        : "unknown",
+    ),
   });
 }
 
-export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
+export default async function handler(
+  req: ApiRequest,
+  res: ApiResponse,
+): Promise<void> {
   if (req.method !== "POST") {
     res.status(405).end();
     return;
@@ -141,7 +198,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const signature = header(req, "stripe-signature");
   const raw = req.body;
 
-  if (!secret || !signature || !(Buffer.isBuffer(raw) || typeof raw === "string")) {
+  if (
+    !secret ||
+    !signature ||
+    !(Buffer.isBuffer(raw) || typeof raw === "string")
+  ) {
     res.status(400).end();
     return;
   }
@@ -180,7 +241,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
          * the console's own, which is the behaviour that existed before this.
          */
         try {
-          recordOrderedLanguage({
+          await keep({
+            kind: "language",
             sessionId: session.id,
             target: session.metadata?.site ?? "",
             email:
@@ -203,7 +265,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           typeof session.subscription === "string"
             ? session.subscription
             : session.subscription.id;
-        const recorded = recordSubscription({
+        await keep({
+          kind: "subscription",
           id: subscriptionId,
           site: session.metadata?.site ?? "",
           email:
@@ -211,7 +274,46 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           plan: session.metadata?.plan,
           status: "active",
         });
-        if (recorded) armMonthlyAudit(recorded.site);
+      }
+    } else if (event.type === "invoice.payment_failed") {
+      /* A card that stops working used to change nothing here: the local list
+         said "active" and the schedule kept crawling a site nobody was paying
+         for. The plan is disarmed and marked, and the `updated` event that
+         follows a successful retry arms it again — so a declined card costs the
+         customer a pause rather than the plan. */
+      const subscriptionId = subscriptionIdOfInvoice(event.data.object);
+      const known = subscriptionId ? getSubscription(subscriptionId) : null;
+      if (known) {
+        await keep({
+          kind: "subscription",
+          id: known.id,
+          site: known.site,
+          status: "past_due",
+        });
+      } else {
+        console.warn(
+          `[order] payment failed for a subscription this host does not hold (${subscriptionId ?? "no id"})`,
+        );
+      }
+    } else if (event.type === "customer.subscription.updated") {
+      /* Every state a plan can be in arrives here — a resumed subscription, a
+         pause, a cancellation scheduled for the end of the period. Reading only
+         the event this endpoint was written for left the local list and the
+         schedule out of step with what Stripe was actually billing. */
+      const subscription = event.data.object;
+      const site =
+        subscription.metadata?.site ??
+        getSubscription(subscription.id)?.site ??
+        "";
+      if (site) {
+        await keep({
+          kind: "subscription",
+          id: subscription.id,
+          site,
+          email: subscription.metadata?.email,
+          plan: subscription.metadata?.plan,
+          status: statusOf(subscription),
+        });
       }
     } else if (event.type === "customer.subscription.deleted") {
       /* The end of a plan arrives as its own event, with no session attached —
@@ -220,14 +322,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
          is ignored rather than stored blank. */
       const subscription = event.data.object;
       if (subscription.metadata?.site) {
-        recordSubscription({
+        await keep({
+          kind: "subscription",
           id: subscription.id,
           site: subscription.metadata.site,
           email: subscription.metadata.email,
           plan: subscription.metadata.plan,
           status: "canceled",
         });
-        disarmMonthlyAudit(subscription.metadata.site);
       }
     }
     res.status(200).json({ received: true });

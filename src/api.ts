@@ -91,7 +91,7 @@ export interface SubscriptionView {
   site: string;
   email: string;
   plan: "single" | "monitoring" | "agency";
-  status: "active" | "canceled";
+  status: "active" | "past_due" | "paused" | "canceled";
   createdAt: string;
   updatedAt: string;
 }
@@ -521,8 +521,7 @@ export const api = {
       () => json<ScoreDistribution>("/api/stats/distribution"),
     ),
 
-  leads: () =>
-    serverOnly<{ count: number; leads: LeadView[] }>("/api/leads"),
+  leads: () => serverOnly<{ count: number; leads: LeadView[] }>("/api/leads"),
 
   subscriptions: () =>
     serverOnly<{ count: number; subscriptions: SubscriptionView[] }>(

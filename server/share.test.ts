@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import type { AuditResult } from "./types.js";
+
+/*
+ * Share links, end to end: the record, its pictures, and what a wipe does.
+ *
+ * Every module below reads its directory when it is imported, so the
+ * environment is set before the first import. A test file is its own process
+ * under `node --test`, which is what makes that safe here — and the directory
+ * is a temporary one, so the suite never writes into `data/`.
+ */
+const root = mkdtempSync(join(tmpdir(), "sa-share-"));
+process.env.SA_PERSIST = "1";
+process.env.SA_PERSIST_DIR = join(root, "audits");
+process.env.SA_TRIAGE_DIR = join(root, "triage");
+process.env.SA_RESTORE_NOTES_DIR = join(root, "restore-notes");
+process.env.SA_DELETIONS_FILE = join(root, "deletions.jsonl");
+process.env.DATA_DIR = root;
+
+const { saveAudit, saveScreenshot } = await import("./store.js");
+const { serve } = await import("./testkit.js");
+
+/** A 1×1 PNG. The bytes are asserted back, so they have to be a real image and
+ *  not a marker: `/api/share/:token/captures/:file` streams the file it holds. */
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49,
+  0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06,
+  0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44,
+  0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0d,
+  0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42,
+  0x60, 0x82,
+]);
+
+/** Only the fields the store, the share route and the wipe actually read. */
+function record(id: string): AuditResult {
+  const at = new Date().toISOString();
+  return {
+    id,
+    target: "https://shared.example/",
+    canonicalUrl: "https://shared.example/",
+    startedAt: at,
+    finishedAt: at,
+    durationMs: 1,
+    operator: null,
+    scorecard: { overall: 70, verdict: "warn" },
+    territoriality: { hostingRegion: "eu", binding: [] },
+    engine: { primary: "rule" },
+    ledger: [],
+    seal: { root: "0", sealedAt: at, keyId: "k" },
+  } as unknown as AuditResult;
+}
+
+async function createShare(base: string, id: string): Promise<string> {
+  const response = await fetch(`${base}/api/audits/${id}/share`, {
+    method: "POST",
+  });
+  assert.equal(response.status, 201);
+  const body = (await response.json()) as { path?: string };
+  const token =
+    String(body.path ?? "")
+      .split("/")
+      .pop() ?? "";
+  assert.match(token, /^share_/);
+  return token;
+}
+
+describe("a shared dossier", () => {
+  it("serves its pictures under the link's own token, with no operator token", async () => {
+    const { base, close } = await serve();
+    try {
+      saveAudit(record("audit_shared_1"));
+      const file = saveScreenshot("audit_shared_1", 1, PNG);
+      assert.ok(file, "the capture should have been filed");
+      const token = await createShare(base, "audit_shared_1");
+
+      // No Authorization header: this is the reader the link was sent to. The
+      // route used to answer 401 here, which is why a shared report drew every
+      // picture as a failed tile.
+      const response = await fetch(
+        `${base}/api/share/${token}/captures/${file}`,
+      );
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("content-type"), "image/png");
+      assert.deepEqual(new Uint8Array(await response.arrayBuffer()), PNG);
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses pictures for a token it does not hold, and after revocation", async () => {
+    const { base, close } = await serve();
+    try {
+      saveAudit(record("audit_shared_2"));
+      const file = saveScreenshot("audit_shared_2", 1, PNG);
+      assert.ok(file);
+      const token = await createShare(base, "audit_shared_2");
+
+      const unknown = await fetch(
+        `${base}/api/share/share_not_a_link/captures/${file}`,
+      );
+      assert.equal(unknown.status, 404);
+
+      const revoked = await fetch(`${base}/api/audits/audit_shared_2/share`, {
+        method: "DELETE",
+      });
+      assert.equal(revoked.status, 200);
+      const closed = await fetch(`${base}/api/share/${token}/captures/${file}`);
+      assert.equal(closed.status, 404);
+      const recordClosed = await fetch(`${base}/api/share/${token}`);
+      assert.equal(recordClosed.status, 404);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("a store wipe", () => {
+  it("also disarms schedules and closes every share link", async () => {
+    const { base, close } = await serve();
+    try {
+      saveAudit(record("audit_wipe_1"));
+      const token = await createShare(base, "audit_wipe_1");
+      const armed = await fetch(`${base}/api/schedules`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          url: "https://wipe.example/",
+          intervalHours: 720,
+        }),
+      });
+      assert.ok(armed.ok, `arming a schedule answered ${armed.status}`);
+
+      const wiped = await fetch(`${base}/api/audits`, { method: "DELETE" });
+      assert.equal(wiped.status, 200);
+      const body = (await wiped.json()) as {
+        cleared: number;
+        schedules: number;
+        shares: number;
+      };
+      assert.ok(body.cleared >= 1);
+      assert.ok(body.schedules >= 1, "the armed schedule should be counted");
+      assert.ok(body.shares >= 1, "the live link should be counted");
+
+      // The point of counting them is that they are gone: a wipe that left the
+      // crawl armed would refill the store on the next tick.
+      const schedules = await fetch(`${base}/api/schedules`);
+      assert.deepEqual(await schedules.json(), []);
+      const shared = await fetch(`${base}/api/share/${token}`);
+      assert.equal(shared.status, 404);
+    } finally {
+      await close();
+    }
+  });
+});
