@@ -74,7 +74,7 @@ jobs:
         # writes a new one under its run id and restore picks the newest match.
         # A cache that never expires is fine here: the baseline is a JSON
         # document that the next run replaces by being newer.
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .audit
           key: audit-baseline-${{ env.TARGET }}-${{ github.run_id }}
@@ -93,7 +93,7 @@ jobs:
 
       - name: Keep the new baseline
         if: success()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .audit
           key: audit-baseline-${{ env.TARGET }}-${{ github.run_id }}
