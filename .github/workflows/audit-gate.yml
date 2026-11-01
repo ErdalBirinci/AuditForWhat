@@ -103,7 +103,7 @@ jobs:
         # a reader wants, and a step that only uploads when green uploads
         # exactly the runs nobody needs.
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: audit-report
           path: |
