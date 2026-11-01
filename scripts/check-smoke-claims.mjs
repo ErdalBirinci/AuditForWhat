@@ -267,6 +267,43 @@ const RULE_MUTATIONS = [
     because: "a heading wider than the zoomed screen is clipped by the root",
     expect: "cannot be reached",
   },
+  {
+    name: "film-chapters",
+    file: "src/components/SystemFilm.tsx",
+    // A tenth scene appended to the script that the rail's own count never
+    // learns about: the film still plays, every figure is still the record's,
+    // and the step counter still says it is on one of its chapters.
+    edits: [
+      {
+        from: "{ ms: 5800 }, // the seal",
+        to: "{ ms: 5800 }, // the seal\n  { ms: 5800 }, // a tenth",
+      },
+    ],
+    because: "the film plays a tenth scene its rail never counted",
+    expect: "rail holds 10 chapter(s)",
+  },
+  {
+    name: "film-clock",
+    file: "src/components/SystemFilm.tsx",
+    // The clock's length becomes a literal: the rail still adds up to fifty-one
+    // seconds and every chapter still plays its own dwell time, so only the
+    // timecode is lying about how long the film is.
+    edits: [{ from: "{clock(TOTAL_MS)}", to: "{clock(0)}" }],
+    because: "the film's clock reports a length of zero",
+    expect: "while its chapters add up to",
+  },
+  {
+    name: "film-jump",
+    file: "src/components/SystemFilm.tsx",
+    // A chapter that cannot be pressed: the rail draws nine segments, names
+    // them all, and redraws nothing, so every count above stays right while the
+    // table of contents stops working.
+    edits: [
+      { from: "onClick={() => jump(at)}", to: "onClick={() => undefined}" },
+    ],
+    because: "pressing a chapter leaves the film where it was",
+    expect: "left the film on chapter",
+  },
 ];
 
 /* Every file a page mutation edits, each backed up beside itself while edited. */

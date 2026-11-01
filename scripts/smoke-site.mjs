@@ -1900,6 +1900,362 @@ async function verifyContrast(tab, spec, scrollable = false) {
 }
 
 /**
+ * Play the film, and hold it to the nine scenes it says it played.
+ *
+ * The sales page's argument is a sequence: the address resolving, the walk, the
+ * render, the banner being refused, the headers, the binding, the score, the
+ * dossier, the seal. It is DOM rather than a video file, so it breaks in ways a
+ * text count cannot see — a tenth scene appended to the script that the rail
+ * never counted, a clock that no longer agrees with the chapters it sums, a
+ * chapter click that redraws nothing, a film that never leaves its first frame —
+ * and each of those still leaves thousands of characters on the page.
+ *
+ * So this presses it the way a reader does. The rail has to hold one chapter per
+ * scene and the step counter has to agree with it; the total timecode has to be
+ * the sum of the chapters' own dwell times; the film has to advance a chapter on
+ * its own while it is on screen; pausing has to stop the clock and say so; and
+ * every chapter, pressed in turn, has to land on its own start timecode and draw
+ * a picture no other chapter draws.
+ *
+ * Nothing here reads a sentence: the captions are translated into four
+ * languages, so the claim is that each chapter has one, not what it says.
+ */
+const FILM_CHAPTERS = 9;
+const FILM_CLOCK_WAIT = 4_000;
+const FILM_STEP_WAIT = 9_000;
+
+/** mm:ss, the way the film's own clock writes it. */
+function mmss(seconds) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(
+    seconds % 60,
+  ).padStart(2, "0")}`;
+}
+
+/** Everything the film says about itself, read in one pass. */
+function filmState(tab) {
+  return tab.evaluate(() => {
+    const root = document.querySelector(".pl-film");
+    if (!root) return null;
+    const step = root.querySelector(".pl-film-step");
+    const now = step?.querySelector("span")?.textContent?.trim() ?? "";
+    const total = (step?.textContent ?? "").trim().slice(now.length).trim();
+    const picture = root.querySelector(".pl-film-visual > *");
+    const control = root.querySelector(".pl-film-controls button");
+    const rail = root.querySelector(".pl-film-track");
+    const railBox = rail ? rail.getBoundingClientRect() : null;
+    const box = root.getBoundingClientRect();
+    return {
+      // The rail's segments carry their scene's dwell time as `--grow`, so the
+      // clock can be checked against the rail rather than against a number
+      // written a second time in this file.
+      chapters: [...root.querySelectorAll(".pl-film-track button")].map(
+        (node) => ({
+          weight: Number(node.style.getPropertyValue("--grow")) || 0,
+          label: (node.getAttribute("aria-label") ?? "").trim(),
+          current: node.getAttribute("aria-current") === "true",
+          drawn: node.getClientRects().length > 0,
+        }),
+      ),
+      now,
+      total,
+      time: (root.querySelector(".pl-film-time")?.textContent ?? "").trim(),
+      caption: {
+        title: (
+          root.querySelector(".pl-film-caption h3")?.textContent ?? ""
+        ).trim(),
+        body: (
+          root.querySelector(".pl-film-caption p")?.textContent ?? ""
+        ).trim(),
+      },
+      picture: picture
+        ? {
+            height: Math.round(picture.getBoundingClientRect().height),
+            text: (picture.textContent ?? "").replace(/\s+/g, " ").trim(),
+          }
+        : null,
+      control: (control?.getAttribute("aria-label") ?? "").trim(),
+      height: Math.round(box.height),
+      rail: railBox
+        ? { width: Math.round(railBox.width), right: Math.round(railBox.right) }
+        : null,
+      viewport: document.documentElement.clientWidth,
+    };
+  });
+}
+
+/** Press the nth button matching `selector`; false when there is none. */
+function press(tab, selector, at) {
+  return tab
+    .evaluate(
+      (wanted, index) => {
+        const node = [...document.querySelectorAll(wanted)][index];
+        if (!node) return false;
+        node.click();
+        return true;
+      },
+      selector,
+      at,
+    )
+    .catch(() => false);
+}
+
+/** Wait until the film satisfies `check`, up to `timeout`; null if it never does. */
+async function untilFilm(tab, check, timeout) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const state = await filmState(tab);
+    if (state && check(state)) return state;
+    if (Date.now() > deadline) return null;
+    await sleep(200);
+  }
+}
+
+async function verifyFilm(tab, spec) {
+  const present = await tab
+    .evaluate(() => Boolean(document.querySelector(".pl-film")))
+    .catch(() => false);
+  if (!present) {
+    note(spec.name, "the landing page has no system film to play");
+    return null;
+  }
+
+  // The film runs only while it is on screen — a reader who has not scrolled to
+  // it is looking at a poster, by design — so it is brought into view before
+  // anything here is judged as playing.
+  await tab
+    .evaluate(() =>
+      document.querySelector(".pl-film")?.scrollIntoView({ block: "center" }),
+    )
+    .catch(() => undefined);
+  await tab
+    .evaluate(
+      () =>
+        new Promise((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => done(null)));
+        }),
+    )
+    .catch(() => undefined);
+  // The observer that starts the clock is delivered after layout, not with it.
+  await sleep(400);
+
+  // Chapter one, playing, clock at zero: every claim below is about one run.
+  if (!(await press(tab, ".pl-film-controls button", 1))) {
+    note(spec.name, "the film has no restart button");
+    return null;
+  }
+  await sleep(200);
+
+  const state = await filmState(tab);
+  if (!state) {
+    note(spec.name, "the system film disappeared once it was scrolled to");
+    return null;
+  }
+
+  const count = state.chapters.length;
+  if (count !== FILM_CHAPTERS) {
+    note(
+      spec.name,
+      `the film's rail holds ${count} chapter(s), not the nine scenes it plays`,
+    );
+  }
+  const undrawn = state.chapters.filter((chapter) => !chapter.drawn).length;
+  if (undrawn > 0) {
+    note(
+      spec.name,
+      `the film's rail draws ${count - undrawn} of its ${count} chapter(s), so ${undrawn} cannot be pressed`,
+    );
+  }
+  const unnamed = state.chapters.findIndex(
+    (chapter) => chapter.label.length === 0,
+  );
+  if (unnamed >= 0) {
+    note(spec.name, `chapter ${unnamed + 1} in the film's rail has no name`);
+  }
+  const timeless = state.chapters.findIndex((chapter) => !(chapter.weight > 0));
+  if (timeless >= 0) {
+    note(
+      spec.name,
+      `chapter ${timeless + 1} carries no dwell time, so the clock cannot be the sum of the rail`,
+    );
+  }
+  if (state.rail && state.rail.right > state.viewport + 1) {
+    note(
+      spec.name,
+      `the film's rail is ${state.rail.width}px wide ending at ${state.rail.right} in a ${state.viewport}px viewport, so its last chapters are off the screen`,
+    );
+  }
+  if (state.height < 160) {
+    note(
+      spec.name,
+      `the film renders ${state.height}px tall, so its picture is not on the page`,
+    );
+  }
+
+  // The clock is a position and a length, and the length has to be what the rail
+  // adds up to: a total pasted in would keep saying fifty-one seconds after a
+  // scene was added.
+  const spelled = /^(\d\d):(\d\d) \/ (\d\d):(\d\d)$/.exec(state.time);
+  const summed = Math.floor(
+    state.chapters.reduce((sum, chapter) => sum + chapter.weight, 0) / 1000,
+  );
+  if (!spelled) {
+    note(
+      spec.name,
+      `the film's clock reads "${state.time}", not a position and a length`,
+    );
+  } else if (Number(spelled[3]) * 60 + Number(spelled[4]) !== summed) {
+    note(
+      spec.name,
+      `the film's clock ends at ${spelled[3]}:${spelled[4]} while its chapters add up to ${mmss(summed)}`,
+    );
+  }
+
+  if (state.total !== String(count).padStart(2, "0")) {
+    note(
+      spec.name,
+      `the film's step counter reads "${state.now} of ${state.total}" over ${count} chapter(s)`,
+    );
+  }
+  const here = Number(state.now) - 1;
+  if (!(here >= 0 && here < count)) {
+    note(
+      spec.name,
+      `the film says it is on chapter "${state.now}", which is none of ${count}`,
+    );
+  } else if (!state.chapters[here].current) {
+    const marked = state.chapters.findIndex((chapter) => chapter.current);
+    note(
+      spec.name,
+      `the film says it is on chapter ${state.now} while its rail marks chapter ${marked < 0 ? "none" : marked + 1} as current`,
+    );
+  }
+  if (state.caption.title.length === 0 || state.caption.body.length === 0) {
+    note(spec.name, `chapter ${state.now} has a caption with nothing in it`);
+  }
+  if (!state.picture) {
+    note(spec.name, `chapter ${state.now} draws no picture`);
+  } else if (state.picture.height < 40) {
+    note(
+      spec.name,
+      `chapter ${state.now}'s picture is ${state.picture.height}px tall, so nothing is drawn in it`,
+    );
+  }
+  if (state.control.length === 0) {
+    note(spec.name, "the film's play button has no accessible name");
+  }
+
+  // Reading one frame is not playing. The clock has to move while the film is in
+  // front of the reader, and the chapter has to end when its own time is up.
+  const moved = await untilFilm(
+    tab,
+    (next) => next.time !== state.time,
+    FILM_CLOCK_WAIT,
+  );
+  if (!moved) {
+    note(
+      spec.name,
+      `the film is on screen but its clock stayed at ${state.time} for ${FILM_CLOCK_WAIT / 1000}s, so it is not playing`,
+    );
+  }
+  const first = (moved ?? state).now;
+  const advanced = await untilFilm(
+    tab,
+    (next) => next.now !== first,
+    FILM_STEP_WAIT,
+  );
+  if (!advanced) {
+    note(
+      spec.name,
+      `the film stayed on chapter ${first} for ${FILM_STEP_WAIT / 1000}s while it was on screen, so its scenes never advance`,
+    );
+  }
+
+  // Pausing is a claim about the clock, and about the button that reports it.
+  const before = await filmState(tab);
+  if (!(await press(tab, ".pl-film-controls button", 0))) {
+    note(spec.name, "the film's play button could not be pressed");
+  } else {
+    await sleep(250);
+    const paused = await filmState(tab);
+    if (paused && paused.control === before.control) {
+      note(
+        spec.name,
+        `the film's play button still reads "${before.control}" after being pressed, so it does not report whether it is playing`,
+      );
+    }
+    await sleep(2_400);
+    const after = await filmState(tab);
+    if (paused && after && after.time !== paused.time) {
+      note(
+        spec.name,
+        `the film's clock kept running while it was paused (${paused.time} → ${after.time})`,
+      );
+    }
+  }
+
+  // One chapter per scene, each drawn and each its own: a rail of nine buttons
+  // that all show the first picture passes every count above.
+  const pictures = new Map();
+  for (let index = 0; index < count; index += 1) {
+    if (!(await press(tab, ".pl-film-track button", index))) {
+      note(spec.name, `chapter ${index + 1} could not be pressed`);
+      continue;
+    }
+    await sleep(120);
+    const jumped = await filmState(tab);
+    if (!jumped) {
+      note(spec.name, `chapter ${index + 1} left no film behind`);
+      continue;
+    }
+    const wanted = String(index + 1).padStart(2, "0");
+    if (jumped.now !== wanted) {
+      note(
+        spec.name,
+        `pressing chapter ${index + 1} left the film on chapter ${jumped.now}`,
+      );
+      continue;
+    }
+    const starts = Math.floor(
+      jumped.chapters
+        .slice(0, index)
+        .reduce((sum, chapter) => sum + chapter.weight, 0) / 1000,
+    );
+    const shown = jumped.time.split("/")[0].trim();
+    if (!/^\d\d:\d\d$/.test(shown) || shown !== mmss(starts)) {
+      note(
+        spec.name,
+        `chapter ${index + 1} starts at ${mmss(starts)} and the clock reads "${shown}"`,
+      );
+    }
+    if (!jumped.picture || jumped.picture.text.length === 0) {
+      note(spec.name, `chapter ${index + 1} draws an empty picture`);
+      continue;
+    }
+    const twin = [...pictures.entries()].find(
+      ([, text]) => text === jumped.picture.text,
+    );
+    if (twin) {
+      note(
+        spec.name,
+        `chapter ${index + 1} draws the same picture as chapter ${twin[0] + 1}, so the film does not change scene`,
+      );
+    }
+    pictures.set(index, jumped.picture.text);
+  }
+
+  // Left where a reader would find it — chapter one, from the top of the page —
+  // because the screen passes that follow measure the whole document.
+  await press(tab, ".pl-film-controls button", 1);
+  await tab.evaluate(() => window.scrollTo(0, 0)).catch(() => undefined);
+
+  return {
+    chapters: count,
+    pictures: pictures.size,
+    total: state.time.split("/")[1]?.trim() ?? "",
+  };
+}
+
+/**
  * Run both structure checks again with the page laid out at each screen size.
  *
  * The desktop pass proves the strip and the band render where there is room for
@@ -2502,6 +2858,9 @@ try {
         const band = await verifyContrast(tab, spec);
         if (band) suffix += `, contrast ${band.cards}×${band.rows}`;
 
+        const film = await verifyFilm(tab, spec);
+        if (film) suffix += `, film ${film.chapters} chapter(s)`;
+
         const screens = await verifyScreenLayouts(tab, spec);
         for (const screen of screens) {
           if (screen.tabs) {
@@ -2512,7 +2871,7 @@ try {
           }
         }
 
-        landingSections = { tabs, band, screens };
+        landingSections = { tabs, band, film, screens };
       }
       if (spec.unlock) {
         const unlocked = PASSPHRASE ? await unlockConsole(tab, spec) : null;
@@ -2583,13 +2942,18 @@ try {
     for (const report of reports) process.stdout.write(`${report}\n`);
     process.stdout.write("  console errors: 0, failed bundle requests: 0\n");
     if (landingSections) {
-      const { tabs, band, screens } = landingSections;
+      const { tabs, band, film, screens } = landingSections;
       process.stdout.write(
         `  landing: ${tabs ? `${tabs.read} of ${tabs.tabs} tab panel(s) clicked and drawn from their own tab` : "tab strip not checked"}` +
           (band
             ? `, ${band.cards} contrast card(s) × ${band.rows} row(s)\n`
             : ", contrast band not checked\n"),
       );
+      if (film) {
+        process.stdout.write(
+          `  film: ${film.chapters} chapter(s), ${film.pictures} distinct picture(s), clock ${film.total}, paused and resumed\n`,
+        );
+      }
       for (const screen of screens ?? []) {
         process.stdout.write(
           `  at ${screen.size}: ${screen.tabs ? `${screen.tabs.read} of ${screen.tabs.tabs} tab panel(s)` : "strip not checked"}` +
