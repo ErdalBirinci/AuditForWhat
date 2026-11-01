@@ -113,10 +113,21 @@ jobs:
         # for the same reason the gate exists: nothing in this repository states
         # it in the clear. `SMOKE_REQUIRE_UNLOCK` makes a missing secret a
         # failure, so the console is never checked at its door only.
+        #
+        # One exception, and it is GitHub's rule rather than a preference:
+        # a run Dependabot started never receives a repository secret. Strict
+        # here would keep every dependency bump red for good, and a check that
+        # cannot pass is one people learn to ignore — the next real failure
+        # arrives looking like the three that were already there. Those runs
+        # take the gate-only check and say so in their own output. Every other
+        # run — `main`, a person's pull request — still fails on a missing
+        # secret, and the screen behind the door is opened on every push to
+        # `main` by the publish workflow, so the bump is not waved through: it
+        # is checked one run later, where the secret exists.
         env:
           SITE_BASE_PATH: /
           SMOKE_MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
-          SMOKE_REQUIRE_UNLOCK: "1"
+          SMOKE_REQUIRE_UNLOCK: ${{ github.actor == 'dependabot[bot]' && '0' || '1' }}
           # A stand-in engine, served from the same process as the bundle. The
           # console's record and its report are only checked past the door, and
           # checking them against the production engine would make every pull

@@ -40,6 +40,17 @@ jobs:
   claims:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Not on a run Dependabot started: GitHub gives those no repository secret,
+    # so the passphrase never arrives and the console is never opened. The
+    # harness opens with an unmutated run and refuses to go on unless it passed;
+    # over a gate-only baseline it would then report every claim behind the door
+    # as one that "does not hold", which is the opposite of what happened. So
+    # this stands aside rather than lie in either direction, and the twelve
+    # claims it could still prove are not proven here.
+    #
+    # Nothing goes unchecked by that: this job runs on every push to `main`,
+    # where the secret exists, and that is where a dependency bump lands.
+    if: github.actor != 'dependabot[bot]'
     steps:
       - uses: actions/checkout@v4
 
