@@ -344,6 +344,34 @@ export function buildDossier(
     body: result.infrastructure.notes.map((n) => `Note: ${n}`),
   });
 
+  const coverage = result.crawl.coverage;
+  if (coverage) {
+    const unread = coverage.discovered - coverage.sampled;
+    sections.push({
+      heading: "Sampling and coverage",
+      body: [
+        `${coverage.sampled} of ${coverage.discovered} candidate URL(s) were read, across ${coverage.templates.length} template(s).`,
+        unread > 0
+          ? `${unread} candidate URL(s) were not read: a finding on this record is evidence about the pages it names, not a claim about every page the site publishes.`
+          : "Every candidate URL the crawl discovered was read.",
+        coverage.thin.length > 0
+          ? `Templates read once: ${coverage.thin.slice(0, 8).join(", ")}${coverage.thin.length > 8 ? ` and ${coverage.thin.length - 8} more` : ""}. One sample cannot show whether a defect belongs to the template or to that page.`
+          : "No template was read only once.",
+      ],
+      table: {
+        columns: ["Template", "Sampled", "Depth", "Example"],
+        rows: coverage.templates
+          .slice(0, 20)
+          .map((template) => [
+            template.pattern,
+            String(template.sampled),
+            template.depths.join(", "),
+            template.example,
+          ]),
+      },
+    });
+  }
+
   sections.push({
     heading: "Tracking and international transfers",
     body: [

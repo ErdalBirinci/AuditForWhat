@@ -391,6 +391,35 @@ export interface PageCapture {
   unseenFrames?: number;
 }
 
+/**
+ * One URL shape the crawl read, and how many pages it held.
+ *
+ * Templates are how a coverage figure stays readable: twenty-five pages of a
+ * shop are not twenty-five findings, and a dossier that lists every URL hides
+ * the fact that nineteen of them were the same product page.
+ */
+export interface CrawlTemplate {
+  /** Path with its identifiers replaced: `/product/:n`, `/account/settings`. */
+  pattern: string;
+  sampled: number;
+  /** Depths at which this template was read, ascending. */
+  depths: number[];
+  /** One URL that stands for the template, so a reader can open it. */
+  example: string;
+}
+
+/** How much of the discovered site the crawl actually read. */
+export interface CrawlCoverage {
+  /** Candidate URLs known to the crawl; never fewer than it read. */
+  discovered: number;
+  sampled: number;
+  /** `sampled / discovered`, rounded to two places; 1 when nothing was known. */
+  ratio: number;
+  templates: CrawlTemplate[];
+  /** Templates read exactly once, where one sample cannot separate page from template. */
+  thin: string[];
+}
+
 export interface CrawlPage {
   url: string;
   depth: number;
@@ -1274,6 +1303,14 @@ export interface AuditResult {
      * against a denominator of zero.
      */
     discovered?: number;
+    /**
+     * What the crawl read against what it knew about.
+     *
+     * Optional for the same reason as `discovered`: records frozen before the
+     * measurement exist, and a dossier that invented a ratio for them would be
+     * claiming a sampling it never took.
+     */
+    coverage?: CrawlCoverage;
   };
   headers: SecurityHeadersReport;
   trackers: Tracker[];

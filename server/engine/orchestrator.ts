@@ -29,6 +29,7 @@ import {
 } from "./jurisdiction.js";
 import { analyseSecurityHeaders, analyseSecurityTxt } from "./headers.js";
 import { buildTrackerInventory, parseSetCookie } from "./trackers.js";
+import { buildCoverage } from "./coverage.js";
 import { analyseConsent } from "./consent.js";
 import { probeConsent, type ConsentProbeResult } from "./consentProbe.js";
 import { probeServiceSurface, type ServiceSurface } from "./serviceSurface.js";
@@ -1083,6 +1084,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       requested: crawlOutcome.requested,
       fetched: crawlOutcome.fetched,
       discovered: crawlOutcome.discovered,
+      coverage: buildCoverage(crawlOutcome.records, crawlOutcome.discovered),
     },
     headers: securityHeaders,
     trackers,
