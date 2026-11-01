@@ -44,6 +44,14 @@ type OnScreen = Clickable & {
   };
 };
 
+/** What a granular pass needs of one switch, stated structurally. */
+type Switchable = Clickable & {
+  checked?: boolean;
+  getAttribute(name: string): string | null;
+  closest(selector: string): { textContent: string | null } | null;
+  parentElement: { textContent: string | null } | null;
+};
+
 /* The evaluate() callbacks below are serialised and executed inside the
    browser tab, not in Node. The DOM globals they touch are therefore declared
    here structurally, instead of pulling the whole DOM lib into the server
@@ -167,6 +175,10 @@ async function readBannerCategoryLabels(tab: {
 declare const getComputedStyle: (element: unknown) => {
   visibility: string;
   display: string;
+  color: string;
+  backgroundColor: string;
+  fontSize: string;
+  fontWeight: string;
 };
 declare const innerHeight: number;
 import { ACCEPT_LABEL, REJECT } from "./consent.js";
@@ -249,6 +261,12 @@ export interface ConsentProbeResult {
    * the header every request carries.
    */
   gpc: GpcProbeResult | null;
+  /** How the painted accept and decline controls compared. */
+  prominence?: ConsentProminence;
+  /** The accept, reopen, decline walk. Null when it could not be taken. */
+  withdrawal?: WithdrawalProbeResult | null;
+  /** The category-off-and-save pass. Null when it could not be run. */
+  granular?: GranularProbeResult | null;
 }
 
 export interface GpcProbeResult {
@@ -281,6 +299,195 @@ export interface RejectProbeResult {
   bannerStillVisible: boolean | null;
   /** Why the decline pass could not run, when it could not. */
   reason: string | null;
+}
+
+/** One consent control as the browser painted it. */
+export interface ConsentControlMeasure {
+  label: string;
+  width: number;
+  height: number;
+  fontSize: number;
+  fontWeight: number;
+  colour: string;
+  background: string;
+}
+
+/**
+ * Whether the two controls that decide a consent choice were painted with the
+ * same emphasis.
+ *
+ * The EDPB's Guidelines 05/2020 ask for a refusal that is as easy as the
+ * acceptance, and the commonest way a site breaks that is not by hiding the
+ * control: it is by painting it smaller, grey and to the side while "Accept
+ * all" is a filled brand-coloured button. Markup cannot show that, because the
+ * classes that say `secondary` are the vendor's private vocabulary. The painted
+ * box can.
+ *
+ * This is a measurement, not a design review: it says the two controls were not
+ * presented with equal weight, and leaves the judgement of how far apart is too
+ * far to the thresholds below, which are stated so a reader can disagree with
+ * them.
+ */
+export interface ConsentProminence {
+  accept: ConsentControlMeasure | null;
+  reject: ConsentControlMeasure | null;
+  parity: "equal" | "unequal" | "unknown";
+}
+
+/**
+ * A visit that switches one category off, saves, and counts what still fires.
+ *
+ * "Granular consent" is only real if the switch does something. A banner that
+ * lists Analytics and Marketing with working-looking toggles, then loads the
+ * same tags whichever way they are set, has offered the appearance of a choice;
+ * the only way to tell is to set them and reload.
+ */
+export interface GranularProbeResult {
+  /** The category rows that were switched off, as the interface worded them. */
+  switchedOff: string[];
+  /** Whether a save or confirm control was found and pressed afterwards. */
+  saved: boolean;
+  /** Non-essential third-party requests still made after the choice was saved. */
+  firedAfterPartial: string[];
+  /** Why the pass could not run, when it could not. */
+  reason: string | null;
+}
+
+/**
+ * Accept, reopen the choice, withdraw it, and count what still fires.
+ *
+ * Article 7(3) GDPR makes withdrawal as easy as giving consent, and a site can
+ * satisfy that on paper — a "Cookie settings" link in the footer — while the
+ * withdrawal it leads to changes nothing. This pass is the visitor's walk
+ * through that link, not a reading of it.
+ */
+export interface WithdrawalProbeResult {
+  /** Whether a control reopening the consent choice was found and pressed. */
+  reopened: boolean;
+  /** The control that withdrew consent, as the page worded it. */
+  label: string | null;
+  /** Non-essential third-party requests still made after the withdrawal. */
+  firedAfterWithdrawal: string[];
+  /** Why the pass could not run, when it could not. */
+  reason: string | null;
+}
+
+/** Controls that reopen a consent choice once it has been made. */
+const SETTINGS_LABEL =
+  /\b(manage|settings|preferences|customi[sz]e|cookie settings|privacy settings|einstellungen|ayarlar|tercihler|paramètres)\b/i;
+
+/** What a granular pass needs of a rendered banner, stated structurally. */
+const GRANULAR_SPEC = {
+  purpose:
+    "advertis|market|analytic|statistic|measurement|functional|preference|social|personaliz",
+  essential:
+    "necessary|essential|strictly|gerekli|notwendig|nécessaire|obligatoire|zorunlu",
+  save: "save|confirm|apply|accept selected|allow selected|save settings|save preferences|kaydet|speichern|enregistrer|onayla",
+};
+
+/**
+ * Compare two painted controls into equal, unequal, or not measured.
+ *
+ * Areas within a quarter of each other, type sizes within ten percent, and the
+ * same text colour count as equal. The thresholds are deliberately generous:
+ * a reject button two pixels shorter than the accept button is not the pattern
+ * the guidance describes, and calling it one would fill the report with noise
+ * that hides the sites where the difference is a factor of three.
+ *
+ * One control painted and the other not is `unequal` rather than `unknown`: the
+ * visitor is offered an accept button and no refusal, which is the clearest
+ * version of the hierarchy.
+ */
+export function prominenceParity(
+  accept: ConsentControlMeasure | null,
+  reject: ConsentControlMeasure | null,
+): ConsentProminence["parity"] {
+  if (!accept && !reject) return "unknown";
+  if (!accept || !reject) return "unequal";
+
+  const acceptArea = accept.width * accept.height;
+  const rejectArea = reject.width * reject.height;
+  if (acceptArea <= 0 || rejectArea <= 0) return "unequal";
+
+  const areaRatio =
+    Math.min(acceptArea, rejectArea) / Math.max(acceptArea, rejectArea);
+  const fontRatio =
+    Math.min(accept.fontSize, reject.fontSize) /
+    Math.max(accept.fontSize, reject.fontSize);
+  const sameColour =
+    accept.colour.trim().toLowerCase() === reject.colour.trim().toLowerCase();
+
+  return areaRatio >= 0.75 && fontRatio >= 0.9 && sameColour
+    ? "equal"
+    : "unequal";
+}
+
+/**
+ * Measure the accept and decline controls as they were painted.
+ *
+ * Only boxes with area on screen are read: a control in the DOM but collapsed,
+ * hidden, or waiting in a preferences panel is not what a first visit offers,
+ * and counting it would make a banner with no visible refusal look equal.
+ * Background is recorded for the reader but not compared — many banners
+ * legitimately paint both controls on the same neutral surface, and a
+ * difference there is not a hierarchy.
+ */
+async function measureProminence(tab: {
+  evaluate<T>(
+    fn: (spec: { accept: string; reject: string }) => T,
+    spec: { accept: string; reject: string },
+  ): Promise<T>;
+}): Promise<{
+  accept: ConsentControlMeasure | null;
+  reject: ConsentControlMeasure | null;
+}> {
+  return tab
+    .evaluate(
+      (spec: { accept: string; reject: string }) => {
+        const accept = new RegExp(spec.accept, "i");
+        const reject = new RegExp(spec.reject, "i");
+        const nodes = [
+          ...document.querySelectorAll<OnScreen>(
+            "button, a[role=button], input[type=button], [role=button], .cc-btn, .cmp__button",
+          ),
+        ];
+        let acceptMeasure: ConsentControlMeasure | null = null;
+        let rejectMeasure: ConsentControlMeasure | null = null;
+        for (const el of nodes) {
+          if (acceptMeasure && rejectMeasure) break;
+          const rect = el.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) continue;
+          const style = getComputedStyle(el);
+          if (style.display === "none" || style.visibility === "hidden")
+            continue;
+          const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+          if (!acceptMeasure && accept.test(text)) {
+            acceptMeasure = {
+              label: text.slice(0, 80),
+              width: Math.round(rect.width),
+              height: Math.round(rect.height),
+              fontSize: Math.round(Number.parseFloat(style.fontSize) || 0),
+              fontWeight: Number.parseInt(style.fontWeight, 10) || 400,
+              colour: style.color,
+              background: style.backgroundColor,
+            };
+          } else if (!rejectMeasure && reject.test(text)) {
+            rejectMeasure = {
+              label: text.slice(0, 80),
+              width: Math.round(rect.width),
+              height: Math.round(rect.height),
+              fontSize: Math.round(Number.parseFloat(style.fontSize) || 0),
+              fontWeight: Number.parseInt(style.fontWeight, 10) || 400,
+              colour: style.color,
+              background: style.backgroundColor,
+            };
+          }
+        }
+        return { accept: acceptMeasure, reject: rejectMeasure };
+      },
+      { accept: ACCEPT_LABEL.source, reject: REJECT.source },
+    )
+    .catch(() => ({ accept: null, reject: null }));
 }
 
 /**
@@ -463,6 +670,9 @@ export async function probeConsent(
     cookiesBeforeConsent: [],
     reject: null,
     gpc: null,
+    prominence: { accept: null, reject: null, parity: "unknown" },
+    withdrawal: null,
+    granular: null,
   });
 
   if (!browserEnabled())
@@ -501,6 +711,11 @@ export async function probeConsent(
           tab,
           ACCEPT_LABEL,
         );
+        const measured = await measureProminence(tab);
+        const prominence: ConsentProminence = {
+          ...measured,
+          parity: prominenceParity(measured.accept, measured.reject),
+        };
 
         // The untouched first visit, captured before anything is clicked. This
         // is the banner as a visitor meets it - above the fold or not, with the
@@ -535,6 +750,7 @@ export async function probeConsent(
           .catch(() => false);
 
         let after: ConsentProbeState | null = null;
+        let withdrawal: WithdrawalProbeResult | null = null;
         if (clicked) {
           // A reload, not just a re-read. The question is what a fresh visit loads
           // once consent is recorded, which is the state every returning visitor
@@ -548,6 +764,101 @@ export async function probeConsent(
             .catch(() => null);
           await settle(tab);
           after = await readState(tab);
+
+          /* Withdrawal, walked rather than read: a person who accepts and then
+             changes their mind has to be able to get back to the choice. The
+             static reading calls a "Cookie settings" link a mechanism; this
+             presses it, declines again, reloads, and counts what the site
+             releases. A mechanism that leads nowhere is the finding, and the
+             only way to see that is to follow it. */
+          const settingsLabel = await tab
+            .evaluate((pattern: string) => {
+              const settings = new RegExp(pattern, "i");
+              const candidates = [
+                ...document.querySelectorAll<OnScreen>(
+                  "button, a, [role=button], .cc-btn, .cmp__button, a[href*='cookie'], a[href*='privacy']",
+                ),
+              ];
+              const target = candidates.find((el) => {
+                const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+                if (!settings.test(text)) return false;
+                const rect = el.getBoundingClientRect();
+                const style = getComputedStyle(el);
+                return (
+                  rect.width > 0 &&
+                  rect.height > 0 &&
+                  style.display !== "none" &&
+                  style.visibility !== "hidden"
+                );
+              });
+              if (!target) return null;
+              const text = (target.textContent ?? "")
+                .replace(/\s+/g, " ")
+                .trim();
+              target.click();
+              return text.slice(0, 80);
+            }, SETTINGS_LABEL.source)
+            .catch(() => null);
+
+          if (settingsLabel === null) {
+            withdrawal = {
+              reopened: false,
+              label: null,
+              firedAfterWithdrawal: [],
+              reason:
+                "no control on the page reopened the consent choice after it was given",
+            };
+          } else {
+            await settle(tab);
+            const withdrawnWith = await tab
+              .evaluate((pattern: string) => {
+                const decline = new RegExp(pattern, "i");
+                const candidates = [
+                  ...document.querySelectorAll<Clickable>(
+                    "button, a[role=button], input[type=button], [role=button], .cc-btn, .cmp__button",
+                  ),
+                ];
+                const target = candidates.find((el) =>
+                  decline.test(
+                    (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+                  ),
+                );
+                if (!target) return null;
+                const text = (target.textContent ?? "")
+                  .replace(/\s+/g, " ")
+                  .trim();
+                target.click();
+                return text.slice(0, 80);
+              }, REJECT.source)
+              .catch(() => null);
+
+            if (withdrawnWith === null) {
+              withdrawal = {
+                reopened: true,
+                label: settingsLabel,
+                firedAfterWithdrawal: [],
+                reason:
+                  "the reopened panel offered no control to withdraw consent",
+              };
+            } else {
+              await tab
+                .goto(url, {
+                  waitUntil: "domcontentloaded",
+                  timeout: config.crawl.browserTimeoutMs,
+                })
+                .catch(() => null);
+              await settle(tab);
+              const afterWithdrawal = await readState(tab);
+              withdrawal = {
+                reopened: true,
+                label: withdrawnWith,
+                firedAfterWithdrawal: nonEssentialRequests(
+                  afterWithdrawal.requests,
+                ).slice(0, 40),
+                reason: null,
+              };
+            }
+          }
         }
 
         const result: ConsentProbeResult = {
@@ -558,6 +869,8 @@ export async function probeConsent(
           before,
           after,
           dismissedWith: clicked ? "accept" : null,
+          prominence,
+          withdrawal,
           ...diff(before, after),
         };
         return result;
@@ -742,7 +1055,136 @@ export async function probeConsent(
       }));
     }
 
-    return { ...first, reject, gpc };
+    /* The granular pass. Everything above measures the two ends of the
+       banner: accept everything, refuse everything. Most modern banners offer a
+       third answer, and it is the one a careful visitor picks — keep the
+       necessary, switch the rest off. Whether that answer is honoured is a
+       separate measurement, so it gets a separate visit: a fresh context, the
+       non-essential toggles switched off, the choice saved, the page reloaded,
+       and the requests counted. A tag that fires after that is a category the
+       interface offered but did not enforce. */
+    let granular: GranularProbeResult | null = null;
+    if (first.ran) {
+      granular = await withIsolatedPage(
+        async (tab) => {
+          tab.setDefaultTimeout(config.crawl.browserTimeoutMs);
+          await tab
+            .goto(url, {
+              waitUntil: "domcontentloaded",
+              timeout: config.crawl.browserTimeoutMs,
+            })
+            .catch(() => null);
+          const html = await tab.content().catch(() => "");
+          if (html.length === 0)
+            return {
+              switchedOff: [],
+              saved: false,
+              firedAfterPartial: [],
+              reason: "the page produced no document in the isolated context",
+            };
+          await settle(tab);
+
+          // Without an interface there is nothing to switch off, and a site
+          // with no banner is handled by the passes above rather than here.
+          const hasInterface = await waitForConsentControl(tab, ACCEPT_LABEL);
+          if (hasInterface === null)
+            return {
+              switchedOff: [],
+              saved: false,
+              firedAfterPartial: [],
+              reason: "the page could not be asked whether it showed a banner",
+            };
+          if (!hasInterface)
+            return {
+              switchedOff: [],
+              saved: false,
+              firedAfterPartial: [],
+              reason: "no consent interface present",
+            };
+
+          const applied = await tab
+            .evaluate(
+              (spec: { purpose: string; essential: string; save: string }) => {
+                const purpose = new RegExp(spec.purpose, "i");
+                const essential = new RegExp(spec.essential, "i");
+                const save = new RegExp(spec.save, "i");
+                const switchedOff: string[] = [];
+                for (const el of document.querySelectorAll<Switchable>(
+                  "input[type=checkbox], [role=switch], button[aria-checked]",
+                )) {
+                  if (switchedOff.length >= 8) break;
+                  const row = el.closest("label") ?? el.parentElement;
+                  const text = (row?.textContent ?? "")
+                    .replace(/\s+/g, " ")
+                    .trim();
+                  // A row holding the whole notice is not a category, and a
+                  // necessary category is one the site must not let us switch.
+                  if (!text || text.length > 160) continue;
+                  if (!purpose.test(text) || essential.test(text)) continue;
+                  const on =
+                    el.checked === true ||
+                    el.getAttribute("aria-checked") === "true";
+                  if (!on) continue;
+                  el.click();
+                  switchedOff.push(text.slice(0, 60));
+                }
+                let saved = false;
+                for (const el of document.querySelectorAll<Clickable>(
+                  "button, a[role=button], input[type=button], [role=button], .cc-btn, .cmp__button",
+                )) {
+                  const text = (el.textContent ?? "")
+                    .replace(/\s+/g, " ")
+                    .trim();
+                  if (!save.test(text)) continue;
+                  el.click();
+                  saved = true;
+                  break;
+                }
+                return { switchedOff, saved };
+              },
+              GRANULAR_SPEC,
+            )
+            .catch(() => ({ switchedOff: [] as string[], saved: false }));
+
+          if (applied.switchedOff.length === 0)
+            return {
+              switchedOff: [],
+              saved: false,
+              firedAfterPartial: [],
+              reason:
+                "the rendered interface offered no switchable non-essential category",
+            };
+
+          // Reloaded, because the question is what a returning visitor with
+          // that choice recorded is served, not what the page does to itself
+          // in the seconds after the click.
+          await tab
+            .goto(url, {
+              waitUntil: "domcontentloaded",
+              timeout: config.crawl.browserTimeoutMs,
+            })
+            .catch(() => null);
+          await settle(tab);
+          const afterPartial = await readState(tab);
+          return {
+            switchedOff: applied.switchedOff,
+            saved: applied.saved,
+            firedAfterPartial: nonEssentialRequests(
+              afterPartial.requests,
+            ).slice(0, 40),
+            reason: null,
+          };
+        },
+        { cookies: opts.cookies, url },
+      ).catch((err: Error) => ({
+        switchedOff: [] as string[],
+        saved: false,
+        firedAfterPartial: [] as string[],
+        reason: err.message,
+      }));
+    }
+
+    return { ...first, reject, gpc, granular };
   } catch (err) {
     // A probe that half-ran is the same as one that did not. Saying so plainly
     // beats a report that quietly assumes a clean result.

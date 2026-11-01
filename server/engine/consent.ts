@@ -356,6 +356,61 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
     );
   }
 
+  /* Painted prominence. The markup reading above scores classes; this one
+     measured the boxes a visitor's browser actually painted, which is the only
+     reading that can tell a reject button painted grey and half-width from one
+     styled with a class name the engine does not know. */
+  const painted = input.probe?.prominence ?? null;
+  if (painted?.parity === "unequal") {
+    if (painted.accept && painted.reject) {
+      suspiciousPatterns.push(
+        `Measured in the rendered banner, the accept control is ${painted.accept.width}x${painted.accept.height}px at ${painted.accept.fontSize}px type and the decline control ${painted.reject.width}x${painted.reject.height}px at ${painted.reject.fontSize}px. Equal prominence is what the EDPB Guidelines 05/2020 ask for; a difference this size is a hierarchy painted rather than written, and a consent given under it is not freely given under Art. 4(11) GDPR.`,
+      );
+    } else if (painted.accept) {
+      suspiciousPatterns.push(
+        `The first visit painted an accept control (${painted.accept.width}x${painted.accept.height}px) and no decline control with area on screen. A refusal that exists only in a panel the visitor has to find is not as easy as the acceptance, which is the parity Art. 7(3) GDPR and the EDPB Guidelines 05/2020 require.`,
+      );
+    }
+  } else if (painted?.parity === "equal") {
+    suspiciousPatterns.push(
+      `Measured in the rendered banner, the accept and decline controls were painted with the same weight (${painted.accept?.width}x${painted.accept?.height}px and ${painted.reject?.width}x${painted.reject?.height}px, same text colour). Recorded so the score is not read as though the interface had been judged on its classes alone.`,
+    );
+  }
+
+  /* The granular pass: a category switched off, saved, reloaded, and counted. */
+  const granular = input.probe?.granular ?? null;
+  if (granular && granular.switchedOff.length > 0) {
+    if (granular.firedAfterPartial.length > 0) {
+      suspiciousPatterns.push(
+        `The rendered banner let ${granular.switchedOff.length} non-essential categor${granular.switchedOff.length === 1 ? "y" : "ies"} be switched off (${granular.switchedOff.slice(0, 4).join("; ")}), and after the choice was saved${granular.saved ? "" : " — no save control was found, so the toggles alone were relied on —"} and the page reloaded, ${granular.firedAfterPartial.length} non-essential third-party request(s) still ran: ${granular.firedAfterPartial.slice(0, 4).join(", ")}${granular.firedAfterPartial.length > 4 ? " and others" : ""}. A category that can be switched off but is not enforced is granularity in appearance only, and consent to the processing behind it was not validly given.`,
+      );
+    } else {
+      suspiciousPatterns.push(
+        `The rendered banner offered ${granular.switchedOff.length} non-essential categor${granular.switchedOff.length === 1 ? "y" : "ies"} (${granular.switchedOff.slice(0, 4).join("; ")}); switched off and saved in a fresh browser visit, they released no non-essential request on reload. The granularity the interface offers is enforced.`,
+      );
+    }
+  } else if (granular?.reason) {
+    suspiciousPatterns.push(
+      `The granular pass could not be exercised: ${granular.reason}. Per-purpose consent is therefore unverified on this record rather than found present or absent.`,
+    );
+  }
+
+  /* Withdrawal, walked: accept, reopen the choice, decline, reload, count. */
+  const withdrawal = input.probe?.withdrawal ?? null;
+  if (withdrawal?.reopened && withdrawal.firedAfterWithdrawal.length > 0) {
+    suspiciousPatterns.push(
+      `A visitor accepted the banner, reopened the choice through the page's own control ("${withdrawal.label}") and declined it; after the reload ${withdrawal.firedAfterWithdrawal.length} non-essential third-party request(s) still ran: ${withdrawal.firedAfterWithdrawal.slice(0, 4).join(", ")}. Art. 7(3) GDPR makes withdrawal as easy as consent, and a withdrawal the site records without honouring is not one.`,
+    );
+  } else if (withdrawal?.reopened) {
+    suspiciousPatterns.push(
+      `A visitor accepted the banner, reopened the choice ("${withdrawal.label}") and declined it; after the reload no non-essential third-party request ran. Withdrawal works as the interface promises.`,
+    );
+  } else if (withdrawal && !withdrawal.reopened && withdrawal.reason) {
+    suspiciousPatterns.push(
+      `Withdrawal was attempted the way a visitor would: consent was accepted, then the page was searched for a control that reopens the choice. ${withdrawal.reason}. A consent that cannot be taken back through the interface is not as easy to withdraw as to give.`,
+    );
+  }
+
   let score = 100;
   if (
     !bannerDetected &&
@@ -379,6 +434,12 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
   // more — the absence is its own harm; a theatre is the same harm with
   // better costumes.
   if (cosmeticDecline) score -= 25;
+  // A category offered and not enforced is the same harm one setting at a time.
+  if (granular && granular.firedAfterPartial.length > 0) score -= 15;
+  // Consent given and then withdrawn, with the site releasing the same payload,
+  // costs what an ignored refusal costs: Art. 7(3) makes the two equal.
+  if (withdrawal?.reopened && withdrawal.firedAfterWithdrawal.length > 0)
+    score -= 20;
 
   const gpcSupported =
     GPC.test(fullText) ||
@@ -451,6 +512,9 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
           bannerVisibleBefore: input.probe.bannerVisibleBefore,
           reject: decline ?? undefined,
           gpc: gpcReading,
+          prominence: input.probe.prominence ?? null,
+          withdrawal: input.probe.withdrawal ?? null,
+          granular: input.probe.granular ?? null,
         }
       : undefined,
     score: Math.max(0, Math.min(100, score)),

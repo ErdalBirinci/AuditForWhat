@@ -682,6 +682,45 @@ export interface ConsentObservation {
       cookies: string[];
       reason: string | null;
     } | null;
+    /**
+     * How the accept and decline controls were painted, when the probe measured
+     * them. Optional: absent on observations written before the measurement.
+     */
+    prominence?: {
+      accept: {
+        label: string;
+        width: number;
+        height: number;
+        fontSize: number;
+        fontWeight: number;
+        colour: string;
+        background: string;
+      } | null;
+      reject: {
+        label: string;
+        width: number;
+        height: number;
+        fontSize: number;
+        fontWeight: number;
+        colour: string;
+        background: string;
+      } | null;
+      parity: "equal" | "unequal" | "unknown";
+    } | null;
+    /** The accept, reopen, decline walk, when it could be taken. */
+    withdrawal?: {
+      reopened: boolean;
+      label: string | null;
+      firedAfterWithdrawal: string[];
+      reason: string | null;
+    } | null;
+    /** The category-off-and-save pass, when it could be run. */
+    granular?: {
+      switchedOff: string[];
+      saved: boolean;
+      firedAfterPartial: string[];
+      reason: string | null;
+    } | null;
   };
   score: number;
 }
