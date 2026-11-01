@@ -1,4 +1,6 @@
 import type {
+  AttestationResult,
+  AttestedScore,
   AuditResult,
   ControlDef,
   DossierSection,
@@ -191,6 +193,83 @@ export function buildScorecard(assessments: FrameworkAssessment[]): Scorecard {
     byFamily,
     blockingFindings: blocking.length,
     manualReview: manual,
+  };
+}
+
+/**
+ * The same arithmetic, with attested controls counted in.
+ *
+ * `buildScorecard` cannot include a manual control, because a control nobody
+ * tested is not a pass and scoring it as one would invent a finding in the
+ * other direction. Once a person has tested it, the verdict exists, and leaving
+ * it out then understates the record: an organisation that proved its Art. 30
+ * register is in place is scored as though it had not.
+ *
+ * The result is a second number, never a replacement. `overall` stays what the
+ * machine measured; this one is that plus what a person proved, and the two are
+ * reported side by side so a reader can see which is which.
+ */
+export function attestedScore(
+  assessments: FrameworkAssessment[],
+  overrides: ReadonlyMap<string, AttestationResult>,
+): AttestedScore {
+  const binding = assessments.filter((a) => a.binding);
+  let weight = 0;
+  let earned = 0;
+  let manualReview = 0;
+  const byFramework: AttestedScore["byFramework"] = [];
+
+  for (const assessment of binding) {
+    let frameworkWeight = 0;
+    let frameworkEarned = 0;
+    for (const finding of assessment.findings) {
+      const attested = overrides.get(finding.id);
+      const verdict: Verdict = attested ?? finding.verdict;
+      if (verdict === "na") continue;
+      if (!attested && (finding.manualOnly || finding.verdict === "unknown")) {
+        manualReview++;
+        continue;
+      }
+      const w = SEVERITY_WEIGHT[finding.severity];
+      frameworkWeight += w;
+      frameworkEarned += w * VERDICT_VALUE[verdict];
+    }
+    weight += frameworkWeight;
+    earned += frameworkEarned;
+    byFramework.push({
+      id: assessment.id,
+      before: assessment.score,
+      after:
+        frameworkWeight > 0
+          ? Math.round((frameworkEarned / frameworkWeight) * 100)
+          : assessment.score,
+    });
+  }
+
+  const blocking = binding
+    .flatMap((a) => a.findings)
+    .filter(
+      (f) =>
+        (overrides.get(f.id) ?? f.verdict) === "fail" &&
+        (f.severity === "critical" || f.severity === "high"),
+    ).length;
+
+  const overall = weight > 0 ? Math.round((earned / weight) * 100) : 0;
+  const verdict: Verdict =
+    blocking > 0
+      ? "fail"
+      : overall >= 80 && manualReview === 0
+        ? "pass"
+        : overall >= 60
+          ? "warn"
+          : "fail";
+
+  return {
+    overall,
+    verdict,
+    attested: overrides.size,
+    manualReview,
+    byFramework,
   };
 }
 

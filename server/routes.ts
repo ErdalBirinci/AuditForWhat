@@ -83,6 +83,16 @@ import {
   updateSchedule,
 } from "./schedules.js";
 import {
+  annexIntact,
+  clearAllAttestations,
+  forgetAttestations,
+  readAttestations,
+  recordAttestation,
+  recordDigestOf,
+  removeAttestation,
+} from "./attestations.js";
+import { attestedScore } from "./engine/scoring.js";
+import {
   clearTriage,
   countTriage,
   forgetAudit,
@@ -1136,10 +1146,12 @@ export function buildApp(): express.Express {
     const schedules = clearSchedules();
     const shareLinks = revokeAllShares();
     const leads = clearLeads();
+    const attestations = clearAllAttestations();
     res.json({
       cleared: removed,
       recorded: doomed.length,
       persisted: persistenceEnabled(),
+      attestations,
       schedules,
       shares: shareLinks,
       leads,
@@ -1338,6 +1350,7 @@ export function buildApp(): express.Express {
       // The refusals aimed at it go with the findings' decisions: a note about
       // a dossier this host no longer holds is not evidence of anything.
       forgetRestoreNotes(audit.id);
+      forgetAttestations(audit.id);
       res.json({ deleted: removed, id: audit.id, entry });
     },
   );
@@ -1423,6 +1436,99 @@ export function buildApp(): express.Express {
         cleared: cleared > 0,
         entries,
         counts: countTriage(bindingFindingIds(audit), entries),
+      });
+    },
+  );
+
+  /**
+   * What an auditor tested by hand, kept beside the sealed record.
+   *
+   * Twenty-three controls in the register cannot be decided from a crawl, and a
+   * record that has nowhere to put their outcome reports them as untested
+   * forever: the score's denominator silently drops them and the client gets a
+   * number that is honest about the machine and silent about the person.
+   *
+   * The annex is sealed on its own chain and bound to the digest of the record
+   * it speaks about. It is never written into the record, because the record's
+   * seal covers every field it has — appending a verdict decided later would
+   * change the hash that makes the evidence checkable. The dossier therefore
+   * carries both documents, and the score is reported twice: measured, and
+   * measured plus attested.
+   */
+  app.get(
+    "/api/audits/:id/attestations",
+    (req: Request<{ id: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res.status(404).json({ error: "That audit is not in this process." });
+        return;
+      }
+      const annex = readAttestations(audit.id);
+      const entries = annex?.entries ?? [];
+      res.json({
+        auditId: audit.id,
+        recordDigest: recordDigestOf(audit),
+        entries,
+        seal: annex ? { ...annex.seal, intact: annexIntact(annex) } : null,
+        score: attestedScore(
+          audit.frameworks,
+          new Map(entries.map((entry) => [entry.controlId, entry.result])),
+        ),
+      });
+    },
+  );
+
+  app.post(
+    "/api/audits/:id/attestations",
+    writeLimiter,
+    (req: Request<{ id: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res.status(404).json({ error: "That audit is not in this process." });
+        return;
+      }
+      try {
+        const annex = recordAttestation(audit, req.body);
+        res.json({
+          annex,
+          intact: annexIntact(annex),
+          score: attestedScore(
+            audit.frameworks,
+            new Map(
+              annex.entries.map((entry) => [entry.controlId, entry.result]),
+            ),
+          ),
+        });
+      } catch (error) {
+        res.status(400).json({
+          error:
+            error instanceof Error
+              ? error.message
+              : "That attestation was refused.",
+        });
+      }
+    },
+  );
+
+  app.delete(
+    "/api/audits/:id/attestations/:controlId",
+    writeLimiter,
+    (req: Request<{ id: string; controlId: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res.status(404).json({ error: "That audit is not in this process." });
+        return;
+      }
+      const controlId = req.params.controlId ?? "";
+      const removed = removeAttestation(audit.id, controlId);
+      const entries = readAttestations(audit.id)?.entries ?? [];
+      res.json({
+        removed,
+        entries,
+        score: attestedScore(
+          audit.frameworks,
+          new Map(entries.map((entry) => [entry.controlId, entry.result])),
+        ),
       });
     },
   );
@@ -1539,7 +1645,11 @@ export function buildApp(): express.Express {
      * everything in it is covered. Absent when there is nothing to say.
      */
     const priorDeletions = deletionsForHost(hostnameOf(audit.canonicalUrl));
+    const attestations = readAttestations(audit.id);
     const extras = {
+      ...(attestations && attestations.entries.length > 0
+        ? { attestations }
+        : {}),
       ...(restoreRefusals.length > 0 ? { restoreRefusals } : {}),
       ...(priorDeletions.length > 0 ? { priorDeletions } : {}),
     };
@@ -1651,10 +1761,14 @@ export function buildApp(): express.Express {
       "Content-Disposition",
       `attachment; filename="sovereign-auditor-${audit.id}.json"`,
     );
+    const attestations = readAttestations(audit.id);
     res.json({
       exportedAt: new Date().toISOString(),
       generator: `Codeforwhat Sovereign Auditor ${config.version}`,
       audit,
+      ...(attestations && attestations.entries.length > 0
+        ? { attestations }
+        : {}),
     });
   });
 

@@ -142,6 +142,63 @@ export interface TriageEntry {
 }
 
 /**
+ * What an auditor decided about a control the crawl cannot decide.
+ *
+ * Kept apart from `Finding` because the two have different authors and
+ * different lifetimes: a finding is what the engine measured at one moment, an
+ * attestation is what a person tested afterwards. Merging them would put a
+ * human's assertion inside a number the engine signs.
+ */
+export type AttestationResult = "pass" | "warn" | "fail";
+
+export interface AttestationEvidence {
+  name: string;
+  /** SHA-256 of `text`, so a reader can check the copy they hold. */
+  sha256: string;
+  bytes: number;
+  /** The excerpt itself, so the dossier carries the evidence it cites. */
+  text: string;
+}
+
+export interface Attestation {
+  controlId: string;
+  result: AttestationResult;
+  /** How it was tested, specifically enough that somebody can repeat it. */
+  method: string;
+  /** What was tested: the document, the account, the build. */
+  sample: string;
+  note: string | null;
+  evidence: AttestationEvidence[];
+  attestedBy: string;
+  attestedAt: string;
+}
+
+export interface AttestationSeal {
+  algorithm: "sha256";
+  root: string;
+  sealedAt: string;
+}
+
+/** One audit's manual outcomes, sealed on their own chain. */
+export interface AttestationAnnex {
+  version: 1;
+  auditId: string;
+  /** The digest of the sealed record this annex speaks about. */
+  recordDigest: string;
+  entries: Attestation[];
+  seal: AttestationSeal;
+}
+
+/** The record's score with attested controls counted in, reported separately. */
+export interface AttestedScore {
+  overall: number;
+  verdict: Verdict;
+  attested: number;
+  manualReview: number;
+  byFramework: { id: string; before: number; after: number }[];
+}
+
+/**
  * One attempt to file a picture into this dossier, refused.
  *
  * A restore checks every picture against the digest its page declares, so a
