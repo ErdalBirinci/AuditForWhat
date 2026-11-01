@@ -14,6 +14,7 @@ import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker, ThemeToggle } from "./components/Chrome";
 import { SystemFilm } from "./components/SystemFilm";
+import { PixelTrailer } from "./components/PixelTrailer";
 import { normalizeSite, validEmail } from "./shared/url";
 import { PLANS, formatPrice, type PlanId } from "./shared/plans";
 import {
@@ -874,113 +875,119 @@ function ReportPreview({ t }: { t: T }) {
                   marginTop: INSET,
                 }}
               >
-          {/* The accessible name is the same sentence as the caption below:
+                {/* The accessible name is the same sentence as the caption below:
               `role="img"` hides the `<text>` glyph from a screen reader, so
               if the label were the bare number the reader would hear "48"
               with nothing to say 48 out of what. */}
-          <svg
-            viewBox="0 0 120 120"
-            width="104"
-            height="104"
-            role="img"
-            aria-label={t("landing.preview.aria").replace(
-              "{score}",
-              String(overall),
-            )}
-          >
-            <circle
-              cx="60"
-              cy="60"
-              r={radius}
-              fill="none"
-              stroke="var(--color-surface-2)"
-              strokeWidth="11"
-            />
-            <circle
-              ref={arcRef}
-              cx="60"
-              cy="60"
-              r={radius}
-              fill="none"
-              stroke="var(--color-vivid-red)"
-              strokeWidth="11"
-              strokeLinecap="round"
-              strokeDasharray={`${(overall / 100) * circumference} ${circumference}`}
-              transform="rotate(-90 60 60)"
-            />
-            <text
-              ref={scoreRef}
-              x="60"
-              y="60"
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill="var(--color-ink)"
-              style={{
-                fontSize: 34,
-                fontWeight: 600,
-                letterSpacing: "-0.03em",
-              }}
-            >
-              {overall}
-            </text>
-          </svg>
+                <svg
+                  viewBox="0 0 120 120"
+                  width="104"
+                  height="104"
+                  role="img"
+                  aria-label={t("landing.preview.aria").replace(
+                    "{score}",
+                    String(overall),
+                  )}
+                >
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r={radius}
+                    fill="none"
+                    stroke="var(--color-surface-2)"
+                    strokeWidth="11"
+                  />
+                  <circle
+                    ref={arcRef}
+                    cx="60"
+                    cy="60"
+                    r={radius}
+                    fill="none"
+                    stroke="var(--color-vivid-red)"
+                    strokeWidth="11"
+                    strokeLinecap="round"
+                    strokeDasharray={`${(overall / 100) * circumference} ${circumference}`}
+                    transform="rotate(-90 60 60)"
+                  />
+                  <text
+                    ref={scoreRef}
+                    x="60"
+                    y="60"
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill="var(--color-ink)"
+                    style={{
+                      fontSize: 34,
+                      fontWeight: 600,
+                      letterSpacing: "-0.03em",
+                    }}
+                  >
+                    {overall}
+                  </text>
+                </svg>
 
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <p style={{ ...PARA, margin: 0, fontSize: HINT }}>
-              {t("landing.preview.score")}
-            </p>
-          </div>
-        </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <p style={{ ...PARA, margin: 0, fontSize: HINT }}>
+                    {t("landing.preview.score")}
+                  </p>
+                </div>
+              </div>
 
-        <ul
-          style={{
-            listStyle: "none",
-            padding: 0,
-            margin: `${INSET} 0 0`,
-            display: "grid",
-            gap: 9,
-          }}
-        >
-          {rows.map((row) => (
-            <li
-              key={row.name}
-              className="grid"
-              style={{
-                gridTemplateColumns: "54px 1fr 30px",
-                alignItems: "center",
-                gap: 10,
-              }}
-            >
-              <span style={{ fontSize: HINT, color: "var(--color-ink-2)" }}>
-                {row.name}
-              </span>
-              <span
+              <ul
                 style={{
-                  display: "block",
-                  height: 8,
-                  borderRadius: 999,
-                  background: "var(--color-surface-2)",
-                  overflow: "hidden",
+                  listStyle: "none",
+                  padding: 0,
+                  margin: `${INSET} 0 0`,
+                  display: "grid",
+                  gap: 9,
                 }}
               >
-                <span
-                  style={{
-                    display: "block",
-                    height: "100%",
-                    width: `${row.score}%`,
-                    borderRadius: 999,
-                    background: barColor(row.score),
-                  }}
-                />
-              </span>
-              <span
-                className="tabular"
-                style={{ fontSize: HINT, fontWeight: 600, textAlign: "right" }}
-              >
-                {row.score}
-              </span>
-            </li>
-          ))}
+                {rows.map((row) => (
+                  <li
+                    key={row.name}
+                    className="grid"
+                    style={{
+                      gridTemplateColumns: "54px 1fr 30px",
+                      alignItems: "center",
+                      gap: 10,
+                    }}
+                  >
+                    <span
+                      style={{ fontSize: HINT, color: "var(--color-ink-2)" }}
+                    >
+                      {row.name}
+                    </span>
+                    <span
+                      style={{
+                        display: "block",
+                        height: 8,
+                        borderRadius: 999,
+                        background: "var(--color-surface-2)",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <span
+                        style={{
+                          display: "block",
+                          height: "100%",
+                          width: `${row.score}%`,
+                          borderRadius: 999,
+                          background: barColor(row.score),
+                        }}
+                      />
+                    </span>
+                    <span
+                      className="tabular"
+                      style={{
+                        fontSize: HINT,
+                        fontWeight: 600,
+                        textAlign: "right",
+                      }}
+                    >
+                      {row.score}
+                    </span>
+                  </li>
+                ))}
               </ul>
             </>
           )}
@@ -996,7 +1003,9 @@ function ReportPreview({ t }: { t: T }) {
               <p className="pl-moment-title">
                 {t("landing.preview.finding.title")}
               </p>
-              <p className="pl-moment-copy">{t("landing.preview.finding.body")}</p>
+              <p className="pl-moment-copy">
+                {t("landing.preview.finding.body")}
+              </p>
               <p className="pl-moment-evidence">
                 <span>{t("landing.preview.finding.label")}</span>
                 <code>{t("landing.preview.finding.evidence")}</code>
@@ -1579,7 +1588,12 @@ function OrderForm({
         </select>
         <p
           id="audit-language-hint"
-          style={{ margin: `${MICRO} 0 0`, fontSize: HINT, lineHeight: 1.5, color: "var(--color-ink-2)" }}
+          style={{
+            margin: `${MICRO} 0 0`,
+            fontSize: HINT,
+            lineHeight: 1.5,
+            color: "var(--color-ink-2)",
+          }}
         >
           {t("landing.pay.language.hint")}
         </p>
@@ -1774,8 +1788,7 @@ function Precheck({ t, locale }: { t: T; locale: Locale }) {
         body: JSON.stringify({ site: target }),
       });
       const payload = (await response.json().catch(() => null)) as
-        | (PrecheckResult & { error?: string })
-        | null;
+        (PrecheckResult & { error?: string }) | null;
       if (!response.ok || !payload?.checks) {
         setError(payload?.error ?? t("precheck.unavailable"));
         return;
@@ -1870,7 +1883,12 @@ function Precheck({ t, locale }: { t: T; locale: Locale }) {
             style={INPUT}
           />
         </div>
-        <button type="submit" className="pl-cta pl-check-go" disabled={busy} aria-busy={busy || undefined}>
+        <button
+          type="submit"
+          className="pl-cta pl-check-go"
+          disabled={busy}
+          aria-busy={busy || undefined}
+        >
           {busy ? t("precheck.running") : t("precheck.button")}
           {!busy && <ArrowRight size={16} aria-hidden />}
         </button>
@@ -1878,7 +1896,11 @@ function Precheck({ t, locale }: { t: T; locale: Locale }) {
 
       <p className="pl-check-note">
         {t("precheck.limit")}{" "}
-        <button type="button" className="pl-linkbtn" onClick={() => void run(self)}>
+        <button
+          type="button"
+          className="pl-linkbtn"
+          onClick={() => void run(self)}
+        >
           {t("precheck.self")}
         </button>
       </p>
@@ -1898,7 +1920,11 @@ function Precheck({ t, locale }: { t: T; locale: Locale }) {
             {result.checks.map((check) => (
               <li key={check.id} data-ok={check.ok}>
                 <span className="pl-check-mark" aria-hidden="true">
-                  {check.ok ? <Check size={13} strokeWidth={2.8} /> : <X size={13} strokeWidth={2.8} />}
+                  {check.ok ? (
+                    <Check size={13} strokeWidth={2.8} />
+                  ) : (
+                    <X size={13} strokeWidth={2.8} />
+                  )}
                 </span>
                 <b>
                   {t(`precheck.check.${check.id}`)}
@@ -1963,7 +1989,11 @@ function Precheck({ t, locale }: { t: T; locale: Locale }) {
               {t("landing.hero.cta")}
               <ArrowRight size={16} aria-hidden />
             </a>
-            <a href={DEMO_URL} className="pl-ghost" onClick={() => count("demo.click")}>
+            <a
+              href={DEMO_URL}
+              className="pl-ghost"
+              onClick={() => count("demo.click")}
+            >
               {t("precheck.result.cta")}
             </a>
           </div>
@@ -1993,7 +2023,11 @@ function Pricing({
   onChoose: (next: PlanId) => void;
 }) {
   return (
-    <section id="pricing" aria-labelledby="pricing-heading" className="pl-section">
+    <section
+      id="pricing"
+      aria-labelledby="pricing-heading"
+      className="pl-section"
+    >
       <p className="pl-kicker">{t("pricing.kicker")}</p>
       <h2 id="pricing-heading" className="pl-h2">
         {t("pricing.heading")}
@@ -2130,7 +2164,8 @@ function ScoreStrip({ t }: { t: T }) {
     fetch(DISTRIBUTION_URL, { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((body: Distribution | null) => {
-        if (alive && body && body.count > 0 && Array.isArray(body.buckets)) setData(body);
+        if (alive && body && body.count > 0 && Array.isArray(body.buckets))
+          setData(body);
       })
       .catch(() => undefined);
     return () => {
@@ -2305,7 +2340,9 @@ function ReadingProgress() {
   useEffect(() => {
     const read = () => {
       const height = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0);
+      setProgress(
+        height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0,
+      );
     };
     read();
     window.addEventListener("scroll", read, { passive: true });
@@ -2620,6 +2657,23 @@ export function Landing() {
       </div>
 
       <main className="pl-main">
+        {/* A trailer before the diagram: the same audit told as a picture
+            rather than as a layout. It is drawn on a canvas, so it costs no
+            bytes of its own and becomes still frames when motion is
+            unwelcome — the sentence under it carries the claim either way. */}
+        <section
+          id="trailer"
+          aria-labelledby="trailer-heading"
+          className="pl-section pl-pixel-section"
+        >
+          <p className="pl-kicker">{t("landing.pixel.kicker")}</p>
+          <h2 id="trailer-heading" className="pl-h2">
+            {t("landing.pixel.heading")}
+          </h2>
+          <p className="pl-sub">{t("landing.pixel.body")}</p>
+          <PixelTrailer t={t} />
+        </section>
+
         {/* Before the money and before the method: the whole machine, played
             back in six scenes. A reader who has read the headline knows what
             the audit finds; this is the first place the page shows how. */}
