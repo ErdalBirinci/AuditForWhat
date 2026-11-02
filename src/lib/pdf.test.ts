@@ -239,6 +239,35 @@ describe("dossierAttachment", () => {
       two.base64.length > one.base64.length + 40,
       "only the first attestation was printed; the rest of the annex was dropped",
     );
+
+    const withEvidence = await dossierAttachment(
+      audit,
+      "en",
+      [],
+      null,
+      null,
+      [],
+      {
+        ...annex,
+        entries: [
+          {
+            ...filed,
+            evidence: [
+              {
+                name: "consent-reject-har.txt",
+                sha256: "b".repeat(64),
+                bytes: 24310,
+                text: "",
+              },
+            ],
+          },
+        ],
+      },
+    );
+    assert.ok(
+      withEvidence.base64.length > one.base64.length + 30,
+      "the evidence an attestation holds was not printed with it",
+    );
   });
 
   it("carries a contents page and an outline a reader can navigate", async () => {

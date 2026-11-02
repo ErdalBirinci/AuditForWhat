@@ -2704,6 +2704,23 @@ async function buildDossier(
           ),
           [120, 120, 126],
         );
+        /* One line per file, because "two files are held" cannot be checked by
+           anybody and "consent-reject.har, 24310 bytes, b2f3…" can: the reader
+           holding the file hashes it and sees whether it is the one filed. The
+           digest is shortened because a paper page carries 64 hex characters
+           badly, and the first twelve are enough to tell two files apart. */
+        for (const item of entry.evidence) {
+          detail(
+            "· " +
+              item.name +
+              " · " +
+              item.sha256.slice(0, 12) +
+              "… · " +
+              item.bytes.toLocaleString(locale) +
+              " bytes",
+            [140, 140, 146],
+          );
+        }
       }
       w.y += 7;
     }
