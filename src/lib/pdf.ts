@@ -1,5 +1,11 @@
 import qrcodeFactory from "qrcode-generator";
-import type { AuditResult, PageCapture, RestoreRefusal } from "../types";
+import type {
+  Attestation,
+  AttestedScore,
+  AuditResult,
+  PageCapture,
+  RestoreRefusal,
+} from "../types";
 import {
   capturesOf,
   captureProvenanceLine,
@@ -22,6 +28,19 @@ import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
 const PAGE = { width: 595.28, height: 841.89 }; // A4 at 72dpi
 const MARGIN = 48;
 const BOTTOM = 48;
+
+/**
+ * The manual annex, as the dossier prints it.
+ *
+ * Structurally the same shape the console reads from the engine
+ * (api.AttestationView), stated here rather than imported so the PDF module
+ * keeps depending on the shared types instead of on the HTTP client.
+ */
+export interface AttestationAnnexView {
+  entries: Attestation[];
+  seal: { root: string; sealedAt: string; intact: boolean } | null;
+  score: AttestedScore;
+}
 
 type Doc = import("jspdf").jsPDF;
 
@@ -776,6 +795,11 @@ async function buildDossier(
    *  prints nothing: a heading over no rows would read as "we looked and found
    *  nothing", and an offline export has no trail to ask. */
   priorDeletions: DeletionEntry[] = [],
+  /** The manual annex, when a person filed at least one outcome. Null prints
+   *  nothing rather than an empty section: a heading over no rows would read as
+   *  "we looked and found nothing", which is a claim about the client's own
+   *  paperwork rather than about the audit. */
+  annex: AttestationAnnexView | null = null,
   /** The share link this dossier was opened through, when it was one. */
   shareToken?: string,
 ): Promise<{ blob: Blob; filename: string }> {
@@ -2478,6 +2502,181 @@ async function buildDossier(
     /^https?:/i.test(verifyPath) || typeof location === "undefined"
       ? verifyPath
       : `${location.origin}${verifyPath.startsWith("/") ? "" : "/"}${verifyPath}`;
+  /*
+   * What a person proved, printed beside what the machine measured.
+   *
+   * The annex travels with the dossier rather than inside the record, so the
+   * paper has to carry it too. A client reading a printed report could see the
+   * sealed score and nothing of the controls no crawl can decide, and their
+   * own team's work on those controls would be missing from the document they
+   * file. Two numbers are printed for the reason the screen shows two: the
+   * machine's score is what the seal covers, and the attested score is that
+   * plus what somebody tested. The two are never averaged, because a human
+   * assertion inside a signed number is worse than no number at all.
+   *
+   * An annex with no entries prints nothing. A heading over no rows would read
+   * as "we looked and found nothing", which on this page would be a claim
+   * about the client's own paperwork rather than about the audit.
+   */
+  if (annex && annex.entries.length > 0) {
+    const byControl = new Map<string, { framework: string; title: string }>();
+    let manualTotal = 0;
+    for (const framework of result.frameworks) {
+      for (const finding of framework.findings) {
+        byControl.set(finding.id, {
+          framework: FRAMEWORK_SHORT[framework.id] || framework.id,
+          title: finding.title,
+        });
+        if (
+          framework.binding &&
+          (finding.manualOnly || finding.verdict === "unknown")
+        ) {
+          manualTotal += 1;
+        }
+      }
+    }
+
+    w.rule();
+    w.heading(t("section.attestation"), 13);
+    mark(t("section.attestation"));
+    w.body(t("attestation.pdfLead"), 9.5, [70, 70, 74]);
+
+    // The pair: measured, attested. Labels above the number, notes below the
+    // rule, so the two figures cannot be read as one figure split in two.
+    w.pageBreakIfNeeded(78);
+    const pairTop = w.y + 4;
+    const column = (PAGE.width - MARGIN * 2) / 2;
+    const pairs = [
+      {
+        label: t("attestation.measured"),
+        value: result.scorecard.overall,
+        note: t("attestation.measuredNote"),
+      },
+      {
+        label: t("attestation.withAttestations"),
+        value: annex.score.overall,
+        note: t("attestation.pdfAttestedNote").replace(
+          "{n}",
+          String(annex.score.attested),
+        ),
+      },
+    ];
+    pairs.forEach((cell, index) => {
+      const x = MARGIN + index * column;
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(...LABEL);
+      doc.text(cell.label.toLocaleUpperCase(locale), x, pairTop);
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(24);
+      doc.setTextColor(...INK);
+      doc.text(String(cell.value), x, pairTop + 22);
+      doc.setFont("Lato", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(...FAINT);
+      (doc.splitTextToSize(cell.note, column - 16) as string[])
+        .slice(0, 3)
+        .forEach((line, noteIndex) => {
+          doc.text(line, x, pairTop + 36 + noteIndex * 9);
+        });
+    });
+    w.y = pairTop + 68;
+
+    w.kv([
+      [
+        annex.seal?.intact === false
+          ? t("attestation.broken")
+          : t("attestation.intact"),
+        t("attestation.counts")
+          .replace("{n}", String(annex.entries.length))
+          .replace(
+            "{total}",
+            String(Math.max(manualTotal, annex.entries.length)),
+          ),
+      ],
+      [
+        annex.seal ? t("attestation.pdfSeal") : t("attestation.pdfUnsigned"),
+        annex.seal
+          ? annex.seal.root.slice(0, 16) +
+            "… · " +
+            new Date(annex.seal.sealedAt).toLocaleDateString(locale)
+          : t("common.none"),
+      ],
+    ]);
+
+    // One row per attested control: what was decided, how it was tested, on
+    // what, and by whom. The four parts are the same four the console demands
+    // before it will seal an entry, so a printed row can always be repeated.
+    const detail = (text: string, colour: RGB = [70, 70, 74]) => {
+      doc.setFont("Lato", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...colour);
+      for (const line of doc.splitTextToSize(
+        text,
+        PAGE.width - MARGIN * 2 - 14,
+      ) as string[]) {
+        w.pageBreakIfNeeded(13);
+        doc.text(line, MARGIN + 14, w.y);
+        w.y += 11;
+      }
+    };
+
+    for (const entry of annex.entries) {
+      const control = byControl.get(entry.controlId);
+      w.pageBreakIfNeeded(58);
+      const baseline = w.y;
+      w.swatch(MARGIN, baseline - 5.5, VERDICT_FILL[entry.result]);
+      const title = [
+        control?.framework,
+        entry.controlId,
+        control?.title ? "- " + control.title : null,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(...INK);
+      for (const line of doc.splitTextToSize(
+        title,
+        PAGE.width - MARGIN * 2 - 74,
+      ) as string[]) {
+        doc.text(line, MARGIN + 12, w.y);
+        w.y += 12;
+      }
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(...INK_2);
+      doc.text(
+        verdictLabel(locale, entry.result),
+        PAGE.width - MARGIN,
+        baseline,
+        { align: "right" },
+      );
+      detail(t("attestation.method") + ": " + entry.method);
+      detail(t("attestation.sample") + ": " + entry.sample, [48, 48, 52]);
+      detail(
+        t("attestation.who") +
+          ": " +
+          entry.attestedBy +
+          " · " +
+          new Date(entry.attestedAt).toLocaleDateString(locale),
+      );
+      if (entry.note) {
+        detail(t("attestation.noteField") + ": " + entry.note, [90, 90, 95]);
+      }
+      if (entry.evidence.length > 0) {
+        detail(
+          t("attestation.pdfEvidence").replace(
+            "{n}",
+            String(entry.evidence.length),
+          ),
+          [120, 120, 126],
+        );
+      }
+      w.y += 7;
+    }
+  }
+
   w.rule();
   w.heading(t("dossier.verify"), 13);
   mark(t("dossier.verify"));
@@ -2932,6 +3131,7 @@ export async function exportDossier(
   benchmark: { count: number; median: number } | null = null,
   priorDeletions: DeletionEntry[] = [],
   shareToken?: string,
+  annex: AttestationAnnexView | null = null,
 ): Promise<SaveOutcome> {
   const { blob, filename } = await buildDossier(
     result,
@@ -2940,6 +3140,7 @@ export async function exportDossier(
     baseline,
     benchmark,
     priorDeletions,
+    annex,
     shareToken,
   );
   return saveBlob(blob, filename);
@@ -2960,6 +3161,10 @@ export async function dossierAttachment(
   baseline: AuditResult | null = null,
   benchmark: { count: number; median: number } | null = null,
   priorDeletions: DeletionEntry[] = [],
+  /** Built into the mailed file for the same reason it is printed: the
+   *  attachment is the dossier, and an annex left out of it is work the
+   *  customer paid for how they did it. See exportDossier. */
+  annex: AttestationAnnexView | null = null,
 ): Promise<{ base64: string; filename: string }> {
   const { blob, filename } = await buildDossier(
     result,
@@ -2968,6 +3173,7 @@ export async function dossierAttachment(
     baseline,
     benchmark,
     priorDeletions,
+    annex,
   );
   const buffer = await blob.arrayBuffer();
   return { base64: toBase64(new Uint8Array(buffer)), filename };

@@ -695,6 +695,13 @@ const en: Dict = {
   "section.attestation": "Manual attestation",
   "attestation.note":
     "Twenty-three controls cannot be decided from outside, so the engine reports them as unevaluated and drops them from its denominator. Recording what a person actually tested restores them without ever changing the sealed record.",
+  "attestation.pdfLead":
+    "The annex is kept beside the sealed record, on its own chain: the entries below were filed by a person after the crawl, so they are printed as a second score rather than added to the one the engine signed.",
+  "attestation.pdfAttestedNote":
+    "The sealed score plus the {n} control(s) a person attested. The two numbers are never merged.",
+  "attestation.pdfSeal": "Annex root",
+  "attestation.pdfUnsigned": "No annex seal",
+  "attestation.pdfEvidence": "{n} evidence file(s) held with the annex.",
   "attestation.measured": "Measured by the engine",
   "attestation.measuredNote":
     "The sealed record's score. Nothing typed below moves this number.",
@@ -2056,6 +2063,13 @@ const tr: Dict = {
   "section.attestation": "Elle doğrulama",
   "attestation.note":
     "Yirmi üç kontrol dışarıdan karara bağlanamıyor; motor bunları değerlendirilmemiş olarak bildirip paydadan düşürüyor. Bir kişinin gerçekte neyi test ettiğini kaydetmek, mühürlü kaydı hiç değiştirmeden bu kontrolleri geri kazandırıyor.",
+  "attestation.pdfLead":
+    "Ek, mühürlü kaydın yanında kendi zinciriyle tutulur: aşağıdaki kayıtlar taramadan sonra bir kişi tarafından girildi, bu yüzden motorun imzaladığı sayıya eklenmez, ikinci skor olarak basılır.",
+  "attestation.pdfAttestedNote":
+    "Mühürlü skor artı bir kişinin doğruladığı {n} kontrol. İki sayı hiçbir zaman birleştirilmez.",
+  "attestation.pdfSeal": "Ek kökü",
+  "attestation.pdfUnsigned": "Ek mührü yok",
+  "attestation.pdfEvidence": "Ek ile birlikte saklanan {n} kanıt dosyası.",
   "attestation.measured": "Motorun ölçtüğü",
   "attestation.measuredNote":
     "Mühürlü kaydın skoru. Aşağıya yazılan hiçbir şey bu sayıyı değiştirmez.",
@@ -3431,6 +3445,13 @@ const de: Dict = {
   "section.attestation": "Manuelle Bestätigung",
   "attestation.note":
     "Dreiundzwanzig Kontrollen lassen sich von außen nicht entscheiden; die Engine meldet sie als unbewertet und nimmt sie aus dem Nenner. Was eine Person tatsächlich geprüft hat, wieder aufzunehmen, ändert den versiegelten Datensatz nie.",
+  "attestation.pdfLead":
+    "Der Anhang liegt neben dem versiegelten Datensatz auf einer eigenen Kette: die Einträge unten wurden nach dem Crawl von einer Person erfasst und daher als zweite Punktzahl gedruckt, nicht zur vom System signierten Zahl addiert.",
+  "attestation.pdfAttestedNote":
+    "Die versiegelte Punktzahl plus {n} von einer Person bestätigte Kontrolle(n). Die beiden Zahlen werden nie zusammengeführt.",
+  "attestation.pdfSeal": "Wurzel des Anhangs",
+  "attestation.pdfUnsigned": "Kein Anhangssiegel",
+  "attestation.pdfEvidence": "{n} Nachweisdatei(en) beim Anhang.",
   "attestation.measured": "Von der Engine gemessen",
   "attestation.measuredNote":
     "Der Wert des versiegelten Datensatzes. Was unten eingetragen wird, verschiebt diese Zahl nicht.",
@@ -4819,6 +4840,14 @@ const fr: Dict = {
   "section.attestation": "Attestation manuelle",
   "attestation.note":
     "Vingt-trois contrôles ne peuvent pas être tranchés de l'extérieur : le moteur les signale comme non évalués et les retire de son dénominateur. Consigner ce qu'une personne a réellement testé les rétablit sans jamais modifier le dossier scellé.",
+  "attestation.pdfLead":
+    "L'annexe est conservée à côté du dossier scellé, sur sa propre chaîne : les entrées ci-dessous ont été saisies par une personne après l'analyse, elles sont donc imprimées comme un second score et non ajoutées à celui que le moteur a signé.",
+  "attestation.pdfAttestedNote":
+    "Le score scellé plus les {n} contrôle(s) attesté(s) par une personne. Les deux chiffres ne sont jamais fusionnés.",
+  "attestation.pdfSeal": "Racine de l'annexe",
+  "attestation.pdfUnsigned": "Aucun sceau d'annexe",
+  "attestation.pdfEvidence":
+    "{n} fichier(s) de preuve conservés avec l'annexe.",
   "attestation.measured": "Mesuré par le moteur",
   "attestation.measuredNote":
     "Le score du dossier scellé. Rien de ce qui est saisi ci-dessous ne déplace ce nombre.",

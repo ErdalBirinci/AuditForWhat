@@ -23,7 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { AuditResult, RestoreRefusal } from "../types";
-import { api, type DeletionEntry } from "../api";
+import { api, type AttestationView, type DeletionEntry } from "../api";
 import { isUnparsableSpam, splitUnparsable } from "../shared/unparsable";
 import {
   FRAMEWORK_SHORT,
@@ -406,6 +406,21 @@ export function Report({
     };
   }, [canDeliver]);
 
+  /**
+   * The manual annex, asked for at export time rather than held in state.
+   *
+   * The panel above reads it too, but that read belongs to the panel, and the
+   * dossier must be built from the annex as the engine holds it now: an entry
+   * filed in another tab a minute ago belongs in the file being printed. The
+   * bundled sample has no engine to ask and exports without one; a live engine
+   * that fails to answer fails the export instead, because a dossier that
+   * silently omits a sealed annex misrepresents the work it claims to report.
+   */
+  const annexFor = useCallback(async (): Promise<AttestationView | null> => {
+    if (!canDeliver) return null;
+    return api.listAttestations(result.id);
+  }, [canDeliver, result.id]);
+
   /*
    * The language this dossier was bought in.
    *
@@ -477,6 +492,7 @@ export function Report({
         baseline ?? null,
         await storeBenchmark(),
         priorDeletions,
+        await annexFor(),
       );
       const response = await fetch(endpoint("/api/deliver"), {
         method: "POST",
@@ -792,8 +808,8 @@ export function Report({
             // audit is a file the operator can no longer trace.
             releaseOffered();
             setSaved(null);
-            Promise.all([import("../lib/pdf"), storeBenchmark()])
-              .then(([{ exportDossier }, benchmark]) =>
+            Promise.all([import("../lib/pdf"), storeBenchmark(), annexFor()])
+              .then(([{ exportDossier }, benchmark, annex]) =>
                 exportDossier(
                   result,
                   printLocale,
@@ -802,6 +818,7 @@ export function Report({
                   benchmark,
                   priorDeletions,
                   shareToken,
+                  annex,
                 ),
               )
               .then((outcome) => {

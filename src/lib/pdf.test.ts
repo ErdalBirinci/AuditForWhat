@@ -189,6 +189,58 @@ describe("dossierAttachment", () => {
     );
   });
 
+  /*
+   * The manual annex, printed for the reason the deletions are: it is a second
+   * document travelling with the first, and a customer reading paper would
+   * otherwise hold a report that omits every control no crawl can decide.
+   * Measured in bytes rather than searched for, because the subset fonts turn
+   * printed words into glyph codes; what the comparison holds is the
+   * condition — no annex prints nothing, one entry costs a section, and the
+   * remaining entries are printed rather than dropped.
+   */
+  it("prints the manual annex, and only when a person filed one", async () => {
+    const filed = {
+      controlId: "GDPR-A30",
+      result: "pass" as const,
+      method: "Read the Art. 30 register and traced three activities to it.",
+      sample: "Register export dated 2026-09-01",
+      note: "Kept in the shared compliance drive.",
+      evidence: [],
+      attestedBy: "D. Yilmaz",
+      attestedAt: "2026-09-02T09:00:00.000Z",
+    };
+    const annex = {
+      entries: [filed],
+      seal: {
+        root: "a".repeat(64),
+        sealedAt: "2026-09-02T09:00:00.000Z",
+        intact: true,
+      },
+      score: {
+        overall: 52,
+        verdict: "warn" as const,
+        attested: 1,
+        manualReview: 22,
+        byFramework: [],
+      },
+    };
+    const clean = await dossierAttachment(audit, "en");
+    const one = await dossierAttachment(audit, "en", [], null, null, [], annex);
+    const two = await dossierAttachment(audit, "en", [], null, null, [], {
+      ...annex,
+      entries: [filed, { ...filed, controlId: "GDPR-A35" }],
+    });
+
+    assert.ok(
+      one.base64.length > clean.base64.length + 100,
+      "an attested control was filed and the dossier printed nothing about it",
+    );
+    assert.ok(
+      two.base64.length > one.base64.length + 40,
+      "only the first attestation was printed; the rest of the annex was dropped",
+    );
+  });
+
   it("carries a contents page and an outline a reader can navigate", async () => {
     const { base64 } = await dossierAttachment(audit, "en");
     const text = Buffer.from(base64, "base64").toString("latin1");
