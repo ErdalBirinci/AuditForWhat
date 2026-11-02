@@ -719,6 +719,8 @@ const en: Dict = {
   "attestation.pdfSeal": "Annex root",
   "attestation.pdfUnsigned": "No annex seal",
   "attestation.pdfEvidence": "{n} evidence file(s) held with the annex.",
+  "pdf.continued": "(continued)",
+  "pdf.tableContinued": "Continued from the previous page",
   "attestation.pdfUnreadable":
     "The engine could not be asked for the manual annex when this dossier was printed, so the annex is not part of this copy. The measured score above is unaffected; the verify address below reports the annex as the engine holds it.",
   "attestation.measured": "Measured by the engine",
@@ -2105,6 +2107,8 @@ const tr: Dict = {
   "attestation.pdfSeal": "Ek kökü",
   "attestation.pdfUnsigned": "Ek mührü yok",
   "attestation.pdfEvidence": "Ek ile birlikte saklanan {n} kanıt dosyası.",
+  "pdf.continued": "(devam)",
+  "pdf.tableContinued": "Önceki sayfadan devam ediyor",
   "attestation.pdfUnreadable":
     "Bu dosya basılırken motora elle doğrulama eki sorulamadı, bu yüzden ek bu kopyada yer almıyor. Yukarıdaki ölçülen puan bundan etkilenmez; aşağıdaki doğrulama adresi eki motorun tuttuğu hâliyle bildirir.",
   "attestation.measured": "Motorun ölçtüğü",
@@ -3508,6 +3512,8 @@ const de: Dict = {
   "attestation.pdfSeal": "Wurzel des Anhangs",
   "attestation.pdfUnsigned": "Kein Anhangssiegel",
   "attestation.pdfEvidence": "{n} Nachweisdatei(en) beim Anhang.",
+  "pdf.continued": "(Fortsetzung)",
+  "pdf.tableContinued": "Fortsetzung von der vorigen Seite",
   "attestation.pdfUnreadable":
     "Die Engine konnte beim Druck dieses Dossiers nicht nach dem manuellen Anhang gefragt werden; der Anhang ist daher nicht Teil dieser Kopie. Die gemessene Punktzahl oben bleibt davon unberührt; die Prüfadresse unten meldet den Anhang so, wie die Engine ihn hält.",
   "attestation.measured": "Von der Engine gemessen",
@@ -4926,6 +4932,8 @@ const fr: Dict = {
   "attestation.pdfUnsigned": "Aucun sceau d'annexe",
   "attestation.pdfEvidence":
     "{n} fichier(s) de preuve conservés avec l'annexe.",
+  "pdf.continued": "(suite)",
+  "pdf.tableContinued": "Suite de la page précédente",
   "attestation.pdfUnreadable":
     "Le moteur n'a pas pu être interrogé sur l'annexe manuelle lors de l'impression de ce dossier ; l'annexe ne fait donc pas partie de cette copie. Le score mesuré ci-dessus n'en est pas affecté ; l'adresse de vérification ci-dessous indique l'annexe telle que le moteur la détient.",
   "attestation.measured": "Mesuré par le moteur",

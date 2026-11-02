@@ -26,7 +26,7 @@ import { dossierFilename } from "../shared/dossierName";
 import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
 
 const PAGE = { width: 595.28, height: 841.89 }; // A4 at 72dpi
-const MARGIN = 48;
+export const MARGIN = 48;
 const BOTTOM = 48;
 
 /**
@@ -72,6 +72,41 @@ export function kvColumns(
     keyWidth: KV.keyWidth,
     valueWidth: PAGE.width - MARGIN * 2 - KV.keyWidth,
   };
+}
+
+/**
+ * Where a column's text begins, header and body alike.
+ *
+ * The header used to be drawn at the column's own edge while the cells were
+ * inset four points from it, so every left-aligned column printed its label
+ * four points left of the values it named: on the crawl table "PAGE" hung
+ * outside the paths underneath it and the column read as shifted. Both paths
+ * ask this function now, so a label and its values cannot drift apart.
+ */
+export function columnAnchor(
+  columns: { width: number; align?: "left" | "right" }[],
+  index: number,
+  inset = 4,
+): { x: number; align: "left" | "right"; width: number } {
+  const column = columns[index];
+  const before = columns
+    .slice(0, index)
+    .reduce((sum, entry) => sum + entry.width, 0);
+  const align = column?.align ?? "left";
+  const width = column?.width ?? 0;
+  return {
+    x:
+      MARGIN +
+      before +
+      (align === "right" ? Math.max(inset, width - inset) : inset),
+    align,
+    width,
+  };
+}
+
+/** A table's total width, so its column budget can be asserted, not eyeballed. */
+export function tableWidth(columns: { width: number }[]): number {
+  return columns.reduce((sum, column) => sum + column.width, 0);
 }
 
 const INK: RGB = [29, 29, 31];
@@ -176,6 +211,19 @@ class Writer {
     this.doc.setLineWidth(0.5);
     this.doc.line(MARGIN, this.y, PAGE.width - MARGIN, this.y);
     this.y += 12;
+  }
+
+  /**
+   * A section rule and its heading, or neither.
+   *
+   * Drawn separately, a rule that fits the page and a heading that does not
+   * left a hairline at the foot of the page with its heading overleaf — a mark
+   * that names nothing, and the last thing a reader sees before turning.
+   */
+  ruleHeading(text: string, size = 13) {
+    this.pageBreakIfNeeded(12 + size + 21);
+    this.rule();
+    this.heading(text, size);
   }
 
   heading(text: string, size = 15) {
@@ -435,24 +483,31 @@ class Writer {
     columns: { label: string; width: number; align?: "left" | "right" }[],
     rows: string[][],
     size = 8.5,
+    title?: string,
   ) {
     const doc = this.doc;
     const lineHeight = size + 3.2;
-    const xOf = (index: number) =>
-      MARGIN +
-      columns.slice(0, index).reduce((sum, column) => sum + column.width, 0);
+    const headerHeight = 15;
+
+    const drawTitle = (text: string) => {
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(...LABEL);
+      doc.text(text.toLocaleUpperCase(this.locale), MARGIN, this.y);
+      this.y += 14;
+    };
 
     const head = () => {
       doc.setFont("Lato", "bold");
       doc.setFontSize(6.8);
       doc.setTextColor(...LABEL);
       columns.forEach((column, index) => {
-        const right = column.align === "right";
+        const anchor = columnAnchor(columns, index);
         doc.text(
           column.label.toLocaleUpperCase(this.locale),
-          right ? xOf(index) + column.width - 4 : xOf(index),
+          anchor.x,
           this.y,
-          { align: right ? "right" : "left" },
+          { align: anchor.align },
         );
       });
       this.y += 5;
@@ -462,8 +517,33 @@ class Writer {
       this.y += 10;
     };
 
-    this.pageBreakIfNeeded(46);
-    head();
+    /* A table that outlives a page resumes at the top of the next one, and the
+       label that named it stays behind with the page it started on: page six
+       carried six column headings that said nothing about what they headed. The
+       title is repeated with a continuation mark, and a table given no title
+       says it is a continuation in words rather than leaving the reader to
+       infer it from the absence of a heading. */
+    const open = (continuation: boolean) => {
+      if (title) {
+        const label = continuation
+          ? title + " " + translate(this.locale, "pdf.continued")
+          : title;
+        drawTitle(label);
+      } else if (continuation) {
+        doc.setFont("Lato", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(...LABEL);
+        doc.text(translate(this.locale, "pdf.tableContinued"), MARGIN, this.y);
+        this.y += 12;
+      }
+      head();
+    };
+
+    /* A header is only drawn when a row can follow it. A page that ends with
+       column labels and no rows beneath them shows the shape of an answer it
+       never gives. */
+    this.pageBreakIfNeeded((title ? 14 : 0) + headerHeight + lineHeight);
+    open(false);
     for (const cells of rows) {
       doc.setFont("Lato", "normal");
       doc.setFontSize(size);
@@ -479,22 +559,17 @@ class Writer {
       if (this.y + height > this.limit) {
         doc.addPage();
         this.y = MARGIN;
-        head();
+        open(true);
       }
       doc.setFont("Lato", "normal");
       doc.setFontSize(size);
       doc.setTextColor(48, 48, 52);
       wrapped.forEach((cell, index) => {
-        const column = columns[index];
-        if (!column) return;
-        const right = column.align === "right";
+        const anchor = columnAnchor(columns, index);
         cell.forEach((line, lineIndex) => {
-          doc.text(
-            line,
-            right ? xOf(index) + column.width - 4 : xOf(index) + 4,
-            this.y + lineIndex * lineHeight,
-            { align: right ? "right" : "left" },
-          );
+          doc.text(line, anchor.x, this.y + lineIndex * lineHeight, {
+            align: anchor.align,
+          });
         });
       });
       this.y += height;
@@ -1226,8 +1301,7 @@ async function buildDossier(
    * site nobody has measured twice.
    */
   if (baseline) {
-    w.rule();
-    w.heading(t("compare.title"), 13);
+    w.ruleHeading(t("compare.title"));
     mark(t("compare.title"));
     w.body(
       `${t("compare.baseline")}: ${new Date(baseline.finishedAt).toLocaleString(locale)} · ${baseline.canonicalUrl}`,
@@ -1240,8 +1314,7 @@ async function buildDossier(
     for (const line of changeBullets(baseline, result, t)) w.bullet(line, 9);
   }
 
-  w.rule();
-  w.heading(t("section.territoriality"), 13);
+  w.ruleHeading(t("section.territoriality"));
   mark(t("section.territoriality"));
   w.body(result.territoriality.principle);
   for (const reason of result.territoriality.reasoning.slice(0, 8))
@@ -1265,8 +1338,7 @@ async function buildDossier(
    * forty, but only the second can be described as partial, and the reader
    * should be able to see which one they are holding.
    */
-  w.rule();
-  w.heading(t("dossier.scope"), 13);
+  w.ruleHeading(t("dossier.scope"));
   mark(t("dossier.scope"));
   const readPages = result.crawl.pages;
   const { discovered, coverage } = coverageOf(result.crawl);
@@ -1309,7 +1381,6 @@ async function buildDossier(
     );
   }
   if (readPages.length) {
-    w.label(t("dossier.pagesTable"));
     w.table(
       [
         { label: t("dossier.colPage"), width: 214 },
@@ -1329,11 +1400,12 @@ async function buildDossier(
         `${Math.round(page.ms)} ms`,
         String(page.depth),
       ]),
+      8.5,
+      t("dossier.pagesTable"),
     );
   }
 
-  w.rule();
-  w.heading(t("pdf.blocking"), 13);
+  w.ruleHeading(t("pdf.blocking"));
   mark(t("pdf.blocking"));
   const blocking = result.frameworks
     .filter((f) => f.binding)
@@ -1477,8 +1549,7 @@ async function buildDossier(
     }
   };
 
-  w.rule();
-  w.heading(t("section.captures"), 13);
+  w.ruleHeading(t("section.captures"));
   mark(t("section.captures"));
   w.body(t("captures.note"), 9.5, [70, 70, 74]);
 
@@ -1666,8 +1737,7 @@ async function buildDossier(
        composition) travels together, and the findings flow into whatever
        space the sheet has left. */
     w.pageBreakIfNeeded(96);
-    w.rule();
-    w.heading(`${framework.name} (${framework.citation})`, 13);
+    w.ruleHeading(`${framework.name} (${framework.citation})`);
     mark(`${framework.short} - ${framework.name}`);
     frameworkPages[framework.id] = pageNow();
 
@@ -1763,8 +1833,7 @@ async function buildDossier(
   // Telemetry and consent — flows on; the sheet after the last framework
   // still has room, and a forced break here was a mostly blank page.
   w.pageBreakIfNeeded(60);
-  w.rule();
-  w.heading(t("section.trackers"), 13);
+  w.ruleHeading(t("section.trackers"));
   mark(t("section.trackers"));
   w.body(
     t("pdf.trackersIntro")
@@ -1783,8 +1852,7 @@ async function buildDossier(
     );
   }
 
-  w.rule();
-  w.heading(t("section.consent"), 13);
+  w.ruleHeading(t("section.consent"));
   mark(t("section.consent"));
   w.kv([
     [
@@ -1912,8 +1980,7 @@ async function buildDossier(
    * a site that issues two hundred cookies should not produce a forty-page
    * dossier, and the cap is stated rather than silent.
    */
-  w.rule();
-  w.heading(t("dossier.cookies"), 13);
+  w.ruleHeading(t("dossier.cookies"));
   mark(t("dossier.cookies"));
   const thirdPartyCookies = result.cookies.filter(
     (cookie) => !cookie.firstParty,
@@ -1982,8 +2049,7 @@ async function buildDossier(
    */
   const inspection = result.deepInspection;
   if (inspection) {
-    w.rule();
-    w.heading(t("section.inspection"), 13);
+    w.ruleHeading(t("section.inspection"));
     mark(t("section.inspection"));
     w.body(t("inspection.explainer"), 9.5, [70, 70, 74]);
 
@@ -2197,8 +2263,7 @@ async function buildDossier(
       }
     }
   } else {
-    w.rule();
-    w.heading(t("section.inspection"), 13);
+    w.ruleHeading(t("section.inspection"));
     mark(t("section.inspection"));
     w.body(t("inspection.notMeasured"), 9.5, [70, 70, 74]);
   }
@@ -2211,8 +2276,7 @@ async function buildDossier(
    * that at a glance, and the count beside each bar keeps the picture from
    * being the only carrier of the number.
    */
-  w.rule();
-  w.heading(t("dossier.darkPatterns"), 13);
+  w.ruleHeading(t("dossier.darkPatterns"));
   mark(t("dossier.darkPatterns"));
   w.body(
     t("dossier.darkPatternsLead").replace(
@@ -2280,8 +2344,7 @@ async function buildDossier(
    * one present or absent. A score in its place would say "62% compliant"
    * about a requirement that is binary per item.
    */
-  w.rule();
-  w.heading(t("dossier.impressum"), 13);
+  w.ruleHeading(t("dossier.impressum"));
   mark(t("dossier.impressum"));
   w.body(t("dossier.impressumLead"), 9.5, [70, 70, 74]);
   w.kv([
@@ -2345,8 +2408,7 @@ async function buildDossier(
       ),
     }));
   if (timedPhases.length) {
-    w.rule();
-    w.heading(t("section.timing"), 13);
+    w.ruleHeading(t("section.timing"));
     mark(t("section.timing"));
     w.body(t("dossier.timingLead"), 9.5, [70, 70, 74]);
     const peak = Math.max(1, ...timedPhases.map((phase) => phase.ms));
@@ -2387,8 +2449,7 @@ async function buildDossier(
    * crawler does. Kept separate from the limitations list, which is about the
    * method in general; this is about this report in particular.
    */
-  w.rule();
-  w.heading(t("dossier.notMeasured"), 13);
+  w.ruleHeading(t("dossier.notMeasured"));
   mark(t("dossier.notMeasured"));
   w.body(t("dossier.notMeasuredLead"), 9.5, [70, 70, 74]);
   const manualOnly = allFindings.filter((finding) => finding.manualOnly).length;
@@ -2402,13 +2463,11 @@ async function buildDossier(
   w.bullet(t("dossier.formsNotSubmitted"), 9.5);
   w.bullet(t("dossier.authenticated"), 9.5);
 
-  w.rule();
-  w.heading(t("section.limitations"), 13);
+  w.ruleHeading(t("section.limitations"));
   mark(t("section.limitations"));
   for (const limitation of result.limitations) w.bullet(limitation, 9.5);
 
-  w.rule();
-  w.heading(t("section.evidence"), 13);
+  w.ruleHeading(t("section.evidence"));
   mark(t("section.evidence"));
   w.kv([
     [t("evidence.chainEntries"), `${result.ledger.length}`],
@@ -2437,8 +2496,7 @@ async function buildDossier(
    * block is the second one.
    */
   if (refusals.length > 0) {
-    w.rule();
-    w.heading(t("section.recordIntegrity"), 13);
+    w.ruleHeading(t("section.recordIntegrity"));
     mark(t("section.recordIntegrity"));
     w.bullet(
       t(
@@ -2469,8 +2527,7 @@ async function buildDossier(
    * covers.
    */
   if (priorDeletions.length > 0) {
-    w.rule();
-    w.heading(t("section.deletionHistory"), 13);
+    w.ruleHeading(t("section.deletionHistory"));
     mark(t("section.deletionHistory"));
     w.bullet(
       t(
@@ -2540,8 +2597,7 @@ async function buildDossier(
       }
     }
 
-    w.rule();
-    w.heading(t("section.attestation"), 13);
+    w.ruleHeading(t("section.attestation"));
     mark(t("section.attestation"));
     w.body(t("attestation.pdfLead"), 9.5, [70, 70, 74]);
 
@@ -2735,14 +2791,12 @@ async function buildDossier(
      "nobody tested anything by hand" — made by a console that only knows the
      question went unanswered. */
   if (!annex && annexUnreadable) {
-    w.rule();
-    w.heading(t("section.attestation"), 13);
+    w.ruleHeading(t("section.attestation"));
     mark(t("section.attestation"));
     w.body(t("attestation.pdfUnreadable"), 9.5, [70, 70, 74]);
   }
 
-  w.rule();
-  w.heading(t("dossier.verify"), 13);
+  w.ruleHeading(t("dossier.verify"));
   mark(t("dossier.verify"));
   w.body(t("dossier.verifyLead"), 9.5, [70, 70, 74]);
   const qrSize = 74;
@@ -2788,8 +2842,7 @@ async function buildDossier(
    * that makes its own claims falsifiable.
    */
   const transportsUsed = [...new Set(readPages.map((page) => page.transport))];
-  w.rule();
-  w.heading(t("dossier.method"), 13);
+  w.ruleHeading(t("dossier.method"));
   mark(t("dossier.method"));
   w.body(t("dossier.methodLead"), 9.5, [70, 70, 74]);
   w.kv([

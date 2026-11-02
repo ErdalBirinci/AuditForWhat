@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
+  MARGIN,
+  columnAnchor,
   coverageOf,
   dossierAttachment,
   isAbort,
@@ -9,6 +11,7 @@ import {
   namesPage,
   pngSize,
   rejectVerdict,
+  tableWidth,
 } from "./pdf";
 import { LOCALES, translate } from "../i18n";
 import type { AuditResult, CategoryParity } from "../types";
@@ -56,6 +59,56 @@ describe("isAbort", () => {
     assert.equal(isAbort(undefined), false);
     assert.equal(isAbort(null), false);
     assert.equal(isAbort("AbortError"), false);
+  });
+});
+
+/* A4 at 72dpi, as pdf.ts sets it. Stated here so the assertion below is about
+   the printed page rather than about the module's own constant. */
+const PAGE_WIDTH = 595.28;
+
+/**
+ * Column geometry, which the printed crawl table got wrong in a way no test
+ * could see: the header was drawn at each column's edge and the cells four
+ * points in from it, so every left-aligned label printed outside the values it
+ * named. The table is the part of the dossier a reader scans rather than reads,
+ * and a header that does not sit over its column makes the scan land on the
+ * wrong number.
+ */
+describe("columnAnchor", () => {
+  const crawl = [
+    { width: 214 },
+    { width: 42 },
+    { width: 66 },
+    { width: 58, align: "right" as const },
+    { width: 52, align: "right" as const },
+    { width: 42, align: "right" as const },
+  ];
+
+  it("insets a left-aligned column the same on both sides of the rule", () => {
+    assert.equal(columnAnchor(crawl, 0).x, MARGIN + 4);
+    assert.equal(columnAnchor(crawl, 1).x, MARGIN + 214 + 4);
+    assert.equal(columnAnchor(crawl, 0).align, "left");
+  });
+
+  it("ends a right-aligned column four points inside its own edge", () => {
+    const last = columnAnchor(crawl, crawl.length - 1);
+    assert.equal(last.align, "right");
+    assert.equal(last.x, MARGIN + tableWidth(crawl) - 4);
+  });
+
+  it("keeps a table inside the printed column", () => {
+    // A seventh column added without taking width from another would run past
+    // the right margin, and the cell that gets clipped is the one carrying the
+    // number a reader came for.
+    const column = PAGE_WIDTH - MARGIN * 2;
+    assert.ok(
+      tableWidth(crawl) <= column,
+      "the crawl table is " +
+        tableWidth(crawl) +
+        "pt wide, past the " +
+        column +
+        "pt column",
+    );
   });
 });
 
