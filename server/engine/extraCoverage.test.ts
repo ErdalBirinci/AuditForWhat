@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { CONTROLS, CONTROLS_BY_ID, FRAMEWORKS } from "./frameworks.js";
-import { EXTRA_ROWS } from "./extraControls.js";
+import { ALL_EXTRA_ROWS } from "./extraEvaluators.js";
 import {
   evaluateExtras,
   manualExtraReasons,
@@ -118,12 +118,12 @@ const evidence = {
 describe("extra coverage wave", () => {
   test("every row has a unique id and a control in the table", () => {
     const seen = new Set<string>();
-    for (const row of EXTRA_ROWS) {
+    for (const row of ALL_EXTRA_ROWS) {
       assert.ok(!seen.has(row.id), `duplicate control id ${row.id}`);
       seen.add(row.id);
       assert.ok(CONTROLS_BY_ID[row.id], `${row.id} is not in CONTROLS`);
     }
-    assert.equal(seen.size, EXTRA_ROWS.length);
+    assert.equal(seen.size, ALL_EXTRA_ROWS.length);
   });
 
   test("no control id collides with the original table", () => {
@@ -176,7 +176,11 @@ describe("extra coverage wave", () => {
     const added = (Object.keys(FRAMEWORKS) as FrameworkId[]).filter(
       (id) => !original.includes(id),
     );
-    assert.equal(added.length, 20, "the second wave added twenty instruments");
+    assert.equal(
+      added.length,
+      43,
+      "the second and third waves added forty-three instruments",
+    );
     for (const id of added) {
       const own = CONTROLS.filter((c) => c.framework === id);
       assert.ok(own.length > 0, `${id} has no controls`);
@@ -186,7 +190,7 @@ describe("extra coverage wave", () => {
   test("every automated row produces a real verdict, and every manual row a reason", () => {
     const evals = evaluateExtras(evidence);
     const reasons = manualExtraReasons();
-    for (const row of EXTRA_ROWS) {
+    for (const row of ALL_EXTRA_ROWS) {
       if (row.check === "manual") {
         assert.ok(reasons[row.id], `${row.id} is manual but has no reason`);
         assert.equal(evals[row.id], undefined);
@@ -276,7 +280,10 @@ describe("extra coverage wave", () => {
   test("the scope register is stated, not implied", () => {
     const ids = UNASSESSED.map((r) => r.id);
     assert.equal(new Set(ids).size, ids.length, "duplicate register id");
-    assert.ok(UNASSESSED.length >= 20, "the register is too thin to be honest");
+    assert.ok(
+      UNASSESSED.length >= 1,
+      "the register lost its pending instruments",
+    );
     for (const regime of UNASSESSED) {
       assert.ok(regime.name.length > 3, `${regime.id} has no name`);
       assert.ok(regime.reason.length > 40, `${regime.id} has no reason`);
@@ -285,6 +292,6 @@ describe("extra coverage wave", () => {
         `${regime.id} has no status`,
       );
     }
-    assert.match(UNASSESSED_NOTE, /deliberately outside/);
+    assert.match(UNASSESSED_NOTE, /not in force yet/);
   });
 });

@@ -19,7 +19,7 @@
  * That one is asserted against the dictionaries instead: every row needs a
  * name and a note in all four locales before the grid may render that far.
  */
-export const TOTAL_FRAMEWORKS = 55;
+export const TOTAL_FRAMEWORKS = 78;
 
 export const FRAMEWORK_COUNT = 11;
 

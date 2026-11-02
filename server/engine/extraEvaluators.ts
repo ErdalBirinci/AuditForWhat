@@ -9,6 +9,7 @@ import type {
 } from "../types.js";
 import type { EvalMap } from "./evaluators.js";
 import { EXTRA_ROWS, type CheckId } from "./extraControls.js";
+import { EXTRA_ROWS_2 } from "./extraControls2.js";
 
 /**
  * What the second coverage wave reads.
@@ -45,6 +46,9 @@ interface Reading {
 }
 
 const HSTS_FLOOR = 15_552_000;
+
+/** Both coverage waves in one list: the evaluator and its tests read this. */
+export const ALL_EXTRA_ROWS = [...EXTRA_ROWS, ...EXTRA_ROWS_2];
 
 function transport(e: ExtraEvidence): { ok: boolean; https: boolean } {
   return {
@@ -343,7 +347,7 @@ const READINGS: Record<CheckId, (e: ExtraEvidence) => Reading> = {
 /** Evaluate every control in the second coverage wave. */
 export function evaluateExtras(e: ExtraEvidence): EvalMap {
   const out: EvalMap = {};
-  for (const row of EXTRA_ROWS) {
+  for (const row of ALL_EXTRA_ROWS) {
     const reading = READINGS[row.check](e);
     // A manual row is rendered through `manualControls` with its own reason, so
     // the basis sentence is not repeated as though it had been tested.
@@ -370,7 +374,7 @@ export function evaluateExtras(e: ExtraEvidence): EvalMap {
 /** The reasons handed to `manualControls` for the rows a crawl cannot decide. */
 export function manualExtraReasons(): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const row of EXTRA_ROWS) {
+  for (const row of ALL_EXTRA_ROWS) {
     if (row.check !== "manual") continue;
     out[row.id] = row.basis;
   }

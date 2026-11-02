@@ -6,6 +6,8 @@ import type {
 } from "../types.js";
 import { EXTRA_CONTROLS } from "./extraControls.js";
 import { EXTRA_FRAMEWORKS } from "./extraFrameworks.js";
+import { EXTRA_CONTROLS_2 } from "./extraControls2.js";
+import { EXTRA_FRAMEWORKS_2 } from "./extraFrameworks2.js";
 
 const BASE_FRAMEWORKS: Record<string, FrameworkDef> = {
   gdpr: {
@@ -415,6 +417,7 @@ const BASE_FRAMEWORKS: Record<string, FrameworkDef> = {
 export const FRAMEWORKS: Record<FrameworkId, FrameworkDef> = {
   ...(BASE_FRAMEWORKS as Record<FrameworkId, FrameworkDef>),
   ...(EXTRA_FRAMEWORKS as Record<FrameworkId, FrameworkDef>),
+  ...(EXTRA_FRAMEWORKS_2 as Record<FrameworkId, FrameworkDef>),
 };
 
 const ctl = (
@@ -1753,6 +1756,7 @@ export const CONTROLS: ControlDef[] = [
     "critical",
   ),
   ...EXTRA_CONTROLS,
+  ...EXTRA_CONTROLS_2,
 ];
 
 export const CONTROLS_BY_ID: Record<string, ControlDef> = Object.fromEntries(
