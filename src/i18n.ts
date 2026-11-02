@@ -633,6 +633,14 @@ const en: Dict = {
   "verify.score": "Score",
   "verify.chain": "Ledger",
   "verify.entries": "entries",
+  "verify.rootLabel": "Annex root from the dossier (optional)",
+  "verify.rootPlaceholder": "a1b2c3d4e5f6a7b8…",
+  "verify.rootHint":
+    "The root printed beside the manual annex. The first characters are enough; the page compares them with the one this record holds.",
+  "verify.rootMatches":
+    "Matches — the root on the paper is this record's annex",
+  "verify.rootDiffers":
+    "Does not match — the annex on the paper is not this record's",
   "verify.annex": "Manual annex",
   "verify.annexNone": "none filed",
   "verify.annexSeal": "Annex seal",
@@ -2010,6 +2018,12 @@ const tr: Dict = {
   "verify.score": "Puan",
   "verify.chain": "Zincir",
   "verify.entries": "girdi",
+  "verify.rootLabel": "Dosyadaki ek kökü (isteğe bağlı)",
+  "verify.rootPlaceholder": "a1b2c3d4e5f6a7b8…",
+  "verify.rootHint":
+    "Elle doğrulama ekinin yanında basılan kök. İlk karakterler yeterli; sayfa bunları bu kaydın tuttuğu kökle karşılaştırır.",
+  "verify.rootMatches": "Uyuşuyor — kâğıttaki kök bu kaydın eki",
+  "verify.rootDiffers": "Uyuşmuyor — kâğıttaki ek bu kaydın eki değil",
   "verify.annex": "Elle doğrulama eki",
   "verify.annexNone": "kayıt yok",
   "verify.annexSeal": "Ek mührü",
@@ -3401,6 +3415,14 @@ const de: Dict = {
   "verify.score": "Score",
   "verify.chain": "Ledger",
   "verify.entries": "Einträge",
+  "verify.rootLabel": "Anhangswurzel aus dem Dossier (optional)",
+  "verify.rootPlaceholder": "a1b2c3d4e5f6a7b8…",
+  "verify.rootHint":
+    "Die neben dem manuellen Anhang gedruckte Wurzel. Die ersten Zeichen genügen; die Seite vergleicht sie mit der, die dieser Datensatz hält.",
+  "verify.rootMatches":
+    "Passt — die Wurzel auf dem Papier ist der Anhang dieses Datensatzes",
+  "verify.rootDiffers":
+    "Passt nicht — der Anhang auf dem Papier ist nicht der dieses Datensatzes",
   "verify.annex": "Manueller Anhang",
   "verify.annexNone": "keiner erfasst",
   "verify.annexSeal": "Anhangssiegel",
@@ -4808,6 +4830,14 @@ const fr: Dict = {
   "verify.score": "Score",
   "verify.chain": "Registre",
   "verify.entries": "entrées",
+  "verify.rootLabel": "Racine de l'annexe du dossier (facultatif)",
+  "verify.rootPlaceholder": "a1b2c3d4e5f6a7b8…",
+  "verify.rootHint":
+    "La racine imprimée à côté de l'annexe manuelle. Les premiers caractères suffisent ; la page les compare à celle que ce dossier conserve.",
+  "verify.rootMatches":
+    "Correspond — la racine sur le papier est l'annexe de ce dossier",
+  "verify.rootDiffers":
+    "Ne correspond pas — l'annexe sur le papier n'est pas celle de ce dossier",
   "verify.annex": "Annexe manuelle",
   "verify.annexNone": "aucune saisie",
   "verify.annexSeal": "Sceau de l'annexe",

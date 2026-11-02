@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type VerifyAuditResponse } from "../api";
 import type { T } from "../i18n";
+import { printedRootMatches } from "../lib/annexRoot";
 import { KeyValue, Notice, StatusChip } from "./ui";
 
 /**
@@ -19,6 +20,11 @@ import { KeyValue, Notice, StatusChip } from "./ui";
 export function VerifyView({ t }: { t: T }) {
   const [id, setId] = useState(
     () => new URLSearchParams(window.location.search).get("audit") ?? "",
+  );
+  /* The root a reader copies off the paper. Optional, and compared on the
+     server's answer rather than on anything this page derived. */
+  const [root, setRoot] = useState(
+    () => new URLSearchParams(window.location.search).get("annex") ?? "",
   );
   const [state, setState] = useState<
     | { status: "idle" }
@@ -39,6 +45,11 @@ export function VerifyView({ t }: { t: T }) {
       setState({ status: "missing" });
     }
   };
+
+  const rootMatch =
+    state.status === "ready"
+      ? printedRootMatches(root, state.result.annex?.root ?? null)
+      : null;
 
   return (
     <div className="min-h-screen">
@@ -61,6 +72,22 @@ export function VerifyView({ t }: { t: T }) {
             autoComplete="off"
             spellCheck={false}
           />
+          <label htmlFor="verify-root" className="label mb-1.5 mt-5 block">
+            {t("verify.rootLabel")}
+          </label>
+          <input
+            id="verify-root"
+            name="verify-root"
+            className="field font-mono !text-[13.5px]"
+            value={root}
+            onChange={(event) => setRoot(event.target.value)}
+            placeholder={t("verify.rootPlaceholder")}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-3">
+            {t("verify.rootHint")}
+          </p>
           <button
             type="submit"
             className="btn btn-primary mt-4"
@@ -130,6 +157,15 @@ export function VerifyView({ t }: { t: T }) {
             {state.result.annex !== null && !state.result.annex.intact && (
               <div className="mt-4">
                 <Notice tone="warn">{t("verify.annexBrokenNote")}</Notice>
+              </div>
+            )}
+            {rootMatch !== null && (
+              <div className="mt-4">
+                <StatusChip
+                  ok={rootMatch}
+                  yes={t("verify.rootMatches")}
+                  no={t("verify.rootDiffers")}
+                />
               </div>
             )}
           </div>
