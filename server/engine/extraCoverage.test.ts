@@ -194,7 +194,11 @@ describe("extra coverage wave", () => {
       }
       const evaluation = evals[row.id];
       assert.ok(evaluation, `${row.id} has no evaluation`);
-      assert.notEqual(evaluation.verdict, "unknown", `${row.id} is not decidable`);
+      assert.notEqual(
+        evaluation.verdict,
+        "unknown",
+        `${row.id} is not decidable`,
+      );
       assert.ok(evaluation.detail.length > 80, `${row.id} states no reasoning`);
       assert.ok(
         evaluation.evidence.length >= 2,
