@@ -2582,27 +2582,31 @@ async function buildDossier(
     });
     w.y = pairTop + 68;
 
-    w.kv([
-      [
-        annex.seal?.intact === false
-          ? t("attestation.broken")
-          : t("attestation.intact"),
-        t("attestation.counts")
-          .replace("{n}", String(annex.entries.length))
-          .replace(
-            "{total}",
-            String(Math.max(manualTotal, annex.entries.length)),
-          ),
-      ],
-      [
-        annex.seal ? t("attestation.pdfSeal") : t("attestation.pdfUnsigned"),
-        annex.seal
-          ? annex.seal.root.slice(0, 16) +
-            "… · " +
-            new Date(annex.seal.sealedAt).toLocaleDateString(locale)
-          : t("common.none"),
-      ],
-    ]);
+    /* The seal facts, as one row or two. An annex carries a seal once it has
+       entries, but the view allows a null one, and "intact" printed over "no
+       annex seal" would be the page arguing with itself. */
+    const seal = annex.seal;
+    const counts = t("attestation.counts")
+      .replace("{n}", String(annex.entries.length))
+      .replace("{total}", String(Math.max(manualTotal, annex.entries.length)));
+    w.kv(
+      seal
+        ? [
+            [
+              seal.intact === false
+                ? t("attestation.broken")
+                : t("attestation.intact"),
+              counts,
+            ],
+            [
+              t("attestation.pdfSeal"),
+              seal.root.slice(0, 16) +
+                "… · " +
+                new Date(seal.sealedAt).toLocaleDateString(locale),
+            ],
+          ]
+        : [[t("attestation.pdfUnsigned"), counts]],
+    );
 
     // One row per attested control: what was decided, how it was tested, on
     // what, and by whom. The four parts are the same four the console demands
