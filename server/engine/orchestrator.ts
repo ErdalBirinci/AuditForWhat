@@ -62,6 +62,8 @@ import { saveScreenshot } from "../store.js";
 import { captureRecord } from "../util/capture.js";
 import type { CaptureShot } from "../util/capture.js";
 import { FRAMEWORKS, CONTROLS, CONTROLS_BY_ID } from "./frameworks.js";
+import { evaluateExtras, manualExtraReasons } from "./extraEvaluators.js";
+import { UNASSESSED, UNASSESSED_NOTE } from "./unassessed.js";
 import { RULES_VERSION } from "./rule-version.js";
 
 export const PHASE_ORDER: PhaseId[] = [
@@ -207,6 +209,18 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     "Document obligations, including the Art. 30 record, the DPIA, the transfer impact assessment and the NIS 2 risk management measures, are not observable from outside the organisation and are reported as manual workstream items.",
     "The territoriality determination rests on hosting infrastructure. It is a strong default, not a substitute for the controller's own establishment and targeting analysis under each instrument's own scope provision.",
   ];
+
+  // The register is part of the dossier, not an appendix to this file: a
+  // reader of the PDF has to be able to tell an instrument that does not
+  // apply from one the auditor never examined.
+  limitations.push(
+    "Deliberately outside the scored set (" +
+      UNASSESSED.length +
+      "): " +
+      UNASSESSED.map((r) => r.name).join("; ") +
+      ". " +
+      UNASSESSED_NOTE,
+  );
 
   // ---------------------------------------------------------------- resolve
   startPhase("resolve");
@@ -794,43 +808,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   observationsForScope.arHint = /[\u0600-\u06FF]/.test(landingSample);
   observationsForScope.indicHint = /[\u0900-\u097F]/.test(landingSample);
 
-  const allIds: FrameworkId[] = [
-    "gdpr",
-    "eprivacy",
-    "eaa",
-    "dsa",
-    "aiact",
-    "nis2",
-    "ddg",
-    "ccpa",
-    "ada",
-    "ftc",
-    "ukgdpr",
-    "pecr",
-    "lgpd",
-    "apac",
-    "cra",
-    "ucpd",
-    "pipeda",
-    "fadp",
-    "auapp",
-    "popia",
-    "pipl",
-    "usstate",
-    "coppa",
-    "vppa",
-    "cipa",
-    "kvkk",
-    "dpdp",
-    "appi",
-    "pipa",
-    "ispl",
-    "gccpdpl",
-    "ndpa",
-    "mx",
-    "ar",
-    "co",
-  ];
+  const allIds: FrameworkId[] = Object.keys(FRAMEWORKS) as FrameworkId[];
   const decisions = new Map<
     FrameworkId,
     { binding: boolean; reason: string }
@@ -854,6 +832,25 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   progress("regulatory", 0.4, "Scoring controls");
 
   const euHosted = territory.euish;
+  // Signals for the second coverage wave, read once from the crawl that has
+  // already been paid for. Each is a narrow question with a yes/no answer, and
+  // the evaluator states which one it asked.
+  const bodyText = pages.map((p) => p.body.slice(0, 120_000)).join("\n");
+  const termsMentioned =
+    /(terms of (service|use)|terms and conditions|kullan[ıi]m ko[şs]ullar[ıi]|nutzungsbedingungen|conditions g[ée]n[ée]rales|t[ée]rminos y condiciones)/i.test(
+      bodyText,
+    );
+  const paymentSurface =
+    /(stripe\.com|js\.stripe|paypal\.com|braintree|adyen\.com|checkout\.shopify|iyzico|paytr)/i.test(
+      bodyText,
+    );
+  const assuranceMentions =
+    /(iso[/\s-]?27001|soc\s?2|nist\s?(csf|ai\s?rmf)|owasp)/i.test(bodyText);
+  const registryMention =
+    /(verb[İi]s|veri sorumlular[ıi] sicili|data controllers registry)/i.test(
+      bodyText,
+    );
+
   const evals: EvalMap = {
     ...evalSecurity(
       securityHeaders,
@@ -887,7 +884,21 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       ),
       trackerCount: trackers.length,
     }),
+    ...evaluateExtras({
+      notice: transparency,
+      consent,
+      headers: securityHeaders,
+      a11y: accessibility,
+      ai: aiAct,
+      termsMentioned,
+      paymentSurface,
+      assuranceMentions,
+      registryMention,
+      childDirected: observationsForScope.childDirected === true,
+      trackerCount: trackers.length,
+    }),
     ...manualControls({
+      ...manualExtraReasons(),
       "EAA-CONTRAST":
         "Contrast ratios depend on computed styles in a rendered document.",
       "EAA-TARGET":
@@ -1108,6 +1119,11 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     phases,
     timeline,
     limitations,
+    scope: {
+      assessed: allIds.length,
+      unassessed: UNASSESSED,
+      note: UNASSESSED_NOTE,
+    },
   };
 
   const dossier = buildDossier(partial);

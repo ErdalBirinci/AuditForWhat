@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { bindingPreview } from "./binding-preview.js";
+import { FRAMEWORKS } from "../../server/engine/frameworks.js";
 
 /**
  * The register this module reads is the engine's own, which means the engine's
@@ -71,8 +72,9 @@ describe("bindingPreview", () => {
   it("accounts for every instrument exactly once", () => {
     const preview = bindingPreview({ hosting: "DE", served: ["EU", "UK"] });
     const all = ids(preview);
-    assert.equal(all.length, 35);
-    assert.equal(new Set(all).size, 35);
+    const total = Object.keys(FRAMEWORKS).length;
+    assert.equal(all.length, total);
+    assert.equal(new Set(all).size, total);
   });
 
   it("binds nothing beyond the hosting region when nowhere is served", () => {

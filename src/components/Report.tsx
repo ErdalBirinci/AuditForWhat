@@ -2826,6 +2826,38 @@ export function Report({
       </Section>
 
       <Section title={t("section.limitations")}>
+        {result.scope && (
+          <div className="mb-5 rounded-[var(--r-inner)] border border-line-soft p-4">
+            <h3 className="text-[13px] font-semibold text-ink">
+              {t("section.scope")}
+            </h3>
+            <p className="mt-1 mb-3 max-w-[78ch] text-[12.5px] leading-relaxed text-ink-2">
+              {t("scope.note")}
+            </p>
+            <p className="mb-3 text-[12px] font-medium text-ink-2">
+              {t("scope.assessed").replace(
+                "{count}",
+                String(result.scope.assessed),
+              )}
+            </p>
+            <ul className="space-y-2.5">
+              {result.scope.unassessed.map((regime) => (
+                <li key={regime.id} className="text-[12.5px] leading-relaxed">
+                  <span className="font-medium text-ink">{regime.name}</span>
+                  <span className="text-ink-3">
+                    {" · "}
+                    {regime.jurisdiction}
+                    {" · "}
+                    {t(`scope.status.${regime.status}`)}
+                  </span>
+                  <p className="mt-0.5 max-w-[78ch] text-ink-2">
+                    {regime.reason}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ul className="space-y-2.5">
           {result.limitations.map((limitation, index) => (
             <li

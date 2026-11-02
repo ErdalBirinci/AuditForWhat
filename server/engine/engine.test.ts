@@ -110,7 +110,9 @@ describe("territoriality matrix", () => {
     assert.equal(regionOf("US"), "US");
     assert.equal(regionOf("BR"), "BR");
     assert.equal(regionOf("SG"), "APAC");
-    assert.equal(regionOf("CH"), "UNKNOWN");
+    assert.equal(regionOf("CH"), "CH");
+    assert.equal(regionOf("CA"), "CA");
+    assert.equal(regionOf("ZA"), "ZA");
     assert.equal(regionOf(null), "UNKNOWN");
     assert.ok(EU_EEA.has("NO"));
   });
@@ -1325,8 +1327,8 @@ describe("scoring", () => {
     assert.equal(assessment.score, 100);
     assert.equal(
       assessment.needsManualReview,
-      7,
-      "all seven DSA controls are untested here",
+      13,
+      "all thirteen DSA controls are untested here",
     );
   });
 

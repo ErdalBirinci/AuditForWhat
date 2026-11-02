@@ -4,8 +4,10 @@ import type {
   FrameworkId,
   Severity,
 } from "../types.js";
+import { EXTRA_CONTROLS } from "./extraControls.js";
+import { EXTRA_FRAMEWORKS } from "./extraFrameworks.js";
 
-export const FRAMEWORKS: Record<FrameworkId, FrameworkDef> = {
+const BASE_FRAMEWORKS: Record<string, FrameworkDef> = {
   gdpr: {
     id: "gdpr",
     name: "General Data Protection Regulation",
@@ -401,6 +403,18 @@ export const FRAMEWORKS: Record<FrameworkId, FrameworkDef> = {
     maxPenalty:
       "Fines up to COP 2 000 statutory units; corrective sanctions under Decreto 1377",
   },
+};
+
+/**
+ * The whole table: the original instruments plus the second coverage wave.
+ *
+ * The merge lives here rather than in each caller so that Object.keys on
+ * this record is the definition of "every instrument assessed", which is
+ * what the territoriality matrix and the scope register both count.
+ */
+export const FRAMEWORKS: Record<FrameworkId, FrameworkDef> = {
+  ...(BASE_FRAMEWORKS as Record<FrameworkId, FrameworkDef>),
+  ...(EXTRA_FRAMEWORKS as Record<FrameworkId, FrameworkDef>),
 };
 
 const ctl = (
@@ -1738,6 +1752,7 @@ export const CONTROLS: ControlDef[] = [
     "No interception of communications before consent",
     "critical",
   ),
+  ...EXTRA_CONTROLS,
 ];
 
 export const CONTROLS_BY_ID: Record<string, ControlDef> = Object.fromEntries(

@@ -49,7 +49,27 @@ export type FrameworkId =
   | "mx"
   | "ar"
   | "co"
-  | "cipa";
+  | "cipa"
+  | "usai"
+  | "mhmda"
+  | "hipaa"
+  | "pci"
+  | "ussec"
+  | "usmarketing"
+  | "tr5651"
+  | "apac2"
+  | "law25"
+  | "casl"
+  | "aoda"
+  | "osa"
+  | "cn2"
+  | "in2"
+  | "africa2"
+  | "latam2"
+  | "a11ynat"
+  | "eufin"
+  | "tcf"
+  | "std";
 
 export type LegalFamily =
   | "EU"
@@ -65,7 +85,8 @@ export type LegalFamily =
   | "CN"
   | "TR"
   | "MEA"
-  | "LATAM";
+  | "LATAM"
+  | "GLOBAL";
 
 export type Region =
   | "EU"
@@ -1309,6 +1330,28 @@ export interface ProviderIdentity {
   contactEmail: string | null;
 }
 
+/**
+ * The regimes the auditor knows about and does not assess.
+ *
+ * Printed with the dossier so that a reader can tell an instrument that does
+ * not apply from one that was never examined.
+ */
+export interface UnassessedRegime {
+  id: string;
+  name: string;
+  jurisdiction: string;
+  status: "in-force" | "pending" | "voluntary";
+  citation: string;
+  reason: string;
+}
+
+export interface ScopeRegister {
+  /** How many instruments the scored table covers. */
+  assessed: number;
+  unassessed: UnassessedRegime[];
+  note: string;
+}
+
 export interface AuditResult {
   id: string;
   version: string;
@@ -1382,6 +1425,14 @@ export interface AuditResult {
   timeline: TimelineEntry[];
   dossier: DossierSection[];
   limitations: string[];
+  /**
+   * What this audit covers, and what it knowingly does not.
+   *
+   * Optional because records frozen before the register existed carry none,
+   * and a dossier that invented an empty register would be claiming the
+   * opposite of what an empty register means.
+   */
+  scope?: ScopeRegister;
 }
 
 export interface DossierSection {

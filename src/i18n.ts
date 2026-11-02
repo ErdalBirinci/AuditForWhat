@@ -1406,6 +1406,13 @@ const en: Dict = {
   "invoice.footer": "Issued from the Sovereign Auditor console",
   "invoice.taxId": "Tax ID",
   "invoice.sellerFallback": "Your company",
+  "section.scope": "Scope and exclusions",
+  "scope.note":
+    "Instruments known to the auditor and deliberately outside the scored set. Their exclusion is stated so a reader can tell an instrument that does not apply from one that was never examined.",
+  "scope.assessed": "{count} instruments scored",
+  "scope.status.in-force": "in force",
+  "scope.status.pending": "pending",
+  "scope.status.voluntary": "voluntary",
 };
 
 const tr: Dict = {
@@ -2791,6 +2798,13 @@ const tr: Dict = {
   "invoice.footer": "Sovereign Auditor konsolundan düzenlenmiştir",
   "invoice.taxId": "Vergi no",
   "invoice.sellerFallback": "Şirketiniz",
+  "section.scope": "Kapsam ve kapsam dışı",
+  "scope.note":
+    "Denetçinin bildiği ve bilinçli olarak puanlanan kümenin dışında bıraktığı mevzuat. Kapsam dışı olduğu açıkça yazılır; böylece okuyucu, uygulanmayan bir mevzuatı hiç incelenmemiş olandan ayırabilir.",
+  "scope.assessed": "{count} mevzuat puanlandı",
+  "scope.status.in-force": "yürürlükte",
+  "scope.status.pending": "beklemede",
+  "scope.status.voluntary": "gönüllü",
 };
 
 const de: Dict = {
@@ -4213,6 +4227,13 @@ const de: Dict = {
   "invoice.footer": "Ausgestellt in der Sovereign-Auditor-Konsole",
   "invoice.taxId": "Steuernummer",
   "invoice.sellerFallback": "Ihr Unternehmen",
+  "section.scope": "Umfang und Ausnahmen",
+  "scope.note":
+    "Rechtsakte, die der Prüfer kennt und bewusst außerhalb des bewerteten Sets lässt. Der Ausschluss wird ausgewiesen, damit ein Leser einen nicht anwendbaren Rechtsakt von einem nie geprüften unterscheiden kann.",
+  "scope.assessed": "{count} Rechtsakte bewertet",
+  "scope.status.in-force": "in Kraft",
+  "scope.status.pending": "ausstehend",
+  "scope.status.voluntary": "freiwillig",
 };
 
 const fr: Dict = {
@@ -5627,6 +5648,13 @@ const fr: Dict = {
   "invoice.footer": "Émise depuis la console Sovereign Auditor",
   "invoice.taxId": "N° fiscal",
   "invoice.sellerFallback": "Votre société",
+  "section.scope": "Périmètre et exclusions",
+  "scope.note":
+    "Instruments connus de l'auditeur et volontairement hors du périmètre évalué. Leur exclusion est indiquée afin qu'un lecteur distingue un instrument inapplicable d'un instrument jamais examiné.",
+  "scope.assessed": "{count} instruments évalués",
+  "scope.status.in-force": "en vigueur",
+  "scope.status.pending": "en attente",
+  "scope.status.voluntary": "volontaire",
 };
 
 /**
@@ -5686,6 +5714,26 @@ export const FRAMEWORK_SHORT: Record<FrameworkId, string> = {
   mx: "LFPDPPP",
   ar: "Ley 25.326",
   co: "Ley 1581",
+  usai: "US State AI",
+  mhmda: "MHMDA",
+  hipaa: "HIPAA",
+  pci: "PCI DSS",
+  ussec: "US Sectoral",
+  usmarketing: "CAN-SPAM / TCPA",
+  tr5651: "Law 5651",
+  apac2: "APAC national",
+  law25: "Quebec Law 25",
+  casl: "CASL",
+  aoda: "AODA",
+  osa: "UK OSA",
+  cn2: "CN CSL/DSL",
+  in2: "CERT-In / SPDI",
+  africa2: "Africa/Gulf national",
+  latam2: "LATAM national",
+  a11ynat: "National a11y",
+  eufin: "DORA / PSD2 / MiCA",
+  tcf: "TCF / GPP",
+  std: "Assurance",
 };
 
 export type T = (key: string) => string;

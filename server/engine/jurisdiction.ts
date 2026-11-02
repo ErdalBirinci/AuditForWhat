@@ -133,6 +133,9 @@ export function regionOf(countryCode: string | null | undefined): Region {
   if (US.has(cc)) return "US";
   if (BR.has(cc)) return "BR";
   if (TR.has(cc)) return "TR";
+  if (cc === "CA") return "CA";
+  if (cc === "CH") return "CH";
+  if (cc === "ZA") return "ZA";
   if (MEA.has(cc)) return "MEA";
   if (LATAM.has(cc)) return "LATAM";
   if (APAC.has(cc)) return "APAC";
@@ -214,7 +217,7 @@ const TLD_COUNTRY: Record<string, string> = {
   uk: "GB",
   gb: "GB",
   us: "US",
-  ca: "US",
+  ca: "CA",
   br: "BR",
   tr: "TR",
   il: "IL",
@@ -619,6 +622,230 @@ export interface ApplicabilityDecision {
  * "not applicable" unless the hosting and the audience evidence both point
  * away from it.
  */
+/**
+ * Territorial rules for the national instruments added in the second wave.
+ *
+ * One table rather than twenty switch cases: the shape is identical for every
+ * national statute - a country list, an optional ccTLD, an optional language
+ * hint - and a rule expressed as data can be tested as data. A framework that
+ * is missing from this table throws in `applicability` rather than defaulting
+ * to "binding everywhere".
+ */
+interface NationalRule {
+  countries: string[];
+  tlds?: string[];
+  hint?: "ar" | "zh" | "indic";
+  /** True for instruments that bind by contract or by choice, not by country. */
+  always?: boolean;
+  binds: string;
+  excludes: string;
+  signal: string;
+}
+
+const NATIONAL_BINDING: Record<string, NationalRule> = {
+  usai: {
+    countries: ["US"],
+    binds:
+      "The state AI statutes bind developers and deployers doing business in the enacting states, and California SB 942 attaches to a generative system offered in the state.",
+    excludes: "The state AI statutes are territorial to the enacting states.",
+    signal: "a US establishment or US-facing surface",
+  },
+  mhmda: {
+    countries: ["US"],
+    binds:
+      "The Washington My Health My Data Act reaches any entity that determines the purpose of collecting consumer health data from a Washington consumer, wherever it is established.",
+    excludes: "The Act's hook is a Washington consumer's health data.",
+    signal: "a US-facing surface",
+  },
+  hipaa: {
+    countries: ["US"],
+    binds:
+      "HIPAA binds covered entities and business associates handling protected health information, and the 2022 OCR bulletin reaches tracking technologies on authenticated pages.",
+    excludes:
+      "HIPAA is a US sectoral regime; without a US health surface the duties do not attach.",
+    signal: "a US health surface",
+  },
+  pci: {
+    countries: [],
+    binds:
+      "PCI DSS is a contractual scheme: it binds any entity that stores, processes or transmits cardholder data, through its acquiring bank.",
+    excludes:
+      "PCI DSS binds by contract wherever card data is handled, which a crawl cannot confirm.",
+    signal: "an observed payment surface",
+  },
+  ussec: {
+    countries: ["US"],
+    binds:
+      "The GLBA Safeguards Rule, FERPA and FCRA are US sectoral statutes binding financial institutions, educational agencies and consumer-reporting agencies respectively.",
+    excludes:
+      "These are US sectoral statutes and bind only the entity types they name.",
+    signal: "a US establishment",
+  },
+  usmarketing: {
+    countries: ["US"],
+    binds:
+      "CAN-SPAM and the TCPA bind senders and callers reaching US recipients, with the Telemarketing Sales Rule adding the federal do-not-call regime.",
+    excludes: "CAN-SPAM and the TCPA are territorial to US recipients.",
+    signal: "a US-facing marketing surface",
+  },
+  tr5651: {
+    countries: ["TR"],
+    tlds: ["tr"],
+    binds:
+      "Law 5651 binds hosting and access providers operating in Türkiye, with the content-removal route in Art. 9 open to any rights holder.",
+    excludes: "Law 5651 is territorial to providers operating in Türkiye.",
+    signal: "a Turkish establishment or a .tr domain",
+  },
+  apac2: {
+    countries: ["MY", "VN", "PH", "TW", "HK", "NZ", "PK", "BD", "LK"],
+    tlds: ["my", "vn", "ph", "tw", "hk", "nz", "pk", "bd", "lk"],
+    binds:
+      "Each national statute binds processing of the personal data of individuals in that jurisdiction, and the 2024 Malaysian amendment adds a breach and officer duty.",
+    excludes:
+      "The national APAC statutes are territorial to their own jurisdictions.",
+    signal: "a national establishment, domain or data-subject base",
+  },
+  law25: {
+    countries: ["CA"],
+    tlds: ["ca"],
+    binds:
+      "Quebec Law 25 binds enterprises carrying on business in Quebec, and its consent and incident duties have applied in full since September 2023.",
+    excludes: "Law 25 binds enterprises carrying on business in Quebec.",
+    signal: "a Quebec-facing establishment",
+  },
+  casl: {
+    countries: ["CA"],
+    tlds: ["ca"],
+    binds:
+      "CASL binds senders of commercial electronic messages to Canadian recipients, with a due-diligence defence that has to be documented.",
+    excludes: "CASL is territorial to messages sent to Canadian recipients.",
+    signal: "a Canadian recipient base",
+  },
+  aoda: {
+    countries: ["CA"],
+    tlds: ["ca"],
+    binds:
+      "AODA binds organisations with employees in Ontario, and s. 14 requires WCAG 2.0 AA conformance for internet websites.",
+    excludes: "AODA binds organisations with an Ontario presence.",
+    signal: "an Ontario establishment",
+  },
+  osa: {
+    countries: ["GB"],
+    tlds: ["uk"],
+    binds:
+      "The Online Safety Act's illegal-content and children's duties applied from 2025, with Ofcom's codes setting age assurance as highly effective where children are excluded.",
+    excludes:
+      "The Act reaches services with a significant number of UK users, or which are capable of being used in the UK.",
+    signal: "a UK user base",
+  },
+  cn2: {
+    countries: ["CN"],
+    tlds: ["cn"],
+    hint: "zh",
+    binds:
+      "The Cybersecurity Law, Data Security Law and the 2024 transfer measures bind network operators and data handlers in the PRC, with the algorithm provisions adding filing and transparency.",
+    excludes:
+      "The PRC statutes are territorial to the People's Republic of China.",
+    signal: "a PRC establishment or Chinese-language surface",
+  },
+  in2: {
+    countries: ["IN"],
+    tlds: ["in"],
+    hint: "indic",
+    binds:
+      "The CERT-In directions of April 2022 bind every service provider operating in India, with a six-hour incident clock and 180-day log retention.",
+    excludes:
+      "The CERT-In directions are territorial to services operating in India.",
+    signal: "an Indian establishment or Indian-language surface",
+  },
+  africa2: {
+    countries: ["KE", "GH", "MA", "EG", "JO", "QA", "BH", "OM", "KW"],
+    tlds: ["ke", "gh", "ma", "eg", "jo", "qa", "bh", "om", "kw"],
+    hint: "ar",
+    binds:
+      "Each national statute binds processing of the personal data of individuals in that jurisdiction, and Kenya's Act adds registration and a 72-hour breach clock.",
+    excludes:
+      "The national statutes in this group are territorial to their own jurisdictions.",
+    signal: "a national establishment, domain or language",
+  },
+  latam2: {
+    countries: ["CL", "PE", "EC", "UY"],
+    tlds: ["cl", "pe", "ec", "uy"],
+    binds:
+      "Each national statute binds processing carried out in, or services offered to residents of, that jurisdiction; Chile's Law 21.719 applies from 1 December 2026.",
+    excludes: "These statutes are territorial to their own jurisdictions.",
+    signal: "a national establishment or domain",
+  },
+  a11ynat: {
+    countries: [
+      "DE",
+      "FR",
+      "IT",
+      "AT",
+      "ES",
+      "NL",
+      "BE",
+      "IE",
+      "SE",
+      "DK",
+      "FI",
+      "PL",
+      "PT",
+      "CZ",
+      "GR",
+      "HU",
+      "RO",
+      "BG",
+      "HR",
+      "SK",
+      "SI",
+      "LT",
+      "LV",
+      "EE",
+      "LU",
+      "MT",
+      "CY",
+      "GB",
+      "US",
+      "CA",
+      "AU",
+      "IL",
+      "JP",
+      "IN",
+      "BR",
+    ],
+    binds:
+      "The EAA has applied since 28 June 2025 and each member state has transposed it; the US, Canada, Australia, Israel, Japan, India and Brazil each enforce a national accessibility standard.",
+    excludes:
+      "National accessibility law binds services offered in the jurisdictions that enacted it.",
+    signal: "a jurisdiction with an accessibility statute",
+  },
+  eufin: {
+    countries: ["DE"],
+    binds:
+      "DORA, PSD2 and MiCA bind financial entities authorised in the Union, and the register and contractual duties are internal to the entity.",
+    excludes:
+      "DORA, PSD2 and MiCA bind authorised financial entities; a general website is outside their scope.",
+    signal: "a financial-sector establishment",
+  },
+  tcf: {
+    countries: [],
+    binds:
+      "TCF v2.2 and the GPP specification bind publishers and CMPs that adopt them contractually, and the resulting consent string is what the banner's choice becomes.",
+    excludes:
+      "TCF and GPP are voluntary interoperability standards, adopted by the parties rather than imposed by a state.",
+    signal: "an adopted consent framework",
+  },
+  std: {
+    countries: [],
+    binds:
+      "ISO, SOC 2, NIST and OWASP are voluntary assurance standards; a claim to them is assessed as a published statement, never as a certification.",
+    excludes:
+      "These standards are voluntary and certifiable only by an accredited auditor.",
+    signal: "a published assurance claim",
+  },
+};
+
 export function applicability(
   framework: string,
   hosting: Region,
@@ -1056,11 +1283,42 @@ export function applicability(
       };
     }
 
-    default:
+    default: {
+      const rule = NATIONAL_BINDING[framework];
+      if (!rule) {
+        // A framework with no territorial rule and no national binding entry
+        // would be scored as binding everywhere, which is the one direction
+        // this gate must never move silently.
+        throw new Error(
+          "No territoriality rule for " +
+            framework +
+            "; add it to NATIONAL_BINDING.",
+        );
+      }
+      const cc = (observations.hostingCountry ?? "").toUpperCase();
+      const byTld = rule.tlds?.some((t) => tldIs(t)) ?? false;
+      const byCountry = cc.length > 0 && rule.countries.includes(cc);
+      const byHint =
+        (rule.hint === "ar" && Boolean(observations.arHint)) ||
+        (rule.hint === "zh" && Boolean(observations.zhHint)) ||
+        (rule.hint === "indic" && Boolean(observations.indicHint));
+      const binding = rule.always === true || byCountry || byTld || byHint;
+      const signals = [
+        byCountry ? "hosting in " + cc : null,
+        byTld ? "a national domain" : null,
+        byHint ? "language signals" : null,
+      ]
+        .filter(Boolean)
+        .join(", ");
       return {
-        binding: true,
-        reason:
-          "No territorial rule defined; assessed on a universal baseline.",
+        binding,
+        reason: binding
+          ? rule.binds + " Signals found on this audit: " + signals + "."
+          : rule.excludes +
+            " Without " +
+            rule.signal +
+            " on this evidence it is reported as a cross-reference, not as binding law.",
       };
+    }
   }
 }
