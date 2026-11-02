@@ -19,16 +19,29 @@ import { Notice } from "./ui";
  * is the only part of the record a later reader can check.
  */
 
-const CHOICES: { id: TriageState; labelKey: string; icon: React.ReactNode }[] = [
-  { id: "open", labelKey: "triage.open", icon: <CircleSlash size={12} aria-hidden /> },
-  { id: "accepted", labelKey: "triage.accepted", icon: <Check size={12} aria-hidden /> },
-  { id: "fixed", labelKey: "triage.fixed", icon: <Wrench size={12} aria-hidden /> },
-  {
-    id: "false-positive",
-    labelKey: "triage.dismissed",
-    icon: <CircleX size={12} aria-hidden />,
-  },
-];
+const CHOICES: { id: TriageState; labelKey: string; icon: React.ReactNode }[] =
+  [
+    {
+      id: "open",
+      labelKey: "triage.open",
+      icon: <CircleSlash size={12} aria-hidden />,
+    },
+    {
+      id: "accepted",
+      labelKey: "triage.accepted",
+      icon: <Check size={12} aria-hidden />,
+    },
+    {
+      id: "fixed",
+      labelKey: "triage.fixed",
+      icon: <Wrench size={12} aria-hidden />,
+    },
+    {
+      id: "false-positive",
+      labelKey: "triage.dismissed",
+      icon: <CircleX size={12} aria-hidden />,
+    },
+  ];
 
 /** The chip a decided finding carries in the list, so a reader can see state
  *  without opening the row. */
@@ -133,7 +146,9 @@ export function TriageControl({
             </button>
           );
         })}
-        {busy && <Loader2 size={13} className="animate-spin text-ink-3" aria-hidden />}
+        {busy && (
+          <Loader2 size={13} className="animate-spin text-ink-3" aria-hidden />
+        )}
       </div>
 
       {draft && (

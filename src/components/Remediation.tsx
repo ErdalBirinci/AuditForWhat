@@ -9,11 +9,20 @@ const DOCUMENTS: { id: string; labelKey: string }[] = [
   { id: "privacy-policy", labelKey: "remediation.privacyPolicy" },
   { id: "cookie-banner", labelKey: "remediation.cookieBanner" },
   { id: "security-txt", labelKey: "remediation.securityTxt" },
-  { id: "accessibility-statement", labelKey: "remediation.accessibilityStatement" },
+  {
+    id: "accessibility-statement",
+    labelKey: "remediation.accessibilityStatement",
+  },
   { id: "ai-disclosure", labelKey: "remediation.aiDisclosure" },
 ];
 
-export function Remediation({ result, t }: { result: AuditResult | null; t: T }) {
+export function Remediation({
+  result,
+  t,
+}: {
+  result: AuditResult | null;
+  t: T;
+}) {
   const [active, setActive] = useState(DOCUMENTS[0]?.id ?? "privacy-policy");
   const [doc, setDoc] = useState<RemediationDoc | null>(null);
   const [personalised, setPersonalised] = useState(false);
@@ -24,7 +33,9 @@ export function Remediation({ result, t }: { result: AuditResult | null; t: T })
     async (id: string) => {
       setBusy(true);
       try {
-        const response = await api.remediation(id, { auditId: result?.id ?? null });
+        const response = await api.remediation(id, {
+          auditId: result?.id ?? null,
+        });
         setDoc(response.doc);
         setPersonalised(response.personalised);
       } catch {
@@ -81,7 +92,11 @@ export function Remediation({ result, t }: { result: AuditResult | null; t: T })
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="seg" role="tablist" aria-label={t("section.remediation")}>
+        <div
+          className="seg"
+          role="tablist"
+          aria-label={t("section.remediation")}
+        >
           {DOCUMENTS.map((document) => (
             <button
               key={document.id}
@@ -113,10 +128,18 @@ export function Remediation({ result, t }: { result: AuditResult | null; t: T })
               <p className="mt-0.5 text-[13px] text-ink-2">{doc.subtitle}</p>
             </div>
             <div className="flex items-center gap-2">
-              <span className={`badge ${personalised ? "badge-pass" : "badge-unknown"}`}>
-                {personalised ? t("remediation.personalised") : t("remediation.generic")}
+              <span
+                className={`badge ${personalised ? "badge-pass" : "badge-unknown"}`}
+              >
+                {personalised
+                  ? t("remediation.personalised")
+                  : t("remediation.generic")}
               </span>
-              <button type="button" onClick={copy} className="btn btn-quiet !min-h-[34px] !px-3 text-[13px]">
+              <button
+                type="button"
+                onClick={copy}
+                className="btn btn-quiet !min-h-[34px] !px-3 text-[13px]"
+              >
                 <ClipboardCopy size={14} aria-hidden />
                 {copied ? t("action.copied") : t("action.copy")}
               </button>
@@ -124,11 +147,11 @@ export function Remediation({ result, t }: { result: AuditResult | null; t: T })
           </div>
 
           <div className="mt-4 space-y-3">
-            <Notice>
-              {t("remediation.languageNote")}
-            </Notice>
+            <Notice>{t("remediation.languageNote")}</Notice>
             <Notice tone="warn">
-              <strong className="font-semibold">{t("remediation.notices")}. </strong>
+              <strong className="font-semibold">
+                {t("remediation.notices")}.{" "}
+              </strong>
               {doc.notices.join(" ")}
             </Notice>
           </div>
@@ -139,7 +162,10 @@ export function Remediation({ result, t }: { result: AuditResult | null; t: T })
                 <h4 className="text-[14px] font-semibold">{section.heading}</h4>
                 <div className="mt-2 space-y-2">
                   {section.body.map((paragraph, index) => (
-                    <p key={index} className="max-w-[76ch] text-[13.5px] leading-relaxed text-ink-2">
+                    <p
+                      key={index}
+                      className="max-w-[76ch] text-[13.5px] leading-relaxed text-ink-2"
+                    >
                       {paragraph}
                     </p>
                   ))}
@@ -148,7 +174,9 @@ export function Remediation({ result, t }: { result: AuditResult | null; t: T })
                   <div className="mt-3 overflow-hidden rounded-[var(--r-control)] border border-line">
                     <div className="flex items-center gap-2 border-b border-line-soft bg-surface-2 px-3 py-1.5">
                       <Code2 size={12} className="text-ink-3" aria-hidden />
-                      <span className="label">{section.language ?? "text"}</span>
+                      <span className="label">
+                        {section.language ?? "text"}
+                      </span>
                     </div>
                     <pre className="max-h-[420px] overflow-auto bg-surface-2 p-4 text-[12px] leading-relaxed">
                       <code>{section.code}</code>

@@ -1,13 +1,31 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { calibrate, formatDisagreement, type TruthCase } from "./calibration.js";
 import {
-  evalSecurity, evalConsent, evalTransparency, evalA11y, evalTrackers, evalImpressum, evalAiAct, evalDarkPatterns,
+  calibrate,
+  formatDisagreement,
+  type TruthCase,
+} from "./calibration.js";
+import {
+  evalSecurity,
+  evalConsent,
+  evalTransparency,
+  evalA11y,
+  evalTrackers,
+  evalImpressum,
+  evalAiAct,
+  evalDarkPatterns,
   evalInternational,
 } from "./evaluators.js";
 import {
-  SECURITY_CASES, CONSENT_CASES, TRANSPARENCY_CASES, A11Y_CASES, TRACKER_CASES,
-  IMPRESSUM_CASES, AIACT_CASES, DARKPATTERN_CASES, INTERNATIONAL_CASES,
+  SECURITY_CASES,
+  CONSENT_CASES,
+  TRANSPARENCY_CASES,
+  A11Y_CASES,
+  TRACKER_CASES,
+  IMPRESSUM_CASES,
+  AIACT_CASES,
+  DARKPATTERN_CASES,
+  INTERNATIONAL_CASES,
 } from "./calibration-corpus.js";
 
 /**
@@ -22,15 +40,35 @@ import {
  * with the case's reasoning attached, so the fix can be made in the open.
  */
 
-const SUITES: { name: string; run: (...args: never[]) => unknown; cases: TruthCase[] }[] = [
+const SUITES: {
+  name: string;
+  run: (...args: never[]) => unknown;
+  cases: TruthCase[];
+}[] = [
   { name: "evalSecurity", run: evalSecurity, cases: SECURITY_CASES },
   { name: "evalConsent", run: evalConsent as never, cases: CONSENT_CASES },
-  { name: "evalTransparency", run: evalTransparency as never, cases: TRANSPARENCY_CASES },
+  {
+    name: "evalTransparency",
+    run: evalTransparency as never,
+    cases: TRANSPARENCY_CASES,
+  },
   { name: "evalA11y", run: evalA11y as never, cases: A11Y_CASES },
-  { name: "evalImpressum", run: evalImpressum as never, cases: IMPRESSUM_CASES },
+  {
+    name: "evalImpressum",
+    run: evalImpressum as never,
+    cases: IMPRESSUM_CASES,
+  },
   { name: "evalAiAct", run: evalAiAct as never, cases: AIACT_CASES },
-  { name: "evalDarkPatterns", run: evalDarkPatterns as never, cases: DARKPATTERN_CASES },
-  { name: "evalInternational", run: evalInternational as never, cases: INTERNATIONAL_CASES },
+  {
+    name: "evalDarkPatterns",
+    run: evalDarkPatterns as never,
+    cases: DARKPATTERN_CASES,
+  },
+  {
+    name: "evalInternational",
+    run: evalInternational as never,
+    cases: INTERNATIONAL_CASES,
+  },
 ];
 
 describe("engine calibration", () => {

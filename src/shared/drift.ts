@@ -122,9 +122,14 @@ export function diffObservations(
   // Trackers by name, because the name is what the vendor knowledge base
   // resolved and what a reader recognises. A vendor that merely changed how
   // often it is called is not news; one that appeared is.
-  const beforeTrackers = new Set(previous.trackers.map((t) => t.name));
-  const afterTrackers = new Set(current.trackers.map((t) => t.name));
-  for (const tracker of current.trackers) {
+  /* Arrays, not records guaranteed by the type: the baseline may be a record
+     written by an engine that did not collect these lists yet, and a comparison
+     that throws tells the operator nothing about the week it was asked about. */
+  const previousTrackers = previous.trackers ?? [];
+  const currentTrackers = current.trackers ?? [];
+  const beforeTrackers = new Set(previousTrackers.map((t) => t.name));
+  const afterTrackers = new Set(currentTrackers.map((t) => t.name));
+  for (const tracker of currentTrackers) {
     if (beforeTrackers.has(tracker.name)) continue;
     changes.push({
       area: "tracker",
@@ -134,7 +139,7 @@ export function diffObservations(
       after: tracker.category,
     });
   }
-  for (const tracker of previous.trackers) {
+  for (const tracker of previousTrackers) {
     if (afterTrackers.has(tracker.name)) continue;
     changes.push({
       area: "tracker",
@@ -145,9 +150,11 @@ export function diffObservations(
     });
   }
 
-  const beforeCookies = new Set(previous.cookies.map((c) => c.name));
-  const afterCookies = new Set(current.cookies.map((c) => c.name));
-  for (const cookie of current.cookies) {
+  const previousCookies = previous.cookies ?? [];
+  const currentCookies = current.cookies ?? [];
+  const beforeCookies = new Set(previousCookies.map((c) => c.name));
+  const afterCookies = new Set(currentCookies.map((c) => c.name));
+  for (const cookie of currentCookies) {
     if (beforeCookies.has(cookie.name)) continue;
     changes.push({
       area: "cookie",
@@ -157,7 +164,7 @@ export function diffObservations(
       after: cookie.firstParty ? "first-party" : "third-party",
     });
   }
-  for (const cookie of previous.cookies) {
+  for (const cookie of previousCookies) {
     if (afterCookies.has(cookie.name)) continue;
     changes.push({
       area: "cookie",

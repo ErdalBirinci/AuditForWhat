@@ -789,7 +789,11 @@ export async function crawl(
           ? {
               captureSource: "crawl" as const,
               captures: [
-                { file: capture, source: "crawl" as const, ...captureRecord(shot) },
+                {
+                  file: capture,
+                  source: "crawl" as const,
+                  ...captureRecord(shot),
+                },
               ],
             }
           : {}),

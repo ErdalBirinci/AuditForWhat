@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Mail, RefreshCw, ReceiptText } from "lucide-react";
-import {
-  api,
-  type LeadView,
-  type SubscriptionView,
-} from "../api";
+import { api, type LeadView, type SubscriptionView } from "../api";
 import type { Locale, T } from "../i18n";
 import { Notice } from "./ui";
 
@@ -24,7 +20,9 @@ import { Notice } from "./ui";
  * button to put next to somebody's money.
  */
 export function Commerce({ t, locale }: { t: T; locale: Locale }) {
-  const [subscriptions, setSubscriptions] = useState<SubscriptionView[] | null>(null);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionView[] | null>(
+    null,
+  );
   const [leads, setLeads] = useState<LeadView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,7 +82,11 @@ export function Commerce({ t, locale }: { t: T; locale: Locale }) {
           onClick={() => void load()}
           disabled={busy}
         >
-          <RefreshCw size={14} aria-hidden className={busy ? "animate-spin" : ""} />
+          <RefreshCw
+            size={14}
+            aria-hidden
+            className={busy ? "animate-spin" : ""}
+          />
           {t("action.regenerate")}
         </button>
       </div>
@@ -121,7 +123,9 @@ export function Commerce({ t, locale }: { t: T; locale: Locale }) {
                     </span>
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-2">
-                    <span className="font-medium">{t(`plan.${row.plan}.name`)}</span>
+                    <span className="font-medium">
+                      {t(`plan.${row.plan}.name`)}
+                    </span>
                     <span aria-hidden>·</span>
                     <span>{when(row.createdAt)}</span>
                     {row.email ? (
@@ -173,8 +177,15 @@ export function Commerce({ t, locale }: { t: T; locale: Locale }) {
                   className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 p-4"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <Mail size={14} aria-hidden className="shrink-0 text-ink-3" />
-                    <a className="link truncate text-[13px]" href={`mailto:${lead.email}`}>
+                    <Mail
+                      size={14}
+                      aria-hidden
+                      className="shrink-0 text-ink-3"
+                    />
+                    <a
+                      className="link truncate text-[13px]"
+                      href={`mailto:${lead.email}`}
+                    >
                       {lead.email}
                     </a>
                   </span>

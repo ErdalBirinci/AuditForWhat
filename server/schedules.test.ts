@@ -22,8 +22,22 @@ describe("schedule interval rules", () => {
   it("rejects everything else with one uniform answer", () => {
     // The shape of the rejection matters: every caller turns this null into
     // a single readable message, so the four failure modes must not leak.
-    for (const bad of [0, -3, 721, 1.5, Number.NaN, "24", null, undefined, {}]) {
-      assert.equal(rules.normalizeInterval(bad), null, `accepted ${String(bad)}`);
+    for (const bad of [
+      0,
+      -3,
+      721,
+      1.5,
+      Number.NaN,
+      "24",
+      null,
+      undefined,
+      {},
+    ]) {
+      assert.equal(
+        rules.normalizeInterval(bad),
+        null,
+        `accepted ${String(bad)}`,
+      );
     }
   });
 
@@ -62,9 +76,21 @@ describe("due predicates", () => {
     const now = Date.parse("2026-01-02T00:00:00.000Z");
     const { createSchedule, nextDue, deleteSchedule } = rules;
 
-    const late = createSchedule({ url: "https://late.example", intervalHours: 24, operator: null }).schedule!;
-    const early = createSchedule({ url: "https://early.example", intervalHours: 6, operator: null }).schedule!;
-    const paused = createSchedule({ url: "https://paused.example", intervalHours: 6, operator: null }).schedule!;
+    const late = createSchedule({
+      url: "https://late.example",
+      intervalHours: 24,
+      operator: null,
+    }).schedule!;
+    const early = createSchedule({
+      url: "https://early.example",
+      intervalHours: 6,
+      operator: null,
+    }).schedule!;
+    const paused = createSchedule({
+      url: "https://paused.example",
+      intervalHours: 6,
+      operator: null,
+    }).schedule!;
 
     // Backdate them distinctly: paused is earliest, so while armed it wins.
     late.nextRunAt = "2026-01-01T12:00:00.000Z";
@@ -73,7 +99,11 @@ describe("due predicates", () => {
 
     assert.equal(nextDue(now)?.id, paused.id, "the earliest armed run wins");
     rules.updateSchedule(paused.id, { enabled: false });
-    assert.equal(nextDue(now)?.id, early.id, "a paused schedule is skipped however long it has sat");
+    assert.equal(
+      nextDue(now)?.id,
+      early.id,
+      "a paused schedule is skipped however long it has sat",
+    );
 
     deleteSchedule(late.id);
     deleteSchedule(early.id);
@@ -85,7 +115,11 @@ describe("due predicates", () => {
 describe("recordRun", () => {
   it("advances the clock after a failure too", () => {
     const before = Date.now();
-    const { schedule } = rules.createSchedule({ url: "https://run.example", intervalHours: 24, operator: null });
+    const { schedule } = rules.createSchedule({
+      url: "https://run.example",
+      intervalHours: 24,
+      operator: null,
+    });
     assert.ok(schedule);
 
     rules.recordRun(schedule.id, { error: "dns failure" });
@@ -97,14 +131,21 @@ describe("recordRun", () => {
     // The point of the whole design: a down host does not get retried in a
     // tight loop. The next attempt is one full interval away.
     const next = Date.parse(stored.nextRunAt);
-    assert.ok(next >= before + 24 * 3_600_000, "next run armed one interval ahead");
+    assert.ok(
+      next >= before + 24 * 3_600_000,
+      "next run armed one interval ahead",
+    );
     assert.ok(next < Date.now() + 24 * 3_600_000 + 5_000);
 
     rules.deleteSchedule(schedule.id);
   });
 
   it("records a success against the schedule it ran for", () => {
-    const { schedule } = rules.createSchedule({ url: "https://ok.example", intervalHours: 6, operator: null });
+    const { schedule } = rules.createSchedule({
+      url: "https://ok.example",
+      intervalHours: 6,
+      operator: null,
+    });
     assert.ok(schedule);
 
     rules.recordRun(schedule.id, { resultId: "audit_abc" });
@@ -123,7 +164,10 @@ describe("POST/PATCH/DELETE /api/schedules", () => {
     const { serve } = await import("./testkit.js");
     const { base, close } = await serve();
     try {
-      const list = () => fetch(`${base}/api/schedules`).then((r) => r.json() as Promise<Array<Record<string, unknown>>>);
+      const list = () =>
+        fetch(`${base}/api/schedules`).then(
+          (r) => r.json() as Promise<Array<Record<string, unknown>>>,
+        );
 
       // Memory-only process: whatever lives in data/ must not appear here.
       assert.deepEqual(await list(), []);
@@ -131,7 +175,10 @@ describe("POST/PATCH/DELETE /api/schedules", () => {
       const created = await fetch(`${base}/api/schedules`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: "https://shop.example", intervalHours: 24 }),
+        body: JSON.stringify({
+          url: "https://shop.example",
+          intervalHours: 24,
+        }),
       });
       assert.equal(created.status, 201);
       const schedule = (await created.json()) as Record<string, unknown>;
@@ -145,7 +192,10 @@ describe("POST/PATCH/DELETE /api/schedules", () => {
       const retuned = await fetch(`${base}/api/schedules`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: "https://shop.example", intervalHours: 168 }),
+        body: JSON.stringify({
+          url: "https://shop.example",
+          intervalHours: 168,
+        }),
       });
       assert.equal(retuned.status, 201);
       const same = (await retuned.json()) as Record<string, unknown>;
@@ -156,10 +206,16 @@ describe("POST/PATCH/DELETE /api/schedules", () => {
       const badInterval = await fetch(`${base}/api/schedules`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: "https://other.example", intervalHours: 0.5 }),
+        body: JSON.stringify({
+          url: "https://other.example",
+          intervalHours: 0.5,
+        }),
       });
       assert.equal(badInterval.status, 400);
-      assert.match(String(((await badInterval.json()) as { error: string }).error), /whole number of hours/);
+      assert.match(
+        String(((await badInterval.json()) as { error: string }).error),
+        /whole number of hours/,
+      );
 
       const badHost = await fetch(`${base}/api/schedules`, {
         method: "POST",
@@ -175,13 +231,19 @@ describe("POST/PATCH/DELETE /api/schedules", () => {
         body: JSON.stringify({ enabled: false }),
       });
       assert.equal(paused.status, 200);
-      assert.equal(((await paused.json()) as { enabled: boolean }).enabled, false);
+      assert.equal(
+        ((await paused.json()) as { enabled: boolean }).enabled,
+        false,
+      );
 
-      const wrongInterval = await fetch(`${base}/api/schedules/${schedule.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intervalHours: 9999 }),
-      });
+      const wrongInterval = await fetch(
+        `${base}/api/schedules/${schedule.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ intervalHours: 9999 }),
+        },
+      );
       assert.equal(wrongInterval.status, 400);
 
       const missing = await fetch(`${base}/api/schedules/sched_nope`, {
@@ -191,11 +253,15 @@ describe("POST/PATCH/DELETE /api/schedules", () => {
       });
       assert.equal(missing.status, 404);
 
-      const deleted = await fetch(`${base}/api/schedules/${schedule.id}`, { method: "DELETE" });
+      const deleted = await fetch(`${base}/api/schedules/${schedule.id}`, {
+        method: "DELETE",
+      });
       assert.equal(deleted.status, 200);
       assert.deepEqual(await list(), []);
 
-      const gone = await fetch(`${base}/api/schedules/${schedule.id}`, { method: "DELETE" });
+      const gone = await fetch(`${base}/api/schedules/${schedule.id}`, {
+        method: "DELETE",
+      });
       assert.equal(gone.status, 404);
     } finally {
       await close();
@@ -208,18 +274,30 @@ describe("the obligation list stays bounded", () => {
     const created: string[] = [];
     try {
       for (let i = 0; i < rules.MAX_SCHEDULES; i++) {
-        const result = rules.createSchedule({ url: `https://t${i}.example`, intervalHours: 24, operator: null });
+        const result = rules.createSchedule({
+          url: `https://t${i}.example`,
+          intervalHours: 24,
+          operator: null,
+        });
         assert.ok(result.schedule, `schedule ${i} should arm`);
         created.push(result.schedule.id);
       }
 
-      const overflow = rules.createSchedule({ url: "https://one-more.example", intervalHours: 24, operator: null });
+      const overflow = rules.createSchedule({
+        url: "https://one-more.example",
+        intervalHours: 24,
+        operator: null,
+      });
       assert.equal(overflow.schedule, undefined);
       assert.match(String(overflow.error), /At most 50/);
 
       // Retuning an existing target is not growth and must not be caught
       // by the cap — it is the same obligation, pointed at a new interval.
-      const retune = rules.createSchedule({ url: "https://t0.example", intervalHours: 6, operator: null });
+      const retune = rules.createSchedule({
+        url: "https://t0.example",
+        intervalHours: 6,
+        operator: null,
+      });
       assert.ok(retune.schedule);
       assert.equal(retune.schedule.intervalHours, 6);
       assert.equal(rules.listSchedules().length, rules.MAX_SCHEDULES);

@@ -9,13 +9,17 @@ import { buildApp } from "./routes";
  * its own — it has nothing to assert, and a passing file with no tests is the
  * kind of thing this repository would flag in someone else's.
  */
-export async function serve(): Promise<{ base: string; close: () => Promise<void> }> {
+export async function serve(): Promise<{
+  base: string;
+  close: () => Promise<void>;
+}> {
   const app = buildApp();
   const server = await new Promise<import("node:http").Server>((resolve) => {
     const s = app.listen(0, "127.0.0.1", () => resolve(s));
   });
   const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("server did not bind a port");
+  if (address === null || typeof address === "string")
+    throw new Error("server did not bind a port");
   return {
     base: `http://127.0.0.1:${address.port}`,
     close: () =>

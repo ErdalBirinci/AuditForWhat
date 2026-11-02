@@ -84,8 +84,18 @@ export function Ring({
   const [from, to] = GRADIENT[tone];
 
   return (
-    <div className="flex flex-col items-center" role="img" aria-label={`${label}: ${valueText} / ${max}`}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden focusable="false">
+    <div
+      className="flex flex-col items-center"
+      role="img"
+      aria-label={`${label}: ${valueText} / ${max}`}
+    >
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        aria-hidden
+        focusable="false"
+      >
         <defs>
           <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor={from} />
@@ -111,7 +121,9 @@ export function Ring({
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: "stroke-dashoffset 900ms cubic-bezier(.2,.8,.2,1)" }}
+          style={{
+            transition: "stroke-dashoffset 900ms cubic-bezier(.2,.8,.2,1)",
+          }}
         />
         <text
           x="50%"
@@ -119,12 +131,18 @@ export function Ring({
           textAnchor="middle"
           dominantBaseline="central"
           className="tabular fill-ink"
-          style={{ fontSize: size * 0.3, fontWeight: 700, letterSpacing: "-0.03em" }}
+          style={{
+            fontSize: size * 0.3,
+            fontWeight: 700,
+            letterSpacing: "-0.03em",
+          }}
         >
           {valueText}
         </text>
       </svg>
-      {caption && <p className="mt-1 text-center text-[12.5px] text-ink-2">{caption}</p>}
+      {caption && (
+        <p className="mt-1 text-center text-[12.5px] text-ink-2">{caption}</p>
+      )}
     </div>
   );
 }
@@ -152,14 +170,23 @@ export function BarList({
   if (shown.length === 0) return null;
 
   return (
-    <ul className="space-y-2.5" role="list" aria-label={`Bar chart: ${summary}`}>
+    <ul
+      className="space-y-2.5"
+      role="list"
+      aria-label={`Bar chart: ${summary}`}
+    >
       {shown.map((item) => {
         const tone = item.tone ?? "neutral";
         const pct = (item.value / ceiling) * 100;
         return (
-          <li key={item.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
+          <li
+            key={item.label}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3"
+          >
             <span className="truncate text-[13px] text-ink">{item.label}</span>
-            <span className="tabular text-[13px] font-medium text-ink">{format(item.value)}</span>
+            <span className="tabular text-[13px] font-medium text-ink">
+              {format(item.value)}
+            </span>
             <span className="col-span-2 block h-[7px] overflow-hidden rounded-full bg-surface-3">
               <span
                 className="block h-full rounded-full"
@@ -170,7 +197,11 @@ export function BarList({
                 }}
               />
             </span>
-            {item.note && <span className="col-span-2 text-[11.5px] text-ink-3">{item.note}</span>}
+            {item.note && (
+              <span className="col-span-2 text-[11.5px] text-ink-3">
+                {item.note}
+              </span>
+            )}
           </li>
         );
       })}
@@ -229,7 +260,10 @@ export function SplitBar({
       {showLegend && (
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5" role="list">
           {segments.map((s) => (
-            <li key={s.label} className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
+            <li
+              key={s.label}
+              className="flex items-center gap-1.5 text-[12.5px] text-ink-2"
+            >
               <span
                 className="size-2.5 shrink-0 rounded-[3px]"
                 style={{ background: SOLID[s.tone] }}
@@ -277,7 +311,9 @@ export function Donut({
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;
-  const summary = segments.map((s) => `${s.label} ${format(s.value)}`).join(", ");
+  const summary = segments
+    .map((s) => `${s.label} ${format(s.value)}`)
+    .join(", ");
 
   // Each arc is a dash on a shared circle, advanced by a negative offset; a
   // two-unit gap keeps neighbouring bands from reading as one continuous run.
@@ -305,7 +341,13 @@ export function Donut({
         role="img"
         aria-label={`${caption}: ${summary}${total ? ` (total ${format(total)})` : ""}`}
       >
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden focusable="false">
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          aria-hidden
+          focusable="false"
+        >
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -335,9 +377,18 @@ export function Donut({
       </div>
       <ul className="mt-4 w-full space-y-1.5" role="list">
         {segments.map((s) => (
-          <li key={s.label} className="flex items-center gap-2 text-[12.5px] text-ink-2">
-            <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: s.fill }} aria-hidden />
-            <span className="tabular w-7 text-right font-medium text-ink">{format(s.value)}</span>
+          <li
+            key={s.label}
+            className="flex items-center gap-2 text-[12.5px] text-ink-2"
+          >
+            <span
+              className="size-2.5 shrink-0 rounded-[3px]"
+              style={{ background: s.fill }}
+              aria-hidden
+            />
+            <span className="tabular w-7 text-right font-medium text-ink">
+              {format(s.value)}
+            </span>
             <span>{s.label}</span>
           </li>
         ))}
@@ -416,7 +467,13 @@ function inferParent(page: CrawlNode, pages: CrawlNode[]): CrawlNode | null {
  * tell them where the crawl stopped, which pages needed a real browser, or
  * that a whole branch was never reached — all of which fall out of a shape.
  */
-export function CrawlMap({ pages, caption }: { pages: CrawlNode[]; caption: string }) {
+export function CrawlMap({
+  pages,
+  caption,
+}: {
+  pages: CrawlNode[];
+  caption: string;
+}) {
   const ROW = 26;
   const COL = 172;
   const PAD = 14;
@@ -432,15 +489,22 @@ export function CrawlMap({ pages, caption }: { pages: CrawlNode[]; caption: stri
   for (const depth of depths) {
     const column = pages.filter((p) => p.depth === depth);
     column.sort((a, b) => {
-      const ya = parents.get(a.url) ? (order.get(parents.get(a.url)?.url ?? "") ?? 0) : -1;
-      const yb = parents.get(b.url) ? (order.get(parents.get(b.url)?.url ?? "") ?? 0) : -1;
+      const ya = parents.get(a.url)
+        ? (order.get(parents.get(a.url)?.url ?? "") ?? 0)
+        : -1;
+      const yb = parents.get(b.url)
+        ? (order.get(parents.get(b.url)?.url ?? "") ?? 0)
+        : -1;
       return ya - yb || a.url.localeCompare(b.url);
     });
     column.forEach((p, index) => order.set(p.url, index));
     columns.set(depth, column);
   }
 
-  const maxRows = Math.max(1, ...depths.map((d) => columns.get(d)?.length ?? 0));
+  const maxRows = Math.max(
+    1,
+    ...depths.map((d) => columns.get(d)?.length ?? 0),
+  );
   const width = PAD * 2 + Math.max(0, depths.length - 1) * COL + 200;
   const height = PAD * 2 + maxRows * ROW;
 
@@ -449,7 +513,10 @@ export function CrawlMap({ pages, caption }: { pages: CrawlNode[]; caption: stri
     const column = columns.get(depth) ?? [];
     const top = PAD + ((maxRows - column.length) * ROW) / 2;
     column.forEach((page, row) =>
-      position.set(page.url, { x: PAD + index * COL, y: top + row * ROW + ROW / 2 }),
+      position.set(page.url, {
+        x: PAD + index * COL,
+        y: top + row * ROW + ROW / 2,
+      }),
     );
   }
 
@@ -464,8 +531,11 @@ export function CrawlMap({ pages, caption }: { pages: CrawlNode[]; caption: stri
     return [`M ${x1} ${from.y} H ${mid} V ${to.y} H ${x2}`];
   });
 
-  const byTone = (tone: Tone) => pages.filter((p) => statusTone(p.status) === tone).length;
-  const browserRead = pages.filter((p) => p.transport === "browser" || p.challengeCleared).length;
+  const byTone = (tone: Tone) =>
+    pages.filter((p) => statusTone(p.status) === tone).length;
+  const browserRead = pages.filter(
+    (p) => p.transport === "browser" || p.challengeCleared,
+  ).length;
   const slowest = pages.reduce<CrawlNode | null>(
     (best, p) => (best && best.ms >= p.ms ? best : p),
     null,
@@ -486,12 +556,19 @@ export function CrawlMap({ pages, caption }: { pages: CrawlNode[]; caption: stri
         className="overflow-visible"
       >
         {edges.map((d) => (
-          <path key={d} d={d} fill="none" stroke="var(--color-line)" strokeWidth={1} />
+          <path
+            key={d}
+            d={d}
+            fill="none"
+            stroke="var(--color-line)"
+            strokeWidth={1}
+          />
         ))}
         {pages.map((page) => {
           const at = position.get(page.url);
           if (!at) return null;
-          const needsBrowser = page.transport === "browser" || page.challengeCleared;
+          const needsBrowser =
+            page.transport === "browser" || page.challengeCleared;
           return (
             <g key={page.url}>
               {needsBrowser && (
@@ -505,7 +582,12 @@ export function CrawlMap({ pages, caption }: { pages: CrawlNode[]; caption: stri
                   strokeDasharray="2 2"
                 />
               )}
-              <circle cx={at.x} cy={at.y} r={R} fill={SOLID[statusTone(page.status)]}>
+              <circle
+                cx={at.x}
+                cy={at.y}
+                r={R}
+                fill={SOLID[statusTone(page.status)]}
+              >
                 <title>{`${page.url} — ${page.status}, ${page.ms}ms, ${page.bytes} bytes${needsBrowser ? ", read in a real browser" : ""}`}</title>
               </circle>
               <text
@@ -529,8 +611,15 @@ export function CrawlMap({ pages, caption }: { pages: CrawlNode[]; caption: stri
             ["fail", "failed"],
           ] as const
         ).map(([tone, label]) => (
-          <li key={tone} className="flex items-center gap-1.5 text-[12px] text-ink-2">
-            <span className="size-2.5 shrink-0 rounded-full" style={{ background: SOLID[tone] }} aria-hidden />
+          <li
+            key={tone}
+            className="flex items-center gap-1.5 text-[12px] text-ink-2"
+          >
+            <span
+              className="size-2.5 shrink-0 rounded-full"
+              style={{ background: SOLID[tone] }}
+              aria-hidden
+            />
             <span className="tabular">{byTone(tone)}</span> {label}
           </li>
         ))}
@@ -607,7 +696,11 @@ export function Waterfall({
         <span className="tabular">0s</span>
         <span className="tabular">{(span / 1000).toFixed(1)}s</span>
       </div>
-      <ul className="space-y-1" role="list" aria-label={`${caption}. ${summary}`}>
+      <ul
+        className="space-y-1"
+        role="list"
+        aria-label={`${caption}. ${summary}`}
+      >
         {shown.map((entry, index) => {
           const left = ((entry.at - start) / span) * 100;
           const width = Math.max(0.6, (entry.ms / span) * 100);
@@ -616,8 +709,13 @@ export function Waterfall({
               key={`${entry.at}-${index}`}
               className="grid grid-cols-[minmax(0,1fr)_128px_54px] items-center gap-x-2.5"
             >
-              <span className="truncate text-[12px] text-ink-2" title={entry.label}>
-                <span className="tabular mr-1.5 text-[10.5px] text-ink-3">{entry.method}</span>
+              <span
+                className="truncate text-[12px] text-ink-2"
+                title={entry.label}
+              >
+                <span className="tabular mr-1.5 text-[10.5px] text-ink-3">
+                  {entry.method}
+                </span>
                 {entry.label}
               </span>
               <span className="relative block h-[9px] overflow-hidden rounded-full bg-surface-3">
@@ -694,7 +792,11 @@ export function PhaseBar({
                 // values instead: enough rhythm to see where one ends and the
                 // next begins, without implying a judgement the data does not
                 // carry.
-                background: s.tone ? SOLID[s.tone] : index % 2 ? "#c7c7cc" : SOLID.neutral,
+                background: s.tone
+                  ? SOLID[s.tone]
+                  : index % 2
+                    ? "#c7c7cc"
+                    : SOLID.neutral,
                 transition: "width 700ms cubic-bezier(.2,.8,.2,1)",
               }}
             />
@@ -702,10 +804,19 @@ export function PhaseBar({
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5" role="list">
         {segments.map((s, index) => (
-          <li key={s.label} className="flex items-center gap-1.5 text-[12px] text-ink-2">
+          <li
+            key={s.label}
+            className="flex items-center gap-1.5 text-[12px] text-ink-2"
+          >
             <span
               className="size-2.5 shrink-0 rounded-[3px]"
-              style={{ background: s.tone ? SOLID[s.tone] : index % 2 ? "#c7c7cc" : SOLID.neutral }}
+              style={{
+                background: s.tone
+                  ? SOLID[s.tone]
+                  : index % 2
+                    ? "#c7c7cc"
+                    : SOLID.neutral,
+              }}
               aria-hidden
             />
             <span className="text-ink">{format(s.ms)}</span> {s.label}
@@ -751,7 +862,10 @@ export function Sparkline({
   const high = Math.max(...values);
   // A flat history is a real answer, so the band never collapses to a divide.
   const band = high - low || 10;
-  const x = (i: number) => (points.length === 1 ? W / 2 : pad + (i / (points.length - 1)) * (W - pad * 2));
+  const x = (i: number) =>
+    points.length === 1
+      ? W / 2
+      : pad + (i / (points.length - 1)) * (W - pad * 2);
   const y = (v: number) => H - pad - ((v - low) / band) * (H - pad * 2);
 
   const slots = points.map((point, index) => ({ point, index }));
@@ -778,7 +892,9 @@ export function Sparkline({
     >
       {kept.length > 1 && (
         <polyline
-          points={kept.map(({ point, index }) => `${x(index)},${y(point.value)}`).join(" ")}
+          points={kept
+            .map(({ point, index }) => `${x(index)},${y(point.value)}`)
+            .join(" ")}
           fill="none"
           stroke="var(--color-accent)"
           strokeWidth={2}
@@ -850,7 +966,10 @@ export function Delta({ from, to }: { from: number; to: number }) {
   };
 
   return (
-    <span className="tabular text-[13px] font-semibold" style={{ color: ink[tone] }}>
+    <span
+      className="tabular text-[13px] font-semibold"
+      style={{ color: ink[tone] }}
+    >
       {sign}
       {delta}
     </span>

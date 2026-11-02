@@ -116,7 +116,9 @@ describe("the free check", () => {
   it("finds a consent gate by the vendors that ship one", () => {
     assert.equal(
       check(
-        response({ body: "<script src='/uc.js' id='usercentrics-root'></script>" }),
+        response({
+          body: "<script src='/uc.js' id='usercentrics-root'></script>",
+        }),
         "consent",
       ).ok,
       true,
@@ -282,6 +284,9 @@ describe("the funnel", () => {
     const kept = readFileSync(`${file}.1`, "utf8");
     assert.equal(kept.length, 2_000_001);
     const written = readFileSync(file, "utf8").trim();
-    assert.equal((JSON.parse(written) as { event: string }).event, "order.view");
+    assert.equal(
+      (JSON.parse(written) as { event: string }).event,
+      "order.view",
+    );
   });
 });

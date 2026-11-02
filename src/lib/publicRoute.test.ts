@@ -11,11 +11,17 @@ describe("a public route", () => {
   const base = "/codeforwhat/";
 
   it("strips the site's base path", () => {
-    assert.equal(resolvePublicRoute("/codeforwhat/verify", "", base).path, "/verify");
+    assert.equal(
+      resolvePublicRoute("/codeforwhat/verify", "", base).path,
+      "/verify",
+    );
   });
 
   it("accepts the trailing slash the footer links to", () => {
-    assert.equal(resolvePublicRoute("/codeforwhat/verify/", "", base).path, "/verify");
+    assert.equal(
+      resolvePublicRoute("/codeforwhat/verify/", "", base).path,
+      "/verify",
+    );
   });
 
   it("resolves a path handed back by the 404 fallback", () => {
@@ -36,7 +42,10 @@ describe("a public route", () => {
   });
 
   it("leaves every other path alone, so the auditor still opens", () => {
-    assert.equal(resolvePublicRoute("/codeforwhat/demo/", "", base).path, "/demo");
+    assert.equal(
+      resolvePublicRoute("/codeforwhat/demo/", "", base).path,
+      "/demo",
+    );
     assert.equal(resolvePublicRoute("/", "", "/").path, "/");
   });
 

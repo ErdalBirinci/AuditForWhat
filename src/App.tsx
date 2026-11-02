@@ -47,15 +47,17 @@ export function App() {
   /** The one alternate destination. `?view=trends` opens it on a cold load
    *  the same way `?audit=` opens a report — a URL in this app names a view,
    *  and the dashboard is worth sharing even when no single document is. */
-  const [view, setView] = useState<"trends" | "invoices" | "commerce" | null>(() => {
-    if (typeof window === "undefined") return null;
-    const requested = new URLSearchParams(window.location.search).get("view");
-    return requested === "trends" ||
-      requested === "invoices" ||
-      requested === "commerce"
-      ? requested
-      : null;
-  });
+  const [view, setView] = useState<"trends" | "invoices" | "commerce" | null>(
+    () => {
+      if (typeof window === "undefined") return null;
+      const requested = new URLSearchParams(window.location.search).get("view");
+      return requested === "trends" ||
+        requested === "invoices" ||
+        requested === "commerce"
+        ? requested
+        : null;
+    },
+  );
   /* The invoice desk belongs to the operator console and to nothing else: it
      holds the issuer's own company details, so the demo and the sales page
      must not offer a route to it even by query string. */
@@ -487,7 +489,11 @@ export function App() {
      * through to the auditor. A public route that only works without its slash
      * is a route that does not work.
      */
-    const route = resolvePublicRoute(window.location.pathname, window.location.search, BASE_PATH);
+    const route = resolvePublicRoute(
+      window.location.pathname,
+      window.location.search,
+      BASE_PATH,
+    );
     if (route.restored) window.history.replaceState(null, "", route.restored);
     return route.path;
   });

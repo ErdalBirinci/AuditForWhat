@@ -94,7 +94,10 @@ describe("captureProvenanceLine", () => {
       "en",
       t,
     );
-    assert.ok(line, "a capture with a digest has something to say about itself");
+    assert.ok(
+      line,
+      "a capture with a digest has something to say about itself",
+    );
     assert.match(line, /1440×900/);
     assert.match(line, /sha256 aaaaaaaaaaaaaaaa/);
     assert.ok(
@@ -148,7 +151,10 @@ describe("captureUnseenLine", () => {
 
   it("names the frames the pass could not read", () => {
     const line = captureUnseenLine({ unseenFrames: 2 }, t);
-    assert.ok(line, "a picture with unreadable frames has something to declare");
+    assert.ok(
+      line,
+      "a picture with unreadable frames has something to declare",
+    );
     assert.match(line, /2 frames/);
     assert.ok(!line.includes("{count}"));
     assert.ok(
@@ -195,7 +201,11 @@ describe("captureUnseenLine", () => {
   });
 
   it("says nothing when every frame was readable", () => {
-    assert.equal(captureUnseenLine({}, t), null, "an older record makes no claim");
+    assert.equal(
+      captureUnseenLine({}, t),
+      null,
+      "an older record makes no claim",
+    );
     assert.equal(captureUnseenLine({ unseenFrames: 0 }, t), null);
   });
 });

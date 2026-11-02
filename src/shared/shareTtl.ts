@@ -28,20 +28,27 @@ export function shareExpiry(
 ): string {
   const started = Date.parse(createdAt);
   const base = Number.isFinite(started) ? started : nowMs;
-  const days = Number.isFinite(ttlDays) && ttlDays > 0 ? ttlDays : DEFAULT_SHARE_TTL_DAYS;
+  const days =
+    Number.isFinite(ttlDays) && ttlDays > 0 ? ttlDays : DEFAULT_SHARE_TTL_DAYS;
   return new Date(base + days * 86_400_000).toISOString();
 }
 
 /** True once the link is past its date. An unparsable date is treated as
  *  expired: a token whose lifetime cannot be established is not one to honour. */
-export function shareExpired(expiresAt: string | null, now: number = Date.now()): boolean {
+export function shareExpired(
+  expiresAt: string | null,
+  now: number = Date.now(),
+): boolean {
   if (!expiresAt) return true;
   const at = Date.parse(expiresAt);
   return !Number.isFinite(at) || at <= now;
 }
 
 /** Whole days left, rounded up, for the console's "expires in N days". */
-export function shareDaysLeft(expiresAt: string, now: number = Date.now()): number {
+export function shareDaysLeft(
+  expiresAt: string,
+  now: number = Date.now(),
+): number {
   const at = Date.parse(expiresAt);
   if (!Number.isFinite(at)) return 0;
   return Math.max(0, Math.ceil((at - now) / 86_400_000));

@@ -3,7 +3,11 @@ import { describe, it } from "node:test";
 import { serve } from "./testkit";
 
 /** Every field valid except the one the test is about to break. */
-const VALID = { auditId: "audit_not_in_memory", email: "ops@example.com", pdf: "JVBERi0xLjcK" };
+const VALID = {
+  auditId: "audit_not_in_memory",
+  email: "ops@example.com",
+  pdf: "JVBERi0xLjcK",
+};
 
 async function post(
   base: string,
@@ -14,7 +18,10 @@ async function post(
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  return { status: res.status, json: (await res.json().catch(() => ({}))) as { error?: string } };
+  return {
+    status: res.status,
+    json: (await res.json().catch(() => ({}))) as { error?: string },
+  };
 }
 
 describe("POST /api/deliver", () => {
@@ -53,7 +60,10 @@ describe("POST /api/deliver", () => {
   it("refuses an address no dossier can be sent to", async () => {
     const { base, close } = await serve();
     try {
-      const { status, json } = await post(base, { ...VALID, email: "not-an-address" });
+      const { status, json } = await post(base, {
+        ...VALID,
+        email: "not-an-address",
+      });
       assert.equal(status, 400);
       assert.match(json.error ?? "", /not an address/);
     } finally {

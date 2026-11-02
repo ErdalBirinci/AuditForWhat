@@ -7,12 +7,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import {
-  api,
-  ApiError,
-  type AuditSummary,
-  type DeletionEntry,
-} from "../api";
+import { api, ApiError, type AuditSummary, type DeletionEntry } from "../api";
 import type { Schedule } from "../types";
 import { hostKey } from "../shared/url";
 import { seriesSlots } from "../lib/sparkline";
@@ -431,7 +426,10 @@ export function Trends({
                     <p
                       className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-3"
                       title={removed
-                        .map((entry) => `${stamp(entry.finishedAt)} · ${entry.score}`)
+                        .map(
+                          (entry) =>
+                            `${stamp(entry.finishedAt)} · ${entry.score}`,
+                        )
                         .join("\n")}
                     >
                       <Trash2 size={11} className="shrink-0" aria-hidden />

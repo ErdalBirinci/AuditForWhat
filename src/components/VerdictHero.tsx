@@ -15,14 +15,23 @@ import { Notice, VerdictBadge } from "./ui";
  * Every number here appears as text as well as shape, and the ring carries
  * its own `aria-label`, so nothing about the verdict depends on seeing it.
  */
-export function VerdictHero({ result, locale, t }: {
+export function VerdictHero({
+  result,
+  locale,
+  t,
+}: {
   result: AuditResult;
   locale: Locale;
   t: T;
 }) {
   const { scorecard, territoriality, infrastructure, frameworks } = result;
   const bindingCount = frameworks.filter((f) => f.binding).length;
-  const tone = scorecard.overall >= 80 ? "pass" : scorecard.overall >= 50 ? "warn" : "fail";
+  const tone =
+    scorecard.overall >= 80
+      ? "pass"
+      : scorecard.overall >= 50
+        ? "warn"
+        : "fail";
 
   /* Each stat gets a tint that says what kind of number it is, not just that
      it is a number. Green and red mean what they mean everywhere else in the
@@ -31,24 +40,53 @@ export function VerdictHero({ result, locale, t }: {
      one card split into thirds. The number itself stays ink, because a figure
      someone has to quote should not depend on a hue to be legible. */
   const TONE = {
-    info: { tint: "var(--color-tint-blue)", edge: "var(--color-vivid-blue)", text: "text-accent" },
-    todo: { tint: "var(--color-tint-violet)", edge: "var(--color-vivid-violet)", text: "text-ink-2" },
-    pass: { tint: "var(--color-tint-green)", edge: "var(--color-vivid-green)", text: "text-pass" },
-    fail: { tint: "var(--color-tint-red)", edge: "var(--color-vivid-red)", text: "text-fail" },
+    info: {
+      tint: "var(--color-tint-blue)",
+      edge: "var(--color-vivid-blue)",
+      text: "text-accent",
+    },
+    todo: {
+      tint: "var(--color-tint-violet)",
+      edge: "var(--color-vivid-violet)",
+      text: "text-ink-2",
+    },
+    pass: {
+      tint: "var(--color-tint-green)",
+      edge: "var(--color-vivid-green)",
+      text: "text-pass",
+    },
+    fail: {
+      tint: "var(--color-tint-red)",
+      edge: "var(--color-vivid-red)",
+      text: "text-fail",
+    },
   } as const;
 
   const stats = [
-    { icon: Landmark, label: t("score.binding"), value: bindingCount, tone: "info" },
+    {
+      icon: Landmark,
+      label: t("score.binding"),
+      value: bindingCount,
+      tone: "info",
+    },
     {
       icon: ShieldAlert,
       label: t("score.blocking"),
       value: scorecard.blockingFindings,
-      tone: scorecard.blockingFindings > 0 ? ("fail" as const) : ("pass" as const),
+      tone:
+        scorecard.blockingFindings > 0 ? ("fail" as const) : ("pass" as const),
     },
-    { icon: ClipboardCheck, label: t("score.manual"), value: scorecard.manualReview, tone: "todo" },
+    {
+      icon: ClipboardCheck,
+      label: t("score.manual"),
+      value: scorecard.manualReview,
+      tone: "todo",
+    },
   ] as const;
 
-  const place = [infrastructure.organization, infrastructure.country].filter(Boolean).join(" · ");
+  const place = [infrastructure.organization, infrastructure.country]
+    .filter(Boolean)
+    .join(" · ");
 
   // The overall score is blended across the binding instruments, so a single
   // number hides which one dragged it down. A strip is the only picture of
@@ -71,27 +109,46 @@ export function VerdictHero({ result, locale, t }: {
           />
           <p className="mt-1 text-[12px] text-ink-3">{t("score.outOf")}</p>
           <div className="mt-3.5">
-            <VerdictBadge verdict={scorecard.verdict} label={verdictLabel(locale, scorecard.verdict)} />
+            <VerdictBadge
+              verdict={scorecard.verdict}
+              label={verdictLabel(locale, scorecard.verdict)}
+            />
           </div>
         </div>
 
         {/* What the number means. */}
         <div className="min-w-0 flex-1">
-          <div className="break-all text-[13px] font-medium text-ink">{result.target}</div>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">{territoriality.principle}</p>
+          <div className="break-all text-[13px] font-medium text-ink">
+            {result.target}
+          </div>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
+            {territoriality.principle}
+          </p>
 
           <dl className="mt-6 grid gap-3 sm:grid-cols-3">
             {stats.map((stat) => (
               <div
                 key={stat.label}
                 className="tint rail px-4 py-3.5"
-                style={{ "--tint": TONE[stat.tone].tint, "--rail": TONE[stat.tone].edge } as React.CSSProperties}
+                style={
+                  {
+                    "--tint": TONE[stat.tone].tint,
+                    "--rail": TONE[stat.tone].edge,
+                  } as React.CSSProperties
+                }
               >
-                <stat.icon size={16} strokeWidth={1.75} aria-hidden className={TONE[stat.tone].text} />
+                <stat.icon
+                  size={16}
+                  strokeWidth={1.75}
+                  aria-hidden
+                  className={TONE[stat.tone].text}
+                />
                 <dd className="tabular mt-1.5 text-[30px] font-semibold leading-none tracking-[-0.03em] text-ink">
                   {stat.value}
                 </dd>
-                <dt className="mt-1.5 text-[12.5px] text-ink-2">{stat.label}</dt>
+                <dt className="mt-1.5 text-[12.5px] text-ink-2">
+                  {stat.label}
+                </dt>
               </div>
             ))}
           </dl>
@@ -100,7 +157,9 @@ export function VerdictHero({ result, locale, t }: {
         {/* Hosting, kept separate because it decides which instruments bind. */}
         <div className="lg:w-[286px] lg:shrink-0 lg:border-l lg:border-line lg:pl-10">
           <Notice>
-            <strong className="block text-ink">{t("territoriality.hosting")}</strong>
+            <strong className="block text-ink">
+              {t("territoriality.hosting")}
+            </strong>
             <span className="mt-1 block text-[12.5px] leading-relaxed text-ink-2">
               {place || "—"} · AS{infrastructure.asn ?? "—"}
             </span>
@@ -120,7 +179,9 @@ export function VerdictHero({ result, locale, t }: {
                 key={instrument.id}
                 className="grid grid-cols-[minmax(0,72px)_1fr_34px] items-center gap-x-3 py-0.5"
               >
-                <span className="truncate text-[12.5px] text-ink-2">{instrument.name}</span>
+                <span className="truncate text-[12.5px] text-ink-2">
+                  {instrument.name}
+                </span>
                 {/* The score sits beside the bar as a number, so the bar's
                     hue is reinforcement and never the carrier of the value:
                     someone who cannot separate the hues reads the same figure

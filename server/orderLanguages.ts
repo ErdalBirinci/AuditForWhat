@@ -52,7 +52,10 @@ function write(): void {
   try {
     mkdirSync(dirname(file), { recursive: true });
     const temp = `${file}.tmp`;
-    writeFileSync(temp, JSON.stringify({ orders: [...orders.values()] }, null, 2));
+    writeFileSync(
+      temp,
+      JSON.stringify({ orders: [...orders.values()] }, null, 2),
+    );
     renameSync(temp, file);
   } catch {
     // A read-only volume costs the operator this shortcut, not the sale.

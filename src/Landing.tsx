@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type CSSProperties,
 } from "react";
+import { scriptJson } from "./lib/scriptJson";
 import { LOCALES, translate, type Locale, type T } from "./i18n";
 import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
 import { summary } from "./api";
@@ -2319,7 +2320,7 @@ function Faq({ t }: { t: T }) {
       </div>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: scriptJson(jsonLd) }}
       />
     </section>
   );

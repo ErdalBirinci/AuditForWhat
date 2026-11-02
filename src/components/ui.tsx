@@ -1,6 +1,13 @@
 import { useId, type ReactNode } from "react";
 import {
-  AlertTriangle, Check, ChevronRight, CircleHelp, Minus, ShieldAlert, ShieldCheck, X,
+  AlertTriangle,
+  Check,
+  ChevronRight,
+  CircleHelp,
+  Minus,
+  ShieldAlert,
+  ShieldCheck,
+  X,
 } from "lucide-react";
 import type { Severity, Verdict } from "../types";
 
@@ -13,7 +20,13 @@ export const VERDICT_GLYPH: Record<Verdict, ReactNode> = {
   na: <Minus size={13} strokeWidth={2.4} aria-hidden />,
 };
 
-export function VerdictBadge({ verdict, label }: { verdict: Verdict; label: string }) {
+export function VerdictBadge({
+  verdict,
+  label,
+}: {
+  verdict: Verdict;
+  label: string;
+}) {
   return (
     <span className={`badge badge-${verdict}`}>
       {VERDICT_GLYPH[verdict]}
@@ -31,20 +44,38 @@ export function VerdictBadge({ verdict, label }: { verdict: Verdict; label: stri
  * ironic in an accessibility report. Icon and label are both explicit, and
  * colour is never the only difference between the two states.
  */
-export function StatusChip({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
+export function StatusChip({
+  ok,
+  yes,
+  no,
+}: {
+  ok: boolean;
+  yes: string;
+  no: string;
+}) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium ${
         ok ? "bg-pass-soft text-pass" : "bg-fail-soft text-fail"
       }`}
     >
-      {ok ? <Check size={13} strokeWidth={2.5} aria-hidden /> : <X size={13} strokeWidth={2.5} aria-hidden />}
+      {ok ? (
+        <Check size={13} strokeWidth={2.5} aria-hidden />
+      ) : (
+        <X size={13} strokeWidth={2.5} aria-hidden />
+      )}
       {ok ? yes : no}
     </span>
   );
 }
 
-export function SeverityMark({ severity, label }: { severity: Severity; label: string }) {
+export function SeverityMark({
+  severity,
+  label,
+}: {
+  severity: Severity;
+  label: string;
+}) {
   const weight: Record<Severity, string> = {
     critical: "text-fail font-semibold",
     high: "text-fail",
@@ -53,7 +84,9 @@ export function SeverityMark({ severity, label }: { severity: Severity; label: s
     info: "text-ink-3",
   };
   return (
-    <span className={`text-[11px] font-medium tracking-[0.02em] ${weight[severity]}`}>
+    <span
+      className={`text-[11px] font-medium tracking-[0.02em] ${weight[severity]}`}
+    >
       {label}
     </span>
   );
@@ -88,7 +121,11 @@ export function Section({
           <h2 id={`${sectionId}-h`} className="text-[17px] font-semibold">
             {title}
           </h2>
-          {description && <p className="mt-1 max-w-[68ch] text-[13.5px] text-ink-2">{description}</p>}
+          {description && (
+            <p className="mt-1 max-w-[68ch] text-[13.5px] text-ink-2">
+              {description}
+            </p>
+          )}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </header>
@@ -99,13 +136,22 @@ export function Section({
 
 /** Key/value rows divided by a rule. Deliberately not a grid of equal cards:
  *  these values are not peers of equal weight, they are an attribute list. */
-export function KeyValue({ items }: { items: { key: string; value: ReactNode; mono?: boolean }[] }) {
+export function KeyValue({
+  items,
+}: {
+  items: { key: string; value: ReactNode; mono?: boolean }[];
+}) {
   return (
     <dl className="divide-y divide-line-soft">
       {items.map((item) => (
-        <div key={item.key} className="grid gap-1 py-2.5 sm:grid-cols-[minmax(140px,200px)_1fr] sm:gap-6">
+        <div
+          key={item.key}
+          className="grid gap-1 py-2.5 sm:grid-cols-[minmax(140px,200px)_1fr] sm:gap-6"
+        >
           <dt className="label pt-0.5">{item.key}</dt>
-          <dd className={`min-w-0 break-words text-[13.5px] ${item.mono ? "font-mono text-[12px]" : ""}`}>
+          <dd
+            className={`min-w-0 break-words text-[13.5px] ${item.mono ? "font-mono text-[12px]" : ""}`}
+          >
             {item.value}
           </dd>
         </div>
@@ -116,11 +162,26 @@ export function KeyValue({ items }: { items: { key: string; value: ReactNode; mo
 
 /** A horizontal measure. The number is always stated in text beside it, so the
  *  bar is redundant rather than load-bearing. */
-export function Meter({ value, tone }: { value: number; tone: "pass" | "warn" | "fail" | "neutral" }) {
+export function Meter({
+  value,
+  tone,
+}: {
+  value: number;
+  tone: "pass" | "warn" | "fail" | "neutral";
+}) {
   const colour =
-    tone === "pass" ? "bg-pass" : tone === "warn" ? "bg-warn" : tone === "fail" ? "bg-fail" : "bg-ink-2";
+    tone === "pass"
+      ? "bg-pass"
+      : tone === "warn"
+        ? "bg-warn"
+        : tone === "fail"
+          ? "bg-fail"
+          : "bg-ink-2";
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-line-soft" role="presentation">
+    <div
+      className="h-1.5 w-full overflow-hidden rounded-full bg-line-soft"
+      role="presentation"
+    >
       <div
         className={`h-full rounded-full ${colour} transition-[width] duration-500 ease-out`}
         style={{ width: `${Math.max(2, Math.min(100, value))}%` }}
@@ -136,7 +197,15 @@ export function Tone({ verdict }: { verdict: Verdict }) {
   return "neutral" as const;
 }
 
-export function Empty({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+export function Empty({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="panel flex flex-col items-center gap-3 px-8 py-14 text-center">
       <ShieldCheck size={26} className="text-ink-3" aria-hidden />
@@ -147,11 +216,19 @@ export function Empty({ title, body, action }: { title: string; body: string; ac
   );
 }
 
-export function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "warn" }) {
+export function Notice({
+  children,
+  tone = "info",
+}: {
+  children: ReactNode;
+  tone?: "info" | "warn";
+}) {
   return (
     <p
       className={`flex gap-2.5 rounded-[var(--r-control)] border px-3.5 py-3 text-[12.5px] leading-relaxed ${
-        tone === "warn" ? "border-warn/30 bg-warn/5 text-warn" : "border-line bg-surface-2 text-ink-2"
+        tone === "warn"
+          ? "border-warn/30 bg-warn/5 text-warn"
+          : "border-line bg-surface-2 text-ink-2"
       }`}
     >
       {tone === "warn" ? (
@@ -164,7 +241,13 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
   );
 }
 
-export function LinkOut({ href, children }: { href: string; children: ReactNode }) {
+export function LinkOut({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
   return (
     <a
       href={href}

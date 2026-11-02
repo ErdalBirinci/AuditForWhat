@@ -131,7 +131,11 @@ async function main(): Promise<void> {
   const browser = await puppeteer.launch({
     executablePath,
     headless: true,
-    args: ["--no-sandbox", "--disable-dev-shm-usage", "--font-render-hinting=none"],
+    args: [
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--font-render-hinting=none",
+    ],
   });
   try {
     const page = await browser.newPage();
@@ -139,7 +143,9 @@ async function main(): Promise<void> {
     await page.setContent(CARD, { waitUntil: "load" });
     const png = await page.screenshot({ type: "png" });
     writeFileSync(OUT, png);
-    process.stdout.write(`wrote ${OUT} (${Math.round(png.length / 1024)} kB)\n`);
+    process.stdout.write(
+      `wrote ${OUT} (${Math.round(png.length / 1024)} kB)\n`,
+    );
   } finally {
     await browser.close();
   }

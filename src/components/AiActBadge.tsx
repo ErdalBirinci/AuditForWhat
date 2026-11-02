@@ -22,7 +22,9 @@ function starAt(cx: number, cy: number): string {
   for (let i = 0; i < 10; i++) {
     const radius = i % 2 === 0 ? OUTER : INNER;
     const angle = ((i * 36 - 90) * Math.PI) / 180;
-    points.push(`${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`);
+    points.push(
+      `${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`,
+    );
   }
   return points.join(" ");
 }
@@ -62,7 +64,9 @@ export function AiActBadge({
           <Bot size={13} strokeWidth={1.9} aria-hidden />
           {t("aiact.badgeTitle")}
         </p>
-        <p className="mt-0.5 text-[12px] leading-snug text-ink-2">{t("aiact.badgeArticle")}</p>
+        <p className="mt-0.5 text-[12px] leading-snug text-ink-2">
+          {t("aiact.badgeArticle")}
+        </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <StatusChip
             ok={disclosurePresent}

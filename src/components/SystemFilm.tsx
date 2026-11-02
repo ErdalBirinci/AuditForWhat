@@ -146,7 +146,10 @@ export function SystemFilm({ t }: { t: T }) {
      sets it too, or a paused film would keep claiming 00:00 while it sits on
      the sixth frame. */
   useEffect(() => {
-    const before = SCENES.slice(0, index).reduce((sum, scene) => sum + scene.ms, 0);
+    const before = SCENES.slice(0, index).reduce(
+      (sum, scene) => sum + scene.ms,
+      0,
+    );
     setElapsed(before + spent.current);
     if (!running) return;
     const id = window.setInterval(
@@ -162,9 +165,7 @@ export function SystemFilm({ t }: { t: T }) {
     spent.current = 0;
     if (fill.current) fill.current.style.transform = "scaleX(0)";
     setIndex(next);
-    setElapsed(
-      SCENES.slice(0, next).reduce((sum, entry) => sum + entry.ms, 0),
-    );
+    setElapsed(SCENES.slice(0, next).reduce((sum, entry) => sum + entry.ms, 0));
   };
 
   return (
@@ -199,14 +200,18 @@ export function SystemFilm({ t }: { t: T }) {
               type="button"
               className="pl-film-btn"
               onClick={() => setPlaying((current) => !current)}
-              aria-label={t(playing ? "landing.film.pause" : "landing.film.play")}
+              aria-label={t(
+                playing ? "landing.film.pause" : "landing.film.play",
+              )}
             >
               {playing ? (
                 <Pause size={13} aria-hidden="true" />
               ) : (
                 <Play size={13} aria-hidden="true" />
               )}
-              <span>{t(playing ? "landing.film.pause" : "landing.film.play")}</span>
+              <span>
+                {t(playing ? "landing.film.pause" : "landing.film.play")}
+              </span>
             </button>
             <button
               type="button"
@@ -228,7 +233,8 @@ export function SystemFilm({ t }: { t: T }) {
             reader who wants the seal does not have to wait fifty seconds. */}
         <div className="pl-film-track">
           {SCENES.map((entry, at) => {
-            const state = at < index ? " is-done" : at === index ? " is-now" : "";
+            const state =
+              at < index ? " is-done" : at === index ? " is-now" : "";
             return (
               <button
                 key={at}
@@ -435,14 +441,19 @@ function ConsentScene() {
       <div className="pl-film-after">
         <span className="pl-film-trackers">
           {[0, 1, 2, 3, 4, 5].map((dot) => (
-            <i key={dot} style={{ "--d": `${1400 + dot * 70}ms` } as CSSProperties} />
+            <i
+              key={dot}
+              style={{ "--d": `${1400 + dot * 70}ms` } as CSSProperties}
+            />
           ))}
         </span>
         <span className="pl-film-count">
           <i className="is-before">6</i>
           <i className="is-after">0</i>
         </span>
-        <span className="pl-film-after-label">trackers after &ldquo;reject&rdquo;</span>
+        <span className="pl-film-after-label">
+          trackers after &ldquo;reject&rdquo;
+        </span>
       </div>
     </div>
   );
@@ -484,7 +495,15 @@ function HeadersScene() {
 
 /** What the hosting makes binding, and what it therefore rules out. */
 function BindScene() {
-  const binding = ["GDPR", "CCPA", "ADA III", "FTC §5", "State laws", "VPPA", "CIPA"];
+  const binding = [
+    "GDPR",
+    "CCPA",
+    "ADA III",
+    "FTC §5",
+    "State laws",
+    "VPPA",
+    "CIPA",
+  ];
   const excluded = ["ePrivacy", "EAA", "DSA", "AI Act", "NIS 2", "DDG §5"];
   return (
     <div className="pl-film-bind">

@@ -71,7 +71,8 @@ export function readCookies(
       ?.slice(7)
       .replace(/^\./, "")
       .toLowerCase();
-    if (domain && !host.endsWith(domain) && !domain.endsWith(host)) thirdParty += 1;
+    if (domain && !host.endsWith(domain) && !domain.endsWith(host))
+      thirdParty += 1;
   }
   return { names, thirdParty };
 }
@@ -109,16 +110,20 @@ export function precheckChecks(input: PrecheckInput): PrecheckReport {
   const csp = get("content-security-policy");
   const hsts = get("strict-transport-security");
   const xfo = get("x-frame-options");
-  const frameAncestors = csp ? /frame-ancestors[^;]*/i.exec(csp)?.[0] ?? null : null;
+  const frameAncestors = csp
+    ? (/frame-ancestors[^;]*/i.exec(csp)?.[0] ?? null)
+    : null;
   const { names, thirdParty } = readCookies(input.setCookies, host);
 
   const $ = cheerio.load(input.body);
   const consent = CONSENT_MARKER.test(input.body);
-  const privacy = $("a[href]").toArray().some((element) => {
-    const href = $(element).attr("href") ?? "";
-    const text = $(element).text();
-    return PRIVACY_LINK.test(href) || PRIVACY_LINK.test(text);
-  });
+  const privacy = $("a[href]")
+    .toArray()
+    .some((element) => {
+      const href = $(element).attr("href") ?? "";
+      const text = $(element).text();
+      return PRIVACY_LINK.test(href) || PRIVACY_LINK.test(text);
+    });
 
   return {
     host,
@@ -133,7 +138,9 @@ export function precheckChecks(input: PrecheckInput): PrecheckReport {
       {
         id: "hsts",
         ok: Boolean(hsts),
-        detail: hsts ? (/max-age=\d+/i.exec(hsts)?.[0] ?? "header sent") : "no header",
+        detail: hsts
+          ? (/max-age=\d+/i.exec(hsts)?.[0] ?? "header sent")
+          : "no header",
       },
       {
         id: "cookies",
@@ -156,7 +163,11 @@ export function precheckChecks(input: PrecheckInput): PrecheckReport {
       {
         id: "framing",
         ok: Boolean(xfo) || Boolean(frameAncestors),
-        detail: xfo ? `x-frame-options: ${xfo.toLowerCase()}` : frameAncestors ? "frame-ancestors" : "none",
+        detail: xfo
+          ? `x-frame-options: ${xfo.toLowerCase()}`
+          : frameAncestors
+            ? "frame-ancestors"
+            : "none",
       },
     ],
   };
@@ -186,7 +197,9 @@ export function scoreDistribution(): ScoreDistribution {
 /** The bucketing on its own, so it can be tested without a store — and a test
  *  of it must not be the thing that deletes the operator's records. */
 export function bucketScores(input: number[]): ScoreDistribution {
-  const scores = input.map((score) => Math.min(100, Math.max(0, Math.round(score))));
+  const scores = input.map((score) =>
+    Math.min(100, Math.max(0, Math.round(score))),
+  );
 
   /* The last bucket is closed on both ends, or a dossier that scored 100 — the
      best result this product can produce — would be missing from the picture
@@ -194,7 +207,8 @@ export function bucketScores(input: number[]): ScoreDistribution {
   const buckets = [0, 20, 40, 60, 80].map((from) => ({
     from,
     count: scores.filter(
-      (score) => score >= from && (from === 80 ? score <= 100 : score < from + 20),
+      (score) =>
+        score >= from && (from === 80 ? score <= 100 : score < from + 20),
     ).length,
   }));
 
@@ -231,13 +245,19 @@ const FUNNEL_EVENTS = new Set([
  *  a disk fills up quietly. */
 const FUNNEL_MAX_BYTES = 2_000_000;
 
-export function recordFunnelEvent(event: unknown, file = join(config.dataDir, "funnel.jsonl")): boolean {
+export function recordFunnelEvent(
+  event: unknown,
+  file = join(config.dataDir, "funnel.jsonl"),
+): boolean {
   if (typeof event !== "string" || !FUNNEL_EVENTS.has(event)) return false;
   try {
     if (existsSync(file) && statSync(file).size > FUNNEL_MAX_BYTES) {
       renameSync(file, `${file}.1`);
     }
-    appendFileSync(file, `${JSON.stringify({ at: new Date().toISOString(), event })}\n`);
+    appendFileSync(
+      file,
+      `${JSON.stringify({ at: new Date().toISOString(), event })}\n`,
+    );
     return true;
   } catch {
     // A read-only data directory means the page works and the counts do not.

@@ -221,7 +221,9 @@ export async function shoot(
          * which is the whole point of it: blurring the body blurs the page and
          * files a grey rectangle as evidence.
          */
-        const selector = root.body ? s.selector : s.selector.replace(/^body\s+/, "");
+        const selector = root.body
+          ? s.selector
+          : s.selector.replace(/^body\s+/, "");
         const found = Array.from(
           root.querySelectorAll<BlurTarget>(selector),
         ).concat(

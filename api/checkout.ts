@@ -26,7 +26,10 @@ import {
  * email that already contains both. Nothing on the customer's side can edit
  * metadata after the session is created, so the pairing cannot drift.
  */
-export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
+export default async function handler(
+  req: ApiRequest,
+  res: ApiResponse,
+): Promise<void> {
   applyCors(req, res);
 
   if (req.method === "OPTIONS") {
@@ -121,7 +124,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
                operator carries the VAT question, which the README states
                rather than hides. */
             tax_behavior: "inclusive",
-            ...(plan.interval ? { recurring: { interval: plan.interval } } : {}),
+            ...(plan.interval
+              ? { recurring: { interval: plan.interval } }
+              : {}),
             product_data: {
               name:
                 plan.id === "single"
@@ -154,7 +159,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       res.status(500).json({ error: error.message });
       return;
     }
-    const message = error instanceof Stripe.errors.StripeError ? error.message : "The order could not be started.";
+    const message =
+      error instanceof Stripe.errors.StripeError
+        ? error.message
+        : "The order could not be started.";
     res.status(502).json({ error: message });
   }
 }

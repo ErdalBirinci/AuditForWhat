@@ -31,7 +31,9 @@ export function SectionRail({ ready }: { ready: boolean }) {
 
     const collect = () =>
       setItems((current) => {
-        const next = Array.from(document.querySelectorAll<HTMLElement>("main section[id]"))
+        const next = Array.from(
+          document.querySelectorAll<HTMLElement>("main section[id]"),
+        )
           .map((section) => ({
             id: section.id,
             label: section.querySelector("h2")?.textContent?.trim() ?? "",
@@ -43,7 +45,11 @@ export function SectionRail({ ready }: { ready: boolean }) {
           current.length === next.length &&
           current.every((item, index) => {
             const other = next[index];
-            return other !== undefined && item.id === other.id && item.label === other.label;
+            return (
+              other !== undefined &&
+              item.id === other.id &&
+              item.label === other.label
+            );
           });
         if (same) return current;
         return next;
@@ -80,7 +86,10 @@ export function SectionRail({ ready }: { ready: boolean }) {
           .filter((entry) => entry.isIntersecting)
           .map((entry) => entry.target as HTMLElement)
           .filter((section) => known.has(section.id))
-          .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+          .sort(
+            (a, b) =>
+              a.getBoundingClientRect().top - b.getBoundingClientRect().top,
+          );
         if (visible[0]) setActive(visible[0].id);
       },
       // A section counts as read once its heading is genuinely under the
@@ -89,7 +98,9 @@ export function SectionRail({ ready }: { ready: boolean }) {
       // any more, so there is no chrome for a section to hide behind.
       { rootMargin: "-88px 0px -65% 0px", threshold: 0 },
     );
-    for (const section of document.querySelectorAll<HTMLElement>("main section[id]")) {
+    for (const section of document.querySelectorAll<HTMLElement>(
+      "main section[id]",
+    )) {
       observer.observe(section);
     }
     return () => observer.disconnect();

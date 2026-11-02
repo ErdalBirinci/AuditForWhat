@@ -34,7 +34,8 @@ for await (const chunk of res.body) {
     for (const line of frame.split("\n")) {
       if (!line.startsWith("data: ")) continue;
       const event = JSON.parse(line.slice(6));
-      if (event.type === "phase") process.stdout.write(`  [${event.phase.status}] ${event.phase.id}\n`);
+      if (event.type === "phase")
+        process.stdout.write(`  [${event.phase.status}] ${event.phase.id}\n`);
       if (event.type === "done") result = event.result;
       if (event.type === "failed") failed = event.message;
     }
@@ -49,5 +50,9 @@ if (!result) {
   console.error("stream ended without a done frame");
   process.exit(1);
 }
-console.log(`done: ${result.id} score=${result.scorecard.overall} verdict=${result.scorecard.verdict}`);
-console.log(`noticeDisclosures=${Array.isArray(result.transparency.noticeDisclosures)} serviceSurface=${result.serviceSurface !== undefined} frameworks=${result.frameworks.length}`);
+console.log(
+  `done: ${result.id} score=${result.scorecard.overall} verdict=${result.scorecard.verdict}`,
+);
+console.log(
+  `noticeDisclosures=${Array.isArray(result.transparency.noticeDisclosures)} serviceSurface=${result.serviceSurface !== undefined} frameworks=${result.frameworks.length}`,
+);

@@ -31,7 +31,10 @@ const iso = () => new Date().toISOString().slice(0, 10);
 
 function vendorsFrom(audit: AuditResult | null, fallback: string[]): string[] {
   if (!audit) return fallback;
-  const observed = [...new Set(audit.trackers.map((t) => t.name))];
+  /* The lists are read from a stored record, and a record written before the
+     engine observed trackers has no such field: `as AuditResult` is a promise
+     to the compiler, not a check of the file. */
+  const observed = [...new Set((audit.trackers ?? []).map((t) => t.name))];
   return observed.length ? observed : fallback;
 }
 
@@ -60,12 +63,19 @@ function policyPath(audit: AuditResult | null): string {
     /* not absolute — it is already the path the record should carry */
   }
   if (!path.startsWith("/")) path = "/privacy-policy";
-  return path.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]/g, "");
+  return path
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/[\r\n]/g, "");
 }
 
-export function privacyPolicy(audit: AuditResult | null, req: RemediationRequest): RemediationDoc {
+export function privacyPolicy(
+  audit: AuditResult | null,
+  req: RemediationRequest,
+): RemediationDoc {
   const controller = req.controllerName?.trim() || "[Controller legal name]";
-  const address = req.controllerAddress?.trim() || "[Registered postal address]";
+  const address =
+    req.controllerAddress?.trim() || "[Registered postal address]";
   const contact = req.contactEmail?.trim() || "[contact email]";
   const dpo = req.dpoEmail?.trim() || req.contactEmail?.trim() || "[DPO email]";
   const vendors = vendorsFrom(audit, ["analytics provider", "tag manager"]);
@@ -148,7 +158,10 @@ export function privacyPolicy(audit: AuditResult | null, req: RemediationRequest
   };
 }
 
-export function cookieBanner(audit: AuditResult | null, req: RemediationRequest): RemediationDoc {
+export function cookieBanner(
+  audit: AuditResult | null,
+  req: RemediationRequest,
+): RemediationDoc {
   const contact = req.contactEmail?.trim() || "[contact email]";
   const existing = audit?.consent.bannerLibrary;
 
@@ -413,7 +426,9 @@ export function cookieBanner(audit: AuditResult | null, req: RemediationRequest)
   return {
     id: "cookie-banner",
     title: "ePrivacy consent gate",
-    subtitle: existing ? `Replaces the ${existing} configuration, which failed the reject-parity and granularity tests` : "Consent-gated tag loading, prior to any third-party request",
+    subtitle: existing
+      ? `Replaces the ${existing} configuration, which failed the reject-parity and granularity tests`
+      : "Consent-gated tag loading, prior to any third-party request",
     notices: [
       "The script stores the consent record in localStorage, not a cookie. A CMP that writes its own cookie to remember consent is itself caught by Art. 5(3), and the Planet49 line of authority does not exempt it.",
       "Scripts are withheld, not merely disabled. A script that loads and then declines to fire has already disclosed the visitor's IP address and referrer to the third party, which is the access to information that Art. 5(3) regulates.",
@@ -459,10 +474,15 @@ function controllerLiteral(req: RemediationRequest): string {
   return (req.controllerName ?? "Controller").replace(/["\\]/g, "");
 }
 
-export function securityTxt(audit: AuditResult | null, req: RemediationRequest): RemediationDoc {
+export function securityTxt(
+  audit: AuditResult | null,
+  req: RemediationRequest,
+): RemediationDoc {
   const host = audit?.infrastructure.hostname ?? "example.org";
   const contactEmail = req.contactEmail?.trim() || `security@${host}`;
-  const expires = new Date(Date.now() + 275 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const expires = new Date(Date.now() + 275 * 24 * 3600 * 1000)
+    .toISOString()
+    .slice(0, 10);
   const canonical = `https://${host}/.well-known/security.txt`;
   const code = [
     "# Codeforwhat Sovereign Auditor - RFC 9116 security.txt",
@@ -523,20 +543,43 @@ export function securityTxt(audit: AuditResult | null, req: RemediationRequest):
   };
 }
 
-export function accessibilityStatement(audit: AuditResult | null): RemediationDoc {
+export function accessibilityStatement(
+  audit: AuditResult | null,
+): RemediationDoc {
   const host = audit?.infrastructure.hostname ?? "example.org";
   const a = audit?.accessibility;
   const m = a?.markers;
   const known: string[] = [];
   if (m) {
-    if (m.zoomDisabled) known.push("The page previously disabled browser zoom. This is being removed so the page can be enlarged to 200% without loss of content, as WCAG 2.1 AA 1.4.4 requires.");
-    if (m.imagesWithoutAlt) known.push(`${m.imagesWithoutAlt} image(s) lacked alternative text. Alternative text is being added so the content of each image is available to a screen reader under 1.1.1.`);
-    if (m.unlabelledControls) known.push(`${m.unlabelledControls} form control(s) lacked a programmatic label. Labels are being associated with their controls under 1.3.1 and 3.3.2.`);
-    if (m.focusOutlineRemoved) known.push("The site previously suppressed the keyboard focus indicator. A visible focus indicator is being restored under 2.4.7.");
-    if (!m.hasSkipLink) known.push("A skip navigation mechanism is being added so keyboard users can bypass the repeated header on each page, as 2.4.1 requires.");
-    if (m.videosWithoutCaptions) known.push(`${m.videosWithoutCaptions} video(s) lacked captions. Captions are being produced under 1.2.2.`);
+    if (m.zoomDisabled)
+      known.push(
+        "The page previously disabled browser zoom. This is being removed so the page can be enlarged to 200% without loss of content, as WCAG 2.1 AA 1.4.4 requires.",
+      );
+    if (m.imagesWithoutAlt)
+      known.push(
+        `${m.imagesWithoutAlt} image(s) lacked alternative text. Alternative text is being added so the content of each image is available to a screen reader under 1.1.1.`,
+      );
+    if (m.unlabelledControls)
+      known.push(
+        `${m.unlabelledControls} form control(s) lacked a programmatic label. Labels are being associated with their controls under 1.3.1 and 3.3.2.`,
+      );
+    if (m.focusOutlineRemoved)
+      known.push(
+        "The site previously suppressed the keyboard focus indicator. A visible focus indicator is being restored under 2.4.7.",
+      );
+    if (!m.hasSkipLink)
+      known.push(
+        "A skip navigation mechanism is being added so keyboard users can bypass the repeated header on each page, as 2.4.1 requires.",
+      );
+    if (m.videosWithoutCaptions)
+      known.push(
+        `${m.videosWithoutCaptions} video(s) lacked captions. Captions are being produced under 1.2.2.`,
+      );
   }
-  if (!known.length) known.push("The audit detected no non-conformance in the markers it can measure automatically. Limitations still apply, and they are listed below.");
+  if (!known.length)
+    known.push(
+      "The audit detected no non-conformance in the markers it can measure automatically. Limitations still apply, and they are listed below.",
+    );
 
   return {
     id: "accessibility-statement",
@@ -580,7 +623,10 @@ export function accessibilityStatement(audit: AuditResult | null): RemediationDo
   };
 }
 
-export function aiDisclosure(audit: AuditResult | null, req: RemediationRequest): RemediationDoc {
+export function aiDisclosure(
+  audit: AuditResult | null,
+  req: RemediationRequest,
+): RemediationDoc {
   const surfaces = audit?.aiAct.aiSurfaces ?? [];
   const hasAi = surfaces.length > 0;
   const host = audit?.infrastructure.hostname ?? "example.org";
@@ -629,7 +675,10 @@ export function aiDisclosure(audit: AuditResult | null, req: RemediationRequest)
         body: hasAi
           ? [
               `The crawl detected ${surfaces.length} AI surface(s) on this service:`,
-              ...surfaces.map((s) => `- ${s.kind}${s.vendor ? ` (${s.vendor})` : ""}, observed at ${s.evidence}`),
+              ...surfaces.map(
+                (s) =>
+                  `- ${s.kind}${s.vendor ? ` (${s.vendor})` : ""}, observed at ${s.evidence}`,
+              ),
               audit?.aiAct.disclosurePresent
                 ? `Disclosure language is already present in the published material: ${audit.aiAct.disclosureEvidence.slice(0, 3).join("; ")}. The remaining question is whether it appears at the point of interaction rather than only in a policy page.`
                 : "No disclosure language was found anywhere in the crawled material, which is an Art. 50(1) failure wherever the surface is genuinely an AI system.",
@@ -672,7 +721,11 @@ export const GENERATORS = {
 
 export type GeneratorId = keyof typeof GENERATORS;
 
-export function generate(id: string, audit: AuditResult | null, req: RemediationRequest): RemediationDoc | null {
+export function generate(
+  id: string,
+  audit: AuditResult | null,
+  req: RemediationRequest,
+): RemediationDoc | null {
   const generator = GENERATORS[id as GeneratorId];
   if (!generator) return null;
   return generator(audit, req);

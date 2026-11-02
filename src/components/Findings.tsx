@@ -279,7 +279,10 @@ export function Findings({
     [triage],
   );
 
-  const onDecided = useCallback((record: TriageRecord) => setTriage(record), []);
+  const onDecided = useCallback(
+    (record: TriageRecord) => setTriage(record),
+    [],
+  );
   const [filter, setFilter] = useState<Filter>(
     () =>
       readFilter("verdict", ["all", "fail", "warn", "manual"], "all") as Filter,
@@ -396,7 +399,11 @@ export function Findings({
         </div>
         <p className="text-[12.5px] text-ink-2">
           {shown.length} {t("section.findings").toLowerCase()}
-          {triage && triage.counts.accepted + triage.counts.fixed + triage.counts.falsePositive > 0
+          {triage &&
+          triage.counts.accepted +
+            triage.counts.fixed +
+            triage.counts.falsePositive >
+            0
             ? ` · ${triage.counts.accepted} ${t("triage.accepted").toLowerCase()} · ${triage.counts.fixed} ${t("triage.fixed").toLowerCase()} · ${triage.counts.falsePositive} ${t("triage.dismissed").toLowerCase()}`
             : ""}
         </p>

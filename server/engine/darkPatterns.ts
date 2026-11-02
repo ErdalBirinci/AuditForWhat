@@ -59,10 +59,19 @@ const MISLEADING_HIERARCHY = [
   /<a[^>]+(class|style)\s*=\s*["'][^"']*(btn|button)[^"']*["'][^>]*>[^<]*(skip|close|dismiss)[^<]*<\/a>/gi,
 ];
 
-export function analyseDarkPatterns(pages: PageArtifact[]): DarkPatternObservation {
+export function analyseDarkPatterns(
+  pages: PageArtifact[],
+): DarkPatternObservation {
   const observation: DarkPatternObservation = {
-    confirmshaming: [], forcedAction: [], visualInterference: [], disguisedAds: [],
-    preselection: [], roachMotel: [], urgentLanguage: [], misleadingHierarchy: [], hiddenInformation: [],
+    confirmshaming: [],
+    forcedAction: [],
+    visualInterference: [],
+    disguisedAds: [],
+    preselection: [],
+    roachMotel: [],
+    urgentLanguage: [],
+    misleadingHierarchy: [],
+    hiddenInformation: [],
     score: 100,
   };
 
@@ -78,9 +87,12 @@ export function analyseDarkPatterns(pages: PageArtifact[]): DarkPatternObservati
       ["forcedAction", FORCED_ACTION],
     ] as const) {
       for (const pattern of patterns) {
-        for (const match of bodyText.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) {
+        for (const match of bodyText.matchAll(
+          new RegExp(pattern.source, `${pattern.flags}g`),
+        )) {
           const snippet = match[0].trim();
-          if (snippet.length > 4) observation[bucket].push(snippet.slice(0, 140));
+          if (snippet.length > 4)
+            observation[bucket].push(snippet.slice(0, 140));
         }
       }
     }
@@ -89,19 +101,29 @@ export function analyseDarkPatterns(pages: PageArtifact[]): DarkPatternObservati
     $("button, a[role=button], input[type=button]").each((_, el) => {
       const label = $(el).text().replace(/\s+/g, " ").trim();
       if (!label) return;
-      if (/i(?:'ll|’ll| will)?\s*(?:keep|accept|stay|tolerate)|no\s*thanks|nein,?\s*ich|non,?\s*je\s*(garde|continue)|hay[ıi]r,?\s*kötü/i.test(label)) {
-        observation.confirmshaming.push(`Reject control labelled "${label.slice(0, 90)}"`);
+      if (
+        /i(?:'ll|’ll| will)?\s*(?:keep|accept|stay|tolerate)|no\s*thanks|nein,?\s*ich|non,?\s*je\s*(garde|continue)|hay[ıi]r,?\s*kötü/i.test(
+          label,
+        )
+      ) {
+        observation.confirmshaming.push(
+          `Reject control labelled "${label.slice(0, 90)}"`,
+        );
       }
     });
 
     for (const pattern of DISGUISED_ADS) {
-      for (const match of html.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) {
+      for (const match of html.matchAll(
+        new RegExp(pattern.source, `${pattern.flags}g`),
+      )) {
         observation.disguisedAds.push(match[0].trim().slice(0, 120));
       }
     }
 
     for (const pattern of VISUAL_INTERFERENCE) {
-      for (const match of html.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) {
+      for (const match of html.matchAll(
+        new RegExp(pattern.source, `${pattern.flags}g`),
+      )) {
         observation.visualInterference.push(match[0].trim().slice(0, 120));
       }
     }
@@ -119,24 +141,41 @@ export function analyseDarkPatterns(pages: PageArtifact[]): DarkPatternObservati
 
     for (const pattern of MISLEADING_HIERARCHY) {
       const matches = html.match(new RegExp(pattern.source, pattern.flags));
-      if (matches) observation.misleadingHierarchy.push(...matches.slice(0, 3).map((m) => m.slice(0, 140)));
+      if (matches)
+        observation.misleadingHierarchy.push(
+          ...matches.slice(0, 3).map((m) => m.slice(0, 140)),
+        );
     }
 
     // Subscription or account walls where withdrawal is materially harder than
     // signup - reported as a candidate, requiring confirmation by an auditor.
     const hasUnsubscribe = ROACH_MOTEL.some((p) => p.test(bodyText));
-    const hasSignup = /sign\s*up|register|registrieren|inscription|kayıt/i.test(bodyText);
-    if (hasUnsubscribe && hasSignup && !/unsubscribe\s*(link|button|page)|abmeldeseite|page\s*de\s*désabonnement|abonman\s*iptal\s*(sayfası|bağlantısı)/i.test(bodyText)) {
+    const hasSignup = /sign\s*up|register|registrieren|inscription|kayıt/i.test(
+      bodyText,
+    );
+    if (
+      hasUnsubscribe &&
+      hasSignup &&
+      !/unsubscribe\s*(link|button|page)|abmeldeseite|page\s*de\s*désabonnement|abonman\s*iptal\s*(sayfası|bağlantısı)/i.test(
+        bodyText,
+      )
+    ) {
       observation.roachMotel.push(
         "An unsubscribe route exists but no self-service withdrawal page is linked in the visible copy. Verify that withdrawal does not require contacting the controller.",
       );
     }
 
     // Hidden or collapsed mandatory information.
-    const mandatoryLinks = $("a").filter((_, el) => /terms|agb|cgu|conditions|kvk|datenschutz|privacy/i.test($(el).text()));
+    const mandatoryLinks = $("a").filter((_, el) =>
+      /terms|agb|cgu|conditions|kvk|datenschutz|privacy/i.test($(el).text()),
+    );
     mandatoryLinks.each((_, el) => {
       const cls = `${$(el).attr("class") ?? ""} ${$(el).attr("style") ?? ""}`;
-      if (/visually-hidden|sr-only|display\s*:\s*none|visibility\s*:\s*hidden|aria-hidden\s*=\s*["']true/i.test(cls)) {
+      if (
+        /visually-hidden|sr-only|display\s*:\s*none|visibility\s*:\s*hidden|aria-hidden\s*=\s*["']true/i.test(
+          cls,
+        )
+      ) {
         observation.hiddenInformation.push(
           `Link to "${$(el).text().trim().slice(0, 60) || $(el).attr("href")}" is visually hidden from sighted users.`,
         );

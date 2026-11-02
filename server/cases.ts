@@ -32,13 +32,18 @@ export interface CaseCard {
 
 function hostOf(target: string): string {
   try {
-    return new URL(/^https?:\/\//i.test(target) ? target : `https://${target}`).hostname;
+    return new URL(/^https?:\/\//i.test(target) ? target : `https://${target}`)
+      .hostname;
   } catch {
     return target.trim().toLowerCase();
   }
 }
 
-function card(audit: AuditSummary, kind: CaseCard["kind"], previous: number | null): CaseCard {
+function card(
+  audit: AuditSummary,
+  kind: CaseCard["kind"],
+  previous: number | null,
+): CaseCard {
   return {
     kind,
     score: Math.round(audit.score),
@@ -71,7 +76,9 @@ export function caseStudies(summaries: AuditSummary[], limit = 3): CaseCard[] {
   const improvements: CaseCard[] = [];
   for (const rows of byHost.values()) {
     if (rows.length < 2) continue;
-    const ordered = [...rows].sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
+    const ordered = [...rows].sort((a, b) =>
+      a.finishedAt.localeCompare(b.finishedAt),
+    );
     const first = ordered[0];
     const last = ordered[ordered.length - 1];
     if (!first || !last) continue;
@@ -87,7 +94,9 @@ export function caseStudies(summaries: AuditSummary[], limit = 3): CaseCard[] {
   const taken = new Set(improvements.map((entry) => entry.score + entry.month));
   const snapshots: CaseCard[] = [];
   const seen = new Set<string>();
-  for (const audit of [...summaries].sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))) {
+  for (const audit of [...summaries].sort((a, b) =>
+    b.finishedAt.localeCompare(a.finishedAt),
+  )) {
     const host = hostOf(audit.target);
     if (!host || seen.has(host)) continue;
     seen.add(host);

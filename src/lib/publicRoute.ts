@@ -28,7 +28,9 @@ export function resolvePublicRoute(
   const raw = fallback ?? pathname;
   const trimmedBase = base.replace(/\/+$/, "");
   const withoutBase =
-    trimmedBase && raw.startsWith(trimmedBase) ? raw.slice(trimmedBase.length) : raw;
+    trimmedBase && raw.startsWith(trimmedBase)
+      ? raw.slice(trimmedBase.length)
+      : raw;
   const path = withoutBase.replace(/\/+$/, "") || "/";
   return { path, restored: fallback };
 }

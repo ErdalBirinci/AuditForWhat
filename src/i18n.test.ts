@@ -59,7 +59,9 @@ describe("i18n dictionaries", () => {
           if (translated === undefined) continue;
 
           const expected = [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
-          const actual = [...translated.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+          const actual = [...translated.matchAll(/\{(\w+)\}/g)].map(
+            (m) => m[1],
+          );
 
           const missing = expected.filter((p) => !actual.includes(p));
           const added = actual.filter((p) => !expected.includes(p));
@@ -70,14 +72,22 @@ describe("i18n dictionaries", () => {
             );
           }
         }
-        assert.deepEqual(drift, [], `${locale.id} placeholder drift:\n  ${drift.join("\n  ")}`);
+        assert.deepEqual(
+          drift,
+          [],
+          `${locale.id} placeholder drift:\n  ${drift.join("\n  ")}`,
+        );
       });
 
       it("has no empty translation", () => {
         const blank = Object.entries(dict)
           .filter(([, value]) => value.trim() === "")
           .map(([key]) => key);
-        assert.deepEqual(blank, [], `${locale.id} has ${blank.length} blank string(s)`);
+        assert.deepEqual(
+          blank,
+          [],
+          `${locale.id} has ${blank.length} blank string(s)`,
+        );
       });
 
       it("actually differs from en — a copy is not a translation", () => {
@@ -123,7 +133,11 @@ describe("i18n dictionaries", () => {
     for (const key of Object.keys(reference)) {
       for (const locale of LOCALES) {
         const value = translate(locale.id, key);
-        assert.notEqual(value, key, `${locale.id}: ${key} fell back to the key itself`);
+        assert.notEqual(
+          value,
+          key,
+          `${locale.id}: ${key} fell back to the key itself`,
+        );
         assert.notEqual(value, "", `${locale.id}: ${key} is empty`);
       }
     }

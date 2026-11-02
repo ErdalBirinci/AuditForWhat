@@ -9,7 +9,9 @@ describe("POST /api/download", () => {
     try {
       // The PDF magic number, because a content-type check is not a payload
       // check: the endpoint must return exactly what it was handed.
-      const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
+      const bytes = new Uint8Array([
+        0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37,
+      ]);
       const res = await fetch(`${base}/api/download?filename=dossier.pdf`, {
         method: "POST",
         headers: { "Content-Type": "application/pdf" },
@@ -17,7 +19,10 @@ describe("POST /api/download", () => {
       });
 
       assert.equal(res.status, 200);
-      assert.match(res.headers.get("content-disposition") ?? "", /^attachment; filename="dossier\.pdf"$/);
+      assert.match(
+        res.headers.get("content-disposition") ?? "",
+        /^attachment; filename="dossier\.pdf"$/,
+      );
       const body = new Uint8Array(await res.arrayBuffer());
       assert.deepEqual(body, bytes);
     } finally {
@@ -64,7 +69,10 @@ describe("POST /api/download", () => {
       });
 
       assert.equal(res.status, 200);
-      assert.equal(res.headers.get("content-disposition"), 'attachment; filename="dossier.pdf"');
+      assert.equal(
+        res.headers.get("content-disposition"),
+        'attachment; filename="dossier.pdf"',
+      );
       const body = Buffer.from(await res.arrayBuffer());
       assert.equal(body.toString("utf8"), "%PDF-1.7 dossier");
       // Truncation is the silent failure mode, so the length is asserted
@@ -81,14 +89,20 @@ describe("POST /api/download", () => {
     // not the only place a filename ends up.
     const { base, close } = await serve();
     try {
-      const res = await fetch(`${base}/api/download?filename=${encodeURIComponent('a"b\\c/d\r\n--x.pdf')}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/pdf" },
-        body: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
-      });
+      const res = await fetch(
+        `${base}/api/download?filename=${encodeURIComponent('a"b\\c/d\r\n--x.pdf')}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/pdf" },
+          body: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+        },
+      );
 
       assert.equal(res.status, 200);
-      assert.equal(res.headers.get("content-disposition"), 'attachment; filename="abcd--x.pdf"');
+      assert.equal(
+        res.headers.get("content-disposition"),
+        'attachment; filename="abcd--x.pdf"',
+      );
     } finally {
       await close();
     }
@@ -97,7 +111,9 @@ describe("POST /api/download", () => {
   it("rejects an empty body rather than attaching nothing", async () => {
     const { base, close } = await serve();
     try {
-      const res = await fetch(`${base}/api/download?filename=empty.pdf`, { method: "POST" });
+      const res = await fetch(`${base}/api/download?filename=empty.pdf`, {
+        method: "POST",
+      });
       assert.equal(res.status, 400);
     } finally {
       await close();

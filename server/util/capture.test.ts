@@ -164,11 +164,17 @@ describe("captureRecord", () => {
       shot({ redacted: false, redactions: 0, unseenFrames: 2 }),
     );
     assert.equal(record.unseenFrames, 2);
-    assert.equal(record.redacted, false, "nothing was blurred, and that is not a frame count");
+    assert.equal(
+      record.redacted,
+      false,
+      "nothing was blurred, and that is not a frame count",
+    );
   });
 
   it("says zero rather than nothing when every frame was readable", () => {
-    const record = captureRecord(shot({ redacted: true, redactions: 1, unseenFrames: 0 }));
+    const record = captureRecord(
+      shot({ redacted: true, redactions: 1, unseenFrames: 0 }),
+    );
     assert.equal(
       record.unseenFrames,
       0,

@@ -33,7 +33,8 @@ export function FindingsMatrix({
         (severity) =>
           f.findings.filter(
             (finding) =>
-              finding.severity === severity && (finding.verdict === "fail" || finding.verdict === "warn"),
+              finding.severity === severity &&
+              (finding.verdict === "fail" || finding.verdict === "warn"),
           ).length,
       );
       return {
@@ -63,7 +64,11 @@ export function FindingsMatrix({
               {t("matrix.instrument")}
             </th>
             {SEVERITIES.map((severity) => (
-              <th key={severity} scope="col" className="label px-1 pb-2 text-center font-medium">
+              <th
+                key={severity}
+                scope="col"
+                className="label px-1 pb-2 text-center font-medium"
+              >
                 {severityLabel(locale, severity)}
               </th>
             ))}
@@ -75,11 +80,17 @@ export function FindingsMatrix({
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-line-soft">
-              <th scope="row" className="py-2 pr-3 text-left font-medium text-ink">
+              <th
+                scope="row"
+                className="py-2 pr-3 text-left font-medium text-ink"
+              >
                 {row.name}
               </th>
               {row.counts.map((count, index) => (
-                <td key={`${row.id}-${index}`} className="px-1 py-2 text-center">
+                <td
+                  key={`${row.id}-${index}`}
+                  className="px-1 py-2 text-center"
+                >
                   <span
                     className="tabular inline-flex h-7 min-w-7 items-center justify-center rounded-[var(--r-inner)] px-1.5 font-medium"
                     style={{
@@ -87,14 +98,17 @@ export function FindingsMatrix({
                         count > 0
                           ? `color-mix(in srgb, var(--color-fail) ${8 + (count / peak) * 26}%, transparent)`
                           : "transparent",
-                      color: count > 0 ? "var(--color-fail)" : "var(--color-ink-3)",
+                      color:
+                        count > 0 ? "var(--color-fail)" : "var(--color-ink-3)",
                     }}
                   >
                     {count > 0 ? count : "·"}
                   </span>
                 </td>
               ))}
-              <td className="tabular py-2 pl-3 text-right font-semibold text-ink">{row.total}</td>
+              <td className="tabular py-2 pl-3 text-right font-semibold text-ink">
+                {row.total}
+              </td>
             </tr>
           ))}
         </tbody>

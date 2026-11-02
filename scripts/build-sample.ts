@@ -19,8 +19,12 @@ import { join, resolve } from "node:path";
 import { EvidenceLedger } from "../server/engine/ledger.js";
 import { generate, isoDate } from "../server/engine/remediation.js";
 import { config } from "../server/config.js";
+import { auditRecordId, isAuditRecord } from "../server/recordEntry.js";
 import type { AuditResult } from "../server/types.js";
-import type { RemediationDoc, RemediationRequest } from "../server/engine/remediation.js";
+import type {
+  RemediationDoc,
+  RemediationRequest,
+} from "../server/engine/remediation.js";
 
 /** The target frozen into the bundle: reserved by IANA for documentation, so
  *  publishing an assessment of it makes no claim about anybody's site. */
@@ -43,7 +47,13 @@ interface AuditSummary {
   engine: string;
 }
 
-const DOCUMENTS = ["privacy-policy", "cookie-banner", "security-txt", "accessibility-statement", "ai-disclosure"];
+const DOCUMENTS = [
+  "privacy-policy",
+  "cookie-banner",
+  "security-txt",
+  "accessibility-statement",
+  "ai-disclosure",
+];
 
 /**
  * The source record to freeze.
@@ -64,7 +74,7 @@ const DOCUMENTS = ["privacy-policy", "cookie-banner", "security-txt", "accessibi
 async function pickAudit(): Promise<AuditResult> {
   let files: string[] = [];
   try {
-    files = (await readdir(AUDITS)).filter((f) => f.endsWith(".json"));
+    files = (await readdir(AUDITS)).filter((f) => auditRecordId(f) !== null);
   } catch {
     /* no data directory on this machine — the committed record is the source */
   }
@@ -72,7 +82,17 @@ async function pickAudit(): Promise<AuditResult> {
   const matches: AuditResult[] = [];
   for (const file of files) {
     try {
-      const parsed = JSON.parse(await readFile(join(AUDITS, file), "utf8")) as AuditResult;
+      /* A store directory holds `<id>.json` and `<id>.summary.json` beside
+         it, and the freeze used to read both as audits: the summary carries
+         the sample target, so it matched, and `generate` then died on the
+         first field a summary does not carry. That took `npm run sample` —
+         and with it `predeploy` — down on a file the engine had written
+         itself. A file is a record only if its name and its shape both say so. */
+      const parsed: unknown = JSON.parse(
+        await readFile(join(AUDITS, file), "utf8"),
+      );
+      if (!isAuditRecord(parsed)) continue;
+      if (parsed.id !== auditRecordId(file)) continue;
       if (parsed.canonicalUrl === SAMPLE_CANONICAL) matches.push(parsed);
     } catch {
       /* an unreadable record is not a reason to fail the freeze */
@@ -84,8 +104,11 @@ async function pickAudit(): Promise<AuditResult> {
   }
 
   try {
-    const committed = JSON.parse(await readFile(join(OUT, "audit.json"), "utf8")) as AuditResult;
-    if (committed.canonicalUrl === SAMPLE_CANONICAL) return committed;
+    const committed: unknown = JSON.parse(
+      await readFile(join(OUT, "audit.json"), "utf8"),
+    );
+    if (isAuditRecord(committed) && committed.canonicalUrl === SAMPLE_CANONICAL)
+      return committed;
   } catch {
     /* nothing to fall back to */
   }
@@ -129,7 +152,8 @@ function summarise(audit: AuditResult): AuditSummary {
     score: audit.scorecard.overall,
     verdict: audit.scorecard.verdict,
     hostingRegion: audit.territoriality.hostingRegion,
-    bindingFrameworks: audit.frameworks.filter((framework) => framework.binding).length,
+    bindingFrameworks: audit.frameworks.filter((framework) => framework.binding)
+      .length,
     engine: audit.engine.primary,
   };
 }
@@ -173,12 +197,23 @@ async function main(): Promise<void> {
   // A generated file is only as stable as the clock it was written against.
   // Pinning the date keeps a re-run from rewriting every document that says
   // when it was produced, which would make the diff unreadable for no reason.
-  const request = { auditId: audit.id, generatedAt: isoDate() } as RemediationRequest;
+  const request = {
+    auditId: audit.id,
+    generatedAt: isoDate(),
+  } as RemediationRequest;
   const documents = Object.fromEntries(
     DOCUMENTS.map((id) => {
       const doc = generate(id, audit, request);
-      if (!doc) throw new Error(`Generator "${id}" did not produce a document.`);
-      return [id, { doc: doc as RemediationDoc, sourceAudit: audit.id, personalised: true }];
+      if (!doc)
+        throw new Error(`Generator "${id}" did not produce a document.`);
+      return [
+        id,
+        {
+          doc: doc as RemediationDoc,
+          sourceAudit: audit.id,
+          personalised: true,
+        },
+      ];
     }),
   );
 
@@ -200,8 +235,12 @@ async function main(): Promise<void> {
     total += json.length;
     console.log(`  src/sample/${name}  ${Math.round(json.length / 1024)}KB`);
   }
-  console.log(`\nSample frozen: ${audit.id} (${audit.scorecard.overall}/100, ${audit.scorecard.verdict}).`);
-  console.log(`Total ${(total / 1024).toFixed(0)}KB, generated ${new Date().toISOString()}.`);
+  console.log(
+    `\nSample frozen: ${audit.id} (${audit.scorecard.overall}/100, ${audit.scorecard.verdict}).`,
+  );
+  console.log(
+    `Total ${(total / 1024).toFixed(0)}KB, generated ${new Date().toISOString()}.`,
+  );
 }
 
 await main();

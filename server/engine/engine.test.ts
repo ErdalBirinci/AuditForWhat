@@ -1539,9 +1539,15 @@ describe("rule table identity", () => {
 
   test("moves when a field that decides a verdict moves", () => {
     const original = controlTableVersion(base);
-    const severity = base.map((c, i) => (i === 0 ? { ...c, severity: "info" as const } : c));
-    const title = base.map((c, i) => (i === 0 ? { ...c, title: `${c.title} (revised)` } : c));
-    const manual = base.map((c, i) => (i === 0 ? { ...c, manualOnly: true } : c));
+    const severity = base.map((c, i) =>
+      i === 0 ? { ...c, severity: "info" as const } : c,
+    );
+    const title = base.map((c, i) =>
+      i === 0 ? { ...c, title: `${c.title} (revised)` } : c,
+    );
+    const manual = base.map((c, i) =>
+      i === 0 ? { ...c, manualOnly: true } : c,
+    );
     const dropped = base.slice(1);
 
     for (const [label, table] of [
@@ -1561,6 +1567,9 @@ describe("rule table identity", () => {
   test("stamps the shipping table, and says how many controls it holds", () => {
     assert.equal(RULES_VERSION, controlTableVersion(CONTROLS));
     assert.match(RULES_VERSION, /^[0-9a-f]{12}$/);
-    assert.ok(CONTROLS.length > 100, `only ${CONTROLS.length} controls in the table`);
+    assert.ok(
+      CONTROLS.length > 100,
+      `only ${CONTROLS.length} controls in the table`,
+    );
   });
 });

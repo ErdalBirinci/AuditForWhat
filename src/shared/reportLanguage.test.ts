@@ -32,7 +32,17 @@ describe("report languages", () => {
   });
 
   it("refuses the near-misses a form or a hand-written request can carry", () => {
-    for (const value of ["DE", "de-DE", "deutsch", "", "en ", 5, null, undefined, {}]) {
+    for (const value of [
+      "DE",
+      "de-DE",
+      "deutsch",
+      "",
+      "en ",
+      5,
+      null,
+      undefined,
+      {},
+    ]) {
       assert.equal(isReportLanguage(value), false, `accepted ${String(value)}`);
     }
   });

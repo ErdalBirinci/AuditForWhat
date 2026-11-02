@@ -23,9 +23,8 @@ process.env.SA_PERSIST_DIR = join(root, "audits");
 process.env.SA_TRIAGE_DIR = join(root, "triage");
 process.env.OPERATOR_HMAC_KEY = "test-operator-key";
 
-const { clearTriage, countTriage, readTriage, setTriage } = await import(
-  "./triage.js"
-);
+const { clearTriage, countTriage, readTriage, setTriage } =
+  await import("./triage.js");
 const { saveAudit, getAudit } = await import("./store.js");
 const { serve } = await import("./testkit");
 
@@ -251,14 +250,11 @@ describe("the triage routes", () => {
     try {
       // DSA-A17 exists, but under an instrument that does not bind this target,
       // so there is nothing outstanding to accept or dismiss.
-      const res = await fetch(
-        `${base}/api/audits/${audit.id}/triage/DSA-A17`,
-        {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ state: "accepted", note: "Not ours." }),
-        },
-      );
+      const res = await fetch(`${base}/api/audits/${audit.id}/triage/DSA-A17`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ state: "accepted", note: "Not ours." }),
+      });
       assert.equal(res.status, 404);
     } finally {
       await close();

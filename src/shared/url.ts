@@ -50,7 +50,8 @@ export function normalizeSite(raw: unknown): string | null {
   const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
   try {
     const parsed = new URL(candidate);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+      return null;
     if (!parsed.hostname.includes(".")) return null;
     return parsed.href;
   } catch {
@@ -77,8 +78,10 @@ export function hostKey(value: unknown): string {
   const trimmed = value.trim();
   if (!trimmed) return "";
   try {
-    return new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`)
-      .hostname.toLowerCase()
+    return new URL(
+      /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
+    ).hostname
+      .toLowerCase()
       .replace(/^www\./, "");
   } catch {
     return "";

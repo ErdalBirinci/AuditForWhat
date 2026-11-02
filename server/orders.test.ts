@@ -27,9 +27,16 @@ describe("the order endpoints", () => {
       const res = await fetch(`${base}/api/checkout`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ site: "example.com", email: "buyer@example.com" }),
+        body: JSON.stringify({
+          site: "example.com",
+          email: "buyer@example.com",
+        }),
       });
-      assert.notEqual(res.status, 401, "the operator guard is in front of the buy button");
+      assert.notEqual(
+        res.status,
+        401,
+        "the operator guard is in front of the buy button",
+      );
       assert.equal(res.status, 500);
       const body = (await res.json()) as { error?: string };
       // Whichever variable this environment is missing, the answer names it.
@@ -46,7 +53,10 @@ describe("the order endpoints", () => {
       const res = await fetch(`${base}/api/checkout`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ site: "not a site", email: "buyer@example.com" }),
+        body: JSON.stringify({
+          site: "not a site",
+          email: "buyer@example.com",
+        }),
       });
       assert.equal(res.status, 400);
       const body = (await res.json()) as { error?: string };
@@ -62,7 +72,10 @@ describe("the order endpoints", () => {
       const res = await fetch(`${base}/api/webhook`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: "evt_test", type: "checkout.session.completed" }),
+        body: JSON.stringify({
+          id: "evt_test",
+          type: "checkout.session.completed",
+        }),
       });
       assert.notEqual(res.status, 401);
       // No signature header, so the only honest answer is a refusal — and a

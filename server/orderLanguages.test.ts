@@ -33,7 +33,12 @@ const order = (
 describe("ordered report languages", () => {
   it("remembers what a paid order asked for", () => {
     const row = recordOrderedLanguage(
-      order("cs_1", "https://shop.example.com/", "de", "2026-03-01T09:00:00.000Z"),
+      order(
+        "cs_1",
+        "https://shop.example.com/",
+        "de",
+        "2026-03-01T09:00:00.000Z",
+      ),
     );
     assert.equal(row?.language, "de");
     assert.equal(orderedLanguageCount(), 1);
@@ -56,7 +61,12 @@ describe("ordered report languages", () => {
   it("keeps one line per session when Stripe delivers the same order twice", () => {
     const before = orderedLanguageCount();
     recordOrderedLanguage(
-      order("cs_1", "https://shop.example.com/", "de", "2026-03-01T09:00:00.000Z"),
+      order(
+        "cs_1",
+        "https://shop.example.com/",
+        "de",
+        "2026-03-01T09:00:00.000Z",
+      ),
     );
     assert.equal(orderedLanguageCount(), before);
   });
@@ -68,7 +78,10 @@ describe("ordered report languages", () => {
       ),
       null,
     );
-    assert.equal(recordOrderedLanguage(order("cs_3", "https://x.example/", "", "")), null);
+    assert.equal(
+      recordOrderedLanguage(order("cs_3", "https://x.example/", "", "")),
+      null,
+    );
     assert.equal(orderedLanguageFor("nl.example"), null);
   });
 

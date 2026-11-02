@@ -23,7 +23,10 @@ describe("normalizeSite", () => {
   });
 
   it("keeps an address that is already a URL", () => {
-    assert.equal(normalizeSite("http://example.com/path"), "http://example.com/path");
+    assert.equal(
+      normalizeSite("http://example.com/path"),
+      "http://example.com/path",
+    );
   });
 
   it("ignores the space a person pasted around it", () => {
@@ -47,7 +50,11 @@ describe("normalizeSite", () => {
     const atCeiling = `example.com/${"a".repeat(MAX_URL_LENGTH - "example.com/".length)}`;
     assert.equal(atCeiling.length, MAX_URL_LENGTH);
     assert.notEqual(normalizeSite(atCeiling), null, "the limit is inclusive");
-    assert.equal(normalizeSite(`${atCeiling}a`), null, "one character over must be rejected");
+    assert.equal(
+      normalizeSite(`${atCeiling}a`),
+      null,
+      "one character over must be rejected",
+    );
   });
 
   it("refuses anything that is not a string", () => {
@@ -82,7 +89,10 @@ describe("hostKey", () => {
   });
 
   it("keeps two different sites apart", () => {
-    assert.notEqual(hostKey("https://example.com"), hostKey("https://example.net"));
+    assert.notEqual(
+      hostKey("https://example.com"),
+      hostKey("https://example.net"),
+    );
     // A subdomain is its own site: `shop.example.com` and `www.example.com`
     // are not the same host once the `www.` fold has been applied.
     assert.equal(hostKey("https://shop.example.com"), "shop.example.com");
@@ -107,7 +117,11 @@ describe("validEmail", () => {
   it("rejects what the form would otherwise let through", () => {
     assert.equal(validEmail(""), false);
     assert.equal(validEmail("not-an-address"), false);
-    assert.equal(validEmail("no-tld@example"), false, "a domain with no dot has no deliverable name");
+    assert.equal(
+      validEmail("no-tld@example"),
+      false,
+      "a domain with no dot has no deliverable name",
+    );
     assert.equal(validEmail("two @at signs@example.com"), false);
   });
 

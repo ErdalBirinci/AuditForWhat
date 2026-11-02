@@ -44,8 +44,16 @@ const SEVERITY_FILL: Record<Severity, string> = {
  * them anyway.
  */
 const COVERAGE = [
-  { key: "outcome.ok", tone: "pass" as Tone, pick: (p: { transport: string }) => p.transport === "http" },
-  { key: "overview.viaBrowser", tone: "warn" as Tone, pick: (p: { transport: string }) => p.transport === "browser" },
+  {
+    key: "outcome.ok",
+    tone: "pass" as Tone,
+    pick: (p: { transport: string }) => p.transport === "http",
+  },
+  {
+    key: "overview.viaBrowser",
+    tone: "warn" as Tone,
+    pick: (p: { transport: string }) => p.transport === "browser",
+  },
 ];
 
 export function Overview({ result, t }: { result: AuditResult; t: T }) {
@@ -57,7 +65,9 @@ export function Overview({ result, t }: { result: AuditResult; t: T }) {
   const fail = findings.filter((f) => f.verdict === "fail").length;
   const manual = findings.length - pass - warn - fail;
 
-  const open = findings.filter((f) => f.verdict === "warn" || f.verdict === "fail");
+  const open = findings.filter(
+    (f) => f.verdict === "warn" || f.verdict === "fail",
+  );
 
   const outcomes = [
     ...COVERAGE.map((bucket) => ({
@@ -73,7 +83,10 @@ export function Overview({ result, t }: { result: AuditResult; t: T }) {
   ];
 
   return (
-    <Section title={t("overview.title")} description={t("overview.description")}>
+    <Section
+      title={t("overview.title")}
+      description={t("overview.description")}
+    >
       <div className="grid gap-7 md:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-2">
           <p className="label mb-3">{t("overview.byVerdict")}</p>

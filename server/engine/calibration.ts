@@ -72,7 +72,10 @@ export interface CalibrationReport {
  * scored. It is reported separately because it is a different failure from
  * reaching the wrong verdict, and it needs a different fix.
  */
-export function calibrate(evaluator: (...args: never[]) => unknown, cases: TruthCase[]): CalibrationReport {
+export function calibrate(
+  evaluator: (...args: never[]) => unknown,
+  cases: TruthCase[],
+): CalibrationReport {
   const report: CalibrationReport = { agree: 0, disagree: [], missing: [] };
 
   for (const truth of cases) {
@@ -84,11 +87,23 @@ export function calibrate(evaluator: (...args: never[]) => unknown, cases: Truth
       if (expected === "any") continue;
       const produced = got[control];
       if (!produced) {
-        missing.push({ caseId: truth.id, control, expected, got: "unknown", because: truth.because });
+        missing.push({
+          caseId: truth.id,
+          control,
+          expected,
+          got: "unknown",
+          because: truth.because,
+        });
         continue;
       }
       if (produced.verdict !== expected) {
-        disagreements.push({ caseId: truth.id, control, expected, got: produced.verdict, because: truth.because });
+        disagreements.push({
+          caseId: truth.id,
+          control,
+          expected,
+          got: produced.verdict,
+          because: truth.because,
+        });
       }
     }
 

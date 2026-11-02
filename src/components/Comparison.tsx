@@ -1,6 +1,12 @@
 import { ArrowRight, Check, CirclePlus, RefreshCw, Timer } from "lucide-react";
 import type { Comparison as Diff } from "../lib/compare";
-import { FRAMEWORK_SHORT, severityLabel, verdictLabel, type Locale, type T } from "../i18n";
+import {
+  FRAMEWORK_SHORT,
+  severityLabel,
+  verdictLabel,
+  type Locale,
+  type T,
+} from "../i18n";
 import { Delta, Sparkline } from "./charts";
 import { Notice, Section, SeverityMark, VerdictBadge } from "./ui";
 
@@ -38,27 +44,43 @@ function LaneRow({ lane, locale }: { lane: Lane; locale: Locale }) {
       ) : (
         <ul className="mt-1.5 space-y-1">
           {lane.items.slice(0, CAP).map((item) => (
-            <li key={`${lane.key}-${item.id}`} className="flex items-start gap-2 text-[12.5px]">
+            <li
+              key={`${lane.key}-${item.id}`}
+              className="flex items-start gap-2 text-[12.5px]"
+            >
               <span className="mt-0.5 shrink-0">
-                <SeverityMark severity={item.severity} label={severityLabel(locale, item.severity)} />
+                <SeverityMark
+                  severity={item.severity}
+                  label={severityLabel(locale, item.severity)}
+                />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="text-ink">{item.title}</span>
-                <span className="tabular ml-1.5 text-ink-3">{FRAMEWORK_SHORT[item.framework]}</span>
+                <span className="tabular ml-1.5 text-ink-3">
+                  {FRAMEWORK_SHORT[item.framework]}
+                </span>
               </span>
               {/* A row whose verdict did not move is named by the lane, not by
                   two identical badges side by side. */}
               {item.before && item.after && item.before !== item.after && (
                 <span className="flex shrink-0 items-center gap-1 text-ink-3">
-                  <VerdictBadge verdict={item.before} label={verdictLabel(locale, item.before)} />
+                  <VerdictBadge
+                    verdict={item.before}
+                    label={verdictLabel(locale, item.before)}
+                  />
                   <ArrowRight size={11} aria-hidden />
-                  <VerdictBadge verdict={item.after} label={verdictLabel(locale, item.after)} />
+                  <VerdictBadge
+                    verdict={item.after}
+                    label={verdictLabel(locale, item.after)}
+                  />
                 </span>
               )}
             </li>
           ))}
           {lane.items.length > CAP && (
-            <li className="text-[12px] text-ink-3">+ {lane.items.length - CAP}</li>
+            <li className="text-[12px] text-ink-3">
+              + {lane.items.length - CAP}
+            </li>
           )}
         </ul>
       )}
@@ -80,10 +102,34 @@ export function Comparison({
   t: T;
 }) {
   const lanes: Lane[] = [
-    { key: "resolved", label: t("compare.resolved"), icon: <Check size={13} strokeWidth={2.6} />, color: "var(--color-pass)", items: diff.resolved },
-    { key: "introduced", label: t("compare.introduced"), icon: <CirclePlus size={13} strokeWidth={2.2} />, color: "var(--color-fail)", items: diff.introduced },
-    { key: "changed", label: t("compare.changed"), icon: <RefreshCw size={12} strokeWidth={2.2} />, color: "var(--color-warn)", items: diff.changed },
-    { key: "persisting", label: t("compare.persisting"), icon: <Timer size={13} strokeWidth={2.2} />, color: "var(--color-unknown)", items: diff.persisting },
+    {
+      key: "resolved",
+      label: t("compare.resolved"),
+      icon: <Check size={13} strokeWidth={2.6} />,
+      color: "var(--color-pass)",
+      items: diff.resolved,
+    },
+    {
+      key: "introduced",
+      label: t("compare.introduced"),
+      icon: <CirclePlus size={13} strokeWidth={2.2} />,
+      color: "var(--color-fail)",
+      items: diff.introduced,
+    },
+    {
+      key: "changed",
+      label: t("compare.changed"),
+      icon: <RefreshCw size={12} strokeWidth={2.2} />,
+      color: "var(--color-warn)",
+      items: diff.changed,
+    },
+    {
+      key: "persisting",
+      label: t("compare.persisting"),
+      icon: <Timer size={13} strokeWidth={2.2} />,
+      color: "var(--color-unknown)",
+      items: diff.persisting,
+    },
   ];
   const moved = lanes.reduce((sum, lane) => sum + lane.items.length, 0);
 
@@ -124,7 +170,9 @@ export function Comparison({
             </div>
           )}
           <p className="mt-3 text-[12.5px] text-ink-2">
-            {moved === 0 ? t("compare.noChange") : `${moved} ${t("compare.controlsChanged")}`}
+            {moved === 0
+              ? t("compare.noChange")
+              : `${moved} ${t("compare.controlsChanged")}`}
           </p>
         </div>
 

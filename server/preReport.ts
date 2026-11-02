@@ -108,7 +108,8 @@ const COPY: Record<string, Copy> = {
     cta: "Das vollständige Dossier",
     ctaBody:
       "Crawlt bis zu 25 Seiten, fährt das Consent-Gate in beide Richtungen, vergleicht tatsächlich gesetzte Cookies mit den erklärten und versiegelt jede Beobachtung mit einer Hash-Kette. Lieferung als PDF.",
-    contact: "Fragen: antworten Sie auf die Adresse, von der dieser Bericht kam.",
+    contact:
+      "Fragen: antworten Sie auf die Adresse, von der dieser Bericht kam.",
     labels: {
       csp: "Content-Security-Policy",
       hsts: "Strict-Transport-Security",
@@ -132,7 +133,8 @@ const COPY: Record<string, Copy> = {
     cta: "Le dossier complet",
     ctaBody:
       "Explore jusqu'à 25 pages, exécute le portail de consentement dans les deux sens, compare les cookies réellement déposés à ceux qui sont déclarés et scelle chaque observation par une chaîne de hachage. Livré en PDF.",
-    contact: "Questions : répondez à l'adresse depuis laquelle ce rapport est envoyé.",
+    contact:
+      "Questions : répondez à l'adresse depuis laquelle ce rapport est envoyé.",
     labels: {
       csp: "Content-Security-Policy",
       hsts: "Strict-Transport-Security",

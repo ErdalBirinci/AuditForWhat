@@ -54,7 +54,8 @@ function body(ledger: EvidenceLedger) {
  * twenty more, none of which a hash or a seal inspects, so the cast is the
  * honest way to say "this is a slice, not a lie about the whole".
  */
-const asRecord = (value: object): AuditResult => value as unknown as AuditResult;
+const asRecord = (value: object): AuditResult =>
+  value as unknown as AuditResult;
 
 /** Version 2: the seal that covers the record as well as the chain. */
 function sealedV2(): AuditResult {

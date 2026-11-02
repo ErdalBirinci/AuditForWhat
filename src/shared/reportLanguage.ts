@@ -16,8 +16,12 @@ import type { Locale } from "../i18n";
  * one and not the other fails the build rather than selling a report the
  * engine cannot print.
  */
-export const REPORT_LANGUAGES = ["en", "tr", "de", "fr"] as const satisfies
-  readonly Locale[];
+export const REPORT_LANGUAGES = [
+  "en",
+  "tr",
+  "de",
+  "fr",
+] as const satisfies readonly Locale[];
 
 export type ReportLanguage = (typeof REPORT_LANGUAGES)[number];
 

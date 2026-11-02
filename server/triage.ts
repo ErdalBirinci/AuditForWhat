@@ -95,8 +95,10 @@ function parseEntry(raw: unknown): TriageEntry | null {
   if (raw === null || typeof raw !== "object") return null;
   const candidate = raw as Record<string, unknown>;
   const findingId = candidate.findingId;
-  if (typeof findingId !== "string" || !SAFE_FINDING.test(findingId)) return null;
-  if (!isTriageState(candidate.state) || candidate.state === "open") return null;
+  if (typeof findingId !== "string" || !SAFE_FINDING.test(findingId))
+    return null;
+  if (!isTriageState(candidate.state) || candidate.state === "open")
+    return null;
   const updatedAt =
     typeof candidate.updatedAt === "string" && candidate.updatedAt !== ""
       ? candidate.updatedAt
@@ -167,7 +169,12 @@ export function readTriage(auditId: string): TriageEntry[] {
 export function setTriage(
   auditId: string,
   findingId: string,
-  patch: { state: TriageState; owner?: unknown; dueDate?: unknown; note?: unknown },
+  patch: {
+    state: TriageState;
+    owner?: unknown;
+    dueDate?: unknown;
+    note?: unknown;
+  },
   now = new Date(),
 ): TriageEntry | null {
   if (!SAFE_ID.test(auditId)) throw new Error("Unusable audit id.");
@@ -183,7 +190,9 @@ export function setTriage(
 
   const note = text(patch.note, MAX_NOTE);
   if (note === null) {
-    throw new Error("A decision needs a reason, so a later reader can check it.");
+    throw new Error(
+      "A decision needs a reason, so a later reader can check it.",
+    );
   }
 
   const entry: TriageEntry = {
