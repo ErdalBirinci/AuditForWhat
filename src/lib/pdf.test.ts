@@ -264,6 +264,24 @@ describe("dossierAttachment", () => {
         ],
       },
     );
+    /* The case that produced "The PDF could not be exported: HTTP 404": the
+       annex read failed, so there is no annex to print and the page has to say
+       that rather than leave the reader to conclude nobody tested anything. */
+    const unreadable = await dossierAttachment(
+      audit,
+      "en",
+      [],
+      null,
+      null,
+      [],
+      null,
+      true,
+    );
+    assert.ok(
+      unreadable.base64.length > clean.base64.length + 60,
+      "the annex could not be read and the dossier said nothing about it",
+    );
+
     assert.ok(
       withEvidence.base64.length > one.base64.length + 30,
       "the evidence an attestation holds was not printed with it",

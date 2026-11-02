@@ -23,7 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { AuditResult, RestoreRefusal } from "../types";
-import { api, type AttestationView, type DeletionEntry } from "../api";
+import { api, type DeletionEntry } from "../api";
 import { isUnparsableSpam, splitUnparsable } from "../shared/unparsable";
 import {
   FRAMEWORK_SHORT,
@@ -37,6 +37,7 @@ import type { SaveOutcome } from "../lib/pdf";
 import { endpoint, knownRuntime, probeRuntime } from "../api";
 import { authorizationHeader } from "../lib/token";
 import { compareAudits } from "../lib/compare";
+import { readAnnexForExport } from "../lib/annexFor";
 import { diffObservations } from "../shared/drift";
 import { AccessibilityDocs } from "./AccessibilityDocs";
 import { ObservationDrift } from "./Drift";
@@ -412,14 +413,16 @@ export function Report({
    * The panel above reads it too, but that read belongs to the panel, and the
    * dossier must be built from the annex as the engine holds it now: an entry
    * filed in another tab a minute ago belongs in the file being printed. The
-   * bundled sample has no engine to ask and exports without one; a live engine
-   * that fails to answer fails the export instead, because a dossier that
-   * silently omits a sealed annex misrepresents the work it claims to report.
+   * bundled sample has no engine to ask and exports without one. A live engine
+   * that cannot be asked does not stop the export either: the dossier is
+   * printed with a line saying the annex was not read, because a button that
+   * dies on a 404 leaves the operator with no document at all. See
+   * readAnnexForExport.
    */
-  const annexFor = useCallback(async (): Promise<AttestationView | null> => {
-    if (!canDeliver) return null;
-    return api.listAttestations(result.id);
-  }, [canDeliver, result.id]);
+  const annexFor = useCallback(
+    () => readAnnexForExport(canDeliver, () => api.listAttestations(result.id)),
+    [canDeliver, result.id],
+  );
 
   /*
    * The language this dossier was bought in.
@@ -485,6 +488,7 @@ export function Report({
     setSentTo(null);
     try {
       const { dossierAttachment } = await import("../lib/pdf");
+      const annex = await annexFor();
       const attachment = await dossierAttachment(
         result,
         printLocale,
@@ -492,7 +496,8 @@ export function Report({
         baseline ?? null,
         await storeBenchmark(),
         priorDeletions,
-        await annexFor(),
+        annex.annex,
+        annex.unreadable,
       );
       const response = await fetch(endpoint("/api/deliver"), {
         method: "POST",
@@ -818,7 +823,8 @@ export function Report({
                   benchmark,
                   priorDeletions,
                   shareToken,
-                  annex,
+                  annex.annex,
+                  annex.unreadable,
                 ),
               )
               .then((outcome) => {

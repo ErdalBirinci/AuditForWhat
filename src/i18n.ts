@@ -719,6 +719,8 @@ const en: Dict = {
   "attestation.pdfSeal": "Annex root",
   "attestation.pdfUnsigned": "No annex seal",
   "attestation.pdfEvidence": "{n} evidence file(s) held with the annex.",
+  "attestation.pdfUnreadable":
+    "The engine could not be asked for the manual annex when this dossier was printed, so the annex is not part of this copy. The measured score above is unaffected; the verify address below reports the annex as the engine holds it.",
   "attestation.measured": "Measured by the engine",
   "attestation.measuredNote":
     "The sealed record's score. Nothing typed below moves this number.",
@@ -2103,6 +2105,8 @@ const tr: Dict = {
   "attestation.pdfSeal": "Ek kökü",
   "attestation.pdfUnsigned": "Ek mührü yok",
   "attestation.pdfEvidence": "Ek ile birlikte saklanan {n} kanıt dosyası.",
+  "attestation.pdfUnreadable":
+    "Bu dosya basılırken motora elle doğrulama eki sorulamadı, bu yüzden ek bu kopyada yer almıyor. Yukarıdaki ölçülen puan bundan etkilenmez; aşağıdaki doğrulama adresi eki motorun tuttuğu hâliyle bildirir.",
   "attestation.measured": "Motorun ölçtüğü",
   "attestation.measuredNote":
     "Mühürlü kaydın skoru. Aşağıya yazılan hiçbir şey bu sayıyı değiştirmez.",
@@ -3504,6 +3508,8 @@ const de: Dict = {
   "attestation.pdfSeal": "Wurzel des Anhangs",
   "attestation.pdfUnsigned": "Kein Anhangssiegel",
   "attestation.pdfEvidence": "{n} Nachweisdatei(en) beim Anhang.",
+  "attestation.pdfUnreadable":
+    "Die Engine konnte beim Druck dieses Dossiers nicht nach dem manuellen Anhang gefragt werden; der Anhang ist daher nicht Teil dieser Kopie. Die gemessene Punktzahl oben bleibt davon unberührt; die Prüfadresse unten meldet den Anhang so, wie die Engine ihn hält.",
   "attestation.measured": "Von der Engine gemessen",
   "attestation.measuredNote":
     "Der Wert des versiegelten Datensatzes. Was unten eingetragen wird, verschiebt diese Zahl nicht.",
@@ -4920,6 +4926,8 @@ const fr: Dict = {
   "attestation.pdfUnsigned": "Aucun sceau d'annexe",
   "attestation.pdfEvidence":
     "{n} fichier(s) de preuve conservés avec l'annexe.",
+  "attestation.pdfUnreadable":
+    "Le moteur n'a pas pu être interrogé sur l'annexe manuelle lors de l'impression de ce dossier ; l'annexe ne fait donc pas partie de cette copie. Le score mesuré ci-dessus n'en est pas affecté ; l'adresse de vérification ci-dessous indique l'annexe telle que le moteur la détient.",
   "attestation.measured": "Mesuré par le moteur",
   "attestation.measuredNote":
     "Le score du dossier scellé. Rien de ce qui est saisi ci-dessous ne déplace ce nombre.",

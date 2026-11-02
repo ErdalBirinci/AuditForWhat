@@ -802,6 +802,10 @@ async function buildDossier(
   annex: AttestationAnnexView | null = null,
   /** The share link this dossier was opened through, when it was one. */
   shareToken?: string,
+  /** Whether the annex could not be read before this copy was printed. A
+   *  failed read is not the same fact as an empty annex, and the difference is
+   *  printed: see attestation.pdfUnreadable. */
+  annexUnreadable = false,
 ): Promise<{ blob: Blob; filename: string }> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
@@ -2726,6 +2730,17 @@ async function buildDossier(
     }
   }
 
+  /* The annex could not be read, so the page says that instead of saying
+     nothing. Silence here would be a claim about the client's own paperwork —
+     "nobody tested anything by hand" — made by a console that only knows the
+     question went unanswered. */
+  if (!annex && annexUnreadable) {
+    w.rule();
+    w.heading(t("section.attestation"), 13);
+    mark(t("section.attestation"));
+    w.body(t("attestation.pdfUnreadable"), 9.5, [70, 70, 74]);
+  }
+
   w.rule();
   w.heading(t("dossier.verify"), 13);
   mark(t("dossier.verify"));
@@ -3181,6 +3196,7 @@ export async function exportDossier(
   priorDeletions: DeletionEntry[] = [],
   shareToken?: string,
   annex: AttestationAnnexView | null = null,
+  annexUnreadable = false,
 ): Promise<SaveOutcome> {
   const { blob, filename } = await buildDossier(
     result,
@@ -3191,6 +3207,7 @@ export async function exportDossier(
     priorDeletions,
     annex,
     shareToken,
+    annexUnreadable,
   );
   return saveBlob(blob, filename);
 }
@@ -3214,6 +3231,7 @@ export async function dossierAttachment(
    *  attachment is the dossier, and an annex left out of it is work the
    *  customer paid for how they did it. See exportDossier. */
   annex: AttestationAnnexView | null = null,
+  annexUnreadable = false,
 ): Promise<{ base64: string; filename: string }> {
   const { blob, filename } = await buildDossier(
     result,
@@ -3223,6 +3241,10 @@ export async function dossierAttachment(
     benchmark,
     priorDeletions,
     annex,
+    /* The mailed file has no share link to carry, and the flag must not slip
+       into that slot: it would print a boolean as if it were a token. */
+    undefined,
+    annexUnreadable,
   );
   const buffer = await blob.arrayBuffer();
   return { base64: toBase64(new Uint8Array(buffer)), filename };
