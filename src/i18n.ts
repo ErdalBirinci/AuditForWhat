@@ -633,6 +633,14 @@ const en: Dict = {
   "verify.score": "Score",
   "verify.chain": "Ledger",
   "verify.entries": "entries",
+  "verify.annex": "Manual annex",
+  "verify.annexNone": "none filed",
+  "verify.annexSeal": "Annex seal",
+  "verify.annexIntact": "Intact — the entries match the annex root",
+  "verify.annexBroken": "Broken — the entries do not match the annex root",
+  "verify.annexRoot": "Annex root",
+  "verify.annexBrokenNote":
+    "The record above verifies, but the manual outcomes filed beside it do not match their own seal. Somebody changed or removed an attestation after it was filed, so an annex printed in a PDF is not the annex this record holds.",
   "verify.missing":
     "No audit with that id on this host. A verify page answers only for records it can reach — on a static host, that means the self-hosted auditor is not in front of it.",
   "consent.parity": "Reject parity",
@@ -2001,6 +2009,14 @@ const tr: Dict = {
   "verify.score": "Puan",
   "verify.chain": "Zincir",
   "verify.entries": "girdi",
+  "verify.annex": "Elle doğrulama eki",
+  "verify.annexNone": "kayıt yok",
+  "verify.annexSeal": "Ek mührü",
+  "verify.annexIntact": "Sağlam — kayıtlar ek köküyle uyuşuyor",
+  "verify.annexBroken": "Bozuk — kayıtlar ek köküyle uyuşmuyor",
+  "verify.annexRoot": "Ek kökü",
+  "verify.annexBrokenNote":
+    "Yukarıdaki kayıt doğrulanıyor, ama yanında tutulan elle doğrulamalar kendi mührüyle uyuşmuyor. Birisi bir kaydı girdikten sonra değiştirmiş ya da silmiş; yani bir PDF'te basılan ek, bu kaydın tuttuğu ek değil.",
   "verify.missing":
     "Bu sunucuda bu kimlikte bir denetim yok. Bir doğrulama sayfası yalnızca erişebildiği kayıtlara cevap verir — statik bir sunucuda bu, kendi kendine barındırılan denetimin arkasında olmadığı anlamına gelir.",
   "consent.parity": "Reddetme dengesi",
@@ -3382,6 +3398,15 @@ const de: Dict = {
   "verify.score": "Score",
   "verify.chain": "Ledger",
   "verify.entries": "Einträge",
+  "verify.annex": "Manueller Anhang",
+  "verify.annexNone": "keiner erfasst",
+  "verify.annexSeal": "Anhangssiegel",
+  "verify.annexIntact": "Intakt — die Einträge passen zur Anhangswurzel",
+  "verify.annexBroken":
+    "Gebrochen — die Einträge passen nicht zur Anhangswurzel",
+  "verify.annexRoot": "Wurzel des Anhangs",
+  "verify.annexBrokenNote":
+    "Der Datensatz oben verifiziert, die daneben erfassten manuellen Ergebnisse passen aber nicht zu ihrem eigenen Siegel. Jemand hat eine Bestätigung nach dem Erfassen geändert oder entfernt; ein im PDF gedruckter Anhang ist damit nicht der Anhang, den dieser Datensatz hält.",
   "verify.missing":
     "Kein Audit mit dieser Kennung auf diesem Host. Eine Verifizierungsseite antwortet nur für Aufzeichnungen, die sie erreichen kann — auf einem statischen Host bedeutet das, dass der selbst gehostete Auditor nicht dahinter ist.",
   "consent.parity": "Ablehnungs-Parität",
@@ -4778,6 +4803,16 @@ const fr: Dict = {
   "verify.score": "Score",
   "verify.chain": "Registre",
   "verify.entries": "entrées",
+  "verify.annex": "Annexe manuelle",
+  "verify.annexNone": "aucune saisie",
+  "verify.annexSeal": "Sceau de l'annexe",
+  "verify.annexIntact":
+    "Intact — les entrées correspondent à la racine de l'annexe",
+  "verify.annexBroken":
+    "Brisé — les entrées ne correspondent pas à la racine de l'annexe",
+  "verify.annexRoot": "Racine de l'annexe",
+  "verify.annexBrokenNote":
+    "Le dossier ci-dessus est vérifié, mais les résultats manuels consignés à côté ne correspondent pas à leur propre sceau. Quelqu'un a modifié ou supprimé une attestation après sa saisie ; l'annexe imprimée dans un PDF n'est donc pas celle que ce dossier conserve.",
   "verify.missing":
     "Aucun audit avec cet identifiant sur cet hôte. Une page de vérification ne répond que pour les enregistrements qu'elle peut atteindre — sur un hôte statique, cela signifie que l'auto-hébergement n'est pas devant.",
   "consent.parity": "Parité du refus",

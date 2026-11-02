@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -18,7 +18,8 @@ import type { AttestationAnnex, AuditResult } from "./types.js";
 const root = mkdtempSync(join(tmpdir(), "sa-attest-"));
 process.env.SA_PERSIST = "1";
 process.env.SA_PERSIST_DIR = join(root, "audits");
-process.env.SA_ATTESTATION_DIR = join(root, "attestations");
+const attestDir = join(root, "attestations");
+process.env.SA_ATTESTATION_DIR = attestDir;
 process.env.SA_TRIAGE_DIR = join(root, "triage");
 process.env.SA_RESTORE_NOTES_DIR = join(root, "restore-notes");
 process.env.SA_DELETIONS_FILE = join(root, "deletions.jsonl");
@@ -54,7 +55,7 @@ interface ListBody {
   auditId: string;
   recordDigest: string;
   entries: EntryBody[];
-  seal: { root: string; intact: boolean } | null;
+  seal: { root: string; sealedAt: string; intact: boolean } | null;
   score: ScoreBody;
 }
 
@@ -81,6 +82,17 @@ interface WipeBody {
 
 interface ErrorBody {
   error: string;
+}
+
+interface VerifyBody {
+  auditId: string;
+  chain: { ok: boolean; entries: number };
+  annex: {
+    root: string;
+    sealedAt: string;
+    entries: number;
+    intact: boolean;
+  } | null;
 }
 
 async function body<T>(response: Response): Promise<T> {
@@ -344,6 +356,59 @@ describe("attestations", () => {
         `${origin}/api/audits/attest-wiped/attestations`,
       );
       assert.equal(gone.status, 404);
+    } finally {
+      await close();
+    }
+  });
+
+  it("answers for the annex on the public check, intact or not", async () => {
+    const { base: origin, close } = await serve();
+    try {
+      saveAudit(record("attest-verify"));
+      await attest(origin, "attest-verify", base);
+      const listed = await body<ListBody>(
+        await fetch(`${origin}/api/audits/attest-verify/attestations`),
+      );
+
+      const honest = await body<VerifyBody>(
+        await fetch(`${origin}/api/verify/attest-verify`),
+      );
+      assert.equal(honest.chain.ok, true);
+      assert.equal(honest.annex?.entries, 1);
+      assert.equal(honest.annex?.intact, true);
+      assert.equal(honest.annex?.root, listed.seal?.root);
+      assert.equal(honest.annex?.sealedAt, listed.seal?.sealedAt);
+
+      saveAudit(record("attest-noannex"));
+      const none = await body<VerifyBody>(
+        await fetch(`${origin}/api/verify/attest-noannex`),
+      );
+      assert.equal(none.annex, null, "an audit with no annex claimed one");
+
+      /* Written straight into the annex directory under an id nothing has read
+         yet: the public check has to judge a file a later hand edited, and the
+         module only re-reads what it has not cached. */
+      saveAudit(record("attest-tampered"));
+      mkdirSync(attestDir, { recursive: true });
+      writeFileSync(
+        join(attestDir, "attest-tampered.json"),
+        JSON.stringify({
+          ...listed,
+          version: 1,
+          auditId: "attest-tampered",
+          entries: [{ ...listed.entries[0], result: "fail" }],
+        }),
+      );
+      const tampered = await body<VerifyBody>(
+        await fetch(`${origin}/api/verify/attest-tampered`),
+      );
+      assert.equal(tampered.chain.ok, true);
+      assert.equal(tampered.annex?.entries, 1);
+      assert.equal(
+        tampered.annex?.intact,
+        false,
+        "a rewritten attestation still passed the public check",
+      );
     } finally {
       await close();
     }

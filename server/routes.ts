@@ -2020,6 +2020,11 @@ export function buildApp(): express.Express {
       return;
     }
     const chain = EvidenceLedger.verifyChain(audit.ledger);
+    /* The annex is a second chain and is answered as one. A record can verify
+       while the manual outcomes travelling beside it were edited after they
+       were filed, and the reader holding the PDF has no other way to see that:
+       the annex root printed on the page is the fact they can compare. */
+    const annex = readAttestations(audit.id);
     res.json({
       auditId: audit.id,
       target: audit.target,
@@ -2029,6 +2034,14 @@ export function buildApp(): express.Express {
       chain: { ok: chain.ok, entries: audit.ledger.length },
       root: audit.seal.root,
       sealedAt: audit.seal.sealedAt,
+      annex: annex
+        ? {
+            root: annex.seal.root,
+            sealedAt: annex.seal.sealedAt,
+            entries: annex.entries.length,
+            intact: annexIntact(annex),
+          }
+        : null,
     });
   });
 

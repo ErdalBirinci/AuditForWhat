@@ -217,6 +217,15 @@ export interface VerifyAuditResponse {
   chain: { ok: boolean; entries: number };
   root: string;
   sealedAt: string;
+  /** The manual annex, on its own chain: null when nobody filed one. Reported
+   *  rather than folded in, because a record that verifies can still travel
+   *  with attestations that were edited after they were filed. */
+  annex: {
+    root: string;
+    sealedAt: string;
+    entries: number;
+    intact: boolean;
+  } | null;
 }
 
 export class ApiError extends Error {

@@ -100,8 +100,38 @@ export function VerifyView({ t }: { t: T }) {
                   key: t("verify.chain"),
                   value: `${state.result.chain.entries} ${t("verify.entries")}`,
                 },
+                {
+                  key: t("verify.annex"),
+                  value:
+                    state.result.annex === null
+                      ? t("verify.annexNone")
+                      : `${state.result.annex.entries} ${t("verify.entries")}`,
+                },
+                {
+                  key: t("verify.annexSeal"),
+                  value:
+                    state.result.annex === null
+                      ? "—"
+                      : state.result.annex.intact
+                        ? t("verify.annexIntact")
+                        : t("verify.annexBroken"),
+                },
+                ...(state.result.annex === null
+                  ? []
+                  : [
+                      {
+                        key: t("verify.annexRoot"),
+                        value: `${state.result.annex.root.slice(0, 16)}…`,
+                        mono: true,
+                      },
+                    ]),
               ]}
             />
+            {state.result.annex !== null && !state.result.annex.intact && (
+              <div className="mt-4">
+                <Notice tone="warn">{t("verify.annexBrokenNote")}</Notice>
+              </div>
+            )}
           </div>
         )}
         {state.status === "missing" && (
