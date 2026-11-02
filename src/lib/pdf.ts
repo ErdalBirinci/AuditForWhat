@@ -2608,6 +2608,34 @@ async function buildDossier(
         : [[t("attestation.pdfUnsigned"), counts]],
     );
 
+    /* An address, next to the root: the reader with paper in hand can tap it
+       or type it, and the page compares its own annex against the root printed
+       above. The same endpoint answers for the record, so the dossier does not
+       invent a second route to maintain. */
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...LABEL);
+    for (const line of doc.splitTextToSize(
+      t("attestation.pdfCheck"),
+      PAGE.width - MARGIN * 2,
+    ) as string[]) {
+      w.pageBreakIfNeeded(12);
+      doc.text(line, MARGIN, w.y);
+      w.y += 11;
+    }
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...INK_2);
+    for (const line of doc.splitTextToSize(
+      verifyUrl,
+      PAGE.width - MARGIN * 2,
+    ) as string[]) {
+      w.pageBreakIfNeeded(12);
+      doc.textWithLink(line, MARGIN, w.y, { url: verifyUrl });
+      w.y += 11;
+    }
+    w.y += 4;
+
     // One row per attested control: what was decided, how it was tested, on
     // what, and by whom. The four parts are the same four the console demands
     // before it will seal an entry, so a printed row can always be repeated.

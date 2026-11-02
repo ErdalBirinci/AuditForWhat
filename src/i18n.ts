@@ -707,6 +707,7 @@ const en: Dict = {
     "The annex is kept beside the sealed record, on its own chain: the entries below were filed by a person after the crawl, so they are printed as a second score rather than added to the one the engine signed.",
   "attestation.pdfAttestedNote":
     "The sealed score plus the {n} control(s) a person attested. The two numbers are never merged.",
+  "attestation.pdfCheck": "Check this annex at the same address as the record:",
   "attestation.pdfSeal": "Annex root",
   "attestation.pdfUnsigned": "No annex seal",
   "attestation.pdfEvidence": "{n} evidence file(s) held with the annex.",
@@ -2083,6 +2084,8 @@ const tr: Dict = {
     "Ek, mühürlü kaydın yanında kendi zinciriyle tutulur: aşağıdaki kayıtlar taramadan sonra bir kişi tarafından girildi, bu yüzden motorun imzaladığı sayıya eklenmez, ikinci skor olarak basılır.",
   "attestation.pdfAttestedNote":
     "Mühürlü skor artı bir kişinin doğruladığı {n} kontrol. İki sayı hiçbir zaman birleştirilmez.",
+  "attestation.pdfCheck":
+    "Bu eki kaydın doğrulandığı aynı adreste kontrol edin:",
   "attestation.pdfSeal": "Ek kökü",
   "attestation.pdfUnsigned": "Ek mührü yok",
   "attestation.pdfEvidence": "Ek ile birlikte saklanan {n} kanıt dosyası.",
@@ -3474,6 +3477,8 @@ const de: Dict = {
     "Der Anhang liegt neben dem versiegelten Datensatz auf einer eigenen Kette: die Einträge unten wurden nach dem Crawl von einer Person erfasst und daher als zweite Punktzahl gedruckt, nicht zur vom System signierten Zahl addiert.",
   "attestation.pdfAttestedNote":
     "Die versiegelte Punktzahl plus {n} von einer Person bestätigte Kontrolle(n). Die beiden Zahlen werden nie zusammengeführt.",
+  "attestation.pdfCheck":
+    "Dieser Anhang wird unter derselben Adresse wie der Datensatz geprüft:",
   "attestation.pdfSeal": "Wurzel des Anhangs",
   "attestation.pdfUnsigned": "Kein Anhangssiegel",
   "attestation.pdfEvidence": "{n} Nachweisdatei(en) beim Anhang.",
@@ -4879,6 +4884,8 @@ const fr: Dict = {
     "L'annexe est conservée à côté du dossier scellé, sur sa propre chaîne : les entrées ci-dessous ont été saisies par une personne après l'analyse, elles sont donc imprimées comme un second score et non ajoutées à celui que le moteur a signé.",
   "attestation.pdfAttestedNote":
     "Le score scellé plus les {n} contrôle(s) attesté(s) par une personne. Les deux chiffres ne sont jamais fusionnés.",
+  "attestation.pdfCheck":
+    "Cette annexe se vérifie à la même adresse que le dossier :",
   "attestation.pdfSeal": "Racine de l'annexe",
   "attestation.pdfUnsigned": "Aucun sceau d'annexe",
   "attestation.pdfEvidence":
