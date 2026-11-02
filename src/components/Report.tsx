@@ -42,6 +42,7 @@ import { AccessibilityDocs } from "./AccessibilityDocs";
 import { ObservationDrift } from "./Drift";
 import { Comparison } from "./Comparison";
 import { Findings } from "./Findings";
+import { Attestation } from "./Attestation";
 import { FindingsMatrix } from "./FindingsMatrix";
 import { EvidenceCaptures } from "./EvidenceCaptures";
 import { Evidence } from "./Evidence";
@@ -1365,6 +1366,19 @@ export function Report({
             auditId={result.id}
           />
         </div>
+      </Section>
+
+      <Section
+        title={t("section.attestation")}
+        description={t("attestation.note")}
+      >
+        <Attestation
+          auditId={result.id}
+          frameworks={result.frameworks}
+          measured={result.scorecard.overall}
+          locale={locale}
+          t={t}
+        />
       </Section>
 
       <Section

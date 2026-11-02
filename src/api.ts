@@ -1,4 +1,7 @@
 import type {
+  Attestation,
+  AttestationResult,
+  AttestedScore,
   AuditEvent,
   AuditResult,
   DossierSection,
@@ -492,6 +495,20 @@ function sampleDocument(
   return found;
 }
 
+/** What the annex endpoint answers, and what the panel renders. */
+export interface AttestationView {
+  auditId: string;
+  recordDigest: string;
+  entries: Attestation[];
+  seal: {
+    algorithm: "sha256";
+    root: string;
+    sealedAt: string;
+    intact: boolean;
+  } | null;
+  score: AttestedScore;
+}
+
 export const api = {
   health: () => serve(sampleHealthBody, () => json<HealthInfo>("/api/health")),
 
@@ -851,6 +868,57 @@ export const api = {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       },
+    ),
+
+  /* -------------------------------------------------------- attestation */
+
+  /**
+   * The manual annex, as the engine holds it.
+   *
+   * Read rather than derived: the announcer's seal is over its own chain, so a
+   * client that recomputed the entries locally would show a number nobody can
+   * verify against the record it claims to speak about.
+   */
+  listAttestations: (auditId: string) =>
+    serverOnly<AttestationView>(
+      `/api/audits/${encodeURIComponent(auditId)}/attestations`,
+    ),
+
+  setAttestation: async (
+    auditId: string,
+    body: {
+      controlId: string;
+      result: AttestationResult;
+      method: string;
+      sample: string;
+      attestedBy: string;
+      note?: string;
+    },
+  ) => {
+    const written = await serverOnly<{
+      annex: { entries: Attestation[] };
+      intact: boolean;
+      score: AttestedScore;
+    }>(`/api/audits/${encodeURIComponent(auditId)}/attestations`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return {
+      entries: written.annex.entries,
+      score: written.score,
+      intact: written.intact,
+    };
+  },
+
+  clearAttestation: (auditId: string, controlId: string) =>
+    serverOnly<{
+      removed: boolean;
+      entries: Attestation[];
+      score: AttestedScore;
+    }>(
+      `/api/audits/${encodeURIComponent(auditId)}/attestations/${encodeURIComponent(controlId)}`,
+      { method: "DELETE" },
     ),
 
   clearTriage: (auditId: string, findingId: string) =>
