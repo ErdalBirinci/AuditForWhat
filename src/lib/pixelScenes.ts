@@ -17,7 +17,7 @@ import { PIXEL_HEIGHT, PIXEL_WIDTH } from "../shared/pixelTrailer";
  * and every other hue here is decoration.
  *
  * The numbers are the sample dossier's own — the address it resolved, the ASN
- * it found, the seven instruments that bind, the twenty-one it excludes, the
+ * it found, the seven instruments that bind, the seventy-one it excludes, the
  * score of 47, the nine ledger entries and the root they hash to. A trailer
  * with invented figures would be the one place on the page a reader could not
  * check against the report the page already cites.
@@ -482,12 +482,12 @@ function sceneBinding(ctx: Ctx, progress: number): void {
     chip(ctx, name, 16 + col * 38, 72 + row * 20, C.green);
   });
 
-  text(ctx, "EXCLUDED 21", 176, 60, C.dim);
-  for (let dot = 0; dot < 21; dot += 1) {
+  text(ctx, "EXCLUDED 71", 176, 60, C.dim);
+  for (let dot = 0; dot < 71; dot += 1) {
     const col = dot % 7;
     const row = Math.floor(dot / 7);
-    if (progress <= 0.35 + dot * 0.012) continue;
-    px(ctx, 176 + col * 15, 74 + row * 13, 9, 9, C.faint);
+    if (progress <= 0.3 + dot * 0.004) continue;
+    px(ctx, 176 + col * 10, 70 + row * 7, 6, 5, C.faint);
   }
   text(ctx, "EVERY EXCLUSION HAS A REASON", 16, 146, C.dim);
 }

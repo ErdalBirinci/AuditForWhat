@@ -1023,7 +1023,7 @@ const en: Dict = {
     "HSTS, CSP, nosniff, Referrer-Policy and Permissions-Policy are read as sent. Each missing one is a control with a consequence, not a style note.",
   "landing.pixel.scene.5.title": "Binding",
   "landing.pixel.scene.5.note":
-    "Hosting decides the law: seven instruments bind this host, twenty-one are ruled out, and every exclusion carries its trigger.",
+    "Hosting decides the law: seven instruments bind this host, seventy-one are ruled out, and every exclusion carries its trigger.",
   "landing.pixel.scene.6.title": "Score",
   "landing.pixel.scene.6.note":
     "Findings become one score and a verdict, with the two family scores it was measured across and the ones a person still has to read.",
@@ -1062,7 +1062,7 @@ const en: Dict = {
     "The response headers are read as they were sent. Missing HSTS, CSP, nosniff and Referrer-Policy is not a style opinion — each one is a control with a consequence.",
   "landing.film.scene.5.title": "Bind",
   "landing.film.scene.5.note":
-    "Only the instruments the hosting makes binding are scored — seven here — and the twenty-eight that are not are excluded with the reason written down.",
+    "Only the instruments the hosting makes binding are scored — seven here — and the seventy-one that are not are excluded with the reason written down.",
   "landing.film.scene.6.title": "Score",
   "landing.film.scene.6.note":
     "Every finding carries a control, an article and a severity; the sections score, the families score, and the verdict and the exposure follow from them.",
@@ -2413,7 +2413,7 @@ const tr: Dict = {
     "HSTS, CSP, nosniff, Referrer-Policy ve Permissions-Policy gönderildiği gibi okunur; eksik olan her biri sonucu olan bir kontroldür.",
   "landing.pixel.scene.5.title": "Bağlayıcılık",
   "landing.pixel.scene.5.note":
-    "Hukuku barındırma belirler: bu sunucuda yedi mevzuat bağlayıcı, yirmi biri gerekçesiyle kapsam dışı.",
+    "Hukuku barındırma belirler: bu sunucuda yedi mevzuat bağlayıcı, yetmiş biri gerekçesiyle kapsam dışı.",
   "landing.pixel.scene.6.title": "Skor",
   "landing.pixel.scene.6.note":
     "Bulgular tek bir skora ve gerekçesi tartışılabilir bir hükme dönüşür; ölçüldüğü iki aile skoru da yanında yazılır.",
@@ -2452,7 +2452,7 @@ const tr: Dict = {
     "Yanıt başlıkları gönderildiği gibi okunur. Eksik HSTS, CSP, nosniff ve Referrer-Policy bir üslup meselesi değil; her biri sonucu olan bir kontroldür.",
   "landing.film.scene.5.title": "Bağlama",
   "landing.film.scene.5.note":
-    "Yalnızca barındırmanın bağlayıcı kıldığı mevzuat puanlanır — burada yedi — bağlayıcı olmayan yirmi sekiz tanesi gerekçesi yazılarak dışarıda bırakılır.",
+    "Yalnızca barındırmanın bağlayıcı kıldığı mevzuat puanlanır — burada yedi — bağlayıcı olmayan yetmiş bir tanesi gerekçesi yazılarak dışarıda bırakılır.",
   "landing.film.scene.6.title": "Puan",
   "landing.film.scene.6.note":
     "Her bulgu bir kontrol, bir madde ve bir önem derecesi taşır; bölümler puanlanır, aileler puanlanır, karar ve maruziyet bunlardan çıkar.",
@@ -3834,7 +3834,7 @@ const de: Dict = {
     "HSTS, CSP, nosniff, Referrer-Policy und Permissions-Policy werden so gelesen, wie sie gesendet wurden. Jeder fehlende ist eine Kontrolle mit Folge.",
   "landing.pixel.scene.5.title": "Bindung",
   "landing.pixel.scene.5.note":
-    "Das Hosting entscheidet das Recht: sieben Instrumente binden, einundzwanzig sind mit Begründung ausgeschlossen.",
+    "Das Hosting entscheidet das Recht: sieben Instrumente binden, einundsiebzig sind mit Begründung ausgeschlossen.",
   "landing.pixel.scene.6.title": "Score",
   "landing.pixel.scene.6.note":
     "Befunde werden zu einem Score und einem Urteil, samt der beiden Familienwerte, an denen er gemessen wurde.",
@@ -3873,7 +3873,7 @@ const de: Dict = {
     "Die Antwort-Header werden so gelesen, wie sie gesendet wurden. Fehlende HSTS, CSP, nosniff und Referrer-Policy sind keine Geschmacksfrage — jede ist eine Kontrolle mit Folge.",
   "landing.film.scene.5.title": "Bindung",
   "landing.film.scene.5.note":
-    "Nur die Regelwerke, die das Hosting bindend macht, werden bewertet — hier sieben — und die achtundzwanzig übrigen mit Begründung ausgeschlossen.",
+    "Nur die Regelwerke, die das Hosting bindend macht, werden bewertet — hier sieben — und die einundsiebzig übrigen mit Begründung ausgeschlossen.",
   "landing.film.scene.6.title": "Wertung",
   "landing.film.scene.6.note":
     "Jeder Befund trägt Kontrolle, Artikel und Schweregrad; die Abschnitte werden bewertet, die Familien auch, und Urteil wie Risiko folgen daraus.",
@@ -5257,7 +5257,7 @@ const fr: Dict = {
     "HSTS, CSP, nosniff, Referrer-Policy et Permissions-Policy sont lus tels qu'envoyés ; chacun manquant est un contrôle avec conséquence.",
   "landing.pixel.scene.5.title": "Contrainte",
   "landing.pixel.scene.5.note":
-    "L'hébergement décide du droit : sept instruments s'appliquent, vingt et un sont écartés avec leur motif.",
+    "L'hébergement décide du droit : sept instruments s'appliquent, soixante et onze sont écartés avec leur motif.",
   "landing.pixel.scene.6.title": "Score",
   "landing.pixel.scene.6.note":
     "Les constats deviennent un score et un verdict, avec les deux notes de famille qui l'ont mesuré.",
@@ -5296,7 +5296,7 @@ const fr: Dict = {
     "Les en-têtes de réponse sont lus tels qu’envoyés. HSTS, CSP, nosniff et Referrer-Policy absents ne relèvent pas du goût : chacun est un contrôle avec une conséquence.",
   "landing.film.scene.5.title": "Rattachement",
   "landing.film.scene.5.note":
-    "Seuls les textes que l’hébergement rend applicables sont notés — sept ici — et les vingt-huit autres sont écartés, motif écrit.",
+    "Seuls les textes que l’hébergement rend applicables sont notés — sept ici — et les soixante-et-onze autres sont écartés, motif écrit.",
   "landing.film.scene.6.title": "Notation",
   "landing.film.scene.6.note":
     "Chaque constat porte un contrôle, un article et une gravité ; les sections sont notées, les familles aussi, et le verdict comme l’exposition en découlent.",

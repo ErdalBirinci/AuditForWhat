@@ -28,7 +28,7 @@ import { TOTAL_FRAMEWORKS } from "../landingCounts";
  * Every figure it prints is the recorded example.com dossier's own: the IPv6
  * address and ASN the resolver returned, the four security headers the site
  * does not send, the seven instruments its hosting makes binding against the
- * twenty-eight it does not, the overall 47 with its two family scores, the nine
+ * seventy-one it does not, the overall 47 with its two family scores, the nine
  * ledger entries and the chain root they hash to. A film that invented its own
  * numbers would be the one place on the page a reader could not check against
  * the report the page already cites.
