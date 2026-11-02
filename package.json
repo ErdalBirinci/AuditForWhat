@@ -11,7 +11,7 @@
     "format": "prettier --write \"{src,server,api,scripts}/**/*.{ts,tsx,css,json}\"",
     "format:check": "prettier --check \"{src,server,api,scripts}/**/*.{ts,tsx,css,json}\"",
     "icons": "node scripts/gen-icons.mjs",
-    "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && eslint . && npm run format:check",
+    "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && eslint . --max-warnings 0 && npm run format:check",
     "ledger:migrate": "node --env-file-if-exists=.env --import tsx scripts/ledger-migrate.ts",
     "predeploy": "npm run lint && npm test && npm run sample && npm run build",
     "preview": "vite preview --port=5180",

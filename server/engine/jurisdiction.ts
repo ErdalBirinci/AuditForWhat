@@ -322,57 +322,84 @@ export interface GeoProfile {
 interface ProviderShape {
   name: string;
   url: (ip: string) => string;
-  parse: (json: any) => Partial<GeoProfile> | null;
+  parse: (json: unknown) => Partial<GeoProfile> | null;
 }
 
-const PROVIDERS: ProviderShape[] = [
+/**
+ * Provider responses are JSON this process did not author: no schema, no
+ * version, and every field optional. They are read as `unknown` and narrowed
+ * here instead of being asserted into shape, so a provider that renames or
+ * retypes a field yields "absent" rather than a value that lies about its
+ * type — a numeric country name must never reach a `string` field.
+ */
+function field(source: unknown, key: string): unknown {
+  return typeof source === "object" && source !== null
+    ? (source as Record<string, unknown>)[key]
+    : undefined;
+}
+
+function text(source: unknown, key: string): string | null {
+  const value = field(source, key);
+  return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
+export const PROVIDERS: ProviderShape[] = [
   {
     name: "ipapi.co",
     url: (ip) => `https://ipapi.co/json/${encodeURIComponent(ip)}`,
-    parse: (j) =>
-      j && j.country_code
-        ? {
-            country: j.country_name ?? null,
-            countryCode: j.country_code,
-            region: j.region ?? null,
-            city: j.city ?? null,
-            asn: j.asn ?? null,
-            organization: j.org ?? null,
-            isp: j.org ?? null,
-          }
-        : null,
+    parse: (j) => {
+      const countryCode = text(j, "country_code");
+      if (!countryCode) return null;
+      return {
+        country: text(j, "country_name"),
+        countryCode,
+        region: text(j, "region"),
+        city: text(j, "city"),
+        asn: text(j, "asn"),
+        organization: text(j, "org"),
+        isp: text(j, "org"),
+      };
+    },
   },
   {
     name: "ipwho.is",
     url: (ip) => `https://ipwho.is/${encodeURIComponent(ip)}`,
-    parse: (j) =>
-      j && j.success !== false && j.country_code
-        ? {
-            country: j.country ?? null,
-            countryCode: j.country_code,
-            region: j.region ?? null,
-            city: j.city ?? null,
-            asn: j.connection?.asn ? `AS${j.connection.asn}` : null,
-            organization: j.connection?.org ?? null,
-            isp: j.connection?.isp ?? null,
-          }
-        : null,
+    parse: (j) => {
+      const countryCode = text(j, "country_code");
+      if (!countryCode || field(j, "success") === false) return null;
+      const connection = field(j, "connection");
+      const asn = field(connection, "asn");
+      return {
+        country: text(j, "country"),
+        countryCode,
+        region: text(j, "region"),
+        city: text(j, "city"),
+        asn:
+          (typeof asn === "string" && asn.trim() !== "") ||
+          (typeof asn === "number" && asn > 0)
+            ? `AS${asn}`
+            : null,
+        organization: text(connection, "org"),
+        isp: text(connection, "isp"),
+      };
+    },
   },
   {
     name: "freeipapi.com",
     url: (ip) => `https://freeipapi.com/api/json/${encodeURIComponent(ip)}`,
-    parse: (j) =>
-      j && j.countryCode && j.countryCode !== "-"
-        ? {
-            country: j.countryName ?? null,
-            countryCode: j.countryCode,
-            region: j.regionName ?? null,
-            city: j.cityName ?? null,
-            asn: null,
-            organization: null,
-            isp: null,
-          }
-        : null,
+    parse: (j) => {
+      const countryCode = text(j, "countryCode");
+      if (!countryCode || countryCode === "-") return null;
+      return {
+        country: text(j, "countryName"),
+        countryCode,
+        region: text(j, "regionName"),
+        city: text(j, "cityName"),
+        asn: null,
+        organization: null,
+        isp: null,
+      };
+    },
   },
 ];
 
