@@ -2564,7 +2564,10 @@ export function Landing() {
               {CHIP_ICONS.map((ChipIcon, index) => (
                 <li key={index} className="pl-chip">
                   <ChipIcon size={13} strokeWidth={1.7} aria-hidden="true" />
-                  {t(`landing.chip.${index}`)}
+                  {t(`landing.chip.${index}`).replace(
+                    "{count}",
+                    String(TOTAL_FRAMEWORKS),
+                  )}
                 </li>
               ))}
             </ul>
