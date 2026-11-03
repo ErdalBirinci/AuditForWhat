@@ -78,6 +78,8 @@ export default async function handler(
     challenge?: unknown;
     consent?: unknown;
     marketing?: unknown;
+    terms?: unknown;
+    withdrawal?: unknown;
   };
   const site = normalizeSite(body.site);
   /* Which of the three things on the price list this is. An unknown or absent
@@ -148,6 +150,29 @@ export default async function handler(
     return;
   }
   /*
+   * The terms, and the agreement that the audit starts at once.
+   *
+   * § 356(5) BGB lets a digital product escape the fourteen-day right of
+   * withdrawal only where the consumer asked for immediate performance *and*
+   * confirmed that full performance ends that right. A sentence in a footer is
+   * not that agreement, so both are required, both are recorded, and an order
+   * without them is refused however the page looks.
+   */
+  if (body.terms !== true) {
+    res.status(400).json({
+      error:
+        "The terms of service have to be accepted before the order can be placed.",
+    });
+    return;
+  }
+  if (body.withdrawal !== true) {
+    res.status(400).json({
+      error:
+        "The order needs your agreement that the audit starts immediately and that this ends the right of withdrawal.",
+    });
+    return;
+  }
+  /*
    * The mailbox proof. `/api/verify` sealed the digits it mailed under a secret
    * this deployment holds; opening that envelope is the only evidence that a
    * code was issued at all. A page's word for it is not evidence, and a body
@@ -202,6 +227,10 @@ export default async function handler(
       emailVerified: "code",
       consent: "analysis",
       consentAt: new Date().toISOString(),
+      terms: "accepted",
+      termsAt: new Date().toISOString(),
+      withdrawal: "immediate-performance",
+      withdrawalAt: new Date().toISOString(),
       marketing: marketing ? "yes" : "no",
       plan: plan.id,
       language,

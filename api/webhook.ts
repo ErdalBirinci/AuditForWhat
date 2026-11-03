@@ -145,6 +145,8 @@ function textBody(session: Stripe.Checkout.Session, paidAt: string): string {
     `Address proof:    ${session.metadata?.emailVerified === "code" ? "code mailed to that inbox, confirmed at checkout" : "none recorded"}`,
     `Report language:  ${language}`,
     `Analysis consent: ${session.metadata?.consentAt ?? "not recorded"}`,
+    `Terms accepted:   ${session.metadata?.termsAt ?? "not recorded"}`,
+    `Withdrawal:       ${session.metadata?.withdrawal === "immediate-performance" ? "immediate start agreed, right of withdrawal ends with performance" : "not recorded"}`,
     `Marketing:        ${session.metadata?.marketing === "yes" ? "yes — may be written to about later audits and offers" : "no"}`,
     `Paid:             ${amount} (${currencyCode(session)}, all taxes included)`,
     `When:             ${paidAt}`,

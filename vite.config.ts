@@ -71,6 +71,13 @@ export default defineConfig({
         // to render when the application does not. Declared here so the build
         // emits it at /legal/ and rewrites its icon path like the others.
         legal: fileURLToPath(new URL("./legal/index.html", import.meta.url)),
+        // The German legal text is its own file, not a translation at runtime:
+        // the information a consumer is owed has to render without JavaScript,
+        // and a document that declares lang="de" is the only way a screen
+        // reader and a search engine both get that right.
+        legalDe: fileURLToPath(
+          new URL("./legal/de/index.html", import.meta.url),
+        ),
         // A real file at /verify/, not only a client route rescued by the 404
         // shell. The footer links here and the link is printed on dossiers:
         // answering HTTP 404 and redirecting in JavaScript is a page that

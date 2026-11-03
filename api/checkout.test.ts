@@ -71,7 +71,13 @@ describe("/api/checkout and the order gate", () => {
     else process.env.SITE_BASE = previous.base;
   });
 
-  const approved = { site: SITE, email: EMAIL, consent: true };
+  const approved = {
+    site: SITE,
+    email: EMAIL,
+    consent: true,
+    terms: true,
+    withdrawal: true,
+  };
 
   it("refuses an address on another domain", async () => {
     const result = await call({
@@ -94,6 +100,28 @@ describe("/api/checkout and the order gate", () => {
     });
     assert.equal(result.status, 400);
     assert.match(String(result.payload?.error), /approval/i);
+  });
+
+  it("refuses an order whose terms were never accepted", async () => {
+    const result = await call({
+      ...approved,
+      terms: false,
+      challenge: sealedChallenge(),
+      code: "123456",
+    });
+    assert.equal(result.status, 400);
+    assert.match(String(result.payload?.error), /terms/i);
+  });
+
+  it("refuses an order without the agreement that the audit starts at once", async () => {
+    const result = await call({
+      ...approved,
+      withdrawal: false,
+      challenge: sealedChallenge(),
+      code: "123456",
+    });
+    assert.equal(result.status, 400);
+    assert.match(String(result.payload?.error), /withdrawal/i);
   });
 
   it("refuses a body that never asked for a code", async () => {

@@ -875,6 +875,7 @@ const en: Dict = {
   "stats.median": "Median {score} across {count} dossiers.",
 
   "legal.aria": "Legal and verification",
+  "legal.accessibility": "Accessibility",
   "legal.imprint": "Imprint",
   "legal.terms": "Terms",
   "legal.privacy": "Privacy",
@@ -1013,7 +1014,16 @@ const en: Dict = {
     "The report address has to match the site's domain.",
   "landing.pay.gate.code": "Confirm the code we sent before paying.",
   "landing.pay.gate.consent": "Tick the approval box before paying.",
-  "landing.pay.button": "Pay {price} and start",
+  "landing.pay.terms": "I accept the terms of service and the privacy notice.",
+  "landing.pay.terms.error": "Accept the terms before ordering.",
+  "landing.pay.withdrawal":
+    "I agree that the audit starts immediately and that my right of withdrawal ends once it has been fully performed (§ 356(5) BGB).",
+  "landing.pay.withdrawal.error":
+    "Tick the withdrawal box before ordering: the audit starts at once.",
+  "landing.pay.binding":
+    "By pressing the button you place a binding order and must pay {price}.",
+  "landing.pay.gate.terms": "Accept the terms and the immediate start to pay.",
+  "landing.pay.button": "Order with obligation to pay — {price}",
   "landing.pay.busy": "Opening secure checkout…",
   "landing.pay.status":
     "The audit reads your public pages only. Nothing is submitted, typed or signed into, and no account is created.",
@@ -2345,6 +2355,7 @@ const tr: Dict = {
   "stats.median": "{count} dossie arasında medyan {score}.",
 
   "legal.aria": "Yasal bilgiler ve doğrulama",
+  "legal.accessibility": "Erişilebilirlik",
   "legal.imprint": "Impressum",
   "legal.terms": "Şartlar",
   "legal.privacy": "Gizlilik",
@@ -2482,7 +2493,18 @@ const tr: Dict = {
   "landing.pay.gate.domain": "Rapor adresi sitenin alan adıyla eşleşmeli.",
   "landing.pay.gate.code": "Ödemeden önce gönderdiğimiz kodu doğrulayın.",
   "landing.pay.gate.consent": "Ödemeden önce onay kutusunu işaretleyin.",
-  "landing.pay.button": "{price} öde ve başla",
+  "landing.pay.terms":
+    "Hizmet şartlarını ve gizlilik bildirimini kabul ediyorum.",
+  "landing.pay.terms.error": "Sipariş vermeden önce şartları kabul edin.",
+  "landing.pay.withdrawal":
+    "Denetimin hemen başlamasını ve tamamlandığında cayma hakkımın sona ereceğini kabul ediyorum (§ 356(5) BGB).",
+  "landing.pay.withdrawal.error":
+    "Sipariş öncesi cayma kutusunu işaretleyin: denetim hemen başlıyor.",
+  "landing.pay.binding":
+    "Düğmeye bastığınızda bağlayıcı bir sipariş vermiş olursunuz ve {price} ödemekle yükümlüsünüz.",
+  "landing.pay.gate.terms":
+    "Ödeme için şartları ve denetimin hemen başlamasını kabul edin.",
+  "landing.pay.button": "Ödeme yükümlülüğüyle sipariş ver — {price}",
   "landing.pay.busy": "Güvenli ödeme açılıyor…",
   "landing.pay.status":
     "Denetim yalnızca genel erişimli sayfalarınızı okur. Hiçbir form gönderilmez, hiçbir alana yazı yazılmaz, sisteme giriş yapılmaz ve hesap oluşturulmaz.",
@@ -3841,6 +3863,7 @@ const de: Dict = {
   "stats.median": "Median {score} über {count} Dossiers.",
 
   "legal.aria": "Rechtliches und Prüfung",
+  "legal.accessibility": "Barrierefreiheit",
   "legal.imprint": "Impressum",
   "legal.terms": "AGB",
   "legal.privacy": "Datenschutz",
@@ -3985,7 +4008,18 @@ const de: Dict = {
     "Bestätigen Sie vor der Zahlung den gesendeten Code.",
   "landing.pay.gate.consent":
     "Setzen Sie vor der Zahlung das Zustimmungskästchen.",
-  "landing.pay.button": "Für {price} beauftragen",
+  "landing.pay.terms": "Ich akzeptiere die AGB und die Datenschutzhinweise.",
+  "landing.pay.terms.error":
+    "Bitte akzeptieren Sie vor der Bestellung die AGB.",
+  "landing.pay.withdrawal":
+    "Ich stimme zu, dass das Audit sofort beginnt, und bestätige, dass mein Widerrufsrecht mit vollständiger Erbringung endet (§ 356 Abs. 5 BGB).",
+  "landing.pay.withdrawal.error":
+    "Bitte setzen Sie vor der Bestellung das Widerrufskästchen: das Audit beginnt sofort.",
+  "landing.pay.binding":
+    "Mit dem Klick geben Sie eine verbindliche Bestellung ab und müssen {price} zahlen.",
+  "landing.pay.gate.terms":
+    "AGB und sofortiger Beginn müssen bestätigt sein, um zu zahlen.",
+  "landing.pay.button": "Zahlungspflichtig bestellen — {price}",
   "landing.pay.busy": "Sichere Zahlung wird geöffnet…",
   "landing.pay.status":
     "Das Audit liest ausschließlich Ihre öffentlich erreichbaren Seiten. Es wird kein Formular abgeschickt, nichts ausgefüllt und keine Anmeldung erstellt.",
@@ -5350,6 +5384,7 @@ const fr: Dict = {
   "stats.median": "Médiane {score} sur {count} dossiers.",
 
   "legal.aria": "Mentions légales et vérification",
+  "legal.accessibility": "Accessibilité",
   "legal.imprint": "Mentions légales",
   "legal.terms": "Conditions",
   "legal.privacy": "Confidentialité",
@@ -5490,7 +5525,18 @@ const fr: Dict = {
     "L'adresse du rapport doit correspondre au domaine du site.",
   "landing.pay.gate.code": "Confirmez le code envoyé avant de payer.",
   "landing.pay.gate.consent": "Cochez la case d'approbation avant de payer.",
-  "landing.pay.button": "Payer {price} et commencer",
+  "landing.pay.terms":
+    "J'accepte les conditions générales et la notice de confidentialité.",
+  "landing.pay.terms.error": "Acceptez les conditions avant de commander.",
+  "landing.pay.withdrawal":
+    "J'accepte que l'audit commence immédiatement et je confirme que mon droit de rétractation s'éteint une fois la prestation pleinement exécutée (art. 356(5) BGB).",
+  "landing.pay.withdrawal.error":
+    "Cochez la case de rétractation avant de commander : l'audit démarre aussitôt.",
+  "landing.pay.binding":
+    "En cliquant, vous passez une commande ferme et devez payer {price}.",
+  "landing.pay.gate.terms":
+    "Acceptez les conditions et le démarrage immédiat pour payer.",
+  "landing.pay.button": "Commander avec obligation de payer — {price}",
   "landing.pay.busy": "Ouverture du paiement sécurisé…",
   "landing.pay.status":
     "L'audit ne lit que vos pages publiques. Aucun formulaire n'est soumis, rien n'est saisi, aucune connexion n'est ouverte et aucun compte n'est créé.",

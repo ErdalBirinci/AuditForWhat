@@ -7,10 +7,12 @@
     <meta name="theme-color" content="#eef1f7" />
     <meta name="robots" content="index, follow" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="alternate" hreflang="en" href="./index.html" />
+    <link rel="alternate" hreflang="de" href="./de/index.html" />
     <title>Legal — Codeforwhat</title>
     <meta
       name="description"
-      content="Imprint, terms of service, right of withdrawal and privacy notice for the Codeforwhat website audit."
+      content="Imprint, pre-contract information, terms, right of withdrawal, privacy notice and accessibility statement for the Codeforwhat website audit."
     />
     <style>
       /* A static page, deliberately: the legal text is the one thing on this
@@ -25,6 +27,8 @@
         --ink-3: #6c7492;
         --line: #e3e6ef;
         --accent: #3f5be0;
+        --warn: #8a4b00;
+        --warn-bg: #fff6e6;
       }
       @media (prefers-color-scheme: dark) {
         :root {
@@ -35,6 +39,8 @@
           --ink-3: #8b95af;
           --line: #232838;
           --accent: #8fa6ff;
+          --warn: #ffd08a;
+          --warn-bg: #241d10;
         }
       }
       * { box-sizing: border-box; }
@@ -45,8 +51,17 @@
         font: 16px/1.65 "Segoe UI", system-ui, -apple-system, sans-serif;
         -webkit-text-size-adjust: 100%;
       }
+      .skip {
+        position: absolute; left: -9999px; top: 0;
+        background: var(--surface); color: var(--ink);
+        padding: 10px 14px; border-radius: 8px; z-index: 5;
+      }
+      .skip:focus { left: 12px; top: 12px; }
       .wrap { max-width: 820px; margin: 0 auto; padding: 32px 22px 72px; }
       a { color: var(--accent); }
+      a:focus-visible, button:focus-visible {
+        outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px;
+      }
       header.top {
         display: flex; flex-wrap: wrap; gap: 14px;
         align-items: baseline; justify-content: space-between;
@@ -61,9 +76,10 @@
         margin: 44px 0 10px; padding-top: 22px; border-top: 1px solid var(--line);
       }
       h3 { font-size: 16px; margin: 22px 0 6px; }
-      p, li { color: var(--ink-2); }
+      p, li, td, th { color: var(--ink-2); }
       p { margin: 10px 0; }
-      ul { padding-left: 22px; }
+      ul, ol { padding-left: 22px; }
+      li { margin: 4px 0; }
       code {
         font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
         background: var(--surface); border: 1px solid var(--line);
@@ -71,14 +87,22 @@
       }
       .draft {
         margin: 26px 0 0; padding: 14px 16px; border-radius: 12px;
-        background: var(--surface); border: 1px solid var(--line);
-        font-size: 14px; color: var(--ink-2);
+        background: var(--warn-bg); border: 1px solid var(--line);
+        font-size: 14px; color: var(--warn);
       }
-      .draft b { color: var(--ink); }
+      .draft b, .draft strong { color: var(--warn); }
+      .draft ul { margin: 8px 0 0; }
       section.card {
         background: var(--surface); border: 1px solid var(--line);
         border-radius: 16px; padding: 4px 22px 20px; margin-top: 18px;
       }
+      address { font-style: normal; }
+      .role { font-size: 13.5px; color: var(--ink-3); margin-top: -4px; }
+      table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; }
+      caption { text-align: left; font-size: 13.5px; color: var(--ink-3); padding-bottom: 6px; }
+      th, td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); }
+      th { font-weight: 600; color: var(--ink); width: 34%; }
+      .langs { display: flex; gap: 10px; font-size: 14px; }
       footer.foot {
         margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line);
         font-size: 13.5px; color: var(--ink-3);
@@ -87,201 +111,637 @@
       @media (prefers-reduced-motion: no-preference) {
         html { scroll-behavior: smooth; }
       }
+      @media (max-width: 520px) {
+        th { width: 42%; }
+        table { font-size: 13.5px; }
+      }
     </style>
   </head>
   <body>
+    <a class="skip" href="#main">Skip to the legal text</a>
     <div class="wrap">
       <header class="top">
         <span class="mark"><a href="../">Codeforwhat</a></span>
         <nav class="jump" aria-label="Sections">
           <a href="#imprint">Imprint</a>
+          <a href="#information">Before you order</a>
           <a href="#terms">Terms</a>
           <a href="#withdrawal">Withdrawal</a>
           <a href="#privacy">Privacy</a>
+          <a href="#accessibility">Accessibility</a>
+          <a href="#complaints">Complaints</a>
         </nav>
       </header>
 
-      <h1>Legal</h1>
-      <p>
-        Who sells the audit, on what terms, and what happens to a customer's
-        data. Written out in full rather than linked to a PDF, because a reader
-        who needs it is usually a reader deciding whether to trust the page.
-      </p>
+      <main id="main">
+        <h1>Legal</h1>
+        <p>
+          Who sells the audit, what is agreed before a payment, what happens to
+          the data, and how to complain. Written out in full rather than linked
+          to a PDF, because a reader who needs it is usually a reader deciding
+          whether to trust the page.
+        </p>
+        <p class="langs">
+          <span aria-current="page"><strong>English</strong></span>
+          <a href="./de/" hreflang="de" lang="de">Deutsch</a>
+        </p>
 
-      <p class="draft">
-        <b>Before this page is relied on:</b> the bracketed fields below are the
-        operator's own company details and must be completed by them. They are
-        the one thing a template cannot supply, and an imprint with a
-        placeholder in it is not an imprint.
-      </p>
+        <p class="draft" data-fill="operator">
+          <strong>Before this page is relied on:</strong> the fields marked in
+          brackets below are the operator's own details and must be completed
+          before the site takes an order. They are the one thing a template
+          cannot supply; an imprint with a placeholder in it is not an imprint,
+          and a consumer contract without a controller is not a contract.
+        </p>
 
-      <section class="card" aria-labelledby="imprint">
-        <h2 id="imprint">Imprint (Impressum)</h2>
-        <p>
-          Information pursuant to § 5 DDG (formerly § 5 TMG) and § 18 MStV.
-        </p>
-        <p>
-          <strong>[Full legal name of the operator]</strong><br />
-          [Street and number]<br />
-          [Postal code, city]<br />
-          [Country]
-        </p>
-        <p>
-          Email: <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a><br />
-          Telephone: [phone number, if one is offered]<br />
-          VAT identification number (§ 27a UStG): [DE…]<br />
-          Responsible for the content: [name, address as above]
-        </p>
-        <h3>Online dispute resolution</h3>
-        <p>
-          The European Commission provides a platform for online dispute
-          resolution:
-          <a href="https://ec.europa.eu/consumers/odr/" rel="noreferrer noopener" target="_blank"
-            >ec.europa.eu/consumers/odr</a
-          >. We are neither obliged nor willing to take part in dispute
-          resolution proceedings before a consumer arbitration board.
-        </p>
-      </section>
+        <section class="card" aria-labelledby="imprint">
+          <h2 id="imprint">Imprint (Impressum)</h2>
+          <p>
+            Information pursuant to § 5 of the German Digital Services Act
+            (Digitale-Dienste-Gesetz, DDG — formerly § 5 TMG) and § 18(2) of the
+            German Interstate Media Treaty (MStV).
+          </p>
+          <address>
+            <p>
+              <strong>[Full legal name of the operator, including legal form]</strong><br />
+              [Street and house number]<br />
+              [Post code, city]<br />
+              [Country]
+            </p>
+            <p>
+              Email: <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a><br />
+              Telephone: [phone number — optional, email is the required
+              channel]<br />
+              VAT identification number (§ 27a UStG): [DE… — or “not
+              applicable”, with the basis, if the small-business rule of § 19
+              UStG applies]<br />
+              Commercial register: [register and number, if registered]<br />
+              Responsible for the content pursuant to § 18(2) MStV: [name,
+              address as above]
+            </p>
+          </address>
 
-      <section class="card" aria-labelledby="terms">
-        <h2 id="terms">Terms of service</h2>
-        <h3>1. What is sold</h3>
-        <p>
-          One automated regulatory audit of one publicly reachable website,
-          delivered as a PDF to the email address given at checkout. The audit
-          issues a bounded number of GET requests, respects <code>robots.txt</code>
-          beyond the landing page, submits no form and types nothing.
-        </p>
-        <h3>2. Price and payment</h3>
-        <p>
-          The price shown at checkout (currently 29,99 €) includes statutory VAT
-          and is charged once, in advance, through the payment provider named on
-          the checkout page. A receipt is issued for every payment; a company
-          name and VAT identification number supplied at checkout appear on it.
-        </p>
-        <h3>3. Delivery</h3>
-        <p>
-          The dossier is delivered within 24 hours of the payment being
-          confirmed, to the address given at checkout. If the target cannot be
-          reached, the operator is told and the audit is re-run or the payment
-          refunded.
-        </p>
-        <h3>4. What the audit is not</h3>
-        <p>
-          The report is evidence, not a legal opinion and not legal advice. It
-          records what a crawler observed at a point in time, names the
-          instrument each observation bears on, and states what it cannot see.
-          A qualified reviewer decides what a finding means for a particular
-          site.
-        </p>
-        <h3>5. Liability</h3>
-        <p>
-          Liability for intent and gross negligence is unlimited. For slight
-          negligence the operator is liable only for breach of a cardinal duty,
-          and limited to the foreseeable damage typical for this kind of
-          contract. Liability under the Product Liability Act and for injury to
-          life, body or health remains unaffected.
-        </p>
-        <h3>6. Applicable law</h3>
-        <p>
-          German law applies. Mandatory consumer protection of the customer's
-          habitual residence remains unaffected.
-        </p>
-      </section>
+          <h3>Trader information under the Digital Services Act</h3>
+          <p>
+            The operator is a trader within the meaning of Art. 3(b) of
+            Regulation (EU) 2022/2065 (DSA) and offers the audit in that
+            capacity. The contact point for authorities, customers and other
+            recipients of the service is the email address above. The operator
+            is not established in the European Union; the trader information
+            required by Art. 30(1) DSA is the name, address and contact details
+            printed in this imprint.
+          </p>
+        </section>
 
-      <section class="card" aria-labelledby="withdrawal">
-        <h2 id="withdrawal">Right of withdrawal</h2>
-        <p>
-          Consumers have a right of withdrawal of fourteen days from the
-          conclusion of the contract. Because the audit is digital content
-          delivered immediately, the following applies.
-        </p>
-        <p>
-          <strong>Expiry.</strong> The right of withdrawal expires when the
-          operator has begun performance — the audit has been run and the
-          dossier delivered — and the customer expressly consented to
-          performance beginning before the withdrawal period ends, and
-          acknowledged that doing so loses the right of withdrawal. That consent
-          is given at checkout, before payment.
-        </p>
-        <p>
-          <strong>If it has not expired</strong>, withdrawal is declared by an
-          unambiguous statement (for example an email) to
-          <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a>. A
-          payment already made is returned within fourteen days of the
-          declaration, using the same means of payment.
-        </p>
-        <h3>Model withdrawal form</h3>
-        <p>
-          “To [operator name and address]: I hereby withdraw from the contract
-          for the purchase of the following service — website compliance audit
-          of [domain] — ordered on [date]. Customer name, address, signature (if
-          on paper), date.”
-        </p>
-      </section>
+        <section class="card" aria-labelledby="information">
+          <h2 id="information">Before you order</h2>
+          <p>
+            The information the German Civil Code requires before a consumer
+            order (Art. 246a of the Introductory Act to the Civil Code, EGBGB).
+            It is repeated here in full so that it is not only in the checkout.
+          </p>
+          <table>
+            <caption>Pre-contractual information for consumers</caption>
+            <tbody>
+              <tr>
+                <th scope="row">Service</th>
+                <td>
+                  One automated compliance audit of one publicly reachable
+                  website, delivered as a PDF, with the JSON and CSV evidence
+                  files. No legal advice is given.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Recurring plans</th>
+                <td>
+                  The monitoring plan re-audits one site every month and sends
+                  the change report; the agency plan does the same for up to ten
+                  sites and prints the buyer's own name on the dossiers. Both
+                  run for an indefinite period and are billed monthly.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Total price</th>
+                <td>
+                  The one-off audit is €29.99, the monitoring plan €39.00 per
+                  month and the agency plan €199.00 per month. Every price
+                  includes statutory VAT at the applicable rate; there are no
+                  further costs, no delivery charge and no fee for the payment
+                  method.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Payment</th>
+                <td>
+                  Charged in advance through Stripe Payments Europe, Ltd. on its
+                  own checkout page. Card details never reach this site.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Delivery</th>
+                <td>
+                  The dossier is emailed within 24 hours of the payment being
+                  confirmed. If the target cannot be reached, the audit is re-run
+                  or the payment refunded.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Contract duration</th>
+                <td>
+                  One-off audits end with delivery. Monthly plans run until
+                  cancelled and may be cancelled at any time with effect from the
+                  end of the current billing month; no minimum term applies.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Right of withdrawal</th>
+                <td>
+                  Consumers have fourteen days. Because the audit starts
+                  immediately, the checkout asks you to agree to that start and
+                  to acknowledge that the right of withdrawal ends once the audit
+                  has been fully performed. See <a href="#withdrawal">Withdrawal</a>.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Contract language</th>
+                <td>
+                  English and German. The language of the dossier is chosen
+                  separately at checkout and does not change the contract
+                  language.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Contract text</th>
+                <td>
+                  The order confirmation sent by email records the contract
+                  terms, the price and the consents given. The operator stores
+                  the text and the order data as described in the privacy notice
+                  and can supply a copy on request.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Complaints</th>
+                <td>
+                  Write to the email address above. Complaints are answered
+                  within five working days. See
+                  <a href="#complaints">Complaints</a>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
 
-      <section class="card" aria-labelledby="privacy">
-        <h2 id="privacy">Privacy notice</h2>
-        <p>
-          What is processed when you buy an audit, and what is not. This notice
-          is the Art. 13 GDPR information for the sales page and the order.
+        <section class="card" aria-labelledby="terms">
+          <h2 id="terms">Terms of service</h2>
+
+          <h3>1. Scope and parties</h3>
+          <p>
+            These terms apply to every audit ordered through this site. The
+            contract is formed with the operator named in the imprint. Terms
+            that differ from these apply only if the operator confirms them in
+            writing.
+          </p>
+
+          <h3>2. How the contract is concluded</h3>
+          <p>
+            The page describes the service; it is not an offer in the legal
+            sense. The buyer places a binding offer by pressing the order button
+            labelled with the payment obligation, after confirming the email
+            address with the code sent to it and ticking the required boxes. The
+            contract is concluded when the payment is confirmed and the order
+            confirmation is sent. No order is accepted before that
+            confirmation.
+          </p>
+
+          <h3>3. Price and payment</h3>
+          <p>
+            The price shown at checkout is the total price, including statutory
+            VAT, and is charged once in advance. Prices for recurring plans are
+            monthly and are charged each month until cancelled. The payment
+            provider named at checkout processes the payment; an invoice is
+            issued for every payment, and a company name and VAT identification
+            number supplied at checkout are printed on it.
+          </p>
+
+          <h3>4. Delivery and performance</h3>
+          <p>
+            The audit begins once the payment is confirmed. The dossier is
+            delivered to the address given at checkout within 24 hours. If the
+            target cannot be reached, or the crawl is refused, the operator
+            says so and either re-runs the audit or refunds the price.
+          </p>
+
+          <h3>5. Recurring plans and cancellation</h3>
+          <p>
+            A monitoring or agency plan runs for an indefinite period and is
+            billed monthly in advance. It can be cancelled at any time by email
+            to the address in the imprint, with effect from the end of the
+            current billing month; no reason has to be given and no minimum term
+            applies. Payments already made for a month that has begun are not
+            refunded for a cancellation, but the service continues to the end of
+            that month.
+          </p>
+
+          <h3>6. Right of withdrawal</h3>
+          <p>
+            Consumers have a right of withdrawal, described in full under
+            <a href="#withdrawal">Withdrawal</a>. Cancelling a recurring plan is
+            not a withdrawal and does not depend on it.
+          </p>
+
+          <h3>7. What the audit is and is not</h3>
+          <p>
+            The report is evidence, not a legal opinion and not legal advice. It
+            records what a crawler observed at a point in time, names the
+            instrument each observation bears on, and states what it cannot see.
+            A qualified reviewer decides what a finding means for a particular
+            site. The audit reads public pages only; it submits no form, creates
+            no account and types nothing.
+          </p>
+
+          <h3>8. The buyer's duties</h3>
+          <p>
+            The buyer may order an audit only for a site they operate or are
+            authorised to have examined, and confirms that at checkout. The
+            email address given must be able to receive mail and must belong to
+            the site's own domain, which is what the code sent to it proves. The
+            audit must not be used to overload, probe or attack a third party's
+            infrastructure.
+          </p>
+
+          <h3>9. Use of the dossier</h3>
+          <p>
+            The buyer may use the dossier within their own organisation and may
+            pass it to their clients, auditors and advisers. The agency plan does
+            not permit reselling the audit itself as a service under the
+            operator's name, or presenting the engine as the buyer's own. The
+            operator keeps the right to describe the audit method and to publish
+            anonymised, aggregated results.
+          </p>
+
+          <h3>10. Defects</h3>
+          <p>
+            The audit is digital content. If it is incomplete, does not match
+            what was ordered, or cannot be delivered, the buyer may require
+            rectification within a reasonable period. If rectification fails,
+            the buyer may reduce the price or terminate the contract and recover
+            the payment. Statutory rights for digital products (§§ 327 ff. BGB)
+            remain unaffected.
+          </p>
+
+          <h3>11. Liability</h3>
+          <p>
+            Liability for intent and gross negligence is unlimited. For slight
+            negligence the operator is liable only for breach of a cardinal
+            duty, and limited to the foreseeable damage typical for this kind of
+            contract. Liability under the Product Liability Act and for injury
+            to life, body or health remains unaffected.
+          </p>
+
+          <h3>12. Availability and changes</h3>
+          <p>
+            The operator may change the audit's scope where a legal or technical
+            reason requires it, and will say so before the next order or the next
+            billing month of a recurring plan. A change that materially reduces
+            what a running plan delivers entitles the buyer to cancel it with
+            effect from the change.
+          </p>
+
+          <h3>13. Applicable law</h3>
+          <p>
+            German law applies, excluding the UN Convention on Contracts for the
+            International Sale of Goods. Mandatory consumer protection of the
+            customer's habitual residence remains unaffected, including the
+            rules on the place of jurisdiction.
+          </p>
+
+          <h3>14. Severability</h3>
+          <p>
+            If a clause of these terms is invalid, the rest remains in force and
+            the invalid clause is replaced by the statutory rule it displaced.
+          </p>
+        </section>
+
+        <section class="card" aria-labelledby="withdrawal">
+          <h2 id="withdrawal">Right of withdrawal</h2>
+
+          <h3>Your right</h3>
+          <p>
+            If you are a consumer, you have the right to withdraw from this
+            contract within fourteen days without giving any reason. The period
+            begins on the day the contract is concluded. To exercise it, tell
+            the operator by an unambiguous statement — for example an email to
+            <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a> —
+            before the period ends. The model form below may be used but is not
+            required.
+          </p>
+
+          <h3>When the right ends for this service</h3>
+          <p>
+            The audit is digital content delivered immediately, so the right of
+            withdrawal ends when the operator has fully performed — the audit
+            has run and the dossier has been delivered — and you expressly
+            agreed before performance began that it should begin, and
+            acknowledged that full performance ends your right of withdrawal.
+            § 356(5) BGB. The checkout asks for exactly that agreement, in a box
+            of its own, before payment; the time it was given is recorded with
+            the order.
+          </p>
+
+          <h3>If you withdraw</h3>
+          <p>
+            A payment already made is returned within fourteen days of the
+            declaration, using the same means of payment and at no cost to you.
+            If you asked for performance to begin during the withdrawal period
+            and then withdraw, you pay a proportionate amount for the part of
+            the service already performed — for this audit, the share of the
+            work done before the declaration, which the operator will state.
+          </p>
+
+          <h3>Recurring plans</h3>
+          <p>
+            Withdrawal ends the plan; it is not the same as cancelling it. A
+            monthly plan can also be cancelled at any time under clause 5 of the
+            terms, and cancelling is the simpler route once the first audit has
+            been delivered.
+          </p>
+
+          <h3>Model withdrawal form</h3>
+          <p>
+            “To [operator name and address, as in the imprint]: I hereby withdraw
+            from the contract for the purchase of the following service —
+            website compliance audit of [domain] — ordered on [date]. Name,
+            address, email used for the order, date.”
+          </p>
+        </section>
+
+        <section class="card" aria-labelledby="privacy">
+          <h2 id="privacy">Privacy notice</h2>
+          <p>
+            This is the information required by Art. 13 GDPR for this sales page
+            and for an order placed through it. It describes what is processed,
+            why, for how long and who receives it.
+          </p>
+
+          <h3>Controller</h3>
+          <p>
+            The operator named in the <a href="#imprint">imprint</a> is the
+            controller. Contact for data protection questions:
+            <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a>.
+            No data protection officer is appointed; the operator answers the
+            requests below directly.
+          </p>
+
+          <h3>What is processed and why</h3>
+          <table>
+            <caption>Purposes, data and legal bases</caption>
+            <tbody>
+              <tr>
+                <th scope="row">Taking and performing the order</th>
+                <td>
+                  The audited address, the report address, the chosen report
+                  language, the declared jurisdiction, optional company name and
+                  VAT number, the amount paid and the timestamps of the
+                  consents. Art. 6(1)(b) GDPR (contract).
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Proving the report address</th>
+                <td>
+                  The address a six-digit code is mailed to, and the delivery
+                  record of that message. The code itself is sealed into the
+                  page rather than stored, and expires after fifteen minutes.
+                  Art. 6(1)(b) and (f) GDPR — the address must receive the
+                  document that is sold.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Approval of the audit</th>
+                <td>
+                  That the buyer approved the analysis of the site, and when.
+                  Art. 6(1)(f) GDPR: the operator must be able to show that the
+                  site was examined with the operator's consent.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Payment and invoices</th>
+                <td>
+                  Stripe processes the payment on its own page and reports the
+                  amount, the email address and the payment status. Art. 6(1)(b)
+                  and (c) GDPR (contract, tax law).
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">News and offers</th>
+                <td>
+                  The email address, only if the optional box was ticked.
+                  Art. 6(1)(a) GDPR (consent). Unticked means nothing is sent.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Counting page views</th>
+                <td>
+                  One event name per page view and per started order, with no
+                  identifier, no cookie and no stored IP address. Art. 6(1)(f)
+                  GDPR — knowing whether the page works is a legitimate interest
+                  that does not require identifying anyone.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Operating the service</th>
+                <td>
+                  Technical logs of the engine and of the host (time, requested
+                  path, status, truncated address) kept to keep the service
+                  running and to defend it against abuse. Art. 6(1)(f) GDPR.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3>What is measured on the audited site</h3>
+          <p>
+            Only what any visitor's browser receives: the pages, the response
+            headers, the cookies the server sets, the scripts loaded and the
+            consent banner as rendered, plus a screenshot of the pages that were
+            fetched. No form is submitted, no account is created, no field is
+            typed into. Personal data that appears on the audited page (names,
+            addresses, telephone numbers, labelled identifiers) is blurred out of
+            the captures before the image bytes are stored.
+          </p>
+
+          <h3>Who receives it</h3>
+          <ul>
+            <li>
+              <strong>Stripe Payments Europe, Ltd.</strong> — payment processing
+              and receipts.
+            </li>
+            <li>
+              <strong>Resend</strong> — delivery of the verification code, the
+              order confirmation and the dossier.
+            </li>
+            <li>
+              <strong>GitHub, Inc. (GitHub Pages) and Cloudflare, Inc.</strong> —
+              serving this static page and its assets.
+            </li>
+            <li>
+              <strong>Fly.io, Inc.</strong> — hosting the audit engine and the
+              audit store.
+            </li>
+          </ul>
+          <p>
+            Each of them processes on the operator's instructions and only for
+            the purpose above. Data is not sold, and is not passed to advertisers
+            or data brokers.
+          </p>
+
+          <h3>Transfers outside the European Economic Area</h3>
+          <p>
+            The providers above are established in the United States or process
+            data there. Transfers rely on the European Commission's Standard
+            Contractual Clauses (Art. 46(2)(c) GDPR) and, where the provider is
+            certified, on the EU–US Data Privacy Framework (Art. 45 GDPR). A copy
+            of the safeguards can be requested at the address above.
+          </p>
+
+          <h3>How long it is kept</h3>
+          <ul>
+            <li>
+              Order and invoice records: ten years, as required by § 147 of the
+              German Fiscal Code (AO) and § 257 of the Commercial Code (HGB).
+            </li>
+            <li>
+              Audit records and dossiers: until the buyer asks for deletion,
+              unless an invoice or a legal obligation requires them to be kept.
+            </li>
+            <li>
+              The verification code: fifteen minutes, and it is never stored
+              server-side at all — it exists only in the sealed envelope the page
+              carries.
+            </li>
+            <li>
+              Aggregate page counters: as counts, without any identifier, for as
+              long as they are useful.
+            </li>
+          </ul>
+
+          <h3>Your rights</h3>
+          <p>
+            You may request access to your data, rectification, erasure,
+            restriction of processing and data portability, and you may object to
+            processing based on legitimate interest. Consent can be withdrawn at
+            any time with effect for the future — for news and offers, by the
+            link in every message or by an email to the address above. These
+            rights are free of charge. Requests are answered within one month.
+          </p>
+          <p>
+            You may also complain to a supervisory authority, in particular in
+            the member state where you live, work or where the alleged breach
+            happened. The authority responsible for the operator is
+            [name and address of the competent supervisory authority].
+          </p>
+
+          <h3>What is not done</h3>
+          <p>
+            There is no automated decision-making with legal effect and no
+            profiling (Art. 22 GDPR). The data is not used to train models. The
+            service is not directed at children, and no data is knowingly
+            collected from them. Giving the order data is a contractual
+            requirement: without the address and the inbox, the audit cannot be
+            run or delivered.
+          </p>
+
+          <h3>Cookies and storage on this device</h3>
+          <p>
+            This site sets no cookie and loads nothing from a third party — the
+            fonts, scripts and images are served from the same origin, which is
+            also why there is no consent banner. Two entries are written to your
+            browser's local storage and are strictly necessary for a function you
+            asked for: the language you picked and the light or dark theme. They
+            stay until you clear your browser's storage, and they are never sent
+            anywhere. The operator console — a separate page, not linked from
+            this site — keeps a session marker in session storage; nothing on the
+            sales page does.
+          </p>
+        </section>
+
+        <section class="card" aria-labelledby="accessibility">
+          <h2 id="accessibility">Accessibility statement</h2>
+          <p>
+            This statement is the information required by § 14 of the German
+            Accessibility Strengthening Act (BFSG) and by the European
+            Accessibility Act.
+          </p>
+
+          <h3>How accessible this site is</h3>
+          <p>
+            This site aims to conform to WCAG 2.2 level AA. It is built to be
+            operable by keyboard alone, with visible focus, a skip link, text
+            alternatives for every image that carries meaning, a contrast ratio
+            of at least 4.5:1 for body text, no content that flashes, and no
+            information conveyed by colour alone. Motion is optional: every
+            animation stops for a reader who asks their system for reduced
+            motion, and every film has a readable equivalent.
+          </p>
+
+          <h3>Known limitations</h3>
+          <p>
+            [To be completed after a rendered audit: the operator records here
+            every requirement that is not yet met, the page it affects and the
+            date by which it will be fixed. A statement that claims full
+            conformance without that check is not a statement.]
+          </p>
+
+          <h3>Feedback and enforcement</h3>
+          <p>
+            If something on this site is not accessible to you, write to
+            <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a>
+            with the page and what happened. The answer names what will change
+            and when. If the response does not resolve it, you may turn to
+            [name and address of the competent enforcement body for the
+            BFSG].
+          </p>
+        </section>
+
+        <section class="card" aria-labelledby="complaints">
+          <h2 id="complaints">Complaints and dispute resolution</h2>
+          <p>
+            Complaints about an order, an invoice or this site go to
+            <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a>
+            and are answered within five working days. Please include the
+            domain that was audited and the email address used for the order.
+          </p>
+          <p>
+            The operator is neither obliged nor willing to take part in dispute
+            resolution proceedings before a consumer arbitration board within the
+            meaning of § 36 of the German Consumer Dispute Resolution Act (VSBG).
+          </p>
+          <p>
+            The European Commission's Online Dispute Resolution platform was
+            discontinued on 20 July 2025 and no longer accepts complaints; this
+            page therefore links to it no longer. Consumers in the European Union
+            may use the European Consumer Centre network, and consumers in
+            Germany may contact the Zentrum für Europäischen Verbraucherschutz.
+          </p>
+        </section>
+
+        <p class="draft" data-fill="operator">
+          <strong>Fields still to be completed by the operator:</strong>
+          <ul>
+            <li>legal name, legal form, street, post code, city, country;</li>
+            <li>telephone (optional) and VAT identification number or the basis
+              for not having one;</li>
+            <li>commercial register, if any, and the person responsible under
+              § 18(2) MStV;</li>
+            <li>the competent data protection supervisory authority;</li>
+            <li>the enforcement body named in the accessibility statement, and
+              its known limitations after a rendered audit.</li>
+          </ul>
         </p>
-        <h3>What is collected</h3>
-        <ul>
-          <li>
-            <strong>The address you order an audit for and your email address.</strong>
-            Both are required to run the audit and to deliver the dossier.
-          </li>
-          <li>
-            <strong>Optional company details</strong> (company name, VAT
-            identification number) if you enter them, so the receipt carries
-            them.
-          </li>
-          <li>
-            <strong>Payment data</strong> is handled by the payment provider on
-            its own checkout page. The operator receives confirmation of
-            payment, the amount and the email address — never card details.
-          </li>
-          <li>
-            <strong>Aggregate counts</strong> of page views and started orders,
-            without cookies, without a client identifier and without storing an
-            IP address, so the operator can tell whether the page works.
-          </li>
-        </ul>
-        <h3>What is measured on the audited site</h3>
-        <p>
-          Only what any visitor's browser receives: the pages, the response
-          headers, the cookies the server sets, the scripts loaded and the
-          consent banner as rendered. No form is submitted, no account is
-          created, no field is typed into. Screenshots are taken of the pages
-          that were fetched.
-        </p>
-        <h3>Legal bases and retention</h3>
-        <p>
-          Performance of a contract (Art. 6(1)(b) GDPR) for the audit and its
-          delivery; legitimate interest (Art. 6(1)(f)) for the aggregate counts;
-          legal obligation (Art. 6(1)(c)) for invoices, which are kept for the
-          period tax law requires. Dossiers are stored on the operator's own
-          engine, not in a third-party analytics service, and are deleted on
-          request unless an invoice refers to them.
-        </p>
-        <h3>Your rights</h3>
-        <p>
-          Access, rectification, erasure, restriction, data portability and
-          objection, by writing to
-          <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a>.
-          You may also complain to a supervisory authority.
-        </p>
-        <h3>Cookies on this site</h3>
-        <p>
-          None. The sales page sets no cookie and loads nothing from a third
-          party — which is also why it asks you for no consent banner.
-        </p>
-      </section>
+      </main>
 
       <footer class="foot">
         <span>Codeforwhat · <a href="../">back to the audit</a></span>
-        <span>Last updated: 30 October 2026</span>
+        <span>Version 2.0 · last updated 3 November 2026</span>
       </footer>
     </div>
   </body>

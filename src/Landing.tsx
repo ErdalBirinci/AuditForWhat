@@ -1420,6 +1420,15 @@ function OrderForm({
   const [consent, setConsent] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
+  /* The two contract boxes. Separate from the approval above because they
+     answer different questions: the approval is the operator's record of a
+     basis for crawling the site; these are the consumer's agreement to the
+     terms and — § 356(5) BGB — to the audit starting at once and ending the
+     right of withdrawal with it. */
+  const [terms, setTerms] = useState(false);
+  const [withdrawal, setWithdrawal] = useState(false);
+  const [termsError, setTermsError] = useState<string | null>(null);
+  const [withdrawalError, setWithdrawalError] = useState<string | null>(null);
   /* Optional, and asked for last: a private buyer checks out without ever
      seeing them, and the one who needs a receipt carrying the company and its
      VAT number does not have to write to support afterwards. Both ride in the
@@ -1454,7 +1463,7 @@ function OrderForm({
     sent.email === typedEmail &&
     sent.host === targetHost &&
     normalizeCode(code).length === CODE_LENGTH;
-  const canOrder = domainOk && codeOk && consent;
+  const canOrder = domainOk && codeOk && consent && terms && withdrawal;
 
   /**
    * Ask for the code.
@@ -1521,17 +1530,25 @@ function OrderForm({
         ? null
         : t("landing.pay.verify.wrong");
     const approvalProblem = consent ? null : t("landing.pay.consent.error");
+    const termsProblem = terms ? null : t("landing.pay.terms.error");
+    const withdrawalProblem = withdrawal
+      ? null
+      : t("landing.pay.withdrawal.error");
 
     setSiteError(siteProblem);
     setEmailError(emailProblem);
     setCodeError(codeProblem);
     setConsentError(approvalProblem);
+    setTermsError(termsProblem);
+    setWithdrawalError(withdrawalProblem);
     setFailure(null);
     if (
       siteProblem ||
       emailProblem ||
       codeProblem ||
       approvalProblem ||
+      termsProblem ||
+      withdrawalProblem ||
       !nextSite
     )
       return;
@@ -1562,6 +1579,11 @@ function OrderForm({
              courtesy and this is the record the operator keeps. */
           consent,
           marketing,
+          /* The contract boxes travel with the order for the same reason the
+             others do: the button refuses without them, and the record is the
+             only proof that the agreement was given before the payment. */
+          terms,
+          withdrawal,
           // Which row of the price list this is. The handler refuses an
           // unknown one by falling back to the single audit, which is what a
           // cached page in front of a newer deployment still means.
@@ -1878,6 +1900,49 @@ function OrderForm({
           />
           <span>{t("landing.pay.consent")}</span>
         </label>
+        <label className="pl-consent" htmlFor="audit-terms">
+          <input
+            id="audit-terms"
+            name="terms"
+            type="checkbox"
+            checked={terms}
+            onChange={(event) => {
+              setTerms(event.target.checked);
+              if (termsError) setTermsError(null);
+            }}
+          />
+          <span>
+            {t("landing.pay.terms")}{" "}
+            <a href={`${BASE}legal/#terms`}>{t("legal.terms")}</a> ·{" "}
+            <a href={`${BASE}legal/#privacy`}>{t("legal.privacy")}</a>
+          </span>
+        </label>
+        <label className="pl-consent" htmlFor="audit-withdrawal">
+          <input
+            id="audit-withdrawal"
+            name="withdrawal"
+            type="checkbox"
+            checked={withdrawal}
+            onChange={(event) => {
+              setWithdrawal(event.target.checked);
+              if (withdrawalError) setWithdrawalError(null);
+            }}
+          />
+          <span>
+            {t("landing.pay.withdrawal")}{" "}
+            <a href={`${BASE}legal/#withdrawal`}>{t("legal.withdrawal")}</a>
+          </span>
+        </label>
+        {termsError ? (
+          <p role="alert" style={{ ...ERROR_TEXT, marginTop: 0 }}>
+            {termsError}
+          </p>
+        ) : null}
+        {withdrawalError ? (
+          <p role="alert" style={{ ...ERROR_TEXT, marginTop: 0 }}>
+            {withdrawalError}
+          </p>
+        ) : null}
         <label className="pl-consent" htmlFor="audit-marketing">
           <input
             id="audit-marketing"
@@ -1977,6 +2042,33 @@ function OrderForm({
         </button>
       </div>
 
+      {/* § 312j(3) BGB: the button says the order carries a payment
+          obligation, and this line says it again in a sentence, beside the
+          total price the consumer will actually pay. */}
+      <p
+        style={{
+          margin: `${INSET} 0 0`,
+          fontSize: HINT,
+          lineHeight: 1.5,
+          color: "var(--color-ink-2)",
+        }}
+      >
+        {t("landing.pay.binding").replace("{price}", priceOf(plan))}{" "}
+        <a
+          href={`${BASE}legal/#information`}
+          style={{ color: "var(--color-accent-ink)" }}
+        >
+          {t("legal.terms")}
+        </a>
+        {" · "}
+        <a
+          href={`${BASE}legal/#withdrawal`}
+          style={{ color: "var(--color-accent-ink)" }}
+        >
+          {t("legal.withdrawal")}
+        </a>
+      </p>
+
       {/* Why the button is not working, in one sentence, in the state the form
           is actually in. A disabled control with no explanation is a form that
           looks broken to the person filling it in. */}
@@ -1995,7 +2087,9 @@ function OrderForm({
             ? t("landing.pay.gate.code")
             : !consent
               ? t("landing.pay.gate.consent")
-              : t("landing.pay.note")}
+              : !terms || !withdrawal
+                ? t("landing.pay.gate.terms")
+                : t("landing.pay.note")}
       </p>
 
       <p
@@ -3508,6 +3602,7 @@ export function Landing() {
           <a href={`${BASE}legal/#terms`}>{t("legal.terms")}</a>
           <a href={`${BASE}legal/#withdrawal`}>{t("legal.withdrawal")}</a>
           <a href={`${BASE}legal/#privacy`}>{t("legal.privacy")}</a>
+          <a href={`${BASE}legal/#accessibility`}>{t("legal.accessibility")}</a>
           <a href={`${BASE}verify/`}>{t("legal.verify")}</a>
         </nav>
       </footer>
