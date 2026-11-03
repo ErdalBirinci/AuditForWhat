@@ -390,6 +390,17 @@ printf 'SA_API_TOKEN=%s\nOPERATOR_HMAC_KEY=%s\nALLOWED_ORIGINS=https://erdalbiri
 ./.tools/flyctl.exe deploy --remote-only -a codeforwhat-engine
 ```
 
+The order form adds two secrets to that list, because a buyer has no token and
+the code it mails is the proof behind the purchase. `ORDER_CODE_SECRET` is the
+secret the mailed digits are sealed under — sixteen characters or more — and it
+is what `/api/checkout` opens them with; the code exists only inside that
+envelope, so no table and no volume entry is involved. The second is a working
+sender: `RESEND_API_KEY` and an `ORDER_FROM` on a domain the provider has
+verified, since the sandbox sender reaches only the account's own inbox.
+`STRIPE_SECRET_KEY` is required for the reason it is on any other host. Without
+the code secret `/api/verify` answers 503 and `/api/checkout` refuses the order
+rather than taking money for a purchase whose address was never proved.
+
 `--remote-only` matters on a machine without Docker: Fly builds the image in its
 own builder, which is where the Chromium layer is installed anyway.
 
