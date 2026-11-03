@@ -834,7 +834,7 @@ const en: Dict = {
     "A monitoring plan re-audits the same site and sends the change report. Cancel in the billing portal at any time.",
   "plan.single.name": "Single audit",
   "plan.single.body":
-    "One crawl of up to 25 pages, the sealed dossier, and the PDF within two hours.",
+    "One crawl of up to 25 pages, the sealed dossier, and the PDF within 24 hours.",
   "plan.monitoring.name": "Monitoring",
   "plan.monitoring.body":
     "The same audit every month, with the difference against last month's record.",

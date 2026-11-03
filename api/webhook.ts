@@ -153,7 +153,7 @@ function textBody(session: Stripe.Checkout.Session, paidAt: string): string {
     `Stripe session:   ${session.id}`,
     `Dashboard:        https://dashboard.payments.stripe.com/payments/${session.payment_intent ?? ""}`,
     "",
-    "Run the audit and send the PDF to the address above within two hours.",
+    "Run the audit and send the PDF to the address above within 24 hours.",
   ].join("\n");
 }
 

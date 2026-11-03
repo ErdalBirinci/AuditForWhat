@@ -216,7 +216,7 @@ export default async function handler(
     const description =
       plan.interval === "month"
         ? `Monthly re-audit of ${new URL(site).hostname} with the change report, for up to ${plan.sites} ${plan.sites === 1 ? "site" : "sites"}.`
-        : `Regulatory audit of ${new URL(site).hostname}, delivered as a PDF within two hours.`;
+        : `Regulatory audit of ${new URL(site).hostname}, delivered as a PDF within 24 hours.`;
     /* Three facts the operator cannot reconstruct afterwards: that the address
        was proved by a code mailed to it, that the buyer approved the analysis
        and when, and whether they agreed to hear about later audits. The last

@@ -273,7 +273,7 @@ again; a score that fell still does.
 
 The front page takes a website address and an email, charges €29.99 with all
 taxes included, and puts both into the operator's inbox so the audit can be run
-by hand and the PDF sent within two hours.
+by hand and the PDF sent within 24 hours.
 
 The site is static and hosted on GitHub Pages, so the two things a static host
 cannot do — take a payment and raise an order — live in `api/` and deploy
