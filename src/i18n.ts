@@ -20,6 +20,10 @@ const en: Dict = {
 
   "field.target": "Target",
   "field.target.hint": "A host such as example.eu, or a full https:// address.",
+  "field.region": "Jurisdiction to assess against",
+  "field.region.hint":
+    "Pick where your business is established. The report then applies only the instruments that bind you, instead of every framework the engine knows.",
+  "field.region.auto": "Automatic — from where the site is hosted",
   "field.operator": "Auditor",
   "field.operator.hint": "Recorded on the evidence seal. Optional.",
   "field.provider": "Provider",
@@ -92,6 +96,7 @@ const en: Dict = {
   "pdf.custom": "custom",
   "pdf.requests": "requests",
   "pdf.conducted": "Conducted",
+  "pdf.declaredRegion": "Declared jurisdiction",
   "pdf.hosting": "Hosting",
   "pdf.engine": "Assessment engine",
   "pdf.engineValue": "Local heuristic rule engine",
@@ -538,6 +543,9 @@ const en: Dict = {
 
   "territoriality.hosting": "Hosted in",
   "territoriality.confidence": "Confidence",
+  "territoriality.declaredLabel": "Declared jurisdiction",
+  "territoriality.declared":
+    "The operator declared {region} as the jurisdiction to report against. The binding set follows that declaration; the hosting location ({hosting}) is recorded as a fact about infrastructure, not as the establishment.",
   "territoriality.binding": "Treated as binding",
   "territoriality.excluded": "Excluded, with reasons",
   "territoriality.principle": "Principle applied",
@@ -969,6 +977,9 @@ const en: Dict = {
   "landing.proof.1.label": "One price, all taxes included.",
   "landing.proof.2.label": "Frameworks, each gated on your own hosting.",
 
+  "landing.pay.region": "Where is your business established?",
+  "landing.pay.region.hint":
+    "The dossier is written against this jurisdiction's instruments.",
   "landing.pay.site": "Website address",
   "landing.pay.email": "Email for the report",
   "landing.pay.error.site":
@@ -1469,6 +1480,10 @@ const tr: Dict = {
   "field.target": "Hedef",
   "field.target.hint":
     "example.eu gibi bir alan adı ya da tam bir https:// adresi.",
+  "field.region": "Değerlendirilecek yetki alanı",
+  "field.region.hint":
+    "İşletmenizin kurulu olduğu yeri seçin. Rapor, motorun bildiği her çerçeve yerine yalnızca sizi bağlayan düzenlemeleri uygular.",
+  "field.region.auto": "Otomatik — sitenin barındırıldığı yerden",
   "field.operator": "Denetçi",
   "field.operator.hint": "Kanıt mührüne işlenir. İsteğe bağlı.",
   "field.provider": "Sağlayıcı",
@@ -1541,6 +1556,7 @@ const tr: Dict = {
   "pdf.custom": "özel",
   "pdf.requests": "istek",
   "pdf.conducted": "Yürütüldü",
+  "pdf.declaredRegion": "Beyan edilen yetki alanı",
   "pdf.hosting": "Barındırma",
   "pdf.engine": "Değerlendirme motoru",
   "pdf.engineValue": "Yerel sezgisel kural motoru",
@@ -1977,6 +1993,9 @@ const tr: Dict = {
 
   "territoriality.hosting": "Barındırma ülkesi",
   "territoriality.confidence": "Güven düzeyi",
+  "territoriality.declaredLabel": "Beyan edilen yetki alanı",
+  "territoriality.declared":
+    "Operatör, raporun {region} yetki alanına göre yazılmasını beyan etti. Bağlayıcı küme bu beyanı izler; barındırma konumu ({hosting}) kuruluş yeri değil, altyapı bilgisi olarak kaydedilir.",
   "territoriality.binding": "Bağlayıcı kabul edilen",
   "territoriality.excluded": "Gerekçesiyle dışlanan",
   "territoriality.principle": "Uygulanan ilke",
@@ -2403,6 +2422,9 @@ const tr: Dict = {
   "landing.proof.2.label":
     "Çerçeveler, her biri sizin barındırmanıza göre sınırlanır.",
 
+  "landing.pay.region": "İşletmeniz nerede kurulu?",
+  "landing.pay.region.hint":
+    "Dosya bu yetki alanının düzenlemelerine göre yazılır.",
   "landing.pay.site": "Web sitesi adresi",
   "landing.pay.email": "Raporun gideceği e-posta",
   "landing.pay.error.site":
@@ -2905,6 +2927,10 @@ const de: Dict = {
   "field.target": "Ziel",
   "field.target.hint":
     "Ein Host wie example.de oder eine vollständige https://-Adresse.",
+  "field.region": "Zugrunde zu legende Jurisdiktion",
+  "field.region.hint":
+    "Wählen Sie, wo Ihr Unternehmen niedergelassen ist. Der Bericht wendet dann nur die Regelungen an, die Sie binden, statt jedes dem Motor bekannten Rahmenwerks.",
+  "field.region.auto": "Automatisch — nach dem Hosting-Standort",
   "field.operator": "Prüfer",
   "field.operator.hint": "Wird im Beweismittel-Siegel festgehalten. Optional.",
   "field.provider": "Anbieter",
@@ -2978,6 +3004,7 @@ const de: Dict = {
   "pdf.custom": "individuell",
   "pdf.requests": "Anfragen",
   "pdf.conducted": "Durchgeführt",
+  "pdf.declaredRegion": "Angegebene Jurisdiktion",
   "pdf.hosting": "Hosting",
   "pdf.engine": "Bewertungsmotor",
   "pdf.engineValue": "Lokaler heuristischer Regelmotor",
@@ -3428,6 +3455,9 @@ const de: Dict = {
 
   "territoriality.hosting": "Gehostet in",
   "territoriality.confidence": "Konfidenz",
+  "territoriality.declaredLabel": "Angegebene Jurisdiktion",
+  "territoriality.declared":
+    "Der Betreiber hat {region} als Jurisdiktion für den Bericht angegeben. Der verbindliche Satz folgt dieser Angabe; der Hosting-Standort ({hosting}) wird als Infrastrukturfaktum festgehalten, nicht als Niederlassung.",
   "territoriality.binding": "Als verbindlich behandelt",
   "territoriality.excluded": "Ausgeschlossen, mit Gründen",
   "territoriality.principle": "Angewandtes Prinzip",
@@ -3865,6 +3895,9 @@ const de: Dict = {
   "landing.proof.2.label":
     "Richtlinien, jede davon an Ihr eigenes Hosting gebunden.",
 
+  "landing.pay.region": "Wo ist Ihr Unternehmen niedergelassen?",
+  "landing.pay.region.hint":
+    "Das Dossier wird nach den Regelungen dieser Jurisdiktion erstellt.",
   "landing.pay.site": "Website-Adresse",
   "landing.pay.email": "E-Mail für den Bericht",
   "landing.pay.error.site":
@@ -4378,6 +4411,10 @@ const fr: Dict = {
   "field.target": "Cible",
   "field.target.hint":
     "Un hôte comme example.fr, ou une adresse https:// complète.",
+  "field.region": "Juridiction d'évaluation",
+  "field.region.hint":
+    "Indiquez le lieu d'établissement de votre entreprise. Le rapport n'applique alors que les textes qui vous lient, au lieu de tous les référentiels connus du moteur.",
+  "field.region.auto": "Automatique — selon l'hébergement du site",
   "field.operator": "Auditeur",
   "field.operator.hint": "Inscrit sur le sceau de preuve. Facultatif.",
   "field.provider": "Fournisseur",
@@ -4450,6 +4487,7 @@ const fr: Dict = {
   "pdf.custom": "personnalisé",
   "pdf.requests": "requêtes",
   "pdf.conducted": "Réalisé le",
+  "pdf.declaredRegion": "Juridiction déclarée",
   "pdf.hosting": "Hébergement",
   "pdf.engine": "Moteur d'évaluation",
   "pdf.engineValue": "Moteur de règles heuristique local",
@@ -4899,6 +4937,9 @@ const fr: Dict = {
 
   "territoriality.hosting": "Hébergé en",
   "territoriality.confidence": "Confiance",
+  "territoriality.declaredLabel": "Juridiction déclarée",
+  "territoriality.declared":
+    "L'opérateur a déclaré {region} comme juridiction de référence. L'ensemble contraignant suit cette déclaration ; l'hébergement ({hosting}) est consigné comme un fait d'infrastructure, non comme l'établissement.",
   "territoriality.binding": "Traités comme contraignants",
   "territoriality.excluded": "Exclus, avec motifs",
   "territoriality.principle": "Principe appliqué",
@@ -5334,6 +5375,9 @@ const fr: Dict = {
   "landing.proof.2.label":
     "Des cadres, chacun conditionné par votre propre hébergement.",
 
+  "landing.pay.region": "Où votre entreprise est-elle établie ?",
+  "landing.pay.region.hint":
+    "Le dossier est rédigé selon les textes de cette juridiction.",
   "landing.pay.site": "Adresse du site",
   "landing.pay.email": "E-mail pour le rapport",
   "landing.pay.error.site":

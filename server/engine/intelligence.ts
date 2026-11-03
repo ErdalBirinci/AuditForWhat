@@ -15,6 +15,10 @@ import type { FrameworkId, IntelligenceNarrative, Severity } from "../types.js";
 export interface IntelligenceInput {
   canonicalUrl: string;
   hostingRegion: string;
+  /** The region the matrix was applied to, when a jurisdiction was declared. */
+  assessedRegion?: string;
+  /** The jurisdiction the operator declared, if the report was requested with one. */
+  declaredRegion?: string | null;
   countryCode: string | null;
   organization: string | null;
   bindingFrameworks: FrameworkId[];
@@ -72,6 +76,11 @@ export function heuristicNarrative(
   parts.push(
     `${input.canonicalUrl} is hosted in ${input.hostingRegion}${input.countryCode ? ` (${input.countryCode})` : ""}${input.organization ? ` and appears to be operated from infrastructure associated with ${input.organization}` : ""}.`,
   );
+  if (input.declaredRegion) {
+    parts.push(
+      `The report was requested against ${input.declaredRegion}, the jurisdiction the operator declared, so the binding set follows that declaration rather than the hosting location.`,
+    );
+  }
   if (top) {
     parts.push(
       `The most consequential issue detected is ${top.id}, ${top.title.toLowerCase()}, which the engine scored as ${top.severity} severity under ${FRAMEWORK_LABEL[top.framework]}. ${top.detail}`,
@@ -224,8 +233,8 @@ export function heuristicNarrative(
   return {
     summary: parts.join(" "),
     jurisdictionReasoning: input.excluded.length
-      ? `${input.hostingRegion} hosting produced a presumption that ${input.excluded.map((e) => e.short).join(", ")} sit outside the binding set. That presumption is a starting point, not a conclusion: the instruments carry their own territorial triggers - CCPA turns on the business's revenue and data volumes under § 1798.140(d), LGPD Art. 3 turns on offering goods or services to individuals located in Brazil, and GDPR Art. 3(2) turns on targeting the Union. ${input.excluded.map((e) => `${e.short}: ${e.reason}`).join(" ")}`
-      : `${input.hostingRegion} hosting places the service inside the territorial scope of ${input.bindingFrameworks.map((f) => FRAMEWORK_LABEL[f]).join(", ")}. The exclusion of the remaining instruments rests on sovereign territoriality, which is the correct default but is not a substitute for the controller's own establishment and targeting analysis.`,
+      ? `${input.assessedRegion ?? input.hostingRegion} hosting produced a presumption that ${input.excluded.map((e) => e.short).join(", ")} sit outside the binding set. That presumption is a starting point, not a conclusion: the instruments carry their own territorial triggers - CCPA turns on the business's revenue and data volumes under § 1798.140(d), LGPD Art. 3 turns on offering goods or services to individuals located in Brazil, and GDPR Art. 3(2) turns on targeting the Union. ${input.excluded.map((e) => `${e.short}: ${e.reason}`).join(" ")}`
+      : `${input.assessedRegion ?? input.hostingRegion} hosting places the service inside the territorial scope of ${input.bindingFrameworks.map((f) => FRAMEWORK_LABEL[f]).join(", ")}. The exclusion of the remaining instruments rests on sovereign territoriality, which is the correct default but is not a substitute for the controller's own establishment and targeting analysis.`,
     priorityActions,
     residualRisk: residual.join(" "),
   };

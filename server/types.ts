@@ -366,6 +366,10 @@ export interface Infrastructure {
 
 export interface Territoriality {
   hostingRegion: Region;
+  /** The jurisdiction the operator declared, when the report was requested with one. */
+  declaredRegion?: Region | null;
+  /** The region the matrix was applied to: the declaration, else the hosting region. */
+  basis?: Region;
   principle: string;
   binding: FrameworkId[];
   excluded: { id: FrameworkId; name: string; reason: string }[];

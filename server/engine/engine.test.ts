@@ -21,6 +21,10 @@ import {
   EU_EEA,
 } from "./jurisdiction.js";
 import {
+  applyDeclaredRegion,
+  isDeclarableRegion,
+} from "../../src/shared/regions.js";
+import {
   classifyCookie,
   identifyVendor,
   parseSetCookie,
@@ -119,6 +123,67 @@ describe("territoriality matrix", () => {
 
   const eu = { hasEuLanguageHint: true, tracksEuUsers: true };
   const nonEu = { hasEuLanguageHint: false, tracksEuUsers: false };
+
+  test("a declared jurisdiction replaces the hosting region, so the other continent's statutes never enter the set", () => {
+    // A European business behind an American edge: hosting says US, the
+    // operator says EU. The declaration has to win on both halves of the
+    // evidence, otherwise CCPA re-enters through the country code.
+    const european = applyDeclaredRegion("EU", "US", "US");
+    assert.deepEqual(european, { region: "EU", country: null });
+    const europeanScope = {
+      ...nonEu,
+      hostingCountry: european.country,
+      declaredRegion: european.region,
+    };
+    assert.equal(
+      applicability("ccpa", european.region, "com", europeanScope).binding,
+      false,
+      "a declared EU establishment must not be assessed against CCPA",
+    );
+    assert.equal(
+      applicability("ada", european.region, "com", europeanScope).binding,
+      false,
+    );
+    assert.equal(
+      applicability("gdpr", european.region, "com", europeanScope).binding,
+      true,
+    );
+
+    // The mirror case: an American business on German infrastructure. The
+    // hosting region must not drag the EU set in behind the declaration.
+    const american = applyDeclaredRegion("US", "DE", "DE");
+    assert.deepEqual(american, { region: "US", country: "US" });
+    const americanScope = {
+      ...nonEu,
+      hostingCountry: american.country,
+      declaredRegion: american.region,
+    };
+    assert.equal(
+      applicability("ccpa", american.region, "com", americanScope).binding,
+      true,
+    );
+    assert.equal(
+      applicability("gdpr", american.region, "com", americanScope).binding,
+      false,
+    );
+
+    // No declaration leaves the crawl in charge, which is the behaviour every
+    // audit had before the field existed.
+    assert.deepEqual(applyDeclaredRegion(null, "UK", "GB"), {
+      region: "UK",
+      country: "GB",
+    });
+  });
+
+  test("only the regions the matrix can assess are declarable", () => {
+    assert.equal(isDeclarableRegion("EU"), true);
+    assert.equal(isDeclarableRegion("TR"), true);
+    assert.equal(isDeclarableRegion("UNKNOWN"), false);
+    assert.equal(isDeclarableRegion("GLOBAL"), false);
+    assert.equal(isDeclarableRegion("eu"), false);
+    assert.equal(isDeclarableRegion(null), false);
+    assert.equal(isDeclarableRegion({ region: "EU" }), false);
+  });
 
   test("excludes US instruments when hosted in the EU, and records why", () => {
     for (const id of ["ccpa", "ada", "ftc"] as const) {

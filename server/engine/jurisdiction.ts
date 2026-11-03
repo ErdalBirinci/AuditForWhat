@@ -1211,6 +1211,12 @@ export function applicability(
   observations: {
     hasEuLanguageHint: boolean;
     tracksEuUsers: boolean;
+    /**
+     * The jurisdiction the operator declared, when the report was requested
+     * with one. It is the controller's own establishment answer, which is what
+     * the GDPR case otherwise has to presume against.
+     */
+    declaredRegion?: Region | null;
     /** Geo-IP country of the hosting, from the infrastructure probe. */
     hostingCountry?: string | null;
     /** A children's surface was detected anywhere in the crawl (COPPA). */
@@ -1244,6 +1250,19 @@ export function applicability(
         return {
           binding: true,
           reason: `Establishment criterion of Art. 3(1) is met on the evidence available: the target is hosted in ${regionLabel(hosting)}, which is treated as an indicator of an establishment in the Union. GDPR applies as binding law.`,
+        };
+      }
+      /*
+       * A declaration is the establishment analysis the fallback below says it
+       * is missing, so it is answered here rather than presumed against. Only
+       * an explicit answer from the operator can exclude the regulation:
+       * reachability alone still binds, which is what a US operator who sells
+       * to the Union has to be told.
+       */
+      if (observations.declaredRegion) {
+        return {
+          binding: false,
+          reason: `The operator declared ${regionLabel(observations.declaredRegion)} as the jurisdiction of establishment. Art. 3(1) is therefore outside the Union on the controller's own answer, and the crawl found no Art. 3(2) targeting signal, so the GDPR is reported as a cross-reference rather than as binding law. A Union-facing offer or a Union establishment reopens it.`,
         };
       }
       return {

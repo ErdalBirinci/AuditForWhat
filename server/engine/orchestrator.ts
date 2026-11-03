@@ -8,6 +8,7 @@ import type {
   PhaseId,
   PhaseRecord,
   ProviderIdentity,
+  Region,
   Territoriality,
   TimelineEntry,
 } from "../types.js";
@@ -27,6 +28,7 @@ import {
   regionLabel,
   EU_EEA,
 } from "./jurisdiction.js";
+import { applyDeclaredRegion } from "../../src/shared/regions.js";
 import { analyseSecurityHeaders, analyseSecurityTxt } from "./headers.js";
 import { buildTrackerInventory, parseSetCookie } from "./trackers.js";
 import { buildCoverage } from "./coverage.js";
@@ -100,6 +102,15 @@ export function openPhases(phases: PhaseRecord[]): PhaseId[] {
 export interface AuditOptions {
   url: string;
   operator?: string | null;
+  /**
+   * The jurisdiction the operator asked the report to be written against.
+   *
+   * Absent means "decide from the crawl", which is what every caller did before
+   * this field existed. Present means the operator has told us where the
+   * business is established, and the binding set follows that answer instead of
+   * the address a CDN happened to answer from.
+   */
+  region?: Region | null;
   /** Who the accessibility documents are filed by; the engine default when absent. */
   provider?: ProviderIdentity | null;
   emit: (event: AuditEvent) => void;
@@ -319,12 +330,23 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   );
 
   // ------------------------------------------------------- territoriality
-  const hosting = infra.hostingRegion;
+  /* A declared jurisdiction replaces the hosting-derived one. The operator
+     knows where the business is established; an IP address only knows where an
+     edge answered. Without a declaration the crawl decides, so an audit that
+     was never asked the question is assessed exactly as before. */
+  const declaredRegion = options.region ?? null;
+  const basis = applyDeclaredRegion(
+    declaredRegion,
+    infra.hostingRegion,
+    infrastructure.countryCode ?? null,
+  );
+  const hosting = basis.region;
   const tld = target.hostname.split(".").pop()?.toLowerCase() ?? "";
   const observationsForScope = {
+    declaredRegion,
     hasEuLanguageHint: false,
     tracksEuUsers: false,
-    hostingCountry: infrastructure.countryCode ?? null,
+    hostingCountry: basis.country,
     childDirected: false,
     zhHint: false,
     trHint: false,
@@ -971,7 +993,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const intelligenceStarted = performance.now();
   const intelligence = heuristicNarrative({
     canonicalUrl: landing.url,
-    hostingRegion: regionLabel(hosting),
+    hostingRegion: regionLabel(infra.hostingRegion),
+    assessedRegion: regionLabel(hosting),
+    declaredRegion: declaredRegion ? regionLabel(declaredRegion) : null,
     countryCode: infrastructure.countryCode,
     organization: infrastructure.organization,
     bindingFrameworks: allIds.filter((id) => decisions.get(id)?.binding),
@@ -1048,7 +1072,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // ------------------------------------------------------------------ seal
   startPhase("seal");
   const territoriality: Territoriality = {
-    hostingRegion: hosting,
+    hostingRegion: infra.hostingRegion,
+    declaredRegion,
+    basis: hosting,
     principle:
       "Sovereign territoriality: an instrument is treated as binding where the service is established in, or subject to the jurisdiction of, the enacting authority. Instruments outside that circle are reported as cross-references with an explicit note on their own extraterritorial trigger, because excluding a framework the auditor has not tested is itself a defect in the audit.",
     binding: allIds.filter((id) => decisions.get(id)?.binding),

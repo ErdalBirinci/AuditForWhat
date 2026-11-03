@@ -24,6 +24,7 @@ import { PixelTrailer } from "./components/PixelTrailer";
 import { StudioFilm } from "./components/StudioFilm";
 import { normalizeSite, validEmail } from "./shared/url";
 import { PLANS, formatPrice, type PlanId } from "./shared/plans";
+import { DECLARABLE_REGIONS } from "./shared/regions";
 import {
   REPORT_LANGUAGES,
   isReportLanguage,
@@ -1386,6 +1387,11 @@ function OrderForm({
 }) {
   const [site, setSite] = useState("");
   const [email, setEmail] = useState("");
+  /* The jurisdiction the dossier is written against. Asked here rather than
+     during the audit because it is a term of the sale: the buyer is quoted one
+     set of instruments, and the report has to apply the same set. `auto`
+     keeps the crawl's answer for a buyer who does not know or does not care. */
+  const [region, setRegion] = useState<Region | "auto">("auto");
   const [siteError, setSiteError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -1434,6 +1440,10 @@ function OrderForm({
         body: JSON.stringify({
           site: nextSite,
           email: nextEmail,
+          // Rides in the session metadata, so the operator prints against the
+          // jurisdiction the buyer was quoted and cannot pick another by
+          // accident.
+          region,
           // Optional, and empty strings rather than absent keys so the
           // checkout handler can tell "not given" from "not sent".
           company: company.trim(),
@@ -1486,7 +1496,7 @@ function OrderForm({
         )}&body=${encodeURIComponent(
           `Website: ${typedSite}\nReport to: ${email.trim()}\nReport language: ${
             LOCALES.find((entry) => entry.id === language)?.native ?? language
-          }\n\nI would like the ${PRICE} audit.`,
+          }${region === "auto" ? "" : `\nJurisdiction: ${t(`region.${region}`)}`}\n\nI would like the ${PRICE} audit.`,
         )}`
       : `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Website audit")}`;
 
@@ -1537,6 +1547,34 @@ function OrderForm({
             {siteError}
           </p>
         ) : null}
+      </div>
+
+      <div style={{ marginTop: INSET }}>
+        <label htmlFor="audit-region" style={LABEL}>
+          {t("landing.pay.region")}
+        </label>
+        <select
+          id="audit-region"
+          name="region"
+          value={region}
+          onChange={(event) => setRegion(event.target.value as Region | "auto")}
+          className="landing-field"
+          style={INPUT}
+          aria-describedby="audit-region-hint"
+        >
+          <option value="auto">{t("field.region.auto")}</option>
+          {DECLARABLE_REGIONS.map((value) => (
+            <option key={value} value={value}>
+              {t(`region.${value}`)}
+            </option>
+          ))}
+        </select>
+        <p
+          id="audit-region-hint"
+          style={{ fontSize: HINT, color: "var(--color-ink-3)", marginTop: 6 }}
+        >
+          {t("landing.pay.region.hint")}
+        </p>
       </div>
 
       <div style={{ marginTop: INSET }}>

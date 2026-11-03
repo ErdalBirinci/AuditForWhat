@@ -4,6 +4,7 @@ import type {
   AuditEvent,
   AuditResult,
   PhaseRecord,
+  Region,
   TimelineEntry,
 } from "./types";
 import { resolvePublicRoute } from "./lib/publicRoute";
@@ -27,6 +28,7 @@ import { InvoiceDesk } from "./components/InvoiceDesk";
 import { Commerce } from "./components/Commerce";
 import { Empty, Notice } from "./components/ui";
 import { isConsolePath } from "./lib/mpr";
+import { DECLARABLE_REGIONS } from "./shared/regions";
 import { useLocale } from "./lib/useLocale";
 
 /** `restoring` exists so a shared link does not flash the start form for a
@@ -68,6 +70,11 @@ export function App() {
      is right when the operator audits its own site and wrong for a customer's. */
   const [providerName, setProviderName] = useState("");
   const [providerContact, setProviderContact] = useState("");
+  /* The jurisdiction the report should be written against. `auto` keeps the
+     old behaviour — decide from the crawled hosting — and is the default,
+     because most audits are of the operator's own site and the crawl is right
+     about it. A customer's site is the case the declaration exists for. */
+  const [region, setRegion] = useState<Region | "auto">("auto");
   const [phases, setPhases] = useState<PhaseRecord[]>([]);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [logs, setLogs] = useState<{ level: string; message: string }[]>([]);
@@ -214,56 +221,62 @@ export function App() {
             contactEmail: providerContact.trim() || null,
           }
         : null;
-      await api.runAudit(value, operator.trim() || null, provider, {
-        locale,
-        signal: controller.signal,
-        onEvent: (event: AuditEvent) => {
-          if (event.type === "phase") {
-            setPhases((current) => {
-              const next = current.filter((p) => p.id !== event.phase.id);
-              next.push(event.phase);
-              return next;
-            });
-          } else if (event.type === "timeline") {
-            setTimeline((current) => [...current.slice(-400), event.entry]);
-          } else if (event.type === "log") {
-            setLogs((current) => [
-              ...current.slice(-60),
-              { level: event.level, message: event.message },
-            ]);
-          } else if (event.type === "page") {
-            setTimeline((current) => [
-              ...current.slice(-400),
-              {
-                at: new Date().toISOString(),
-                seq: -Math.random(),
-                method: "GET",
-                url: `page · ${event.page.title ?? event.page.url}`,
-                status: event.page.status,
-                ms: event.page.ms,
-                bytes: event.page.bytes,
-                outcome: "ok",
-              },
-            ]);
-          } else if (event.type === "done") {
-            setResult(event.result);
-            setStage("done");
-            markAudit(event.result.id);
-            refreshHistory();
-            window.setTimeout(
-              () =>
-                resultRef.current?.scrollIntoView({
-                  behavior: "smooth",
-                  block: "start",
-                }),
-              80,
-            );
-          } else if (event.type === "failed") {
-            setError(event.message);
-            setStage("idle");
-          }
+      await api.runAudit(
+        value,
+        operator.trim() || null,
+        provider,
+        region === "auto" ? null : region,
+        {
+          locale,
+          signal: controller.signal,
+          onEvent: (event: AuditEvent) => {
+            if (event.type === "phase") {
+              setPhases((current) => {
+                const next = current.filter((p) => p.id !== event.phase.id);
+                next.push(event.phase);
+                return next;
+              });
+            } else if (event.type === "timeline") {
+              setTimeline((current) => [...current.slice(-400), event.entry]);
+            } else if (event.type === "log") {
+              setLogs((current) => [
+                ...current.slice(-60),
+                { level: event.level, message: event.message },
+              ]);
+            } else if (event.type === "page") {
+              setTimeline((current) => [
+                ...current.slice(-400),
+                {
+                  at: new Date().toISOString(),
+                  seq: -Math.random(),
+                  method: "GET",
+                  url: `page · ${event.page.title ?? event.page.url}`,
+                  status: event.page.status,
+                  ms: event.page.ms,
+                  bytes: event.page.bytes,
+                  outcome: "ok",
+                },
+              ]);
+            } else if (event.type === "done") {
+              setResult(event.result);
+              setStage("done");
+              markAudit(event.result.id);
+              refreshHistory();
+              window.setTimeout(
+                () =>
+                  resultRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  }),
+                80,
+              );
+            } else if (event.type === "failed") {
+              setError(event.message);
+              setStage("idle");
+            }
+          },
         },
-      });
+      );
       // The stream ended without a `done` frame, which means the server
       // stopped before the audit completed.
       setStage((current) => {
@@ -592,6 +605,41 @@ export function App() {
                 to work. The notice above still explains what that copy is. */}
             {runtime === "live" && (
               <form onSubmit={start} className="panel mt-8 p-5 text-left">
+                {/* Asked before the target, because it changes what the audit
+                    is: an operator auditing a client's site needs the report
+                    written against the client's jurisdiction, and a report
+                    that silently used the CDN's country would be wrong in a
+                    way the cover does not show. */}
+                <div className="mb-4 border-b border-line-soft pb-4">
+                  <label htmlFor="region" className="label mb-1.5 block">
+                    {t("field.region")}
+                  </label>
+                  <select
+                    id="region"
+                    name="region"
+                    className="field !min-h-[38px] !py-1.5 text-[14px]"
+                    value={region}
+                    onChange={(event) =>
+                      setRegion(event.target.value as Region | "auto")
+                    }
+                    disabled={stage === "scanning"}
+                    aria-describedby="region-hint"
+                  >
+                    <option value="auto">{t("field.region.auto")}</option>
+                    {DECLARABLE_REGIONS.map((value) => (
+                      <option key={value} value={value}>
+                        {t(`region.${value}`)}
+                      </option>
+                    ))}
+                  </select>
+                  <p
+                    id="region-hint"
+                    className="mt-1.5 text-[12.5px] text-ink-3"
+                  >
+                    {t("field.region.hint")}
+                  </p>
+                </div>
+
                 <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
                   <div className="min-w-0">
                     <label htmlFor="target" className="label mb-1.5 block">

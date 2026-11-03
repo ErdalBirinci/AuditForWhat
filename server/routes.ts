@@ -12,6 +12,7 @@ import { requireOperator, tokenConfigured } from "./auth.js";
 import { driftBetween, notifyDrift, previousAudit } from "./alerts.js";
 import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
 import { parseProvider } from "./provider.js";
+import { isDeclarableRegion } from "../src/shared/regions.js";
 import {
   deletionCount,
   deletionsForHost,
@@ -106,7 +107,7 @@ import {
   readRestoreRefusals,
   recordRestoreRefusal,
 } from "./restoreNotes.js";
-import type { AuditEvent, AuditResult } from "./types.js";
+import type { AuditEvent, AuditResult, Region } from "./types.js";
 
 /** The label the mail is addressed to, and the only thing the subject needs
  *  beyond the score — the address the customer typed, not the one on a form. */
@@ -310,6 +311,35 @@ export const CORS_METHODS = [
   "DELETE",
   "OPTIONS",
 ];
+
+/**
+ * Read the requested jurisdiction off a request body.
+ *
+ * `auto`, `null`, an empty string and an absent key all mean "no declaration".
+ * Anything else must be a region the matrix knows, because a typo that fell
+ * back to the hosting region would produce a plausible report for the wrong
+ * jurisdiction and no error to notice it by.
+ */
+export function parseRequestedRegion(value: unknown): {
+  region: Region | null;
+  error?: string;
+} {
+  if (
+    value === undefined ||
+    value === null ||
+    value === "" ||
+    value === "auto"
+  ) {
+    return { region: null };
+  }
+  if (!isDeclarableRegion(value)) {
+    return {
+      region: null,
+      error: `"${String(value)}" is not a jurisdiction this auditor assesses.`,
+    };
+  }
+  return { region: value };
+}
 
 export function buildApp(): express.Express {
   const app = express();
@@ -626,6 +656,22 @@ export function buildApp(): express.Express {
     const provider = parsedProvider.provider;
 
     /**
+     * The jurisdiction the operator asked the report to be written against.
+     *
+     * Refused rather than ignored when it is a value this engine cannot
+     * assess: silently falling back to the crawled hosting region would hand
+     * the operator a report about a jurisdiction they did not ask for, and the
+     * difference is invisible on the cover. `auto` and an absent field both
+     * mean "decide from the crawl", which is what every older client sends.
+     */
+    const parsedRegion = parseRequestedRegion(req.body?.region);
+    if (parsedRegion.error) {
+      res.status(400).json({ error: parsedRegion.error });
+      return;
+    }
+    const region = parsedRegion.region;
+
+    /**
      * Before any stream is opened: is this address something an audit may
      * read, and is there a slot to run it in?
      *
@@ -704,6 +750,7 @@ export function buildApp(): express.Express {
           });
         }
         return runAudit({
+          region,
           url: target,
           operator,
           provider,

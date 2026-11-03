@@ -754,6 +754,12 @@ export const api = {
      * the record, and a statement generated a month later reads it from there.
      */
     provider: { name: string; contactEmail: string | null } | null,
+    /**
+     * The jurisdiction the report should be written against, or `null` to let
+     * the crawl decide. Sent with the request because it changes what the
+     * engine assesses, not how the result is rendered.
+     */
+    region: string | null,
     handlers: {
       onEvent: (event: AuditEvent) => void;
       signal?: AbortSignal;
@@ -771,7 +777,7 @@ export const api = {
           "accept-language": handlers.locale,
           ...authorizationHeader(),
         },
-        body: JSON.stringify({ url, operator, provider }),
+        body: JSON.stringify({ url, operator, provider, region }),
         signal: handlers.signal,
       });
     } catch (err) {

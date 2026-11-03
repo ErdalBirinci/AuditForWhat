@@ -1241,6 +1241,14 @@ export function Report({
               key: t("territoriality.hosting"),
               value: `${infrastructure.country ?? t("verdict.unknown")} (${infrastructure.countryCode ?? "--"}) · ${territoriality.hostingRegion}`,
             },
+            ...(territoriality.declaredRegion
+              ? [
+                  {
+                    key: t("territoriality.declaredLabel"),
+                    value: t(`region.${territoriality.declaredRegion}`),
+                  },
+                ]
+              : []),
             {
               key: t("territoriality.confidence"),
               value: `${infrastructure.confidence} · ${infrastructure.resolverSource}`,

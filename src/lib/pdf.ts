@@ -1323,6 +1323,14 @@ async function buildDossier(
       t("pdf.hosting"),
       `${result.infrastructure.country ?? t("pdf.unknown")} (${result.infrastructure.countryCode ?? "--"}), ${result.infrastructure.hostingRegion}`,
     ],
+    ...(result.territoriality.declaredRegion
+      ? ([
+          [
+            t("pdf.declaredRegion"),
+            t(`region.${result.territoriality.declaredRegion}`),
+          ],
+        ] as [string, string][])
+      : []),
     [
       t("infra.asn"),
       `${result.infrastructure.asn ?? t("pdf.unknown")} - ${result.infrastructure.organization ?? t("pdf.unknown")}`,
@@ -1417,6 +1425,16 @@ async function buildDossier(
   w.ruleHeading(t("section.territoriality"));
   mark(t("section.territoriality"));
   w.body(result.territoriality.principle);
+  if (result.territoriality.declaredRegion) {
+    w.body(
+      t("territoriality.declared")
+        .replace(
+          "{region}",
+          t(`region.${result.territoriality.declaredRegion}`),
+        )
+        .replace("{hosting}", result.infrastructure.hostingRegion),
+    );
+  }
   for (const reason of result.territoriality.reasoning.slice(0, 8))
     w.bullet(reason, 9.5);
   if (result.territoriality.excluded.length) {

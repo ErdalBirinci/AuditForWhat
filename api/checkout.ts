@@ -10,6 +10,7 @@ import {
   validEmail,
 } from "./_lib";
 import { planById } from "../src/shared/plans";
+import { isDeclarableRegion } from "../src/shared/regions";
 import {
   isReportLanguage,
   reportLanguageName,
@@ -48,6 +49,7 @@ export default async function handler(
     vatId?: unknown;
     plan?: unknown;
     language?: unknown;
+    region?: unknown;
   };
   const site = normalizeSite(body.site);
   /* Which of the three things on the price list this is. An unknown or absent
@@ -74,6 +76,14 @@ export default async function handler(
    * also what a page cached before the field existed sends.
    */
   const language = isReportLanguage(body.language) ? body.language : "en";
+  /*
+   * The jurisdiction the dossier is written against. Optional: `auto` and an
+   * absent field both mean the audit decides from the crawl, which is what a
+   * page cached before this field existed still sends. An unrecognised value
+   * is dropped rather than printed, because a token in the metadata that names
+   * no jurisdiction would be read as one by the operator.
+   */
+  const region = isDeclarableRegion(body.region) ? body.region : null;
 
   if (!site) {
     res.status(400).json({ error: "Enter a valid website address." });
@@ -104,6 +114,7 @@ export default async function handler(
       email,
       plan: plan.id,
       language,
+      ...(region ? { region } : {}),
       ...(company ? { company } : {}),
       ...(vatId ? { vatId } : {}),
     };
