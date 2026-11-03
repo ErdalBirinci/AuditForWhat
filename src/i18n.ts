@@ -981,6 +981,12 @@ const en: Dict = {
   "landing.pay.region": "Where is your business established?",
   "landing.pay.region.hint":
     "The dossier is written against this jurisdiction's instruments.",
+  "landing.pay.sector": "What sector is your business in?",
+  "landing.pay.sector.hint":
+    "The dossier applies the instruments that bind this sector.",
+  "landing.pay.sector.placeholder": "Choose a sector",
+  "landing.pay.sector.error": "Choose the sector your business is in.",
+  "landing.pay.gate.sector": "Choose your sector before paying.",
   "landing.pay.site": "Website address",
   "landing.pay.email": "Email for the report",
   "landing.pay.error.site":
@@ -2459,6 +2465,12 @@ const tr: Dict = {
   "landing.pay.region": "İşletmeniz nerede kurulu?",
   "landing.pay.region.hint":
     "Dosya bu yetki alanının düzenlemelerine göre yazılır.",
+  "landing.pay.sector": "İşletmeniz hangi sektörde?",
+  "landing.pay.sector.hint":
+    "Rapor, bu sektörü bağlayan düzenlemeleri uygular.",
+  "landing.pay.sector.placeholder": "Sektör seçin",
+  "landing.pay.sector.error": "İşletmenizin sektörünü seçin.",
+  "landing.pay.gate.sector": "Ödemeden önce sektörünüzü seçin.",
   "landing.pay.site": "Web sitesi adresi",
   "landing.pay.email": "Raporun gideceği e-posta",
   "landing.pay.error.site":
@@ -3968,6 +3980,12 @@ const de: Dict = {
   "landing.pay.region": "Wo ist Ihr Unternehmen niedergelassen?",
   "landing.pay.region.hint":
     "Das Dossier wird nach den Regelungen dieser Jurisdiktion erstellt.",
+  "landing.pay.sector": "In welcher Branche ist Ihr Unternehmen tätig?",
+  "landing.pay.sector.hint":
+    "Der Bericht wendet die Vorschriften an, die diese Branche binden.",
+  "landing.pay.sector.placeholder": "Branche wählen",
+  "landing.pay.sector.error": "Wählen Sie die Branche Ihres Unternehmens.",
+  "landing.pay.gate.sector": "Wählen Sie vor der Zahlung Ihre Branche.",
   "landing.pay.site": "Website-Adresse",
   "landing.pay.email": "E-Mail für den Bericht",
   "landing.pay.error.site":
@@ -5488,6 +5506,12 @@ const fr: Dict = {
   "landing.pay.region": "Où votre entreprise est-elle établie ?",
   "landing.pay.region.hint":
     "Le dossier est rédigé selon les textes de cette juridiction.",
+  "landing.pay.sector": "Dans quel secteur exerce votre entreprise ?",
+  "landing.pay.sector.hint":
+    "Le rapport applique les textes qui lient ce secteur.",
+  "landing.pay.sector.placeholder": "Choisir un secteur",
+  "landing.pay.sector.error": "Choisissez le secteur de votre entreprise.",
+  "landing.pay.gate.sector": "Choisissez votre secteur avant de payer.",
   "landing.pay.site": "Adresse du site",
   "landing.pay.email": "E-mail pour le rapport",
   "landing.pay.error.site":

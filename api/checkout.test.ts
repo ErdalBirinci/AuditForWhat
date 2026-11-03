@@ -181,4 +181,21 @@ describe("/api/checkout and the order gate", () => {
     assert.equal(result.status, 500);
     assert.match(String(result.payload?.error), /STRIPE_SECRET_KEY/);
   });
+
+  it("takes a sector it knows and drops one it does not", async () => {
+    /* Neither value is a reason to refuse: the sector shapes the dossier, and a
+       typo in a chooser must not cost a sale the rest of the gate approved. Both
+       calls reach the Stripe stub, which is the pass mark this test shares with
+       the one above — only the metadata differs. */
+    for (const sector of ["health", "crypto-broker"]) {
+      const result = await call({
+        ...approved,
+        sector,
+        challenge: sealedChallenge("123456"),
+        code: "123456",
+      });
+      assert.equal(result.status, 500);
+      assert.match(String(result.payload?.error), /STRIPE_SECRET_KEY/);
+    }
+  });
 });

@@ -31,6 +31,7 @@ import {
 } from "./shared/orderGate";
 import { PLANS, formatPrice, type PlanId } from "./shared/plans";
 import { DECLARABLE_REGIONS } from "./shared/regions";
+import { SECTORS, isSector, sectorLabel, type Sector } from "./shared/sectors";
 import {
   REPORT_LANGUAGES,
   isReportLanguage,
@@ -1398,6 +1399,12 @@ function OrderForm({
      set of instruments, and the report has to apply the same set. `auto`
      keeps the crawl's answer for a buyer who does not know or does not care. */
   const [region, setRegion] = useState<Region | "auto">("auto");
+  /* The sector, asked beside the jurisdiction because it answers the same kind
+     of question: which instruments the dossier has to speak, and in which
+     annexes. A fixed list rather than free text, so the operator reads a sector
+     instead of a hundred spellings of one. */
+  const [sector, setSector] = useState<Sector | "">("");
+  const [sectorError, setSectorError] = useState<string | null>(null);
   const [siteError, setSiteError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -1463,7 +1470,8 @@ function OrderForm({
     sent.email === typedEmail &&
     sent.host === targetHost &&
     normalizeCode(code).length === CODE_LENGTH;
-  const canOrder = domainOk && codeOk && consent && terms && withdrawal;
+  const canOrder =
+    domainOk && sector !== "" && codeOk && consent && terms && withdrawal;
 
   /**
    * Ask for the code.
@@ -1515,6 +1523,7 @@ function OrderForm({
     const nextEmail = email.trim();
     const nextHost = siteHost(nextSite);
     const siteProblem = nextSite ? null : t("landing.pay.error.site");
+    const sectorProblem = sector ? null : t("landing.pay.sector.error");
     /* Three refusals, because they send the buyer to three different places:
        the site field, the address, or the code. */
     const emailProblem = !validEmail(nextEmail)
@@ -1535,6 +1544,7 @@ function OrderForm({
       ? null
       : t("landing.pay.withdrawal.error");
 
+    setSectorError(sectorProblem);
     setSiteError(siteProblem);
     setEmailError(emailProblem);
     setCodeError(codeProblem);
@@ -1544,6 +1554,7 @@ function OrderForm({
     setFailure(null);
     if (
       siteProblem ||
+      sectorProblem ||
       emailProblem ||
       codeProblem ||
       approvalProblem ||
@@ -1566,6 +1577,10 @@ function OrderForm({
           // jurisdiction the buyer was quoted and cannot pick another by
           // accident.
           region,
+          // The sector the dossier is written for. The form refuses to submit
+          // without one; the handler records an unknown value as nothing rather
+          // than refusing a page cached before the field existed.
+          sector,
           // Optional, and empty strings rather than absent keys so the
           // checkout handler can tell "not given" from "not sent".
           company: company.trim(),
@@ -1711,6 +1726,54 @@ function OrderForm({
         >
           {t("landing.pay.region.hint")}
         </p>
+      </div>
+
+      {/* Under the jurisdiction, because the two are read together: where the
+          business is established decides the country's statutes, what it does
+          decides the sectoral ones that sit on top of them. */}
+      <div style={{ marginTop: INSET }}>
+        <label htmlFor="audit-sector" style={LABEL}>
+          {t("landing.pay.sector")}
+        </label>
+        <select
+          id="audit-sector"
+          name="sector"
+          value={sector}
+          onChange={(event) => {
+            const next = event.target.value;
+            setSector(isSector(next) ? next : "");
+            if (sectorError) setSectorError(null);
+          }}
+          aria-invalid={sectorError ? true : undefined}
+          aria-describedby={
+            sectorError ? "audit-sector-error" : "audit-sector-hint"
+          }
+          className="landing-field"
+          style={INPUT}
+        >
+          <option value="">{t("landing.pay.sector.placeholder")}</option>
+          {SECTORS.map((id) => (
+            <option key={id} value={id}>
+              {sectorLabel(id, locale)}
+            </option>
+          ))}
+        </select>
+        {sectorError ? (
+          <p id="audit-sector-error" style={ERROR_TEXT}>
+            {sectorError}
+          </p>
+        ) : (
+          <p
+            id="audit-sector-hint"
+            style={{
+              fontSize: HINT,
+              color: "var(--color-ink-3)",
+              marginTop: 6,
+            }}
+          >
+            {t("landing.pay.sector.hint")}
+          </p>
+        )}
       </div>
 
       <div style={{ marginTop: INSET }}>
@@ -2083,13 +2146,15 @@ function OrderForm({
       >
         {!domainOk
           ? t("landing.pay.gate.domain")
-          : !codeOk
-            ? t("landing.pay.gate.code")
-            : !consent
-              ? t("landing.pay.gate.consent")
-              : !terms || !withdrawal
-                ? t("landing.pay.gate.terms")
-                : t("landing.pay.note")}
+          : sector === ""
+            ? t("landing.pay.gate.sector")
+            : !codeOk
+              ? t("landing.pay.gate.code")
+              : !consent
+                ? t("landing.pay.gate.consent")
+                : !terms || !withdrawal
+                  ? t("landing.pay.gate.terms")
+                  : t("landing.pay.note")}
       </p>
 
       <p

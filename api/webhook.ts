@@ -10,6 +10,7 @@ import {
   isReportLanguage,
   reportLanguageName,
 } from "../src/shared/reportLanguage";
+import { sectorName } from "../src/shared/sectors";
 
 /**
  * `POST /api/webhook` — raises the order in the operator's inbox.
@@ -144,6 +145,7 @@ function textBody(session: Stripe.Checkout.Session, paidAt: string): string {
        like an oversight. */
     `Address proof:    ${session.metadata?.emailVerified === "code" ? "code mailed to that inbox, confirmed at checkout" : "none recorded"}`,
     `Report language:  ${language}`,
+    `Sector:           ${sectorName(session.metadata?.sector)}`,
     `Analysis consent: ${session.metadata?.consentAt ?? "not recorded"}`,
     `Terms accepted:   ${session.metadata?.termsAt ?? "not recorded"}`,
     `Withdrawal:       ${session.metadata?.withdrawal === "immediate-performance" ? "immediate start agreed, right of withdrawal ends with performance" : "not recorded"}`,

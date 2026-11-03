@@ -11,6 +11,7 @@ import {
 } from "./_lib";
 import { planById } from "../src/shared/plans";
 import { isDeclarableRegion } from "../src/shared/regions";
+import { isSector } from "../src/shared/sectors";
 import { emailMatchesSite, siteHost } from "../src/shared/orderGate";
 import { checkOrderCode, type CodeVerdict } from "../server/orderCode";
 import {
@@ -74,6 +75,7 @@ export default async function handler(
     plan?: unknown;
     language?: unknown;
     region?: unknown;
+    sector?: unknown;
     code?: unknown;
     challenge?: unknown;
     consent?: unknown;
@@ -114,6 +116,14 @@ export default async function handler(
    * no jurisdiction would be read as one by the operator.
    */
   const region = isDeclarableRegion(body.region) ? body.region : null;
+  /*
+   * The sector the dossier is written for. Required by the form, optional on
+   * the wire: a page cached before the field existed still orders the audit it
+   * was quoted, and the operator sees "not stated" instead of a refusal. An
+   * unrecognised value is dropped for the same reason an unrecognised region
+   * is — a token in the metadata that names no sector would be read as one.
+   */
+  const sector = isSector(body.sector) ? body.sector : null;
 
   if (!site) {
     res.status(400).json({ error: "Enter a valid website address." });
@@ -235,6 +245,7 @@ export default async function handler(
       plan: plan.id,
       language,
       ...(region ? { region } : {}),
+      ...(sector ? { sector } : {}),
       ...(company ? { company } : {}),
       ...(vatId ? { vatId } : {}),
     };
