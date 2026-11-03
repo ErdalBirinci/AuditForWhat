@@ -52,6 +52,31 @@ describe("the order endpoints", () => {
     }
   });
 
+  it("lets a customer ask for a code without an operator token", async () => {
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/verify`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ site: "example.com", email: "buyer@gmail.com" }),
+      });
+      /* The published page posts here, so the operator guard must not answer
+         first — that is exactly what it did when this route existed only on the
+         serverless host. A 400 for the domain rule (or a 500 naming a missing
+         variable) is the handler speaking; 401 is the guard. */
+      assert.notEqual(
+        res.status,
+        401,
+        "the operator guard is in front of the code",
+      );
+      assert.equal(res.status, 400);
+      const body = (await res.json()) as { error?: string };
+      assert.match(body.error ?? "", /domain/i);
+    } finally {
+      await close();
+    }
+  });
+
   it("refuses an address it cannot audit before it reaches the payment provider", async () => {
     const { base, close } = await serve();
     try {

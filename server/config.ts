@@ -167,6 +167,8 @@ export const config = {
       writes: envInt("RATE_LIMIT_WRITES", 60),
       /** The anonymous free check: one outbound fetch per call. */
       precheck: envInt("RATE_LIMIT_PRECHECK", 6),
+      /** Verification codes mailed per caller per minute. */
+      verify: envInt("RATE_LIMIT_VERIFY", 6),
       /** Stripe sessions per caller per minute. */
       checkout: envInt("RATE_LIMIT_CHECKOUT", 8),
       /** Funnel events per caller per minute; one page view is one event. */

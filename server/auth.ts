@@ -57,6 +57,10 @@ const OPEN_PATHS = new Set([
      able to show the record it makes it from. */
   "/api/stats/cases",
   "/api/funnel",
+  /* The code the order form mails. Open for the same reason checkout is — it
+     is the step before it, and a customer has no token — and guarded the same
+     way: a rate limit, the domain rule, and one message to one address. */
+  "/api/verify",
   // The two order endpoints. A customer has no token and Stripe has no token:
   // what guards them is the rate limit and, for the webhook, the signature.
   "/api/checkout",
