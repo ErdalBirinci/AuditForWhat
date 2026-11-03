@@ -18,7 +18,7 @@
     "sample": "node --import tsx scripts/build-sample.ts",
     "server": "node --env-file-if-exists=.env --import tsx server/index.ts",
     "start": "node --env-file-if-exists=.env --import tsx server/index.ts",
-    "test": "node --import tsx --test \"server/**/*.test.ts\" \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
+    "test": "node --import tsx --test \"server/**/*.test.ts\" \"src/**/*.test.ts\" \"api/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "token:derive": "node --import tsx scripts/mpr-token.ts",
     "engine:backup": "node --env-file-if-exists=.env --import tsx scripts/engine-backup.ts",
     "engine:cutover": "node scripts/engine-cutover.mjs",

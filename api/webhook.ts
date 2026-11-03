@@ -138,7 +138,14 @@ function textBody(session: Stripe.Checkout.Session, paidAt: string): string {
     "",
     `Website to audit: ${site}`,
     `Report goes to:   ${customer}`,
+    /* The proof and the two approvals, printed where the order is printed: an
+       order that arrives without them is one this deployment no longer accepts,
+       but a message from before this check existed says so instead of looking
+       like an oversight. */
+    `Address proof:    ${session.metadata?.emailVerified === "code" ? "code mailed to that inbox, confirmed at checkout" : "none recorded"}`,
     `Report language:  ${language}`,
+    `Analysis consent: ${session.metadata?.consentAt ?? "not recorded"}`,
+    `Marketing:        ${session.metadata?.marketing === "yes" ? "yes — may be written to about later audits and offers" : "no"}`,
     `Paid:             ${amount} (${currencyCode(session)}, all taxes included)`,
     `When:             ${paidAt}`,
     `Stripe session:   ${session.id}`,

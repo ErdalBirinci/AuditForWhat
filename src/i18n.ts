@@ -990,6 +990,29 @@ const en: Dict = {
   "landing.chip.1": "Hash-chained ledger",
   "landing.chip.2": "{count} instruments",
   "landing.chip.3": "PDF · JSON · CSV",
+  "landing.pay.domain":
+    "The report address must be on the site's own domain: {domain}.",
+  "landing.pay.verify": "Verification code",
+  "landing.pay.verify.hint":
+    "Send a code to the report address, then type what arrives here.",
+  "landing.pay.verify.send": "Send code",
+  "landing.pay.verify.again": "Send again",
+  "landing.pay.verify.sending": "Sending…",
+  "landing.pay.verify.placeholder": "6-digit code",
+  "landing.pay.verify.sent":
+    "A code is on its way to {email}. It expires in 15 minutes.",
+  "landing.pay.verify.wrong":
+    "That code is not the one we sent, or it has expired.",
+  "landing.pay.verify.unavailable": "The code could not be sent right now.",
+  "landing.pay.consent": "I approve that this website is analysed.",
+  "landing.pay.consent.error": "Tick the approval box before ordering.",
+  "landing.pay.marketing": "Tell me about later audits, news and discounts.",
+  "landing.pay.marketing.hint":
+    "Optional. Used only to write to you, and every message says how to stop.",
+  "landing.pay.gate.domain":
+    "The report address has to match the site's domain.",
+  "landing.pay.gate.code": "Confirm the code we sent before paying.",
+  "landing.pay.gate.consent": "Tick the approval box before paying.",
   "landing.pay.button": "Pay {price} and start",
   "landing.pay.busy": "Opening secure checkout…",
   "landing.pay.status":
@@ -2435,6 +2458,30 @@ const tr: Dict = {
   "landing.chip.1": "Hash zincirli defter",
   "landing.chip.2": "{count} mevzuat",
   "landing.chip.3": "PDF · JSON · CSV",
+  "landing.pay.domain":
+    "Rapor adresi sitenin kendi alan adında olmalı: {domain}.",
+  "landing.pay.verify": "Doğrulama kodu",
+  "landing.pay.verify.hint":
+    "Rapor adresine bir kod gönderin, gelen kodu buraya yazın.",
+  "landing.pay.verify.send": "Kod gönder",
+  "landing.pay.verify.again": "Yeniden gönder",
+  "landing.pay.verify.sending": "Gönderiliyor…",
+  "landing.pay.verify.placeholder": "6 haneli kod",
+  "landing.pay.verify.sent":
+    "{email} adresine bir kod yola çıktı. 15 dakika geçerli.",
+  "landing.pay.verify.wrong":
+    "Bu kod gönderdiğimiz kod değil ya da süresi dolmuş.",
+  "landing.pay.verify.unavailable": "Kod şu anda gönderilemedi.",
+  "landing.pay.consent": "Bu sitenin analiz edilmesini onaylıyorum.",
+  "landing.pay.consent.error":
+    "Sipariş vermeden önce onay kutusunu işaretleyin.",
+  "landing.pay.marketing":
+    "Sonraki denetimlerden, haberlerden ve indirimlerden haberim olsun.",
+  "landing.pay.marketing.hint":
+    "İsteğe bağlı. Yalnızca size yazmak için kullanılır ve her iletide nasıl çıkacağınız yazar.",
+  "landing.pay.gate.domain": "Rapor adresi sitenin alan adıyla eşleşmeli.",
+  "landing.pay.gate.code": "Ödemeden önce gönderdiğimiz kodu doğrulayın.",
+  "landing.pay.gate.consent": "Ödemeden önce onay kutusunu işaretleyin.",
   "landing.pay.button": "{price} öde ve başla",
   "landing.pay.busy": "Güvenli ödeme açılıyor…",
   "landing.pay.status":
@@ -3910,6 +3957,34 @@ const de: Dict = {
   "landing.chip.1": "Hash-verkettetes Journal",
   "landing.chip.2": "{count} Regelwerke",
   "landing.chip.3": "PDF · JSON · CSV",
+  "landing.pay.domain":
+    "Die Berichtsadresse muss auf der Domain der Website liegen: {domain}.",
+  "landing.pay.verify": "Bestätigungscode",
+  "landing.pay.verify.hint":
+    "Senden Sie einen Code an die Berichtsadresse und tragen Sie ihn hier ein.",
+  "landing.pay.verify.send": "Code senden",
+  "landing.pay.verify.again": "Erneut senden",
+  "landing.pay.verify.sending": "Wird gesendet…",
+  "landing.pay.verify.placeholder": "6-stelliger Code",
+  "landing.pay.verify.sent":
+    "Ein Code ist unterwegs an {email}. Er gilt 15 Minuten.",
+  "landing.pay.verify.wrong":
+    "Dieser Code ist nicht der gesendete, oder er ist abgelaufen.",
+  "landing.pay.verify.unavailable":
+    "Der Code konnte gerade nicht gesendet werden.",
+  "landing.pay.consent": "Ich stimme der Analyse dieser Website zu.",
+  "landing.pay.consent.error":
+    "Setzen Sie vor der Bestellung das Zustimmungskästchen.",
+  "landing.pay.marketing":
+    "Informieren Sie mich über spätere Audits, Neuigkeiten und Rabatte.",
+  "landing.pay.marketing.hint":
+    "Optional. Wird nur zum Schreiben an Sie verwendet, und jede Nachricht nennt den Weg zum Abbestellen.",
+  "landing.pay.gate.domain":
+    "Die Berichtsadresse muss zur Domain der Website passen.",
+  "landing.pay.gate.code":
+    "Bestätigen Sie vor der Zahlung den gesendeten Code.",
+  "landing.pay.gate.consent":
+    "Setzen Sie vor der Zahlung das Zustimmungskästchen.",
   "landing.pay.button": "Für {price} beauftragen",
   "landing.pay.busy": "Sichere Zahlung wird geöffnet…",
   "landing.pay.status":
@@ -5389,6 +5464,32 @@ const fr: Dict = {
   "landing.chip.1": "Registre chaîné par hachage",
   "landing.chip.2": "{count} référentiels",
   "landing.chip.3": "PDF · JSON · CSV",
+  "landing.pay.domain":
+    "L'adresse du rapport doit être sur le domaine du site : {domain}.",
+  "landing.pay.verify": "Code de vérification",
+  "landing.pay.verify.hint":
+    "Envoyez un code à l'adresse du rapport, puis saisissez-le ici.",
+  "landing.pay.verify.send": "Envoyer le code",
+  "landing.pay.verify.again": "Envoyer à nouveau",
+  "landing.pay.verify.sending": "Envoi…",
+  "landing.pay.verify.placeholder": "Code à 6 chiffres",
+  "landing.pay.verify.sent":
+    "Un code part vers {email}. Il est valable 15 minutes.",
+  "landing.pay.verify.wrong":
+    "Ce code n'est pas celui que nous avons envoyé, ou il a expiré.",
+  "landing.pay.verify.unavailable":
+    "Le code n'a pas pu être envoyé pour le moment.",
+  "landing.pay.consent": "J'approuve l'analyse de ce site.",
+  "landing.pay.consent.error":
+    "Cochez la case d'approbation avant de commander.",
+  "landing.pay.marketing":
+    "Tenez-moi informé des prochains audits, des actualités et des remises.",
+  "landing.pay.marketing.hint":
+    "Facultatif. Utilisé uniquement pour vous écrire, et chaque message indique comment s'arrêter.",
+  "landing.pay.gate.domain":
+    "L'adresse du rapport doit correspondre au domaine du site.",
+  "landing.pay.gate.code": "Confirmez le code envoyé avant de payer.",
+  "landing.pay.gate.consent": "Cochez la case d'approbation avant de payer.",
   "landing.pay.button": "Payer {price} et commencer",
   "landing.pay.busy": "Ouverture du paiement sécurisé…",
   "landing.pay.status":

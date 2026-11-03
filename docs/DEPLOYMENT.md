@@ -8,7 +8,7 @@ them is the point of this document.
 | **What**    | The marketing page, and the recorded demo at `/demo/`                                           | The audit API, its rule tables, the audit store, the evidence ledger, the order functions |
 | **Where**   | GitHub Pages (`https://erdalbirinci.github.io/codeforwhat/`), from a public repository that holds build output only | A container you control (`deploy/engine/docker-compose.yml`), or any host that runs Node |
 | **Source**  | Nothing. The public repository receives `dist/` and never a file from `src/` or `server/`       | This repository, private                                                                  |
-| **Secrets** | None. The publish credential (`SITE_DEPLOY_KEY`) lives in Actions, `SA_API_TOKEN` on the server | `SA_API_TOKEN`, `OPERATOR_HMAC_KEY`, `RESEND_API_KEY`, the order keys                     |
+| **Secrets** | None. The publish credential (`SITE_DEPLOY_KEY`) lives in Actions, `SA_API_TOKEN` on the server | `SA_API_TOKEN`, `OPERATOR_HMAC_KEY`, `RESEND_API_KEY`, the order keys, `ORDER_CODE_SECRET`                     |
 
 Nothing about the engine ships in the public bundle, because the engine is
 server-side: the browser receives a report, never the rules that produced it.

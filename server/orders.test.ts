@@ -9,9 +9,11 @@ import { serve } from "./testkit.js";
  * engine's origin became the one the sales page is built with, the global
  * operator guard started answering 401 to every customer — so the primary call
  * to action on a page that sells an audit could not take money. The assertion
- * that matters is therefore the first one: not 401. What comes next is
- * configuration (a missing key is a 500 that names it), and that is a different
- * failure from being locked out.
+ * that matters is therefore the first one: not 401. What comes next is the
+ * order gate — an approval box, a code mailed to the address, and the domain
+ * rule that pairs the address with the site — and after that, configuration (a
+ * missing key is a 500 that names it). Each is a different failure from being
+ * locked out, which is the one this test exists to rule out.
  */
 describe("the order endpoints", () => {
   const configured = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
@@ -37,11 +39,14 @@ describe("the order endpoints", () => {
         401,
         "the operator guard is in front of the buy button",
       );
-      assert.equal(res.status, 500);
+      /* The gate answers next, and it answers 400 rather than 401: the body
+         above carries neither the approval nor a code, so the handler refuses
+         it before it reaches Stripe. That is still the proof this test is for —
+         the request reached the handler instead of the operator guard — and the
+         message says what the buyer has to supply. */
+      assert.equal(res.status, 400);
       const body = (await res.json()) as { error?: string };
-      // Whichever variable this environment is missing, the answer names it.
-      // "Internal error." is what the same request used to produce.
-      assert.match(body.error ?? "", /SITE_BASE|STRIPE_SECRET_KEY/);
+      assert.match(body.error ?? "", /approval|code|ORDER_CODE_SECRET/);
     } finally {
       await close();
     }

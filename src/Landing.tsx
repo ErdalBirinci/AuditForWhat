@@ -23,6 +23,12 @@ import { SystemFilm } from "./components/SystemFilm";
 import { PixelTrailer } from "./components/PixelTrailer";
 import { StudioFilm } from "./components/StudioFilm";
 import { normalizeSite, validEmail } from "./shared/url";
+import {
+  CODE_LENGTH,
+  emailMatchesSite,
+  normalizeCode,
+  siteHost,
+} from "./shared/orderGate";
 import { PLANS, formatPrice, type PlanId } from "./shared/plans";
 import { DECLARABLE_REGIONS } from "./shared/regions";
 import {
@@ -1396,6 +1402,24 @@ function OrderForm({
   const [emailError, setEmailError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  /* The mailbox proof. `sent` holds the envelope `/api/verify` returned and the
+     address and host it was issued for: a code mailed for another address is
+     not a code, and keeping the pair here is cheaper than trusting a field. */
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState<{
+    email: string;
+    host: string;
+    challenge: string;
+  } | null>(null);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  /* Two approvals, deliberately separate. The first is a term of the sale: the
+     audit reads a site the buyer must be entitled to have read. The second is
+     leave to write to them later, so it is optional, unchecked by default and
+     never a condition of the order. */
+  const [consent, setConsent] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [consentError, setConsentError] = useState<string | null>(null);
   /* Optional, and asked for last: a private buyer checks out without ever
      seeing them, and the one who needs a receipt carrying the company and its
      VAT number does not have to write to support afterwards. Both ride in the
@@ -1415,21 +1439,102 @@ function OrderForm({
   const language: ReportLanguage =
     chosenLanguage ?? (isReportLanguage(locale) ? locale : "en");
 
+  /* What the gate wants, derived from the fields on every keystroke instead of
+     stored beside them: four answers kept in state are four answers that can
+     disagree with the inputs they describe. */
+  const targetSite = normalizeSite(site);
+  const targetHost = siteHost(targetSite);
+  const typedEmail = email.trim();
+  const domainOk =
+    targetHost !== "" &&
+    typedEmail !== "" &&
+    emailMatchesSite(targetSite, typedEmail);
+  const codeOk =
+    sent !== null &&
+    sent.email === typedEmail &&
+    sent.host === targetHost &&
+    normalizeCode(code).length === CODE_LENGTH;
+  const canOrder = domainOk && codeOk && consent;
+
+  /**
+   * Ask for the code.
+   *
+   * The answer is an envelope, not a verdict: whether the digits are right is
+   * decided by the checkout endpoint, which is the only side that can open it.
+   * Until then this form knows one thing — a code was mailed to this address
+   * for this site — and that is what it needs to let the buyer type.
+   */
+  async function sendCode(): Promise<void> {
+    if (codeBusy || !domainOk) return;
+    setCodeBusy(true);
+    setCodeError(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/verify`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ site: targetSite, email: typedEmail }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        challenge?: string;
+        error?: string;
+      } | null;
+      if (!response.ok || !payload?.challenge) {
+        throw new Error(payload?.error ?? t("landing.pay.verify.unavailable"));
+      }
+      setSent({
+        email: typedEmail,
+        host: targetHost,
+        challenge: payload.challenge,
+      });
+      setCode("");
+    } catch (error) {
+      setCodeError(
+        error instanceof Error
+          ? error.message
+          : t("landing.pay.verify.unavailable"),
+      );
+    } finally {
+      setCodeBusy(false);
+    }
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (sending) return;
 
     const nextSite = normalizeSite(site);
     const nextEmail = email.trim();
+    const nextHost = siteHost(nextSite);
     const siteProblem = nextSite ? null : t("landing.pay.error.site");
-    const emailProblem = validEmail(nextEmail)
-      ? null
-      : t("landing.pay.error.email");
+    /* Three refusals, because they send the buyer to three different places:
+       the site field, the address, or the code. */
+    const emailProblem = !validEmail(nextEmail)
+      ? t("landing.pay.error.email")
+      : nextHost !== "" && !emailMatchesSite(nextSite, nextEmail)
+        ? t("landing.pay.domain").replace("{domain}", nextHost)
+        : null;
+    const codeProblem =
+      sent !== null &&
+      sent.email === nextEmail &&
+      sent.host === nextHost &&
+      normalizeCode(code).length === CODE_LENGTH
+        ? null
+        : t("landing.pay.verify.wrong");
+    const approvalProblem = consent ? null : t("landing.pay.consent.error");
 
     setSiteError(siteProblem);
     setEmailError(emailProblem);
+    setCodeError(codeProblem);
+    setConsentError(approvalProblem);
     setFailure(null);
-    if (siteProblem || emailProblem || !nextSite) return;
+    if (
+      siteProblem ||
+      emailProblem ||
+      codeProblem ||
+      approvalProblem ||
+      !nextSite
+    )
+      return;
 
     setSending(true);
     count("order.submit");
@@ -1448,6 +1553,15 @@ function OrderForm({
           // checkout handler can tell "not given" from "not sent".
           company: company.trim(),
           vatId: vatId.trim(),
+          /* The proof, not the claim: the envelope the code was sealed under and
+             the digits typed against it. The endpoint opens the first and
+             compares the second, so a page that skipped this step cannot pay. */
+          challenge: sent?.challenge ?? "",
+          code: normalizeCode(code),
+          /* Sent as well as enforced by the button, because the button is a
+             courtesy and this is the record the operator keeps. */
+          consent,
+          marketing,
           // Which row of the price list this is. The handler refuses an
           // unknown one by falling back to the single audit, which is what a
           // cached page in front of a newer deployment still means.
@@ -1603,6 +1717,73 @@ function OrderForm({
             {emailError}
           </p>
         ) : null}
+        {/* Said while the address is still being typed, not on submit: the rule
+            is that the report goes to the site's own domain, and a hint that
+            only appears after pressing a disabled button explains nothing. */}
+        {!emailError && typedEmail !== "" && targetHost !== "" && !domainOk ? (
+          <p id="audit-email-domain" style={ERROR_TEXT}>
+            {t("landing.pay.domain").replace("{domain}", targetHost)}
+          </p>
+        ) : null}
+      </div>
+
+      {/* The code goes under the address it was mailed to, and the button that
+          sends it sits on the same row, because the two are one thought. */}
+      <div style={{ marginTop: INSET }}>
+        <label htmlFor="audit-code" style={LABEL}>
+          {t("landing.pay.verify")}
+        </label>
+        <div className="pl-report-row">
+          <input
+            id="audit-code"
+            name="code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            spellCheck={false}
+            maxLength={CODE_LENGTH + 1}
+            placeholder={t("landing.pay.verify.placeholder")}
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value);
+              if (codeError) setCodeError(null);
+            }}
+            aria-describedby="audit-code-hint"
+            className="landing-field"
+            style={INPUT}
+          />
+          <button
+            type="button"
+            className="pl-cta"
+            onClick={() => void sendCode()}
+            disabled={codeBusy || !domainOk}
+            aria-busy={codeBusy || undefined}
+          >
+            {codeBusy
+              ? t("landing.pay.verify.sending")
+              : sent && sent.email === typedEmail && sent.host === targetHost
+                ? t("landing.pay.verify.again")
+                : t("landing.pay.verify.send")}
+          </button>
+        </div>
+        <p
+          id="audit-code-hint"
+          style={{
+            marginTop: MICRO,
+            fontSize: HINT,
+            lineHeight: 1.5,
+            color: "var(--color-ink-3)",
+          }}
+        >
+          {sent && sent.email === typedEmail && sent.host === targetHost
+            ? t("landing.pay.verify.sent").replace("{email}", sent.email)
+            : t("landing.pay.verify.hint")}
+        </p>
+        {codeError ? (
+          <p role="alert" style={ERROR_TEXT}>
+            {codeError}
+          </p>
+        ) : null}
       </div>
 
       {/* Asked before the optional company fields, because it is not optional:
@@ -1681,6 +1862,42 @@ function OrderForm({
         </div>
       </div>
 
+      {/* The approvals sit above the price rather than under the button: what
+          is being agreed to is read before the amount, not after it. */}
+      <div style={{ marginTop: INSET, display: "grid", gap: 12 }}>
+        <label className="pl-consent" htmlFor="audit-consent">
+          <input
+            id="audit-consent"
+            name="consent"
+            type="checkbox"
+            checked={consent}
+            onChange={(event) => {
+              setConsent(event.target.checked);
+              if (consentError) setConsentError(null);
+            }}
+          />
+          <span>{t("landing.pay.consent")}</span>
+        </label>
+        <label className="pl-consent" htmlFor="audit-marketing">
+          <input
+            id="audit-marketing"
+            name="marketing"
+            type="checkbox"
+            checked={marketing}
+            onChange={(event) => setMarketing(event.target.checked)}
+          />
+          <span>
+            {t("landing.pay.marketing")}
+            <small>{t("landing.pay.marketing.hint")}</small>
+          </span>
+        </label>
+        {consentError ? (
+          <p role="alert" style={{ ...ERROR_TEXT, marginTop: 0 }}>
+            {consentError}
+          </p>
+        ) : null}
+      </div>
+
       <div
         style={{
           ...RULE_TOP,
@@ -1732,8 +1949,9 @@ function OrderForm({
 
         <button
           type="submit"
-          disabled={sending}
+          disabled={sending || !canOrder}
           aria-busy={sending || undefined}
+          aria-describedby="audit-gate"
           style={{
             width: "100%",
             minHeight: 52,
@@ -1747,8 +1965,8 @@ function OrderForm({
             fontSize: 15,
             fontWeight: 600,
             fontFamily: "inherit",
-            cursor: sending ? "progress" : "pointer",
-            opacity: sending ? 0.7 : 1,
+            cursor: sending ? "progress" : canOrder ? "pointer" : "not-allowed",
+            opacity: sending ? 0.7 : canOrder ? 1 : 0.55,
             boxShadow:
               "0 1px 0 rgb(255 255 255 / 0.22) inset, 0 14px 30px -14px rgb(104 124 255 / 0.9)",
           }}
@@ -1758,6 +1976,27 @@ function OrderForm({
             : t("landing.pay.button").replace("{price}", priceOf(plan))}
         </button>
       </div>
+
+      {/* Why the button is not working, in one sentence, in the state the form
+          is actually in. A disabled control with no explanation is a form that
+          looks broken to the person filling it in. */}
+      <p
+        id="audit-gate"
+        style={{
+          marginTop: MICRO,
+          fontSize: HINT,
+          lineHeight: 1.5,
+          color: "var(--color-ink-3)",
+        }}
+      >
+        {!domainOk
+          ? t("landing.pay.gate.domain")
+          : !codeOk
+            ? t("landing.pay.gate.code")
+            : !consent
+              ? t("landing.pay.gate.consent")
+              : t("landing.pay.note")}
+      </p>
 
       <p
         role="status"
