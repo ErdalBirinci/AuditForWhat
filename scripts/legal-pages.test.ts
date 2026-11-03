@@ -53,9 +53,12 @@ for (const page of PAGES) {
       });
     }
 
-    it("marks the operator's own details as the part to fill in", () => {
+    it("marks the operator's details as provisional for this build", () => {
       assert.match(html, /data-fill="operator"/);
-      assert.match(html, /\[/);
+      /* The demo build fills the fields rather than leaving brackets, so the
+         marking now has to say so itself: a document that reads like a real
+         imprint must carry the sentence that it is not one yet. */
+      assert.match(html, /provisional|vorläufig/i);
     });
 
     it("names the controller's email in both the imprint and the notice", () => {
