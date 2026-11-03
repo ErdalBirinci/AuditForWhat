@@ -222,8 +222,10 @@ a random salt, 600,000 iterations (OWASP's current floor for this digest) and a
 32-byte derived key. The passphrase itself is written down nowhere — not in the
 source, not in the bundle, not in this document — so what a reader of the
 JavaScript can find cannot be turned back into it. An unlocked tab is remembered
-in `sessionStorage` and locks again when the tab closes. The constants and the
-derivation live in `src/lib/mpr.ts`.
+in `sessionStorage` and locks again when the tab closes. The derivation and
+the list of admitted passphrases — the operator's own and a second authorised
+one, each with its own salt and verifier — live in `src/lib/mpr.ts` as
+`GATE_KEYS`.
 
 **What it is not.** A static host serves files: the whole bundle is public, the
 check runs in the visitor's browser, and nothing here can refuse a request or
@@ -285,10 +287,14 @@ PW="$PW" node -e 'const c=require("node:crypto");const salt=c.randomBytes(16);co
 unset PW
 ```
 
-Copy the two constants into `src/lib/mpr.ts`, keep `ITERATIONS` in step with
-whatever the snippet printed, run `npm test` (it pins the derivation against
-node's own `pbkdf2Sync`), and publish. A tab that is already unlocked stays
-unlocked until it is closed.
+Copy the pair into `GATE_KEYS` in `src/lib/mpr.ts` as `saltB64`/`verifierB64`,
+keep `ITERATIONS` in step with whatever the snippet printed, run `npm test`
+(it pins the derivation against node's own `pbkdf2Sync`), and publish. An
+entry replaces the passphrase it is paired with; a new entry adds one — the
+gate admits every verifier in the list, and an unlocked tab stays unlocked
+until it is closed. The engine credential is derived from whichever
+passphrase was typed, so an engine configured with `npm run token:derive`
+against the other one will ask for its token once.
 
 **If it needs real access control.** Put it behind something that can say no:
 the engine serves its own UI and already requires `SA_API_TOKEN`, or a

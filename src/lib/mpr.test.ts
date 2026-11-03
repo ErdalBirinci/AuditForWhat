@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { pbkdf2Sync } from "node:crypto";
 import { describe, it } from "node:test";
 import {
+  GATE_KEYS,
   deriveKey,
   deriveOperatorToken,
   isUnlocked,
@@ -66,5 +67,23 @@ describe("deriveOperatorToken", () => {
 describe("isUnlocked", () => {
   it("is closed in a process that never unlocked anything", () => {
     assert.equal(isUnlocked(), false);
+  });
+});
+
+describe("GATE_KEYS", () => {
+  it("admits more than one passphrase, each with its own salt and key", () => {
+    assert.ok(GATE_KEYS.length >= 2);
+    assert.equal(
+      new Set(GATE_KEYS.map((gate) => gate.saltB64)).size,
+      GATE_KEYS.length,
+    );
+    assert.equal(
+      new Set(GATE_KEYS.map((gate) => gate.verifierB64)).size,
+      GATE_KEYS.length,
+    );
+    for (const gate of GATE_KEYS) {
+      assert.equal(Buffer.from(gate.saltB64, "base64").length, 16);
+      assert.equal(Buffer.from(gate.verifierB64, "base64").length, 32);
+    }
   });
 });

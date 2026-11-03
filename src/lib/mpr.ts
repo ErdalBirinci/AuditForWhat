@@ -21,18 +21,36 @@
  * The passphrase is not stored, here or anywhere else. What is stored is a
  * PBKDF2 verifier — the derived key for a random salt and a high iteration
  * count — which cannot be turned back into the passphrase and makes each guess
- * expensive. Rotating the passphrase means replacing the two constants below
- * with fresh ones; the recipe is in `docs/DEPLOYMENT.md`.
+ * expensive. Rotating or adding a passphrase means writing a fresh salt and
+ * verifier pair into `GATE_KEYS` below; the recipe is in
+ * `docs/DEPLOYMENT.md`.
  */
-
-/** 16 random bytes, base64. Not secret: a salt only has to be unique. */
-const SALT_B64 = "+Ws2kJJlxziS3qMnu9A83Q==";
-
-/** The PBKDF2-SHA-256 key for the passphrase, 32 bytes, base64. */
-const VERIFIER_B64 = "OpHt4MrwZZGWTBzwHxTwaZEkI/mUpzM7ChaTcRdrXkE=";
 
 /** OWASP's current floor for PBKDF2-HMAC-SHA-256. Costs the operator ~80 ms. */
 const ITERATIONS = 600_000;
+
+/**
+ * The passphrases this gate admits, one salt/verifier pair each.
+ *
+ * The first is the operator's own; the second is a second authorised
+ * passphrase, so a colleague can open the console without being handed the
+ * first one. Separate salts keep the two derived keys unrelated — a guess can
+ * only ever be tested against one of them at a time.
+ *
+ * Each salt is 16 random bytes, base64: not secret, a salt only has to be
+ * unique. Each verifier is the PBKDF2-SHA-256 key for its passphrase, 32
+ * bytes, base64. Neither can be turned back into the passphrase it came from.
+ */
+export const GATE_KEYS: readonly { saltB64: string; verifierB64: string }[] = [
+  {
+    saltB64: "+Ws2kJJlxziS3qMnu9A83Q==",
+    verifierB64: "OpHt4MrwZZGWTBzwHxTwaZEkI/mUpzM7ChaTcRdrXkE=",
+  },
+  {
+    saltB64: "3OBQnI5z+y+K32j/vlsIRA==",
+    verifierB64: "mXAAC1LEyHLfTnrzUAgS69JRA/D2fBsSDN5Aep16uN8=",
+  },
+];
 
 /**
  * A second, separate salt for the engine credential.
@@ -114,19 +132,38 @@ export async function deriveKey(
 }
 
 /**
- * True only for the configured passphrase.
+ * True when the passphrase is one of the ones the gate admits.
  *
  * An empty string, a missing Web Crypto (an insecure origin) and a derivation
  * that throws all answer the same way: no. A gate that fails open is not a
  * gate, and the caller has no branch for "maybe".
  */
 export async function verifyPassphrase(passphrase: string): Promise<boolean> {
-  if (!passphrase) return false;
+  return (await unlockPassphrase(passphrase)) !== null;
+}
+
+/**
+ * The verifier of the passphrase that matched, or null for a wrong one.
+ *
+ * Returns the marker rather than a bare boolean so the caller can remember
+ * *which* passphrase opened the console: with more than one admitted, the
+ * stored value has to name one of them rather than be any string at all.
+ *
+ * A wrong guess costs one full derivation per admitted passphrase, which is
+ * the point — two guesses for the price of two, not one.
+ */
+export async function unlockPassphrase(
+  passphrase: string,
+): Promise<string | null> {
+  if (!passphrase) return null;
   try {
-    const derived = await deriveKey(passphrase, SALT_B64, ITERATIONS);
-    return same(derived, fromBase64(VERIFIER_B64));
+    for (const gate of GATE_KEYS) {
+      const derived = await deriveKey(passphrase, gate.saltB64, ITERATIONS);
+      if (same(derived, fromBase64(gate.verifierB64))) return gate.verifierB64;
+    }
+    return null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -161,15 +198,19 @@ export function isConsolePath(): boolean {
 /** Whether this tab was unlocked already. A reload keeps it; a new tab does not. */
 export function isUnlocked(): boolean {
   try {
-    return sessionStorage.getItem(STORAGE_KEY) === VERIFIER_B64;
+    const marker = sessionStorage.getItem(STORAGE_KEY);
+    return (
+      marker !== null && GATE_KEYS.some((gate) => gate.verifierB64 === marker)
+    );
   } catch {
     return false;
   }
 }
 
-export function rememberUnlock(): void {
+/** Remember the passphrase that was used, by its verifier, for this tab. */
+export function rememberUnlock(marker: string): void {
   try {
-    sessionStorage.setItem(STORAGE_KEY, VERIFIER_B64);
+    sessionStorage.setItem(STORAGE_KEY, marker);
   } catch {
     // Storage can be denied outright (private modes, embedded frames). The
     // console still opens; it just asks again on the next reload.

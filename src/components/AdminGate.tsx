@@ -10,7 +10,7 @@ import {
   deriveOperatorToken,
   isUnlocked,
   rememberUnlock,
-  verifyPassphrase,
+  unlockPassphrase,
 } from "../lib/mpr";
 import { writeToken } from "../lib/token";
 
@@ -44,17 +44,17 @@ export function AdminGate({ children }: { children: ReactNode }) {
 
     setChecking(true);
     setError(null);
-    const ok = await verifyPassphrase(value);
+    const marker = await unlockPassphrase(value);
     setChecking(false);
 
-    if (!ok) {
+    if (!marker) {
       setError("That passphrase is not the one for this console.");
       setValue("");
       field.current?.focus();
       return;
     }
 
-    rememberUnlock();
+    rememberUnlock(marker);
 
     // Unlocking the console also authenticates to the engine: the operator
     // token is derived from the same passphrase, so nobody is asked for a
