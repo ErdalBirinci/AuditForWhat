@@ -1045,6 +1045,50 @@ const en: Dict = {
   "landing.film.pause": "Pause",
   "landing.film.restart": "Replay",
   "landing.film.chapter": "Chapter",
+  "landing.studio.kicker": "The whole system, in one film",
+  "landing.studio.heading": "Everything the dossier is built from",
+  "landing.studio.body":
+    "Twelve chapters: the host and the law it brings, the crawl, the browser, the refused banner, the headers, {count} instruments and {controls} controls, the evidence, the two scores, the dossier, the seal, and the watch that keeps it current.",
+  "landing.studio.play": "Play",
+  "landing.studio.pause": "Pause",
+  "landing.studio.restart": "Replay",
+  "landing.studio.chapter": "Scene",
+  "landing.studio.scene.0.title": "Identity",
+  "landing.studio.scene.0.note":
+    "A hostname becomes an address, a network and a country; the country decides which instruments bind before anything is measured.",
+  "landing.studio.scene.1.title": "Crawl",
+  "landing.studio.scene.1.note":
+    "The page and what it points at: links, forms, scripts, a robots policy, a sitemap, subdomains — each with a status, a weight and a time.",
+  "landing.studio.scene.2.title": "Render",
+  "landing.studio.scene.2.note":
+    "The page is opened in a real browser, not parsed as text: DOM built, scripts run, storage and cookies read, one frame kept as evidence.",
+  "landing.studio.scene.3.title": "Refuse",
+  "landing.studio.scene.3.note":
+    "Consent is refused before it is accepted. Whatever still loads is the finding, and every tracker that survives a refusal is named.",
+  "landing.studio.scene.4.title": "Headers",
+  "landing.studio.scene.4.note":
+    "HSTS, CSP, nosniff and Referrer-Policy are read as they were sent. A missing header is a control, not a preference.",
+  "landing.studio.scene.5.title": "Bind",
+  "landing.studio.scene.5.note":
+    "{count} instruments in one table. Seven bind this host, seventy-one are excluded, and every exclusion carries the trigger that ruled it out.",
+  "landing.studio.scene.6.title": "Controls",
+  "landing.studio.scene.6.note":
+    "{controls} controls, each tied to an article and a severity, scored by section and by family so a weak area cannot hide in an average.",
+  "landing.studio.scene.7.title": "Evidence",
+  "landing.studio.scene.7.note":
+    "Every claim keeps its capture: the header line, the DOM snapshot, the screenshot, the refused banner — hashed so it can be checked later.",
+  "landing.studio.scene.8.title": "Two scores",
+  "landing.studio.scene.8.note":
+    "The engine scores the crawl; a reviewer scores what only a person can read. The two are reported side by side and never averaged.",
+  "landing.studio.scene.9.title": "Dossier",
+  "landing.studio.scene.9.note":
+    "A PDF with its own contents: scope, territoriality, infrastructure, transfers, findings, remediation and limitations.",
+  "landing.studio.scene.10.title": "Seal",
+  "landing.studio.scene.10.note":
+    "Every ledger entry is sealed with HMAC-SHA-256 and chained to the one before it, so a dossier edited afterwards cannot verify.",
+  "landing.studio.scene.11.title": "Watch",
+  "landing.studio.scene.11.note":
+    "The audit is re-run on a schedule and diffed against the last one; changes arrive as a read-only share link.",
   "landing.film.scene.0.title": "Resolve",
   "landing.film.scene.0.note":
     "Before anything is measured the hostname is resolved: the address, the network it belongs to and the country that follows from it are what decide which law applies.",
@@ -2435,6 +2479,50 @@ const tr: Dict = {
   "landing.film.pause": "Duraklat",
   "landing.film.restart": "Baştan",
   "landing.film.chapter": "Bölüm",
+  "landing.studio.kicker": "Tüm sistem, tek filmde",
+  "landing.studio.heading": "Dossie’nin dayandığı her şey",
+  "landing.studio.body":
+    "On iki bölüm: adres ve getirdiği hukuk, tarama, tarayıcı, reddedilen afiş, başlıklar, {count} mevzuat ve {controls} kontrol, kanıtlar, iki puan, dossie, mühür ve onu güncel tutan takip.",
+  "landing.studio.play": "Oynat",
+  "landing.studio.pause": "Duraklat",
+  "landing.studio.restart": "Baştan",
+  "landing.studio.chapter": "Bölüm",
+  "landing.studio.scene.0.title": "Kimlik",
+  "landing.studio.scene.0.note":
+    "Bir alan adı önce adrese, ağa ve ülkeye dönüşür; hiçbir şey ölçülmeden önce hangi mevzuatın bağlayıcı olduğunu o ülke belirler.",
+  "landing.studio.scene.1.title": "Tarama",
+  "landing.studio.scene.1.note":
+    "Sayfa ve işaret ettikleri: bağlantılar, formlar, betikler, robots politikası, site haritası, alt alanlar — her biri durumu, ağırlığı ve süresiyle.",
+  "landing.studio.scene.2.title": "Çizim",
+  "landing.studio.scene.2.note":
+    "Sayfa metin olarak ayrıştırılmaz, gerçek bir tarayıcıda açılır: DOM kurulur, betikler çalışır, depolama ve çerezler okunur, bir kare kanıt olarak saklanır.",
+  "landing.studio.scene.3.title": "Ret",
+  "landing.studio.scene.3.note":
+    "Onay, kabul edilmeden önce reddedilir. Yine de yüklenen şey bulgudur; reddi atlatan her izleyici adıyla yazılır.",
+  "landing.studio.scene.4.title": "Başlıklar",
+  "landing.studio.scene.4.note":
+    "HSTS, CSP, nosniff ve Referrer-Policy gönderildiği gibi okunur. Eksik bir başlık tercih değil, bir kontroldür.",
+  "landing.studio.scene.5.title": "Bağlama",
+  "landing.studio.scene.5.note":
+    "Tek tabloda {count} mevzuat. Bu barındırmada yedisi bağlayıcı, yetmiş biri dışarıda — her dışlamanın gerekçesi yazılı.",
+  "landing.studio.scene.6.title": "Kontroller",
+  "landing.studio.scene.6.note":
+    "{controls} kontrol; her biri bir maddeye ve bir önem derecesine bağlı, bölüm ve aile bazında puanlanır — zayıf alan ortalamada saklanamaz.",
+  "landing.studio.scene.7.title": "Kanıt",
+  "landing.studio.scene.7.note":
+    "Her iddia kanıtını saklar: başlık satırı, DOM anlık görüntüsü, ekran görüntüsü, reddedilen afiş — sonradan denetlenebilsin diye hash’lenir.",
+  "landing.studio.scene.8.title": "İki puan",
+  "landing.studio.scene.8.note":
+    "Motor taramayı puanlar; yalnızca insanın okuyabileceğini bir gözden geçiren puanlar. İkisi yan yana raporlanır, asla ortalanmaz.",
+  "landing.studio.scene.9.title": "Dossie",
+  "landing.studio.scene.9.note":
+    "Kendi içindekileri olan bir PDF: kapsam, ülkesellik, altyapı, aktarımlar, bulgular, iyileştirme ve sınırlar.",
+  "landing.studio.scene.10.title": "Mühür",
+  "landing.studio.scene.10.note":
+    "Defterdeki her girdi HMAC-SHA-256 ile mühürlenir ve kendinden öncekine zincirlenir; sonradan düzenlenen dossie doğrulanamaz.",
+  "landing.studio.scene.11.title": "Takip",
+  "landing.studio.scene.11.note":
+    "Denetim bir programa göre yeniden koşar ve öncekiyle karşılaştırılır; değişiklikler salt-okunur bir paylaşım bağlantısıyla gelir.",
   "landing.film.scene.0.title": "Çözümleme",
   "landing.film.scene.0.note":
     "Hiçbir şey ölçülmeden önce adres çözümlenir: IP, ait olduğu ağ ve oradan çıkan ülke, hangi hukukun uygulanacağını belirler.",
@@ -3856,6 +3944,50 @@ const de: Dict = {
   "landing.film.pause": "Pause",
   "landing.film.restart": "Neu abspielen",
   "landing.film.chapter": "Kapitel",
+  "landing.studio.kicker": "Das ganze System, in einem Film",
+  "landing.studio.heading": "Alles, woraus das Dossier gebaut ist",
+  "landing.studio.body":
+    "Zwölf Kapitel: der Host und das Recht, das er mitbringt, der Crawl, der Browser, das abgelehnte Banner, die Header, {count} Regelwerke und {controls} Kontrollen, die Belege, die zwei Punktzahlen, das Dossier, das Siegel und die Wache, die es aktuell hält.",
+  "landing.studio.play": "Abspielen",
+  "landing.studio.pause": "Pause",
+  "landing.studio.restart": "Von vorn",
+  "landing.studio.chapter": "Kapitel",
+  "landing.studio.scene.0.title": "Identität",
+  "landing.studio.scene.0.note":
+    "Aus einem Hostnamen werden Adresse, Netz und Land; das Land entscheidet, welche Regelwerke binden, bevor irgendetwas gemessen wird.",
+  "landing.studio.scene.1.title": "Crawl",
+  "landing.studio.scene.1.note":
+    "Die Seite und worauf sie zeigt: Links, Formulare, Skripte, eine robots-Regel, eine Sitemap, Subdomains — jeweils mit Status, Gewicht und Zeit.",
+  "landing.studio.scene.2.title": "Rendern",
+  "landing.studio.scene.2.note":
+    "Die Seite wird in einem echten Browser geöffnet, nicht als Text gelesen: DOM gebaut, Skripte ausgeführt, Speicher und Cookies gelesen, ein Frame als Beleg behalten.",
+  "landing.studio.scene.3.title": "Ablehnen",
+  "landing.studio.scene.3.note":
+    "Die Einwilligung wird abgelehnt, bevor sie erteilt wird. Was trotzdem lädt, ist der Befund, und jeder Tracker, der die Ablehnung überlebt, wird benannt.",
+  "landing.studio.scene.4.title": "Header",
+  "landing.studio.scene.4.note":
+    "HSTS, CSP, nosniff und Referrer-Policy werden so gelesen, wie sie gesendet wurden. Ein fehlender Header ist eine Kontrolle, keine Geschmacksfrage.",
+  "landing.studio.scene.5.title": "Bindung",
+  "landing.studio.scene.5.note":
+    "{count} Regelwerke in einer Tabelle. Sieben binden diesen Host, einundsiebzig sind ausgeschlossen — jede Ausschließung mit dem Auslöser, der sie entschied.",
+  "landing.studio.scene.6.title": "Kontrollen",
+  "landing.studio.scene.6.note":
+    "{controls} Kontrollen, jede an einen Artikel und eine Schwere gebunden, nach Abschnitt und Familie bewertet, damit ein schwacher Bereich nicht im Mittel verschwindet.",
+  "landing.studio.scene.7.title": "Belege",
+  "landing.studio.scene.7.note":
+    "Jede Aussage behält ihren Beleg: die Header-Zeile, den DOM-Schnappschuss, den Screenshot, das abgelehnte Banner — gehasht, damit sie später prüfbar bleibt.",
+  "landing.studio.scene.8.title": "Zwei Punktzahlen",
+  "landing.studio.scene.8.note":
+    "Die Engine bewertet den Crawl, ein Prüfer bewertet, was nur ein Mensch lesen kann. Beide stehen nebeneinander und werden nie gemittelt.",
+  "landing.studio.scene.9.title": "Dossier",
+  "landing.studio.scene.9.note":
+    "Ein PDF mit eigenem Inhalt: Geltungsbereich, Territorialität, Infrastruktur, Übermittlungen, Befunde, Behebung und Grenzen.",
+  "landing.studio.scene.10.title": "Siegel",
+  "landing.studio.scene.10.note":
+    "Jeder Ledger-Eintrag wird mit HMAC-SHA-256 versiegelt und an den vorigen gekettet; ein danach geändertes Dossier lässt sich nicht verifizieren.",
+  "landing.studio.scene.11.title": "Wache",
+  "landing.studio.scene.11.note":
+    "Das Audit läuft nach Plan erneut und wird mit dem letzten verglichen; Änderungen kommen als schreibgeschützter Freigabelink.",
   "landing.film.scene.0.title": "Auflösung",
   "landing.film.scene.0.note":
     "Bevor irgendetwas gemessen wird, wird der Hostname aufgelöst: Adresse, Netz und das daraus folgende Land entscheiden, welches Recht gilt.",
@@ -5279,6 +5411,50 @@ const fr: Dict = {
   "landing.film.pause": "Pause",
   "landing.film.restart": "Rejouer",
   "landing.film.chapter": "Chapitre",
+  "landing.studio.kicker": "Tout le système, en un film",
+  "landing.studio.heading": "Tout ce dont le dossier est fait",
+  "landing.studio.body":
+    "Douze chapitres : l’hôte et le droit qu’il apporte, l’exploration, le navigateur, la bannière refusée, les en-têtes, {count} référentiels et {controls} contrôles, les preuves, les deux notes, le dossier, le sceau et la veille qui le tient à jour.",
+  "landing.studio.play": "Lire",
+  "landing.studio.pause": "Pause",
+  "landing.studio.restart": "Relire",
+  "landing.studio.chapter": "Chapitre",
+  "landing.studio.scene.0.title": "Identité",
+  "landing.studio.scene.0.note":
+    "Un nom d’hôte devient une adresse, un réseau et un pays ; le pays décide quels référentiels s’appliquent avant toute mesure.",
+  "landing.studio.scene.1.title": "Exploration",
+  "landing.studio.scene.1.note":
+    "La page et ce qu’elle désigne : liens, formulaires, scripts, politique robots, plan de site, sous-domaines — chacun avec son statut, son poids et sa durée.",
+  "landing.studio.scene.2.title": "Rendu",
+  "landing.studio.scene.2.note":
+    "La page est ouverte dans un vrai navigateur, pas lue comme du texte : DOM construit, scripts exécutés, stockage et cookies lus, une image gardée comme preuve.",
+  "landing.studio.scene.3.title": "Refus",
+  "landing.studio.scene.3.note":
+    "Le consentement est refusé avant d’être accepté. Ce qui charge quand même est le constat, et chaque traceur qui survit au refus est nommé.",
+  "landing.studio.scene.4.title": "En-têtes",
+  "landing.studio.scene.4.note":
+    "HSTS, CSP, nosniff et Referrer-Policy sont lus tels qu’envoyés. Un en-tête manquant est un contrôle, pas une préférence.",
+  "landing.studio.scene.5.title": "Application",
+  "landing.studio.scene.5.note":
+    "{count} référentiels dans une seule table. Sept s’appliquent à cet hébergement, soixante-et-onze sont écartés — chaque exclusion avec le déclencheur qui l’a décidée.",
+  "landing.studio.scene.6.title": "Contrôles",
+  "landing.studio.scene.6.note":
+    "{controls} contrôles, chacun lié à un article et à une gravité, notés par section et par famille pour qu’une zone faible ne disparaisse pas dans une moyenne.",
+  "landing.studio.scene.7.title": "Preuves",
+  "landing.studio.scene.7.note":
+    "Chaque affirmation garde sa preuve : la ligne d’en-tête, l’instantané du DOM, la capture, la bannière refusée — hachées pour rester vérifiables.",
+  "landing.studio.scene.8.title": "Deux notes",
+  "landing.studio.scene.8.note":
+    "Le moteur note l’exploration, un relecteur note ce qu’un humain seul peut lire. Les deux sont publiées côte à côte et jamais moyennées.",
+  "landing.studio.scene.9.title": "Dossier",
+  "landing.studio.scene.9.note":
+    "Un PDF avec sa propre table : périmètre, territorialité, infrastructure, transferts, constats, remédiation et limites.",
+  "landing.studio.scene.10.title": "Sceau",
+  "landing.studio.scene.10.note":
+    "Chaque entrée du registre est scellée en HMAC-SHA-256 et chaînée à la précédente ; un dossier modifié ensuite ne peut plus être vérifié.",
+  "landing.studio.scene.11.title": "Veille",
+  "landing.studio.scene.11.note":
+    "L’audit est relancé selon un calendrier et comparé au précédent ; les changements arrivent par un lien de partage en lecture seule.",
   "landing.film.scene.0.title": "Résolution",
   "landing.film.scene.0.note":
     "Rien n’est mesuré avant que le nom d’hôte soit résolu : l’adresse, le réseau auquel elle appartient et le pays qui en découle décident du droit applicable.",

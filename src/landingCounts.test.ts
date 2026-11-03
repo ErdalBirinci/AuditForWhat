@@ -2,8 +2,13 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
 import { DICTS, LOCALES, translate } from "./i18n";
-import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
-import { FRAMEWORKS } from "../server/engine/frameworks.js";
+import {
+  FRAMEWORK_COUNT,
+  SHOTS,
+  TOTAL_CONTROLS,
+  TOTAL_FRAMEWORKS,
+} from "./landingCounts";
+import { CONTROLS, FRAMEWORKS } from "../server/engine/frameworks.js";
 
 /**
  * The landing states counts about the audit, and a count on a sales page is
@@ -23,6 +28,14 @@ describe("landing counts", () => {
       TOTAL_FRAMEWORKS,
       Object.keys(FRAMEWORKS).length,
       "landingCounts.TOTAL_FRAMEWORKS has drifted from server/engine/frameworks.ts — an instrument was added or removed without updating the landing's claim",
+    );
+  });
+
+  it("counts exactly the controls the engine scores", () => {
+    assert.equal(
+      TOTAL_CONTROLS,
+      CONTROLS.length,
+      "landingCounts.TOTAL_CONTROLS has drifted from server/engine/frameworks.ts — a control was added or removed without updating the count the closing film prints",
     );
   });
 

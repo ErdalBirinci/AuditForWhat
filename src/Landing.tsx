@@ -10,12 +10,18 @@ import {
 } from "react";
 import { scriptJson } from "./lib/scriptJson";
 import { LOCALES, translate, type Locale, type T } from "./i18n";
-import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
+import {
+  FRAMEWORK_COUNT,
+  SHOTS,
+  TOTAL_CONTROLS,
+  TOTAL_FRAMEWORKS,
+} from "./landingCounts";
 import { summary } from "./api";
 import { useLocale } from "./lib/useLocale";
 import { LocalePicker, ThemeToggle } from "./components/Chrome";
 import { SystemFilm } from "./components/SystemFilm";
 import { PixelTrailer } from "./components/PixelTrailer";
+import { StudioFilm } from "./components/StudioFilm";
 import { normalizeSite, validEmail } from "./shared/url";
 import { PLANS, formatPrice, type PlanId } from "./shared/plans";
 import {
@@ -3170,6 +3176,27 @@ export function Landing() {
         </section>
 
         <Faq t={t} />
+
+        {/* The last thing above the footer: the whole product, once more, as
+            a modern film. A reader at this point has read the method and the
+            limits; what is left to show is the breadth — the twelve parts of
+            the system on one stage, with the engine's own counts on it. */}
+        <section
+          id="studio"
+          aria-labelledby="studio-heading"
+          className="pl-section pl-studio-section"
+        >
+          <p className="pl-kicker">{t("landing.studio.kicker")}</p>
+          <h2 id="studio-heading" className="pl-h2">
+            {t("landing.studio.heading")}
+          </h2>
+          <p className="pl-sub">
+            {t("landing.studio.body")
+              .replace("{count}", String(TOTAL_FRAMEWORKS))
+              .replace("{controls}", String(TOTAL_CONTROLS))}
+          </p>
+          <StudioFilm t={t} />
+        </section>
       </main>
 
       <footer className="pl-footer">

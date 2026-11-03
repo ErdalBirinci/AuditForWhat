@@ -21,6 +21,15 @@
  */
 export const TOTAL_FRAMEWORKS = 78;
 
+/**
+ * Every control those instruments are scored on — the rows of
+ * `server/engine/frameworks.ts`'s CONTROLS table, which the landing's closing
+ * film prints. The suite asserts it against the engine's own length for the
+ * same reason TOTAL_FRAMEWORKS is asserted: a number printed on the page must
+ * be the number the engine runs.
+ */
+export const TOTAL_CONTROLS = 388;
+
 export const FRAMEWORK_COUNT = 11;
 
 /**
