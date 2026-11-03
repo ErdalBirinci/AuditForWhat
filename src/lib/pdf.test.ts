@@ -8,10 +8,12 @@ import {
   dossierAttachment,
   isAbort,
   kvColumns,
+  measureRow,
   namesPage,
   pngSize,
   rejectVerdict,
   tableWidth,
+  wrapTextOnBreaks,
 } from "./pdf";
 import { LOCALES, translate } from "../i18n";
 import type { AuditResult, CategoryParity } from "../types";
@@ -27,6 +29,83 @@ import type { AuditResult, CategoryParity } from "../types";
  * a File System Access API, user activation) and the guard is the only part of
  * it that can be wrong on its own.
  */
+/** A document stand-in: 4.6pt per character, and the hard mid-token split
+ *  jsPDF performs when a single word outgrows the column. */
+const stubMeasure = {
+  getTextWidth: (text: string) => text.length * 4.6,
+  splitTextToSize: (text: string, width: number) => {
+    const lines: string[] = [];
+    let line = "";
+    for (const character of text) {
+      if (line.length * 4.6 + 4.6 > width) {
+        lines.push(line);
+        line = "";
+      }
+      line += character;
+    }
+    if (line) lines.push(line);
+    return lines;
+  },
+};
+
+describe("table wrapping", () => {
+  const PATH = "/terms-conditions/squish-coco-testcenter/exhibit-1-2024-02";
+  const COLUMN = { width: 214 };
+
+  it("breaks a long path after a separator instead of inside a number", () => {
+    const lines = wrapTextOnBreaks(stubMeasure, PATH, COLUMN.width - 8);
+    assert.ok(lines.length > 1, "the path should wrap");
+    // The failure this locks: jsPDF split "…-1-2024-02" into "…-1-202" and
+    // "4-02", so the second line began mid-number and printed like a row of
+    // its own. Every continuation now begins a whole segment.
+    // A path breaks after its slashes, so every continuation reads as the
+    // beginning of a segment rather than the tail of a number.
+    assert.ok(
+      lines.slice(0, -1).every((line) => line.endsWith("/")),
+      `breaks should fall after a slash, got ${JSON.stringify(lines)}`,
+    );
+    assert.equal(lines.join(""), PATH, "wrapping must not drop a character");
+  });
+
+  it("keeps every line inside the column", () => {
+    for (const line of wrapTextOnBreaks(stubMeasure, PATH, COLUMN.width - 8)) {
+      assert.ok(
+        stubMeasure.getTextWidth(line) <= COLUMN.width - 8,
+        `"${line}" overflows the column`,
+      );
+    }
+  });
+
+  it("still splits a token that has no separator to break on", () => {
+    const token = "a".repeat(120);
+    const lines = wrapTextOnBreaks(stubMeasure, token, 60);
+    assert.ok(lines.length > 1);
+    for (const line of lines) assert.ok(stubMeasure.getTextWidth(line) <= 60);
+    assert.equal(lines.join(""), token);
+  });
+
+  it("gives a two-line row twice the band of a one-line row", () => {
+    const columns = [COLUMN, { width: 42 }, { width: 58 }];
+    const short = measureRow(
+      stubMeasure,
+      ["/terms-conditions-2024-02", "200", "171 kB"],
+      columns,
+      8.5,
+    );
+    const long = measureRow(stubMeasure, [PATH, "200", "171 kB"], columns, 8.5);
+    assert.equal(short.count, 1);
+    assert.ok(long.count > 1, "the long path should need more than one line");
+    assert.ok(
+      long.height > short.height,
+      "a wrapped row must be given a taller band, or its second line prints over the next row",
+    );
+    assert.ok(
+      long.height >= long.count * (8.5 + 3.2),
+      "the band must cover every line it carries",
+    );
+  });
+});
+
 describe("isAbort", () => {
   it("recognises the DOMException a real browser throws on cancel", () => {
     const err = new DOMException("The user aborted a request.", "AbortError");

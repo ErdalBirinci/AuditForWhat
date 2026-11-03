@@ -109,6 +109,109 @@ export function tableWidth(columns: { width: number }[]): number {
   return columns.reduce((sum, column) => sum + column.width, 0);
 }
 
+/** The two questions a table asks of its document: how wide is this text, and
+ *  where may it break. jsPDF answers both; the tests answer them with a stub. */
+export interface TextMeasure {
+  splitTextToSize(text: string, width: number): string[];
+  getTextWidth?(text: string): number;
+}
+
+/** Where a path may break: after a separator, never inside a number.
+ *
+ * jsPDF's own splitter hard-splits a long token at the pixel that overflows, so
+ * a crawl path printed "/exhibit-1-202" on one line and "4-02" on the next.
+ * On paper that reads as a row of its own — an empty status column, an empty
+ * size — and a reader checking the table against the site finds a path that
+ * does not exist. Breaking after "/" or "-" keeps every continuation line a
+ * whole segment, which is what makes the wrap legible as one row.
+ */
+export function wrapTextOnBreaks(
+  measure: TextMeasure,
+  text: string,
+  width: number,
+): string[] {
+  const raw = String(text ?? "");
+  if (!raw) return [""];
+  const widthOf = measure.getTextWidth
+    ? (value: string) => measure.getTextWidth!(value)
+    : null;
+  if (!widthOf) return measure.splitTextToSize(raw, width) as string[];
+
+  /** Split after a separator, keeping the separator on the line it closes. */
+  const breakAfter = (value: string, separator: RegExp): string[] => {
+    const out: string[] = [];
+    for (const part of value.split(separator)) {
+      const bare = part.replace(/\s+$/, "");
+      if (!bare) continue;
+      if (/^[/\s-]+$/.test(part) && out.length) out[out.length - 1] += part;
+      else out.push(part);
+    }
+    return out;
+  };
+
+  /* Slashes first, hyphens only where a single path segment is still wider
+     than the column: "/terms-conditions/squish-coco-testcenter/" then
+     "exhibit-1-2024-02" is a path a reader can retype, where "exhibit-1-" and
+     "2024-02" is two numbers that look like two rows. */
+  const units: string[] = [];
+  for (const segment of breakAfter(raw, /(?<=\/)/)) {
+    if (widthOf(segment) <= width) {
+      units.push(segment);
+      continue;
+    }
+    units.push(...breakAfter(segment, /(?<=[-\s])/).filter((part) => part));
+  }
+
+  const lines: string[] = [];
+  let line = "";
+
+  const pushWhole = (unit: string) => {
+    const pieces = measure.splitTextToSize(unit, width) as string[];
+    lines.push(...pieces.slice(0, -1));
+    line = pieces[pieces.length - 1] ?? "";
+  };
+
+  for (const unit of units) {
+    if (!line) {
+      if (widthOf(unit) <= width) line = unit;
+      else pushWhole(unit);
+      continue;
+    }
+    if (widthOf(line + unit) <= width) {
+      line += unit;
+      continue;
+    }
+    lines.push(line.replace(/\s+$/, ""));
+    line = "";
+    if (widthOf(unit) <= width) line = unit;
+    else pushWhole(unit);
+  }
+  const tail = line.replace(/\s+$/, "");
+  if (tail) lines.push(tail);
+  return lines.length ? lines : [raw];
+}
+
+/** One row, measured: its wrapped cells, how many lines it needs and how tall
+ *  its band is. The table draws from this and nothing else, so a row can never
+ *  be allocated one line's height while carrying two lines of text. */
+export function measureRow(
+  measure: TextMeasure,
+  cells: string[],
+  columns: { width: number }[],
+  size: number,
+): { lines: string[][]; count: number; height: number } {
+  const lines = columns.map((column, index) =>
+    wrapTextOnBreaks(measure, String(cells[index] ?? ""), column.width - 8),
+  );
+  const count = Math.max(1, ...lines.map((cell) => cell.length));
+  const lineHeight = size + 3.2;
+  /* Two points of air under a wrapped row: without it the last line sits on
+     the hairline that closes the band, which is the other half of what made a
+     two-line path look like two rows. */
+  const height = count * lineHeight + (count > 1 ? 2 : 0);
+  return { lines, count, height };
+}
+
 const INK: RGB = [29, 29, 31];
 const INK_2: RGB = [90, 90, 95];
 const LABEL: RGB = [120, 120, 126];
@@ -547,32 +650,29 @@ class Writer {
     for (const cells of rows) {
       doc.setFont("Lato", "normal");
       doc.setFontSize(size);
-      const wrapped = columns.map(
-        (column, index) =>
-          doc.splitTextToSize(
-            String(cells[index] ?? ""),
-            column.width - 8,
-          ) as string[],
-      );
-      const lines = Math.max(1, ...wrapped.map((cell) => cell.length));
-      const height = lines * lineHeight;
-      if (this.y + height > this.limit) {
+      const measured = measureRow(doc, cells, columns, size);
+      if (this.y + measured.height > this.limit) {
         doc.addPage();
         this.y = MARGIN;
         open(true);
       }
       doc.setFont("Lato", "normal");
       doc.setFontSize(size);
-      doc.setTextColor(48, 48, 52);
-      wrapped.forEach((cell, index) => {
+      measured.lines.forEach((cell, index) => {
         const anchor = columnAnchor(columns, index);
         cell.forEach((line, lineIndex) => {
-          doc.text(line, anchor.x, this.y + lineIndex * lineHeight, {
+          /* The first line is the row; every line after it is the same row
+             continued, so it is indented and dimmed rather than printed as
+             another entry with empty columns beside it. */
+          const indent = lineIndex > 0 && anchor.align === "left" ? 6 : 0;
+          const colour: RGB = lineIndex === 0 ? [48, 48, 52] : INK_2;
+          doc.setTextColor(...colour);
+          doc.text(line, anchor.x + indent, this.y + lineIndex * lineHeight, {
             align: anchor.align,
           });
         });
       });
-      this.y += height;
+      this.y += measured.height;
       doc.setDrawColor(238, 238, 241);
       doc.setLineWidth(0.5);
       doc.line(MARGIN, this.y + 2, PAGE.width - MARGIN, this.y + 2);
