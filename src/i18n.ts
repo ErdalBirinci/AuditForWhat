@@ -1331,6 +1331,8 @@ const en: Dict = {
   "landing.footer.rights": "© {year} Codeforwhat*. All rights reserved.",
   "landing.footer.status": "Evidence sealed locally",
   "landing.footer.place": "Built and operated in Berlin, Germany.",
+  "landing.footer.cookies": "Cookies",
+  "landing.footer.optout": "Do Not Sell or Share",
   "landing.footer.price":
     "{price} all taxes included. Delivery within 24 hours to the address you give. Questions before you order:",
   "landing.footer.note":
@@ -2836,6 +2838,8 @@ const tr: Dict = {
   "landing.footer.rights": "© {year} Codeforwhat*. Tüm hakları saklıdır.",
   "landing.footer.status": "Kanıtlar yerelde mühürlenir",
   "landing.footer.place": "Berlin, Almanya'da geliştirildi ve işletiliyor.",
+  "landing.footer.cookies": "Çerezler",
+  "landing.footer.optout": "Satma veya Paylaşmayı Durdur",
   "landing.footer.price":
     "Tüm vergiler dahil {price}. Belirttiğiniz adrese 24 saatte teslim. Siparişten önce sorularınız olursa:",
   "landing.footer.note":
@@ -4377,6 +4381,8 @@ const de: Dict = {
   "landing.footer.rights": "© {year} Codeforwhat*. Alle Rechte vorbehalten.",
   "landing.footer.status": "Nachweise lokal versiegelt",
   "landing.footer.place": "Entwickelt und betrieben in Berlin, Deutschland.",
+  "landing.footer.cookies": "Cookies",
+  "landing.footer.optout": "Verkauf oder Weitergabe ablehnen",
   "landing.footer.price":
     "{price} alle Steuern enthalten. Lieferung innerhalb von 24 Stunden an Ihre Adresse. Fragen vor der Bestellung:",
   "landing.footer.note":
@@ -5912,6 +5918,8 @@ const fr: Dict = {
   "landing.footer.rights": "© {year} Codeforwhat*. Tous droits réservés.",
   "landing.footer.status": "Preuves scellées localement",
   "landing.footer.place": "Développé et exploité à Berlin, en Allemagne.",
+  "landing.footer.cookies": "Cookies",
+  "landing.footer.optout": "Refuser la vente ou le partage",
   "landing.footer.price":
     "{price} toutes taxes comprises. Livraison sous 24 heures à l'adresse que vous donnez. Une question avant de commander :",
   "landing.footer.note":

@@ -3671,9 +3671,11 @@ export function Landing() {
                 <a href={`${BASE}legal/`}>{t("legal.imprint")}</a>
                 <a href={`${BASE}legal/#terms`}>{t("legal.terms")}</a>
                 <a href={`${BASE}legal/#withdrawal`}>{t("legal.withdrawal")}</a>
-                <a href={`${BASE}legal/#privacy`}>{t("legal.privacy")}</a>
-                <a href={`${BASE}legal/#accessibility`}>
-                  {t("legal.accessibility")}
+                <a href={`${BASE}privacy/`}>{t("legal.privacy")}</a>
+                <a href={`${BASE}accessibility/`}>{t("legal.accessibility")}</a>
+                <a href={`${BASE}cookies/`}>{t("landing.footer.cookies")}</a>
+                <a href={`${BASE}privacy/#do-not-sell`}>
+                  {t("landing.footer.optout")}
                 </a>
               </div>
               <div className="pl-footer-col">

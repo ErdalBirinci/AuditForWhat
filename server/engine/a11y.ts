@@ -261,8 +261,14 @@ function pageMarkers(
       markers.imagesWithoutAlt++;
   });
 
+  // The set WCAG 1.3.5 and 3.3.2 are about: fields that take an answer from
+  // the visitor. A consent checkbox, a radio and a file picker carry a boolean
+  // or a blob, not a personal value, and no `autocomplete` token describes
+  // them — counting one as "a personal field without autocomplete" failed a
+  // site for a control it had no way to satisfy. Their labelling is still
+  // checked, by the axe pass and by the unlabelled-control count.
   const controls = $(
-    "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]), select, textarea",
+    "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea",
   );
   markers.formControls = controls.length;
   controls.each((_, el) => {

@@ -237,10 +237,16 @@ export function evalSecurity(
       .concat([`Total CSP origins: ${supplyChain}`]),
   );
 
-  const ccpaSecOk = h.https && h.setCookie.secure && h.setCookie.httpOnly;
+  // Flags on the cookies that exist. An empty jar reports `secure: true` and
+  // `httpOnly: false` by default, which read as "a cookie served without
+  // HttpOnly" on a response that set no cookie at all: a site with no session
+  // cookie was being failed for a missing flag it had no place to set.
+  const ccpaSecOk =
+    h.https &&
+    (h.setCookie.count === 0 || (h.setCookie.secure && h.setCookie.httpOnly));
   out["CCPA-SEC"] = ev(
     ccpaSecOk ? "pass" : "fail",
-    `Civ. Code § 1798.150 gives consumers a private right of action for a breach caused by failure to maintain reasonable security. Observed: HTTPS ${h.https ? "yes" : "no"}, cookies flagged Secure ${h.setCookie.secure ? "yes" : "no"}, HttpOnly ${h.setCookie.httpOnly ? "yes" : "no"}, SameSite ${h.setCookie.sameSite ?? "not set"}.`,
+    `Civ. Code § 1798.150 gives consumers a private right of action for a breach caused by failure to maintain reasonable security. Observed: HTTPS ${h.https ? "yes" : "no"}, ${h.setCookie.count === 0 ? "no cookie set by the response, so no cookie flag is missing" : `cookies flagged Secure ${h.setCookie.secure ? "yes" : "no"}, HttpOnly ${h.setCookie.httpOnly ? "yes" : "no"}, SameSite ${h.setCookie.sameSite ?? "not set"}`}.`,
     ccpaSecOk
       ? "No action required on transport controls."
       : "Serve over HTTPS, set Secure and HttpOnly on every session and identifier cookie, and set SameSite=Lax or Strict unless cross-site transmission is a documented requirement.",
