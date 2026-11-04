@@ -1031,34 +1031,158 @@
 /* ── Footer ────────────────────────────────────────────────────────────── */
 
 .pl-footer {
+  position: relative;
+  margin-top: clamp(48px, 8vw, 96px);
   border-top: 1px solid var(--color-line);
-  background: var(--color-surface);
+  background:
+    radial-gradient(
+      90% 140% at 10% 0%,
+      color-mix(in srgb, var(--color-accent) 8%, transparent),
+      transparent 68%
+    ),
+    var(--color-surface);
+  overflow: hidden;
 }
+
+/* One hairline of the accent across the top edge: the seam between the page and
+   its colophon is the one place a coloured rule reads as a design decision
+   rather than as a divider somebody forgot to style. */
+.pl-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-accent) 60%, transparent),
+    transparent
+  );
+}
+
 .pl-footer-in {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px 32px;
-  align-items: flex-start;
-  justify-content: space-between;
+  position: relative;
   max-width: 1160px;
   margin: 0 auto;
-  padding: clamp(28px, 4vw, 44px) clamp(20px, 5vw, 48px);
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--color-ink-2);
+  padding: clamp(36px, 5vw, 64px) clamp(20px, 5vw, 48px) clamp(20px, 3vw, 28px);
 }
+
+.pl-footer-top {
+  display: grid;
+  gap: clamp(28px, 4vw, 56px);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.7fr);
+  align-items: start;
+}
+@media (max-width: 780px) {
+  .pl-footer-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .pl-footer-brand {
-  max-width: 34ch;
+  max-width: 42ch;
 }
 .pl-footer-mark {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: clamp(18px, 2.2vw, 22px);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.045em;
   color: var(--color-ink);
 }
-.pl-footer a {
-  color: var(--color-accent-ink);
+.pl-footer-mark span {
+  color: var(--color-accent);
+}
+.pl-footer-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--color-ink-2);
+}
+.pl-footer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 18px 0 0;
+  padding: 6px 11px 6px 9px;
+  border: 1px solid var(--pl-glass-line);
+  border-radius: 999px;
+  background: var(--pl-glass);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.pl-footer-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 3vw, 40px);
+}
+@media (max-width: 560px) {
+  .pl-footer-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pl-footer-col {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+  min-width: 0;
+}
+.pl-footer-h {
+  margin: 0 0 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+}
+.pl-footer-col a {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+.pl-footer-col a:hover {
+  color: var(--color-ink);
+  border-bottom-color: currentColor;
+}
+.pl-footer-col a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.pl-footer-mail {
+  word-break: break-word;
+}
+.pl-footer-price {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+
+.pl-footer-base {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: clamp(28px, 4vw, 44px);
+  padding-top: 18px;
+  border-top: 1px solid var(--color-line);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+.pl-footer-base p {
+  margin: 0;
 }
 
 /* ── The film ────────────────────────────────────────────────────────────
@@ -2782,16 +2906,6 @@
 .pl-sticky .pl-cta {
   padding: 10px 16px;
   font-size: 13.5px;
-}
-
-/* ── Footer: the legal line ─────────────────────────────────────────────── */
-
-.pl-footer-legal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin-top: 16px;
-  font-size: 12.5px;
 }
 
 /* ── The order form's optional fields ──────────────────────────────────── */

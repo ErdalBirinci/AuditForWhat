@@ -1325,6 +1325,12 @@ const en: Dict = {
   "landing.deliver.tl.2": "≤ 24 h",
   "landing.deliver.tl.3": "inbox",
 
+  "landing.footer.product": "Product",
+  "landing.footer.legalHeading": "Legal",
+  "landing.footer.contact": "Contact",
+  "landing.footer.rights": "© {year} Codeforwhat*. All rights reserved.",
+  "landing.footer.status": "Evidence sealed locally",
+  "landing.footer.place": "Built and operated in Berlin, Germany.",
   "landing.footer.price":
     "{price} all taxes included. Delivery within 24 hours to the address you give. Questions before you order:",
   "landing.footer.note":
@@ -2824,6 +2830,12 @@ const tr: Dict = {
   "landing.deliver.tl.2": "≤ 24 sa",
   "landing.deliver.tl.3": "gelen kutusu",
 
+  "landing.footer.product": "Ürün",
+  "landing.footer.legalHeading": "Yasal",
+  "landing.footer.contact": "İletişim",
+  "landing.footer.rights": "© {year} Codeforwhat*. Tüm hakları saklıdır.",
+  "landing.footer.status": "Kanıtlar yerelde mühürlenir",
+  "landing.footer.place": "Berlin, Almanya'da geliştirildi ve işletiliyor.",
   "landing.footer.price":
     "Tüm vergiler dahil {price}. Belirttiğiniz adrese 24 saatte teslim. Siparişten önce sorularınız olursa:",
   "landing.footer.note":
@@ -4359,6 +4371,12 @@ const de: Dict = {
   "landing.deliver.tl.2": "≤ 24 Std",
   "landing.deliver.tl.3": "Posteingang",
 
+  "landing.footer.product": "Produkt",
+  "landing.footer.legalHeading": "Rechtliches",
+  "landing.footer.contact": "Kontakt",
+  "landing.footer.rights": "© {year} Codeforwhat*. Alle Rechte vorbehalten.",
+  "landing.footer.status": "Nachweise lokal versiegelt",
+  "landing.footer.place": "Entwickelt und betrieben in Berlin, Deutschland.",
   "landing.footer.price":
     "{price} alle Steuern enthalten. Lieferung innerhalb von 24 Stunden an Ihre Adresse. Fragen vor der Bestellung:",
   "landing.footer.note":
@@ -5888,6 +5906,12 @@ const fr: Dict = {
   "landing.deliver.tl.2": "≤ 24 h",
   "landing.deliver.tl.3": "boîte de réception",
 
+  "landing.footer.product": "Produit",
+  "landing.footer.legalHeading": "Mentions légales",
+  "landing.footer.contact": "Contact",
+  "landing.footer.rights": "© {year} Codeforwhat*. Tous droits réservés.",
+  "landing.footer.status": "Preuves scellées localement",
+  "landing.footer.place": "Développé et exploité à Berlin, en Allemagne.",
   "landing.footer.price":
     "{price} toutes taxes comprises. Livraison sous 24 heures à l'adresse que vous donnez. Une question avant de commander :",
   "landing.footer.note":

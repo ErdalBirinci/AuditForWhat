@@ -3637,17 +3637,66 @@ export function Landing() {
 
       <footer className="pl-footer">
         <div className="pl-footer-in">
-          <div className="pl-footer-brand">
-            <div className="pl-footer-mark">Codeforwhat*</div>
-            <p style={{ margin: "8px 0 0" }}>{t("landing.footer.note")}</p>
+          <div className="pl-footer-top">
+            <div className="pl-footer-brand">
+              <div className="pl-footer-mark">
+                Codeforwhat<span aria-hidden="true">*</span>
+              </div>
+              <p className="pl-footer-note">{t("landing.footer.note")}</p>
+              <p className="pl-footer-badge">
+                <ShieldCheck size={13} aria-hidden />
+                {t("landing.footer.status")}
+              </p>
+            </div>
+
+            {/* Three columns rather than one dense row: the footer is the part
+                of the page a returning reader comes back to, and a reader who
+                knows what they want should not have to read six links in a line
+                to find the one they came for. */}
+            <nav
+              className="pl-footer-cols"
+              aria-label={t("landing.footer.product")}
+            >
+              <div className="pl-footer-col">
+                <p className="pl-footer-h">{t("landing.footer.product")}</p>
+                <a href="#how">{t("landing.nav.how")}</a>
+                <a href="#instruments">{t("landing.nav.instruments")}</a>
+                <a href="#evidence">{t("landing.nav.evidence")}</a>
+                <a href={`${BASE}demo/`}>{t("landing.live.demo")}</a>
+              </div>
+              <div className="pl-footer-col">
+                <p className="pl-footer-h">
+                  {t("landing.footer.legalHeading")}
+                </p>
+                <a href={`${BASE}legal/`}>{t("legal.imprint")}</a>
+                <a href={`${BASE}legal/#terms`}>{t("legal.terms")}</a>
+                <a href={`${BASE}legal/#withdrawal`}>{t("legal.withdrawal")}</a>
+                <a href={`${BASE}legal/#privacy`}>{t("legal.privacy")}</a>
+                <a href={`${BASE}legal/#accessibility`}>
+                  {t("legal.accessibility")}
+                </a>
+              </div>
+              <div className="pl-footer-col">
+                <p className="pl-footer-h">{t("landing.footer.contact")}</p>
+                <a className="pl-footer-mail" href={`mailto:${CONTACT_EMAIL}`}>
+                  {CONTACT_EMAIL}
+                </a>
+                <a href={`${BASE}verify/`}>{t("legal.verify")}</a>
+                <span className="pl-footer-price">
+                  {t("landing.footer.price").replace("{price}", PRICE)}
+                </span>
+              </div>
+            </nav>
           </div>
-          <div>
-            <p style={{ margin: 0 }}>
-              {t("landing.footer.price").replace("{price}", PRICE)}
+
+          <div className="pl-footer-base">
+            <p>
+              {t("landing.footer.rights").replace(
+                "{year}",
+                String(new Date().getFullYear()),
+              )}
             </p>
-            <p style={{ margin: "4px 0 0" }}>
-              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-            </p>
+            <p>{t("landing.footer.place")}</p>
           </div>
         </div>
 
@@ -3662,14 +3711,6 @@ export function Landing() {
          * the 404 shell hands it back to the router (see public/404.html), so
          * the URL is written relative to the site rather than to this page.
          */}
-        <nav className="pl-footer-legal" aria-label={t("legal.aria")}>
-          <a href={`${BASE}legal/`}>{t("legal.imprint")}</a>
-          <a href={`${BASE}legal/#terms`}>{t("legal.terms")}</a>
-          <a href={`${BASE}legal/#withdrawal`}>{t("legal.withdrawal")}</a>
-          <a href={`${BASE}legal/#privacy`}>{t("legal.privacy")}</a>
-          <a href={`${BASE}legal/#accessibility`}>{t("legal.accessibility")}</a>
-          <a href={`${BASE}verify/`}>{t("legal.verify")}</a>
-        </nav>
       </footer>
 
       <StickyCta t={t} plan={plan} />
