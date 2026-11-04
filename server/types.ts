@@ -1466,6 +1466,12 @@ export interface AuditResult {
    * and a dossier that invented an empty register would be claiming the
    * opposite of what an empty register means.
    */
+  /**
+   * What the sector added to this audit. Optional because an audit run without
+   * a sector has nothing to say here, and a record written before the question
+   * existed must not pretend it asked.
+   */
+  sectorReview?: SectorReview;
   scope?: ScopeRegister;
 }
 
@@ -1473,6 +1479,36 @@ export interface DossierSection {
   heading: string;
   body: string[];
   table?: { columns: string[]; rows: string[][] };
+}
+
+/**
+ * One sector-specific disclosure question, answered from the crawl.
+ *
+ * `found` and `missing` are statements about pages, not about the law: the
+ * first says the artefact was on a page this audit read, the second says it was
+ * not on any of them. `review` is the third answer, and it is the honest one
+ * whenever the question needs an interaction, a register lookup or a fact the
+ * public site cannot carry.
+ */
+export interface SectorCheck {
+  id: string;
+  /** The provision that asks for the disclosure, with its article. */
+  instrument: string;
+  requirement: string;
+  status: "found" | "missing" | "review";
+  /** Where it was seen, or nothing when it was not. */
+  evidence: string[];
+  note: string;
+}
+
+/** What the buyer's sector adds to an audit, and what the crawl made of it. */
+export interface SectorReview {
+  sector: Sector;
+  sectorLabel: string;
+  basis: string;
+  checks: SectorCheck[];
+  /** The annexes the person writing the dossier has to open. */
+  annexes: string[];
 }
 
 /**

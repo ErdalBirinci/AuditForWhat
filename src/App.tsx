@@ -824,6 +824,45 @@ export function App() {
               series={series}
             />
           )}
+
+          {/* The sector's own findings, beside the report rather than inside it:
+              the frameworks above are the jurisdictional set, and mixing in
+              checks that answer a different question would make the score read
+              as one number for two things. */}
+          {showReport && result?.sectorReview && (
+            <section className="panel mt-4 p-5">
+              <p className="label mb-2">{t("sector.review.title")}</p>
+              <p className="mb-3 text-[12.5px] leading-relaxed text-ink-3">
+                {t("sector.review.intro").replace(
+                  "{sector}",
+                  result.sectorReview.sectorLabel,
+                )}
+              </p>
+              <ul className="space-y-2.5">
+                {result.sectorReview.checks.map((check) => (
+                  <li
+                    key={check.id}
+                    className="border-t border-line-soft pt-2.5"
+                  >
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <span className="text-[11px] uppercase tracking-wide text-ink-3">
+                        {check.instrument}
+                      </span>
+                      <span className="text-[11.5px] font-semibold text-ink-2">
+                        {t(`sector.review.${check.status}`)}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
+                      {check.requirement}
+                    </p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-ink-3">
+                      {check.note}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         {/* The recent list lives in the pane above `lg`; below it the pane is

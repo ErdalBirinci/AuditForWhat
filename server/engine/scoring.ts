@@ -491,5 +491,38 @@ export function buildDossier(
     ],
   });
 
+  if (result.sectorReview) {
+    const review = result.sectorReview;
+    sections.push({
+      heading: `Sector review — ${review.sectorLabel}`,
+      body: [
+        review.basis,
+        `Annexes this dossier has to carry for the sector: ${review.annexes.join("; ")}.`,
+        ...review.checks.map(
+          (check) =>
+            `${check.status.toUpperCase()} ${check.instrument} — ${check.requirement}. ${
+              check.evidence.length
+                ? check.evidence.join("; ")
+                : "No matching disclosure in the pages this audit read."
+            } ${check.note}`,
+        ),
+      ],
+      table: {
+        columns: [
+          "Instrument",
+          "What the site must show",
+          "Status",
+          "Evidence",
+        ],
+        rows: review.checks.map((check) => [
+          check.instrument,
+          check.requirement,
+          check.status,
+          check.evidence[0] ?? "—",
+        ]),
+      },
+    });
+  }
+
   return sections;
 }

@@ -29,6 +29,7 @@ import {
   EU_EEA,
 } from "./jurisdiction.js";
 import { applyDeclaredRegion } from "../../src/shared/regions.js";
+import { gatherSectorEvidence, reviewSector } from "./sectorProfile.js";
 import type { Sector } from "../../src/shared/sectors.js";
 import { analyseSecurityHeaders, analyseSecurityTxt } from "./headers.js";
 import { buildTrackerInventory, parseSetCookie } from "./trackers.js";
@@ -1114,6 +1115,25 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const scorecard = buildScorecard(frameworks);
 
   const finishedAt = new Date();
+  /*
+   * The sector review, built from the pages that were read rather than from the
+   * sector alone: the table says what to look for, the crawl says whether it is
+   * there. Deterministic over the same evidence, so the review can be sealed
+   * into the record and still mean the same thing when it is read back.
+   */
+  const sectorReview = options.sector
+    ? reviewSector(
+        options.sector,
+        gatherSectorEvidence(
+          crawlOutcome.pages.map((page) => ({
+            url: page.finalUrl || page.url,
+            body: page.body,
+          })),
+          infrastructure.hostname,
+        ),
+      )
+    : undefined;
+
   const partial: Omit<AuditResult, "dossier"> = {
     id: auditId,
     version: config.version,
@@ -1121,6 +1141,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     canonicalUrl: landing.url,
     operator: options.operator ?? null,
     sector: options.sector ?? null,
+    ...(sectorReview ? { sectorReview } : {}),
     provider: options.provider ?? null,
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),

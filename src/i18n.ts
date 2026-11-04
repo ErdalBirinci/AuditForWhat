@@ -23,6 +23,12 @@ const en: Dict = {
   "field.region": "Jurisdiction to assess against",
   "field.region.hint":
     "Pick where your business is established. The report then applies only the instruments that bind you, instead of every framework the engine knows.",
+  "sector.review.title": "Sector review",
+  "sector.review.intro":
+    'What the crawl could see of the duties {sector} adds to the general ones. "Not found" means the pages read did not carry it, not that the site never does.',
+  "sector.review.found": "found",
+  "sector.review.missing": "not found",
+  "sector.review.review": "needs a person",
   "field.sector": "What sector is the business in?",
   "field.sector.auto": "Not stated — general duties only",
   "field.sector.hint":
@@ -1526,6 +1532,12 @@ const tr: Dict = {
   "field.region": "Değerlendirilecek yetki alanı",
   "field.region.hint":
     "İşletmenizin kurulu olduğu yeri seçin. Rapor, motorun bildiği her çerçeve yerine yalnızca sizi bağlayan düzenlemeleri uygular.",
+  "sector.review.title": "Sektör incelemesi",
+  "sector.review.intro":
+    'Tarakamanın, {sector} sektörünün genel yükümlülüklere eklediği maddelerden görebildikleri. "Bulunamadı", okunan sayfalarda olmadığı anlamına gelir; sitenin hiç sunmadığı anlamına gelmez.',
+  "sector.review.found": "bulundu",
+  "sector.review.missing": "bulunamadı",
+  "sector.review.review": "kişi gerekiyor",
   "field.sector": "İşletme hangi sektörde?",
   "field.sector.auto": "Belirtilmedi — yalnızca genel yükümlülükler",
   "field.sector.hint":
@@ -3019,6 +3031,12 @@ const de: Dict = {
   "field.region": "Zugrunde zu legende Jurisdiktion",
   "field.region.hint":
     "Wählen Sie, wo Ihr Unternehmen niedergelassen ist. Der Bericht wendet dann nur die Regelungen an, die Sie binden, statt jedes dem Motor bekannten Rahmenwerks.",
+  "sector.review.title": "Branchenprüfung",
+  "sector.review.intro":
+    'Was der Crawl von den Pflichten sehen konnte, die {sector} zu den allgemeinen hinzufügt. "Nicht gefunden" heißt: nicht auf den gelesenen Seiten — nicht, dass die Website sie nie trägt.',
+  "sector.review.found": "gefunden",
+  "sector.review.missing": "nicht gefunden",
+  "sector.review.review": "erfordert eine Person",
   "field.sector": "In welcher Branche ist das Unternehmen tätig?",
   "field.sector.auto": "Nicht angegeben — nur allgemeine Pflichten",
   "field.sector.hint":
@@ -4553,6 +4571,12 @@ const fr: Dict = {
   "field.region": "Juridiction d'évaluation",
   "field.region.hint":
     "Indiquez le lieu d'établissement de votre entreprise. Le rapport n'applique alors que les textes qui vous lient, au lieu de tous les référentiels connus du moteur.",
+  "sector.review.title": "Examen sectoriel",
+  "sector.review.intro":
+    "Ce que le crawl a pu voir des obligations que {sector} ajoute aux obligations générales. « Non trouvé » signifie absent des pages lues, non que le site ne le publie jamais.",
+  "sector.review.found": "trouvé",
+  "sector.review.missing": "non trouvé",
+  "sector.review.review": "requiert une personne",
   "field.sector": "Dans quel secteur l'entreprise exerce-t-elle ?",
   "field.sector.auto": "Non précisé — obligations générales seulement",
   "field.sector.hint":
