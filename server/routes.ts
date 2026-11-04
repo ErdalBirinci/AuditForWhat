@@ -13,6 +13,7 @@ import { driftBetween, notifyDrift, previousAudit } from "./alerts.js";
 import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
 import { parseProvider } from "./provider.js";
 import { isDeclarableRegion } from "../src/shared/regions.js";
+import { isSector } from "../src/shared/sectors.js";
 import {
   deletionCount,
   deletionsForHost,
@@ -679,6 +680,18 @@ export function buildApp(): express.Express {
     const region = parsedRegion.region;
 
     /**
+     * The sector the report is written for.
+     *
+     * Never a refusal, and deliberately unlike the region above: an unrecognised
+     * jurisdiction changes what the report says and is worth refusing, while an
+     * unrecognised sector only means the annexes are chosen by hand — and a
+     * client that predates the field sends nothing at all. An id this shop does
+     * not sell is dropped rather than stored, so the record cannot end up
+     * claiming a sector nobody can write a report for.
+     */
+    const sector = isSector(req.body?.sector) ? req.body.sector : null;
+
+    /**
      * Before any stream is opened: is this address something an audit may
      * read, and is there a slot to run it in?
      *
@@ -758,6 +771,7 @@ export function buildApp(): express.Express {
         }
         return runAudit({
           region,
+          sector,
           url: target,
           operator,
           provider,

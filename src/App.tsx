@@ -29,6 +29,7 @@ import { Commerce } from "./components/Commerce";
 import { Empty, Notice } from "./components/ui";
 import { isConsolePath } from "./lib/mpr";
 import { DECLARABLE_REGIONS } from "./shared/regions";
+import { SECTORS, isSector, sectorLabel, type Sector } from "./shared/sectors";
 import { useLocale } from "./lib/useLocale";
 
 /** `restoring` exists so a shared link does not flash the start form for a
@@ -75,6 +76,11 @@ export function App() {
      because most audits are of the operator's own site and the crawl is right
      about it. A customer's site is the case the declaration exists for. */
   const [region, setRegion] = useState<Region | "auto">("auto");
+  /* The sector, asked beside the jurisdiction because the two together decide
+     what the dossier has to speak. Optional here, unlike at the sales counter:
+     an operator who does not know yet can still start the crawl, and the report
+     says the sector was not stated rather than pretending one was chosen. */
+  const [sector, setSector] = useState<Sector | "">("");
   const [phases, setPhases] = useState<PhaseRecord[]>([]);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [logs, setLogs] = useState<{ level: string; message: string }[]>([]);
@@ -226,6 +232,7 @@ export function App() {
         operator.trim() || null,
         provider,
         region === "auto" ? null : region,
+        sector || null,
         {
           locale,
           signal: controller.signal,
@@ -637,6 +644,40 @@ export function App() {
                     className="mt-1.5 text-[12.5px] text-ink-3"
                   >
                     {t("field.region.hint")}
+                  </p>
+                </div>
+
+                {/* Under the jurisdiction, for the same reason the sales page
+                    puts it there: the region picks the country's instruments,
+                    the sector picks the annexes that sit on top of them. */}
+                <div className="mb-4 border-b border-line-soft pb-4">
+                  <label htmlFor="sector" className="label mb-1.5 block">
+                    {t("field.sector")}
+                  </label>
+                  <select
+                    id="sector"
+                    name="sector"
+                    className="field !min-h-[38px] !py-1.5 text-[14px]"
+                    value={sector}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setSector(isSector(next) ? next : "");
+                    }}
+                    disabled={stage === "scanning"}
+                    aria-describedby="sector-hint"
+                  >
+                    <option value="">{t("field.sector.auto")}</option>
+                    {SECTORS.map((id) => (
+                      <option key={id} value={id}>
+                        {sectorLabel(id, locale)}
+                      </option>
+                    ))}
+                  </select>
+                  <p
+                    id="sector-hint"
+                    className="mt-1.5 text-[12.5px] text-ink-3"
+                  >
+                    {t("field.sector.hint")}
                   </p>
                 </div>
 

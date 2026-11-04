@@ -760,6 +760,12 @@ export const api = {
      * engine assesses, not how the result is rendered.
      */
     region: string | null,
+    /**
+     * The sector the report should be written for, or `null` for "not stated".
+     * Sent with the request for the same reason the jurisdiction is: it decides
+     * what the dossier has to cover, not how the result is drawn.
+     */
+    sector: string | null,
     handlers: {
       onEvent: (event: AuditEvent) => void;
       signal?: AbortSignal;
@@ -777,7 +783,7 @@ export const api = {
           "accept-language": handlers.locale,
           ...authorizationHeader(),
         },
-        body: JSON.stringify({ url, operator, provider, region }),
+        body: JSON.stringify({ url, operator, provider, region, sector }),
         signal: handlers.signal,
       });
     } catch (err) {

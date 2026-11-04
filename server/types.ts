@@ -6,6 +6,7 @@
  */
 
 import type { ServiceSurface } from "./engine/serviceSurface.js";
+import type { Sector } from "../src/shared/sectors.js";
 
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 
@@ -1385,6 +1386,12 @@ export interface AuditResult {
   target: string;
   canonicalUrl: string;
   operator: string | null;
+  /**
+   * The sector the operator said the business is in, when they said one.
+   * Optional because every record written before the question existed carries
+   * none, and an audit of the operator's own site may simply not answer it.
+   */
+  sector?: Sector | null;
   /**
    * The organisation the accessibility documents are filed by. Optional because
    * records written before this existed carry none — and because an audit of

@@ -23,6 +23,10 @@ const en: Dict = {
   "field.region": "Jurisdiction to assess against",
   "field.region.hint":
     "Pick where your business is established. The report then applies only the instruments that bind you, instead of every framework the engine knows.",
+  "field.sector": "What sector is the business in?",
+  "field.sector.auto": "Not stated — general duties only",
+  "field.sector.hint":
+    "The sector decides which annexes the report carries. Optional here: an audit without it still runs, and the report says the sector was not stated.",
   "field.region.auto": "Automatic — from where the site is hosted",
   "field.operator": "Auditor",
   "field.operator.hint": "Recorded on the evidence seal. Optional.",
@@ -1522,6 +1526,10 @@ const tr: Dict = {
   "field.region": "Değerlendirilecek yetki alanı",
   "field.region.hint":
     "İşletmenizin kurulu olduğu yeri seçin. Rapor, motorun bildiği her çerçeve yerine yalnızca sizi bağlayan düzenlemeleri uygular.",
+  "field.sector": "İşletme hangi sektörde?",
+  "field.sector.auto": "Belirtilmedi — yalnızca genel yükümlülükler",
+  "field.sector.hint":
+    "Sektör, raporun hangi ekleri taşıyacağını belirler. Burada isteğe bağlı: seçilmezse denetim yine çalışır ve rapor sektörün belirtilmediğini yazar.",
   "field.region.auto": "Otomatik — sitenin barındırıldığı yerden",
   "field.operator": "Denetçi",
   "field.operator.hint": "Kanıt mührüne işlenir. İsteğe bağlı.",
@@ -3011,6 +3019,10 @@ const de: Dict = {
   "field.region": "Zugrunde zu legende Jurisdiktion",
   "field.region.hint":
     "Wählen Sie, wo Ihr Unternehmen niedergelassen ist. Der Bericht wendet dann nur die Regelungen an, die Sie binden, statt jedes dem Motor bekannten Rahmenwerks.",
+  "field.sector": "In welcher Branche ist das Unternehmen tätig?",
+  "field.sector.auto": "Nicht angegeben — nur allgemeine Pflichten",
+  "field.sector.hint":
+    "Die Branche entscheidet, welche Anhänge der Bericht enthält. Hier optional: Ohne Angabe läuft das Audit trotzdem, und der Bericht vermerkt, dass die Branche nicht genannt wurde.",
   "field.region.auto": "Automatisch — nach dem Hosting-Standort",
   "field.operator": "Prüfer",
   "field.operator.hint": "Wird im Beweismittel-Siegel festgehalten. Optional.",
@@ -4541,6 +4553,10 @@ const fr: Dict = {
   "field.region": "Juridiction d'évaluation",
   "field.region.hint":
     "Indiquez le lieu d'établissement de votre entreprise. Le rapport n'applique alors que les textes qui vous lient, au lieu de tous les référentiels connus du moteur.",
+  "field.sector": "Dans quel secteur l'entreprise exerce-t-elle ?",
+  "field.sector.auto": "Non précisé — obligations générales seulement",
+  "field.sector.hint":
+    "Le secteur décide des annexes que porte le rapport. Facultatif ici : sans réponse l'audit tourne quand même, et le rapport indique que le secteur n'a pas été précisé.",
   "field.region.auto": "Automatique — selon l'hébergement du site",
   "field.operator": "Auditeur",
   "field.operator.hint": "Inscrit sur le sceau de preuve. Facultatif.",

@@ -29,6 +29,7 @@ import {
   EU_EEA,
 } from "./jurisdiction.js";
 import { applyDeclaredRegion } from "../../src/shared/regions.js";
+import type { Sector } from "../../src/shared/sectors.js";
 import { analyseSecurityHeaders, analyseSecurityTxt } from "./headers.js";
 import { buildTrackerInventory, parseSetCookie } from "./trackers.js";
 import { buildCoverage } from "./coverage.js";
@@ -102,6 +103,15 @@ export function openPhases(phases: PhaseRecord[]): PhaseId[] {
 export interface AuditOptions {
   url: string;
   operator?: string | null;
+  /**
+   * The sector the operator said the business is in, when they said one.
+   *
+   * Stored rather than used to filter the crawl: which instruments bind is the
+   * jurisdictional matrix's question, and a sector does not add a statute by
+   * itself. It decides the annexes the person writing the report opens, and a
+   * record that does not carry the answer makes them ask again or guess.
+   */
+  sector?: Sector | null;
   /**
    * The jurisdiction the operator asked the report to be written against.
    *
@@ -1110,6 +1120,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     target: options.url,
     canonicalUrl: landing.url,
     operator: options.operator ?? null,
+    sector: options.sector ?? null,
     provider: options.provider ?? null,
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),
