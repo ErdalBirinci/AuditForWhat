@@ -426,9 +426,20 @@ export async function crawl(
   /** Logs the circuit breaking once rather than once per skipped page. */
   let backoffAnnounced = false;
 
-  const normalize = (href: string): string | null => {
+  /**
+   * Resolve a link the way a browser does: against the page that carried it.
+   *
+   * Resolving against `origin` instead was wrong for every site that is not at
+   * the root. A page at `/codeforwhat/privacy/` carrying `../` sent the crawl
+   * to `https://host/` — somebody else's page at the same origin — and a
+   * relative `privacy/` on `/codeforwhat/` was looked for at `/privacy/`,
+   * which 404s. The audit then reported a site's own pages as missing and
+   * scored the wrong document, while the landing page happened to work because
+   * its own URL and the origin agree there.
+   */
+  const normalize = (href: string, base: string = origin): string | null => {
     try {
-      const u = new URL(href, origin);
+      const u = new URL(href, base);
       if (!/^https?:$/.test(u.protocol)) return null;
       u.hash = "";
       const host = u.hostname.toLowerCase();
@@ -806,7 +817,7 @@ export async function crawl(
       $("a[href]").each((_, el) => {
         const href = $(el).attr("href");
         if (!href) return;
-        const normalized = normalize(href);
+        const normalized = normalize(href, artifact.url);
         if (!normalized || seen.has(normalized)) return;
         const path = new URL(normalized).pathname;
         // Keep the crawl near substantive pages rather than assets and calendars.

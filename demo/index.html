@@ -41,7 +41,18 @@
     <title>Sovereign Auditor</title>
   </head>
   <body>
-    <div id="root"></div>
+    <a class="skip-to-main" href="#main">Skip to content</a>
+    <main id="main" tabindex="-1">
+      <div id="root"></div>
+    </main>
+    <style>
+      .skip-to-main {
+        position: absolute; left: -9999px; top: 0; z-index: 40;
+        background: #12151f; color: #e9edf8; padding: 10px 14px;
+        border-radius: 8px; font: 600 14px/1.4 system-ui, sans-serif;
+      }
+      .skip-to-main:focus { left: 12px; top: 12px; }
+    </style>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
