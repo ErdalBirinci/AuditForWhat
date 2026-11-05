@@ -47,6 +47,7 @@ import {
 import { auditQueue } from "./queue.js";
 import { BlockedTargetError, inspectTarget } from "./util/target.js";
 import { runAudit } from "./engine/orchestrator.js";
+import { RULES_VERSION } from "./engine/rule-version.js";
 import {
   EvidenceLedger,
   operatorKeyId,
@@ -533,6 +534,10 @@ export function buildApp(): express.Express {
     res.json({
       ok: true,
       version: config.version,
+      /* Which control table decided the audits this host serves. A deploy that
+         did not move this hash did not change a verdict, and a reader comparing
+         two dossiers can tell a rule change from a fix. */
+      rules: RULES_VERSION,
       // What an operator needs to answer "why was that refused": is a token
       // required, is the queue backed up, and how much is stored.
       auth: { required: tokenConfigured() },

@@ -29,6 +29,13 @@ COPY MPR ./MPR
 # is needed here.
 COPY legal ./legal
 COPY verify ./verify
+# The documents an auditor reads before asking a question. Each is a Vite
+# input, so an image that does not carry it fails the build on a missing
+# entry rather than shipping a site without its notices.
+COPY privacy ./privacy
+COPY cookies ./cookies
+COPY accessibility ./accessibility
+COPY compliance ./compliance
 COPY public ./public
 COPY src ./src
 COPY server ./server
