@@ -93,7 +93,11 @@ export type FrameworkId =
   | "ussec2"
   | "iso2"
   | "tcfpol"
-  | "aistd";
+  | "aistd"
+  | "biometric"
+  | "psbar"
+  | "tretk"
+  | "dga";
 
 export type LegalFamily =
   | "EU"

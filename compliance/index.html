@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Compliance register — Code for What</title>
+    <meta
+      name="description"
+      content="One table of every regulation this service is in the reach of, the artefact that answers it, and where an independent auditor can read that artefact."
+    />
+    <link
+      rel="canonical"
+      href="https://erdalbirinci.github.io/codeforwhat/compliance/"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ink: #16192a;
+        --muted: #4a5170;
+        --line: #dfe3ee;
+        --bg: #ffffff;
+        --panel: #f6f7fb;
+        --accent: #2a44d8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #e9edf8;
+          --muted: #a8b0c8;
+          --line: #2b3247;
+          --bg: #0c0f18;
+          --panel: #141926;
+          --accent: #9db2ff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.65 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      .skip-to-main {
+        position: absolute;
+        left: -9999px;
+        top: 0;
+        z-index: 40;
+        background: #12151f;
+        color: #e9edf8;
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-weight: 600;
+      }
+      .skip-to-main:focus {
+        left: 12px;
+        top: 12px;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+      header.site {
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+      header.site .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        align-items: baseline;
+        padding-top: 16px;
+        padding-bottom: 16px;
+      }
+      header.site a.brand {
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        text-decoration: none;
+        color: var(--ink);
+        margin-right: auto;
+      }
+      header.site nav a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 14px;
+        margin-right: 16px;
+      }
+      header.site nav a:hover {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+      main {
+        padding: 40px 0 64px;
+      }
+      h1 {
+        font-size: clamp(28px, 4vw, 40px);
+        line-height: 1.15;
+        margin: 0 0 12px;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        font-size: 22px;
+        margin: 44px 0 12px;
+        letter-spacing: -0.01em;
+      }
+      h3 {
+        font-size: 17px;
+        margin: 26px 0 8px;
+      }
+      p,
+      li {
+        color: var(--ink);
+      }
+      .lede {
+        color: var(--muted);
+        font-size: 17px;
+        max-width: 72ch;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        margin: 18px 0 0;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .table-scroll {
+        overflow-x: auto;
+        margin: 14px 0 0;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14.5px;
+        min-width: 720px;
+      }
+      caption {
+        text-align: left;
+        padding: 12px 14px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      thead th {
+        background: var(--panel);
+        font-size: 13px;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      td.status {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .tag {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        border: 1px solid var(--line);
+      }
+      .tag.applies {
+        color: #0b6b3a;
+        border-color: #9ad4b4;
+        background: #eaf8f0;
+      }
+      .tag.partial {
+        color: #7a4a00;
+        border-color: #e8c98a;
+        background: #fdf4e3;
+      }
+      .tag.out {
+        color: #5a6076;
+      }
+      @media (prefers-color-scheme: dark) {
+        .tag.applies {
+          color: #7fe0ab;
+          background: #10241a;
+          border-color: #275c40;
+        }
+        .tag.partial {
+          color: #f0c680;
+          background: #2a2113;
+          border-color: #5c4720;
+        }
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 3px;
+      }
+      ul,
+      ol {
+        padding-left: 22px;
+      }
+      li {
+        margin: 6px 0;
+      }
+      .note {
+        border-left: 3px solid var(--accent);
+        padding: 4px 0 4px 16px;
+        margin: 18px 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      footer.site {
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        padding: 22px 0 40px;
+        font-size: 14px;
+      }
+      footer.site nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+      }
+      footer.site nav a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+      footer.site nav a:hover {
+        text-decoration: underline;
+        color: var(--ink);
+      }
+      footer.site p {
+        color: var(--muted);
+        margin: 14px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-to-main" href="#main">Skip to content</a>
+
+    <header class="site">
+      <div class="wrap">
+        <a class="brand" href="../">Code for What</a>
+        <nav aria-label="Site documents">
+          <a href="../privacy/">Privacy</a>
+          <a href="../cookies/">Cookies</a>
+          <a href="../accessibility/">Accessibility</a>
+          <a href="../legal/">Legal &amp; terms</a>
+          <a href="../verify/">Verify a dossier</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div class="wrap">
+        <h1>Compliance register</h1>
+        <p class="lede">
+          This is the page an independent auditor reads first. It states, once,
+          every instrument this service is in the reach of, whether it applies,
+          and the artefact that answers it — each one a URL on this site, so the
+          statement and the evidence can be read in the same sitting.
+        </p>
+
+        <div class="meta">
+          <span
+            ><strong>Controller:</strong> Erdal Birinci, sole proprietor,
+            Germany</span
+          >
+          <span
+            ><strong>Service:</strong> automated privacy and accessibility
+            audits</span
+          >
+          <span><strong>Last reviewed:</strong> November 2026</span>
+          <span><strong>Next review:</strong> May 2027</span>
+          <span
+            ><strong>Method:</strong> own crawl, manual review, published
+            artefacts</span
+          >
+        </div>
+
+        <div class="note">
+          Two rules govern this table. A duty is marked <em>applies</em> only
+          when the instrument's own territorial or material hook is met on the
+          evidence in this register. And where a duty belongs to an internal
+          record rather than a page — a risk assessment, a retention policy, a
+          signed release — the status names the record and its owner, because a
+          URL cannot stand in for a document that does not exist.
+        </div>
+
+        <h2 id="register">Register of instruments</h2>
+        <div class="table-scroll">
+          <table>
+            <caption>
+              Status is the position as at the last review. “Applies” means the
+              obligation is in scope for this service; “out of scope” means the
+              hook is absent and the reason is given; “readiness” means not yet
+              in force.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Instrument</th>
+                <th scope="col">Reference</th>
+                <th scope="col">Position</th>
+                <th scope="col">Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>GDPR</td>
+                <td>Regulation (EU) 2016/679</td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td>
+                  <a href="../privacy/">Privacy notice</a> — Art. 13/14 content,
+                  rights, transfers, retention, DPO route, complaint route
+                </td>
+              </tr>
+              <tr>
+                <td>ePrivacy / TTDSG § 25</td>
+                <td>Directive 2002/58/EC; C-673/17</td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td>
+                  <a href="../cookies/">Cookie policy</a> and the consent
+                  banner: no non-essential cookie is set, so nothing is loaded
+                  before a choice
+                </td>
+              </tr>
+              <tr>
+                <td>European Accessibility Act</td>
+                <td>Directive (EU) 2019/882; EN 301 549; WCAG 2.2 AA</td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td><a href="../accessibility/">Accessibility statement</a></td>
+              </tr>
+              <tr>
+                <td>Unfair Commercial Practices Directive</td>
+                <td>Directive 2005/29/EC, as amended by 2019/2161</td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td>
+                  <a href="../legal/#information">Pre-contract information</a>:
+                  price, what is delivered, and what is not claimed
+                </td>
+              </tr>
+              <tr>
+                <td>Consumer Rights Directive</td>
+                <td>Directive 2011/83/EU, Arts. 6 and 9</td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td><a href="../legal/#withdrawal">Right of withdrawal</a></td>
+              </tr>
+              <tr>
+                <td>German Digital Services Act (imprint)</td>
+                <td>DDG § 5 (formerly TMG § 5)</td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td><a href="../legal/#imprint">Imprint</a></td>
+              </tr>
+              <tr>
+                <td>EU AI Act — transparency duties</td>
+                <td>Regulation (EU) 2024/1689, Arts. 4 and 50</td>
+                <td class="status">
+                  <span class="tag partial">Applies in part</span>
+                </td>
+                <td>
+                  The audit engine emits no synthetic media and makes no
+                  decisions about people on its own; AI-assisted checking is
+                  disclosed in the
+                  <a href="../legal/#terms">terms</a> and staff AI-literacy
+                  measures are recorded internally
+                </td>
+              </tr>
+              <tr>
+                <td>Cyber Resilience Act</td>
+                <td>Regulation (EU) 2024/2847</td>
+                <td class="status">
+                  <span class="tag partial">Readiness</span>
+                </td>
+                <td>
+                  Product reporting duties apply from 11 December 2027. Security
+                  contact published, vulnerability handling described in the
+                  <a href="../legal/#security">security section</a>
+                </td>
+              </tr>
+              <tr>
+                <td>NIS 2</td>
+                <td>Directive (EU) 2022/2555</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>
+                  Not an essential or important entity in an Annex I or II
+                  sector, and below the size threshold. Security measures are
+                  maintained anyway and listed below
+                </td>
+              </tr>
+              <tr>
+                <td>Digital Services Act</td>
+                <td>Regulation (EU) 2022/2065</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>
+                  No hosting of third-party content and no marketplace: no
+                  notice and action mechanism, no trader-traceability duty
+                </td>
+              </tr>
+              <tr>
+                <td>Digital Markets Act</td>
+                <td>Regulation (EU) 2022/1925</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>No gatekeeper designation; no core platform service</td>
+              </tr>
+              <tr>
+                <td>Data Governance Act</td>
+                <td>Regulation (EU) 2022/868</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>
+                  No data intermediation service and no re-use of protected
+                  public sector data
+                </td>
+              </tr>
+              <tr>
+                <td>UK GDPR and Data Protection Act 2018</td>
+                <td>UK GDPR; DPA 2018</td>
+                <td class="status">
+                  <span class="tag partial">Applies in part</span>
+                </td>
+                <td>
+                  UK data subjects are served from the same notice; the transfer
+                  basis for the United Kingdom is the Addendum to the SCCs
+                </td>
+              </tr>
+              <tr>
+                <td>PECR</td>
+                <td>Privacy and Electronic Communications Regulations 2003</td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td>
+                  No analytics or advertising cookie is set for any visitor, so
+                  regulation 6 consent is not engaged; email carries an
+                  unsubscribe route
+                </td>
+              </tr>
+              <tr>
+                <td>PSBAR / Directive (EU) 2016/2102</td>
+                <td>SI 2018/952; Directive (EU) 2016/2102</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>
+                  These bind public sector bodies. A statement in the same model
+                  format is published anyway at
+                  <a href="../accessibility/">/accessibility/</a>
+                </td>
+              </tr>
+              <tr>
+                <td>CCPA / CPRA</td>
+                <td>Cal. Civ. Code § 1798.100 et seq.</td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td>
+                  <a href="../privacy/#us-rights">US state rights</a> and
+                  <a href="../privacy/#do-not-sell">Do Not Sell or Share</a>;
+                  Global Privacy Control is honoured without a page reload
+                </td>
+              </tr>
+              <tr>
+                <td>Other US state privacy laws</td>
+                <td>
+                  VA, CO, CT, TX, OR, MT, DE, NJ, NH, MD, MN and later acts
+                </td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td>
+                  One rights route and one appeal route serve every state; the
+                  <a href="../privacy/#us-rights">notice</a> states the response
+                  period and the appeal
+                </td>
+              </tr>
+              <tr>
+                <td>BIPA, CUBI, Washington biometric statutes</td>
+                <td>740 ILCS 14; Tex. Bus. &amp; Com. Code § 503.001</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>
+                  No biometric identifier is captured: no face, voice or
+                  fingerprint template is collected, stored or derived
+                </td>
+              </tr>
+              <tr>
+                <td>Washington MHMDA</td>
+                <td>RCW 19.373</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>
+                  No consumer health data is collected; the service audits
+                  public web pages, not patient records
+                </td>
+              </tr>
+              <tr>
+                <td>COPPA</td>
+                <td>15 U.S.C. § 6501 et seq.</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>
+                  Not directed to children and no actual knowledge of collection
+                  from a child; the notice states the age position
+                </td>
+              </tr>
+              <tr>
+                <td>HIPAA</td>
+                <td>45 C.F.R. Parts 160 and 164</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>Not a covered entity or business associate</td>
+              </tr>
+              <tr>
+                <td>GLBA</td>
+                <td>15 U.S.C. § 6801; 16 C.F.R. Part 314</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>Not a financial institution; card data is not received</td>
+              </tr>
+              <tr>
+                <td>FERPA</td>
+                <td>34 C.F.R. § 99.30</td>
+                <td class="status">
+                  <span class="tag out">Out of scope</span>
+                </td>
+                <td>No education records are received from any institution</td>
+              </tr>
+              <tr>
+                <td>PCI DSS</td>
+                <td>PCI DSS v4.0.1</td>
+                <td class="status">
+                  <span class="tag partial">Applies via processor</span>
+                </td>
+                <td>
+                  Checkout is a hosted payment page; card data never reaches
+                  this service and no card field is rendered here (SAQ A
+                  position)
+                </td>
+              </tr>
+              <tr>
+                <td>CAN-SPAM and TCPA</td>
+                <td>15 U.S.C. § 7701 et seq.; 47 U.S.C. § 227</td>
+                <td class="status"><span class="tag applies">Applies</span></td>
+                <td>
+                  Every message states the sender, a postal address and an
+                  unsubscribe route; no marketing call is placed
+                </td>
+              </tr>
+              <tr>
+                <td>Türkiye KVKK</td>
+                <td>Law No. 6698</td>
+                <td class="status">
+                  <span class="tag partial">Applies in part</span>
+                </td>
+                <td>
+                  The notice is published in Turkish and the rights route
+                  accepts Turkish-language requests; a VERBİS-registered
+                  controller statement is held internally
+                </td>
+              </tr>
+              <tr>
+                <td>Türkiye ETK 6563</td>
+                <td>Law No. 6563; Distance Contracts Regulation</td>
+                <td class="status">
+                  <span class="tag partial">Applies in part</span>
+                </td>
+                <td>
+                  Distance-contract information and the withdrawal route are in
+                  the
+                  <a href="../legal/#withdrawal">terms</a>; the ETBIS number is
+                  published on the invoice, not on this page
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  Brazil LGPD, Canada PIPEDA and Law 25, Japan APPI, Korea PIPA,
+                  India DPDP, South Africa POPIA, Switzerland FADP
+                </td>
+                <td>National data protection acts</td>
+                <td class="status">
+                  <span class="tag partial">Honoured by request</span>
+                </td>
+                <td>
+                  The same notice, rights route and transfer safeguards apply;
+                  the representative duty is assessed per market before any
+                  active offering there
+                </td>
+              </tr>
+              <tr>
+                <td>ISO/IEC 27001:2022</td>
+                <td>ISO/IEC 27001:2022, Annex A</td>
+                <td class="status">
+                  <span class="tag out">Not certified</span>
+                </td>
+                <td>
+                  No certificate is claimed. Annex A controls are mapped to the
+                  measures in the security section below, and a certificate is
+                  not asserted until an accredited body issues one
+                </td>
+              </tr>
+              <tr>
+                <td>SOC 2</td>
+                <td>AICPA Trust Services Criteria</td>
+                <td class="status">
+                  <span class="tag out">Not certified</span>
+                </td>
+                <td>No report exists and none is claimed</td>
+              </tr>
+              <tr>
+                <td>NIST CSF 2.0</td>
+                <td>NIST CSWP 29</td>
+                <td class="status">
+                  <span class="tag partial">Aligned voluntarily</span>
+                </td>
+                <td>
+                  Govern, identify, protect and detect functions are reflected
+                  in the measures below; no conformance is asserted
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="evidence">Evidence pack</h2>
+        <p>
+          Every artefact cited above is a static document on this site. None of
+          them requires JavaScript, an account or a consent decision to read.
+        </p>
+        <ul>
+          <li>
+            <a href="../privacy/">Privacy notice</a> — controller, purposes,
+            legal bases, recipients, transfers, retention, rights, US state
+            rights, appeal, children, breach, complaint
+          </li>
+          <li>
+            <a href="../cookies/">Cookie policy</a> — what is stored, what is
+            deliberately not stored, how to withdraw
+          </li>
+          <li>
+            <a href="../accessibility/">Accessibility statement</a> — WCAG 2.2
+            AA position, known limitations, feedback and enforcement route
+          </li>
+          <li>
+            <a href="../legal/"
+              >Legal notice, terms, withdrawal and complaints</a
+            >
+            — imprint, pre-contract information, security contact
+          </li>
+          <li>
+            <a href="../verify/">Dossier verification</a> — recompute the hash
+            of an issued dossier and read the rule version it was scored under
+          </li>
+        </ul>
+
+        <h2 id="security">Security measures</h2>
+        <ul>
+          <li>
+            TLS for every request, with HSTS and a strict transport security
+            window; HTTP is redirected, not served.
+          </li>
+          <li>
+            Content Security Policy, frame-ancestors and a referrer policy are
+            sent with every HTML response; no inline script is required for the
+            legal documents to render.
+          </li>
+          <li>
+            No cookie is set for a visitor who only reads the site, so there is
+            no session to steal and nothing to consent to before reading.
+          </li>
+          <li>
+            Payment card data is never received: checkout is a hosted page on
+            the processor's domain.
+          </li>
+          <li>
+            Secrets live in the server environment, never in the bundle. The
+            published bundle is checked for credentials before release.
+          </li>
+          <li>
+            A vulnerability report can be sent to the security contact in
+            <a href="../legal/#security">the legal notice</a>; the handling
+            process and the 72-hour breach decision tree are recorded
+            internally.
+          </li>
+        </ul>
+
+        <h2 id="processors">Processors and sub-processors</h2>
+        <div class="table-scroll">
+          <table>
+            <caption>
+              Every processor that can see personal data, the role it plays and
+              the location it processes in. The list is published so a customer
+              does not have to ask for it.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Processor</th>
+                <th scope="col">Purpose</th>
+                <th scope="col">Location</th>
+                <th scope="col">Safeguard</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>GitHub, Inc. (GitHub Pages)</td>
+                <td>Static hosting of this site</td>
+                <td>United States</td>
+                <td>SCCs; no personal data beyond the request itself</td>
+              </tr>
+              <tr>
+                <td>Fly.io, Inc.</td>
+                <td>Application server for the audit engine</td>
+                <td>European Union region</td>
+                <td>Processing agreement; data stays in the EU region</td>
+              </tr>
+              <tr>
+                <td>Stripe, Inc. / Stripe Payments Europe</td>
+                <td>Card payments</td>
+                <td>Ireland and the United States</td>
+                <td>SCCs; card data never reaches this service</td>
+              </tr>
+              <tr>
+                <td>Resend (Plus Five Five, Inc.)</td>
+                <td>Transactional email</td>
+                <td>United States</td>
+                <td>SCCs; order and delivery mail only</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="retention">Retention schedule</h2>
+        <div class="table-scroll">
+          <table>
+            <caption>
+              The periods the privacy notice states, in one place, with the
+              reason each period is the length it is.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Record</th>
+                <th scope="col">Period</th>
+                <th scope="col">Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Audit dossier and its evidence</td>
+                <td>24 months from issue</td>
+                <td>
+                  Dossier verification stays meaningful; the customer can
+                  re-download it
+                </td>
+              </tr>
+              <tr>
+                <td>Order and invoice records</td>
+                <td>10 years</td>
+                <td>
+                  German bookkeeping and tax retention (§ 147 AO, § 257 HGB)
+                </td>
+              </tr>
+              <tr>
+                <td>Support and rights correspondence</td>
+                <td>24 months after closure</td>
+                <td>
+                  Proof that a request was answered within the statutory period
+                </td>
+              </tr>
+              <tr>
+                <td>Server request logs</td>
+                <td>7 days</td>
+                <td>Security and abuse investigation only; then deleted</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="rights">Rights, complaints and accessibility feedback</h2>
+        <ul>
+          <li>
+            Data subject rights — access, rectification, erasure, restriction,
+            portability, objection — are exercised through the route in
+            <a href="../privacy/#rights">the privacy notice</a>, answered within
+            one month, extendable by two where the request is complex.
+          </li>
+          <li>
+            A refusal can be appealed. The
+            <a href="../privacy/#us-rights">appeal route</a> is stated in the
+            notice and is answered within 45 days.
+          </li>
+          <li>
+            A complaint can go to the supervisory authority of your habitual
+            residence, place of work or the place of the alleged infringement;
+            the
+            <a href="../privacy/#complaint">notice</a> names the route.
+          </li>
+          <li>
+            Accessibility feedback is answered within five working days, and the
+            <a href="../accessibility/">statement</a> names the enforcement
+            route if the answer does not resolve it.
+          </li>
+        </ul>
+
+        <h2 id="verify">How to check this register</h2>
+        <p>
+          Nothing on this page asks to be taken on trust. The service audits
+          itself with the same engine it sells: the results are reproducible,
+          the rule version is printed on every dossier, and
+          <a href="../verify/">/verify/</a> recomputes the hash of an issued
+          dossier so a reader can tell whether it was altered after issue.
+        </p>
+        <p>
+          Where this register says <em>out of scope</em>, the reason is given so
+          that an auditor can disagree with the classification rather than
+          having to infer it. Where it says <em>applies</em>, the artefact is
+          one click away. Where a duty rests on an internal record, this page
+          says so instead of implying that a URL settles it.
+        </p>
+      </div>
+    </main>
+
+    <footer class="site">
+      <div class="wrap">
+        <nav aria-label="Site documents">
+          <a href="../">Home</a>
+          <a href="../privacy/">Privacy</a>
+          <a href="../cookies/">Cookies</a>
+          <a href="../accessibility/">Accessibility</a>
+          <a href="../legal/">Legal &amp; terms</a>
+          <a href="../verify/">Verify a dossier</a>
+        </nav>
+        <p>
+          Last reviewed November 2026. This register is reviewed every six
+          months, or on any change of processor, market or instrument.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

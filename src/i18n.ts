@@ -1332,6 +1332,7 @@ const en: Dict = {
   "landing.footer.status": "Evidence sealed locally",
   "landing.footer.place": "Built and operated in Berlin, Germany.",
   "landing.footer.cookies": "Cookies",
+  "landing.footer.compliance": "Compliance register",
   "landing.footer.optout": "Do Not Sell or Share",
   "landing.footer.price":
     "{price} all taxes included. Delivery within 24 hours to the address you give. Questions before you order:",
@@ -2839,6 +2840,7 @@ const tr: Dict = {
   "landing.footer.status": "Kanıtlar yerelde mühürlenir",
   "landing.footer.place": "Berlin, Almanya'da geliştirildi ve işletiliyor.",
   "landing.footer.cookies": "Çerezler",
+  "landing.footer.compliance": "Uyum sicili",
   "landing.footer.optout": "Satma veya Paylaşmayı Durdur",
   "landing.footer.price":
     "Tüm vergiler dahil {price}. Belirttiğiniz adrese 24 saatte teslim. Siparişten önce sorularınız olursa:",
@@ -4382,6 +4384,7 @@ const de: Dict = {
   "landing.footer.status": "Nachweise lokal versiegelt",
   "landing.footer.place": "Entwickelt und betrieben in Berlin, Deutschland.",
   "landing.footer.cookies": "Cookies",
+  "landing.footer.compliance": "Compliance-Register",
   "landing.footer.optout": "Verkauf oder Weitergabe ablehnen",
   "landing.footer.price":
     "{price} alle Steuern enthalten. Lieferung innerhalb von 24 Stunden an Ihre Adresse. Fragen vor der Bestellung:",
@@ -5919,6 +5922,7 @@ const fr: Dict = {
   "landing.footer.status": "Preuves scellées localement",
   "landing.footer.place": "Développé et exploité à Berlin, en Allemagne.",
   "landing.footer.cookies": "Cookies",
+  "landing.footer.compliance": "Registre de conformité",
   "landing.footer.optout": "Refuser la vente ou le partage",
   "landing.footer.price":
     "{price} toutes taxes comprises. Livraison sous 24 heures à l'adresse que vous donnez. Une question avant de commander :",
@@ -6220,6 +6224,10 @@ export const FRAMEWORK_SHORT: Record<FrameworkId, string> = {
   iso2: "ISO 27018/27799",
   tcfpol: "TCF policies",
   aistd: "AI assurance",
+  biometric: "BIPA/CUBI",
+  psbar: "PSBAR/WAD",
+  tretk: "ETK 6563",
+  dga: "DGA",
 };
 
 export type T = (key: string) => string;

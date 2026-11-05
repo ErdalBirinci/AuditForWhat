@@ -19,7 +19,7 @@
  * That one is asserted against the dictionaries instead: every row needs a
  * name and a note in all four locales before the grid may render that far.
  */
-export const TOTAL_FRAMEWORKS = 78;
+export const TOTAL_FRAMEWORKS = 82;
 
 /**
  * Every control those instruments are scored on — the rows of
@@ -28,7 +28,7 @@ export const TOTAL_FRAMEWORKS = 78;
  * same reason TOTAL_FRAMEWORKS is asserted: a number printed on the page must
  * be the number the engine runs.
  */
-export const TOTAL_CONTROLS = 388;
+export const TOTAL_CONTROLS = 403;
 
 export const FRAMEWORK_COUNT = 11;
 

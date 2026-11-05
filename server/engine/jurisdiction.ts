@@ -1660,6 +1660,61 @@ export function applicability(
       };
     }
 
+    /*
+     * Wave three. Each of these four instruments was absent from the table, so
+     * the question here is narrower than for the others: it is not whether the
+     * duty bites, but whether the site is in the instrument's reach at all. A
+     * capability that is never deployed - a biometric identifier that is never
+     * captured - is outside the statute rather than in breach of it, and the
+     * binding flag says so.
+     */
+    case "biometric": {
+      const usish =
+        hosting === "US" ||
+        (observations.hostingCountry ?? "").toUpperCase() === "US";
+      return {
+        binding: usish,
+        reason: usish
+          ? `BIPA, CUBI and the Washington statute bind a private entity that captures a biometric identifier from a person in the state. US signals found, so the instrument is applied; the controls are manual because the written policy, the signed release and the vendor terms are records rather than pages.`
+          : `The US biometric statutes reach entities operating in their states. Without US signals on this evidence the instrument is reported as a cross-reference; a site that captures no biometric identifier is outside it in any event.`,
+      };
+    }
+
+    case "psbar": {
+      const ukish =
+        hosting === "UK" ||
+        (observations.hostingCountry ?? "").toUpperCase() === "GB" ||
+        tldIs("uk");
+      return {
+        binding: ukish,
+        reason: ukish
+          ? `SI 2018/952 applies to public sector bodies in the United Kingdom, and Directive (EU) 2016/2102 to public sector bodies in the Union. UK signals found, so the statement duty is applied; the body has to confirm its own classification.`
+          : `The PSBAR and Directive (EU) 2016/2102 bind public sector bodies. This target presents no public-sector signal on the crawl, so the duty is reported as a cross-reference, not as binding law. The accessibility statement it would require is assessed anyway under the EAA and WCAG controls.`,
+      };
+    }
+
+    case "tretk": {
+      const inTurkey =
+        hosting === "TR" ||
+        (observations.hostingCountry ?? "").toUpperCase() === "TR" ||
+        tldIs("tr");
+      return {
+        binding: inTurkey,
+        reason: inTurkey
+          ? `Law No. 6563 applies to electronic commerce service providers established in Türkiye and to those conducting electronic commerce directed at consumers in Türkiye. Turkish signals found, so the pre-contract, ETBIS and commercial-message duties are applied as binding law.`
+          : `Law No. 6563's hook is establishment in Türkiye or electronic commerce directed at consumers there. Turkish hosting language is not enough to create the duty, and without establishment or a .tr presence the instrument is reported as a cross-reference.`,
+      };
+    }
+
+    case "dga": {
+      return {
+        binding: euish,
+        reason: euish
+          ? `Regulation (EU) 2022/868 applies to data intermediation services offered in the Union, and Art. 31 to a holder of non-personal data regardless of establishment. Hosted in ${regionLabel(hosting)}, the transfer-safeguard duty is applied as binding; the notification and neutrality duties are manual because they are registrations and contracts.`
+          : `The DGA applies to data intermediation services offered in the Union. Not established or hosted in the Union on this evidence, so it is reported as a cross-reference.`,
+      };
+    }
+
     default: {
       const rule = NATIONAL_BINDING[framework];
       if (!rule) {

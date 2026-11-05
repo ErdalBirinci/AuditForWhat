@@ -3674,6 +3674,9 @@ export function Landing() {
                 <a href={`${BASE}privacy/`}>{t("legal.privacy")}</a>
                 <a href={`${BASE}accessibility/`}>{t("legal.accessibility")}</a>
                 <a href={`${BASE}cookies/`}>{t("landing.footer.cookies")}</a>
+                <a href={`${BASE}compliance/`}>
+                  {t("landing.footer.compliance")}
+                </a>
                 <a href={`${BASE}privacy/#do-not-sell`}>
                   {t("landing.footer.optout")}
                 </a>

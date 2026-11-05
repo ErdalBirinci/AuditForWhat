@@ -10,6 +10,7 @@ import type {
 import type { EvalMap } from "./evaluators.js";
 import { EXTRA_ROWS, type CheckId } from "./extraControls.js";
 import { EXTRA_ROWS_2 } from "./extraControls2.js";
+import { EXTRA_ROWS_3 } from "./extraControls3.js";
 
 /**
  * What the second coverage wave reads.
@@ -48,7 +49,7 @@ interface Reading {
 const HSTS_FLOOR = 15_552_000;
 
 /** Both coverage waves in one list: the evaluator and its tests read this. */
-export const ALL_EXTRA_ROWS = [...EXTRA_ROWS, ...EXTRA_ROWS_2];
+export const ALL_EXTRA_ROWS = [...EXTRA_ROWS, ...EXTRA_ROWS_2, ...EXTRA_ROWS_3];
 
 function transport(e: ExtraEvidence): { ok: boolean; https: boolean } {
   return {

@@ -38,8 +38,14 @@
     -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Codeforwhat" />
-    <meta property="og:url" content="https://erdalbirinci.github.io/codeforwhat/" />
-    <meta property="og:title" content="Website compliance audit, delivered in 24 hours" />
+    <meta
+      property="og:url"
+      content="https://erdalbirinci.github.io/codeforwhat/"
+    />
+    <meta
+      property="og:title"
+      content="Website compliance audit, delivered in 24 hours"
+    />
     <meta
       property="og:description"
       content="GDPR, ePrivacy, EAA and 13 more instruments, measured on your public site and sealed in a hash-chained ledger. 29,99 €, PDF within 24 hours."
@@ -61,7 +67,10 @@
     <meta property="og:locale:alternate" content="fr_FR" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Website compliance audit, delivered in 24 hours" />
+    <meta
+      name="twitter:title"
+      content="Website compliance audit, delivered in 24 hours"
+    />
     <meta
       name="twitter:description"
       content="Sixteen instruments measured on your public site, every finding sealed in a hash-chained ledger. 29,99 €, PDF within 24 hours."
@@ -95,7 +104,9 @@
             "@id": "https://erdalbirinci.github.io/codeforwhat/#product",
             "name": "Website compliance audit",
             "description": "A regulatory audit of a public website, delivered as a PDF within 24 hours, with a hash-chained evidence ledger behind every finding and five supporting documents.",
-            "brand": { "@id": "https://erdalbirinci.github.io/codeforwhat/#organization" },
+            "brand": {
+              "@id": "https://erdalbirinci.github.io/codeforwhat/#organization"
+            },
             "image": "https://erdalbirinci.github.io/codeforwhat/og.png",
             "url": "https://erdalbirinci.github.io/codeforwhat/",
             "offers": {
@@ -116,65 +127,145 @@
          keyboard user needs on the first keystroke, and the consent banner,
          which must be answerable before anything non-essential is loaded. */
       .skip-to-main {
-        position: absolute; left: -9999px; top: 0; z-index: 40;
-        background: #12151f; color: #e9edf8; padding: 10px 14px;
-        border-radius: 8px; font: 600 14px/1.4 system-ui, sans-serif;
+        position: absolute;
+        left: -9999px;
+        top: 0;
+        z-index: 40;
+        background: #12151f;
+        color: #e9edf8;
+        padding: 10px 14px;
+        border-radius: 8px;
+        font:
+          600 14px/1.4 system-ui,
+          sans-serif;
       }
-      .skip-to-main:focus { left: 12px; top: 12px; }
+      .skip-to-main:focus {
+        left: 12px;
+        top: 12px;
+      }
       .no-script-links {
-        font: 14px/1.6 system-ui, sans-serif;
-        background: #f6f7fb; color: #16192a;
-        border-bottom: 1px solid #e3e6ef; padding: 12px 20px;
+        font:
+          14px/1.6 system-ui,
+          sans-serif;
+        background: #f6f7fb;
+        color: #16192a;
+        border-bottom: 1px solid #e3e6ef;
+        padding: 12px 20px;
       }
-      .no-script-links p { margin: 0 0 6px; color: #4a5170; }
+      .no-script-links p {
+        margin: 0 0 6px;
+        color: #4a5170;
+      }
       .no-script-links ul {
-        display: flex; flex-wrap: wrap; gap: 6px 18px;
-        margin: 0; padding: 0; list-style: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
       }
       .cookie-banner {
-        position: fixed; inset: auto 16px 16px 16px; z-index: 30;
-        background: #12151f; color: #e9edf8;
-        border: 1px solid #2b3247; border-radius: 14px;
+        position: fixed;
+        inset: auto 16px 16px 16px;
+        z-index: 30;
+        background: #12151f;
+        color: #e9edf8;
+        border: 1px solid #2b3247;
+        border-radius: 14px;
         box-shadow: 0 18px 48px rgba(6, 8, 16, 0.45);
         padding: 18px 20px;
-        font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+        font:
+          14px/1.55 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
       }
-      .cookie-banner[hidden] { display: none; }
-      .cookie-banner-in { max-width: 1080px; margin: 0 auto; }
+      .cookie-banner[hidden] {
+        display: none;
+      }
+      .cookie-banner-in {
+        max-width: 1080px;
+        margin: 0 auto;
+      }
       .cookie-banner h2 {
-        margin: 0 0 6px; font-size: 15px; letter-spacing: -0.01em;
+        margin: 0 0 6px;
+        font-size: 15px;
+        letter-spacing: -0.01em;
       }
-      .cookie-banner p { margin: 0 0 10px; color: #b3bcd4; }
-      .cookie-banner a { color: #8fa6ff; }
-      .cookie-banner-actions {
-        display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px;
-      }
-      .cb-btn {
-        font: inherit; font-weight: 600; cursor: pointer;
-        padding: 9px 16px; border-radius: 9px;
-        border: 1px solid #3a4258;
-        background: #1b2030; color: #e9edf8;
-      }
-      .cb-btn:hover { background: #232a3d; }
-      .cb-btn:focus-visible, .cookie-banner a:focus-visible {
-        outline: 2px solid #8fa6ff; outline-offset: 2px;
-      }
-      .cookie-banner-cats {
-        display: flex; flex-wrap: wrap; gap: 8px 20px;
-        padding-top: 10px; border-top: 1px solid #232a3d;
+      .cookie-banner p {
+        margin: 0 0 10px;
         color: #b3bcd4;
       }
-      .cookie-banner-cats label { display: inline-flex; gap: 8px; align-items: center; }
+      .cookie-banner a {
+        color: #8fa6ff;
+      }
+      .cookie-banner-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 0 0 10px;
+      }
+      .cb-btn {
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 9px 16px;
+        border-radius: 9px;
+        border: 1px solid #3a4258;
+        background: #1b2030;
+        color: #e9edf8;
+      }
+      .cb-btn:hover {
+        background: #232a3d;
+      }
+      .cb-btn:focus-visible,
+      .cookie-banner a:focus-visible {
+        outline: 2px solid #8fa6ff;
+        outline-offset: 2px;
+      }
+      .cookie-banner-cats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        padding-top: 10px;
+        border-top: 1px solid #232a3d;
+        color: #b3bcd4;
+      }
+      .cookie-banner-cats label {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+      }
       @media (max-width: 560px) {
-        .cookie-banner { inset: auto 8px 8px 8px; padding: 14px; }
-        .cb-btn { flex: 1 1 45%; }
+        .cookie-banner {
+          inset: auto 8px 8px 8px;
+          padding: 14px;
+        }
+        .cb-btn {
+          flex: 1 1 45%;
+        }
       }
       @media (prefers-color-scheme: light) {
-        .cookie-banner { background: #ffffff; color: #16192a; border-color: #d9deeb; }
-        .cookie-banner p, .cookie-banner-cats { color: #4a5170; }
-        .cookie-banner a { color: #3f5be0; }
-        .cb-btn { background: #f1f3f9; color: #16192a; border-color: #c9d0e2; }
-        .cb-btn:hover { background: #e6eaf4; }
+        .cookie-banner {
+          background: #ffffff;
+          color: #16192a;
+          border-color: #d9deeb;
+        }
+        .cookie-banner p,
+        .cookie-banner-cats {
+          color: #4a5170;
+        }
+        .cookie-banner a {
+          color: #3f5be0;
+        }
+        .cb-btn {
+          background: #f1f3f9;
+          color: #16192a;
+          border-color: #c9d0e2;
+        }
+        .cb-btn:hover {
+          background: #e6eaf4;
+        }
       }
     </style>
   </head>
@@ -187,13 +278,22 @@
       The script at the foot of this file hides it the moment it runs, so a
       browser with JavaScript never sees it twice alongside the real footer.
     -->
-    <nav id="no-script-links" class="no-script-links" aria-label="Site documents">
+    <nav
+      id="no-script-links"
+      class="no-script-links"
+      aria-label="Site documents"
+    >
       <p>Site documents:</p>
       <ul>
         <li><a href="privacy/">Privacy notice</a></li>
-        <li><a href="privacy/#do-not-sell">Do Not Sell or Share My Personal Information</a></li>
+        <li>
+          <a href="privacy/#do-not-sell"
+            >Do Not Sell or Share My Personal Information</a
+          >
+        </li>
         <li><a href="cookies/">Cookie policy</a></li>
         <li><a href="accessibility/">Accessibility statement</a></li>
+        <li><a href="compliance/">Compliance register</a></li>
         <li><a href="legal/">Legal notice and terms</a></li>
         <li><a href="verify/">Verify a dossier</a></li>
       </ul>
@@ -227,14 +327,27 @@
           <a href="cookies/">cookie policy</a>.
         </p>
         <div class="cookie-banner-actions">
-          <button type="button" class="cb-btn" data-consent="accept">Accept all</button>
-          <button type="button" class="cb-btn" data-consent="reject">Reject all</button>
-          <button type="button" class="cb-btn" data-consent="save">Save choices</button>
+          <button type="button" class="cb-btn" data-consent="accept">
+            Accept all
+          </button>
+          <button type="button" class="cb-btn" data-consent="reject">
+            Reject all
+          </button>
+          <button type="button" class="cb-btn" data-consent="save">
+            Save choices
+          </button>
         </div>
         <div class="cookie-banner-cats">
-          <label><input type="checkbox" checked disabled /> Strictly necessary</label>
-          <label><input type="checkbox" data-purpose="analytics" /> Analytics</label>
-          <label><input type="checkbox" data-purpose="marketing" /> Marketing</label>
+          <label
+            ><input type="checkbox" checked disabled /> Strictly
+            necessary</label
+          >
+          <label
+            ><input type="checkbox" data-purpose="analytics" /> Analytics</label
+          >
+          <label
+            ><input type="checkbox" data-purpose="marketing" /> Marketing</label
+          >
         </div>
       </div>
     </section>
@@ -268,7 +381,7 @@
             choice: choice,
             purposes: purposes,
             at: new Date().toISOString(),
-            gpc: navigator.globalPrivacyControl === true
+            gpc: navigator.globalPrivacyControl === true,
           };
           try {
             localStorage.setItem(KEY, JSON.stringify(value));
@@ -287,7 +400,8 @@
             var analytics = banner.querySelector('[data-purpose="analytics"]');
             var marketing = banner.querySelector('[data-purpose="marketing"]');
             choice =
-              (analytics && analytics.checked) || (marketing && marketing.checked)
+              (analytics && analytics.checked) ||
+              (marketing && marketing.checked)
                 ? "custom"
                 : "reject";
           }

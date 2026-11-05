@@ -178,8 +178,8 @@ describe("extra coverage wave", () => {
     );
     assert.equal(
       added.length,
-      43,
-      "the second and third waves added forty-three instruments",
+      47,
+      "the second and third waves added forty-seven instruments",
     );
     for (const id of added) {
       const own = CONTROLS.filter((c) => c.framework === id);

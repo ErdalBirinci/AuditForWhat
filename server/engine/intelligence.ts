@@ -319,4 +319,8 @@ const FRAMEWORK_LABEL: Record<FrameworkId, string> = {
   iso2: "ISO 27018/27799",
   tcfpol: "TCF policies",
   aistd: "AI assurance",
+  biometric: "BIPA/CUBI",
+  psbar: "PSBAR/WAD",
+  tretk: "ETK 6563",
+  dga: "DGA",
 };

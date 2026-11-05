@@ -83,6 +83,11 @@ export default defineConfig({
         // answering HTTP 404 and redirecting in JavaScript is a page that
         // works in a browser and is broken in every link checker and preview.
         verify: fileURLToPath(new URL("./verify/index.html", import.meta.url)),
+        // The register an independent auditor reads first: one table of every
+        // instrument this site is in the reach of, and the page that answers it.
+        compliance: fileURLToPath(
+          new URL("./compliance/index.html", import.meta.url),
+        ),
         // The three documents a compliance audit of this site looks for, each at
         // its own path so it can be linked, read and cited without the bundle.
         privacy: fileURLToPath(
