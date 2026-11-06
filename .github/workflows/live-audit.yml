@@ -1,0 +1,120 @@
+name: Audit the live engine
+
+# `verify-live.yml` asks the deployment questions *about* itself — which rule
+# table it runs, whether a page answers. None of those run an audit, and an
+# audit is the product: the crawl, the scoring, the seal, the dossier download
+# and the PDF can all break while `/api/health` stays green and every page keeps
+# loading. The first person to notice would be a paying customer.
+#
+# So this workflow does what a customer does, on a schedule and after every
+# engine deploy: it buys nothing and starts the same audit the console starts,
+# then downloads the dossier, verifies the hash chain in the runner, asks the
+# host to verify its own HMAC, renders the PDF with the console's own builder,
+# and posts those bytes back through the download route the browser uses.
+#
+# What it is not: a load test, a crawl of somebody else's site, or a check of the
+# payment path. It audits one real, public, low-traffic target — this project's
+# own published site — because that is the only address it may hammer without
+# asking anybody.
+#
+# File history matters here: a failure that no earlier check could see (a
+# dossier that renders to a truncated PDF, a seal that verifies on the host but
+# not from the file) is exactly what this catches. It has already caught two.
+
+on:
+  # After each engine deploy, because that is when the product changed.
+  workflow_run:
+    workflows: ["Deploy the engine"]
+    types: [completed]
+  schedule:
+    # Monday 04:40 UTC: after the weekly picture is stable, before the week's
+    # work, and away from the daily backup at 03:10.
+    - cron: "40 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: live-audit
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # A failed audit files an issue; a passing one closes it. Same channel as the
+  # rest of the live checks, so the operator has one place to look.
+  issues: write
+
+jobs:
+  audit:
+    # A deploy that failed already says so on its own run, and auditing a host
+    # holding the previous image would report a healthy product that is not this
+    # commit's.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    # An audit is a real crawl with a browser on the other side; the ceiling is
+    # the audit's own 240s request timeout plus install, not a guess at speed.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      # The operator token is derived rather than stored a second time: one
+      # passphrase already opens the console and authenticates the API.
+      - name: Derive the operator token
+        env:
+          MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MPR_PASSPHRASE}" ]; then
+            echo "::error::MPR_PASSPHRASE is not set, so there is no token to authenticate an audit with."
+            exit 1
+          fi
+          token="$(npm run --silent token:derive)"
+          if [ -z "${token}" ]; then
+            echo "::error::token:derive printed nothing."
+            exit 1
+          fi
+          echo "::add-mask::${token}"
+          echo "SA_API_TOKEN=${token}" >> "${GITHUB_ENV}"
+
+      - name: Run the audit and verify what it produced
+        # The output is kept as well as printed: the alert step quotes it, and a
+        # notification that says "the audit failed" without the failing line
+        # sends the reader to a log to find out which one.
+        run: |
+          set -o pipefail
+          npm run audit:live 2>&1 | tee "${RUNNER_TEMP}/live-audit.log"
+
+      - name: Keep the dossier and the report
+        # The proof of a run should outlive the run. Both files are the
+        # customer's artefacts, not repository material, so they travel as an
+        # artifact and never into the tree.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: live-audit-${{ github.run_id }}
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Say so when the audit is red
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: failed
+          ALERT_SUBJECT: The live audit failed
+          ALERT_DETAIL_FILE: ${{ runner.temp }}/live-audit.log
+        run: npm run alert:live
+
+      - name: Clear the alert once the audit passes
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: recovered
+          ALERT_SUBJECT: The live audit is passing
+        run: npm run alert:live
