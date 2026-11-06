@@ -23,7 +23,17 @@ name: Deploy the engine
 #      this commit ships, and the pages check catches a tree that a CDN is
 #      still serving from before.
 #
-#   5. a rollback, when that check is red. The image this job found serving
+#   5. `audit:live`, because the health check cannot see the product. A deploy
+#      can keep every page loading and `/api/health` green while the crawl, the
+#      scoring, the seal or the dossier download is broken — the first person to
+#      notice would be a paying customer. So this job runs the same audit the
+#      weekly workflow runs, against the engine it just deployed, and a score
+#      under the floor, a blocking finding or a seal that does not verify fails
+#      the deploy. It runs *here* rather than beside it for one reason: a check
+#      in another workflow cannot fail this deploy, and this deploy is the thing
+#      that would have to be undone.
+#
+#   6. a rollback, when either live check is red. The image this job found serving
 #      *before* it deployed is put back, and the rule stamp is read again before
 #      the job says it recovered. A red check after a deploy is not a pending
 #      problem: the bad image is already answering, and every dossier it hands
@@ -186,11 +196,53 @@ jobs:
           set -o pipefail
           npm run verify:live 2>&1 | tee -a "${RUNNER_TEMP}/engine.log"
 
-      - name: Put the previous release back when the live check is red
-        # `steps.verify.outcome`, not `failure()` alone: a deploy that never
-        # reached the host is a deploy the host never left, and rolling back
-        # there would replace a working release with an older one for nothing.
-        if: failure() && steps.verify.outcome == 'failure'
+      - name: Derive the operator token for the audit
+        # Derived, not stored a second time: one passphrase already opens the
+        # console and authenticates the API, and the weekly job derives the same
+        # token the same way. Masked before it reaches the environment so a
+        # failure cannot print it.
+        env:
+          MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          # A missing passphrase fails the deploy rather than skipping the
+          # audit: an unverified deploy that reports success is the condition
+          # this workflow exists to remove. It is deliberately *not* a rollback
+          # trigger — nothing is known to be wrong with the release, only with
+          # the runner.
+          if [ -z "${MPR_PASSPHRASE}" ]; then
+            echo "::error::MPR_PASSPHRASE is not set, so the audit this deploy is gated on cannot run."
+            exit 1
+          fi
+          token="$(npm run --silent token:derive)"
+          if [ -z "${token}" ]; then
+            echo "::error::token:derive printed nothing."
+            exit 1
+          fi
+          echo "::add-mask::${token}"
+          echo "SA_API_TOKEN=${token}" >> "${GITHUB_ENV}"
+
+      - name: Audit the live engine and verify its seal
+        id: audit
+        # What a customer does, against the engine this commit just deployed: a
+        # real crawl of the published site, the record read back from the store,
+        # the sealed dossier downloaded and its hash chain replayed in this
+        # runner, the host's own HMAC verified, and the PDF rendered and
+        # re-downloaded byte for byte. The floor is a repository variable so it
+        # moves with the site's honest baseline instead of needing an edit here.
+        env:
+          LIVE_AUDIT_MIN_SCORE: ${{ vars.LIVE_AUDIT_MIN_SCORE || '70' }}
+        run: |
+          set -o pipefail
+          npm run audit:live 2>&1 | tee -a "${RUNNER_TEMP}/engine.log"
+
+      - name: Put the previous release back when a live check is red
+        # `steps.verify.outcome` and `steps.audit.outcome`, not `failure()`
+        # alone: a deploy that never reached the host is a deploy the host never
+        # left, and a runner that lost its token has found out nothing about the
+        # release. Rolling back either would replace a working image with an
+        # older one for nothing. A red *check* is what this step answers.
+        if: failure() && (steps.verify.outcome == 'failure' || steps.audit.outcome == 'failure')
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           PREVIOUS_IMAGE: ${{ steps.previous.outputs.image }}
