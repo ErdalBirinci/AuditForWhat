@@ -26,6 +26,7 @@
     "engine:live": "node scripts/engine-live.mjs",
     "verify": "node --import tsx scripts/verify-seal.ts",
     "verify:live": "node --import tsx scripts/verify-live.ts",
+    "alert:live": "node --import tsx scripts/live-alert.ts",
     "build:site": "vite build && node scripts/check-public-bundle.mjs dist",
     "smoke:site": "node scripts/smoke-site.mjs dist",
     "og:image": "node --import tsx scripts/og-image.ts"

@@ -46,6 +46,9 @@ concurrency:
 
 permissions:
   contents: read
+  # The alert is an issue: this workflow files one when the check fails and
+  # closes it when the check passes again.
+  issues: write
 
 jobs:
   verify:
@@ -70,10 +73,37 @@ jobs:
         run: npm ci
 
       - name: Ask the live site and engine what they are running
+        id: verify
         # Empty variables fall back to the addresses the repository publishes to
         # (`scripts/verify-live.ts`), so this job works without any repository
         # variable being set first; a fork or a self-hosted copy overrides them.
+        #
+        # The output is kept as well as printed: the step after this one quotes
+        # it, and a notification that says "the check failed" without the line
+        # that failed sends the reader to a log to find out which one.
         env:
           VERIFY_SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
           VERIFY_ENGINE_ORIGIN: ${{ vars.ENGINE_ORIGIN }}
-        run: npm run verify:live
+        run: |
+          set -o pipefail
+          npm run verify:live 2>&1 | tee "${RUNNER_TEMP}/verify-live.log"
+
+      - name: Say so when the check is red
+        # `failure()`, not `always()`: a passing run has nothing to announce,
+        # and a message on every pass is how a channel is trained to be ignored.
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: failed
+          ALERT_SUBJECT: Live site or engine check failed
+          ALERT_DETAIL_FILE: ${{ runner.temp }}/verify-live.log
+        run: npm run alert:live
+
+      - name: Clear the alert once the check passes again
+        # An alert that never clears teaches the reader to ignore the next one.
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: recovered
+          ALERT_SUBJECT: Live site and engine check out
+        run: npm run alert:live
