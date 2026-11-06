@@ -67,6 +67,16 @@ describe("engine deploy workflow", () => {
     );
   });
 
+  it("gives the alert something to quote when it refuses to deploy", () => {
+    // The queue guard opened an issue with an empty body once: the reason it
+    // refused was printed to the job log and never into the file the alert
+    // quotes, so the notification said "failed" and nothing else.
+    assert.match(
+      workflow,
+      /::error::${busy}[sS]{0,160}tee -a "${RUNNER_TEMP}/engine.log"/,
+    );
+  });
+
   it("keeps the rollback target resolved before the deploy replaces it", () => {
     assert.match(workflow, /^\s+id: previous$/m);
     assert.ok(

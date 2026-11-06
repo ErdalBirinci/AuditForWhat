@@ -128,9 +128,13 @@ jobs:
             exit 0
           fi
           busy="$(printf '%s' "${health}" | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{const q=JSON.parse(s).queue||{};process.stdout.write(String((q.running||0)+(q.queued||0)))})')"
-          echo "audits running or queued: ${busy}"
+          # Kept for the alert step, which quotes this file. A refusal with an
+          # empty body tells the operator that something failed and not what,
+          # which is how a real cause gets missed — this step opened exactly such
+          # an issue on 2026-11-06, with nothing in it.
+          echo "audits running or queued: ${busy}" | tee -a "${RUNNER_TEMP}/engine.log"
           if [ "${busy}" != "0" ]; then
-            echo "::error::${busy} audit(s) are running or queued. A deploy stops the machine and would kill them mid-crawl. Re-run this job when the queue is empty."
+            echo "::error::${busy} audit(s) are running or queued. A deploy stops the machine and would kill them mid-crawl. Re-run this job when the queue is empty." | tee -a "${RUNNER_TEMP}/engine.log"
             exit 1
           fi
 

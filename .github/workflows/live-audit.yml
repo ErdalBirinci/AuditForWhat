@@ -39,7 +39,11 @@ on:
 
 concurrency:
   group: live-audit
-  cancel-in-progress: true
+  # Never cancelled. A cancelled audit is a check that never reported: the crawl
+  # is thrown away mid-run and no alarm is raised, which reads exactly like a
+  # healthy week. A second trigger queues behind the first instead, and since
+  # both crawl the same target, waiting costs a few minutes and proves something.
+  cancel-in-progress: false
 
 permissions:
   contents: read

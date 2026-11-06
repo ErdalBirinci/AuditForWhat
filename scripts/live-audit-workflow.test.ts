@@ -33,4 +33,10 @@ describe("live audit workflow", () => {
     assert.match(workflow, /ALERT_STATE: recovered/);
     assert.match(workflow, /ALERT_SCOPE: live audit/);
   });
+
+  it("never cancels an audit that is already running", () => {
+    // A cancelled run is a check that never reported: the crawl is thrown away
+    // and no alarm is raised, which reads exactly like a healthy week.
+    assert.match(workflow, /cancel-in-progress: false/);
+  });
 });
