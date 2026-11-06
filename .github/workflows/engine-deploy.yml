@@ -113,7 +113,13 @@ jobs:
         # Deliberately not left to the CI workflow: that one runs beside this
         # one, not before it, and a deploy that waited on another job's green
         # light is a deploy that ships whatever raced past it.
-        run: npm run lint && npm test
+        run: |
+          set -eo pipefail
+          # Into the alert's file as well as the job log: a red lint opened an
+          # empty issue once, because everything before the deploy wrote only to
+          # a log nobody reads after a notification.
+          npm run lint 2>&1 | tee -a "${RUNNER_TEMP}/engine.log"
+          npm test 2>&1 | tee -a "${RUNNER_TEMP}/engine.log"
 
       - name: Refuse to interrupt a running audit
         # A stopped machine does not pause a crawl, it ends it. The queue is

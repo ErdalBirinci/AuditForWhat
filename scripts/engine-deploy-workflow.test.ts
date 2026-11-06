@@ -69,11 +69,15 @@ describe("engine deploy workflow", () => {
 
   it("gives the alert something to quote when it refuses to deploy", () => {
     // The queue guard opened an issue with an empty body once: the reason it
-    // refused was printed to the job log and never into the file the alert
-    // quotes, so the notification said "failed" and nothing else.
-    assert.match(
-      workflow,
-      /::error::${busy}[sS]{0,160}tee -a "${RUNNER_TEMP}/engine.log"/,
+    // refused went to the job log and never into the file the alert quotes.
+    const guard = workflow.slice(
+      workflow.indexOf('echo "audits running or queued:'),
+      workflow.indexOf("      - name: Install flyctl"),
+    );
+    assert.ok(guard.includes("audits running or queued: ${busy}"));
+    assert.ok(
+      guard.split("tee -a").length - 1 >= 2,
+      "both guard lines must reach the alert log",
     );
   });
 
