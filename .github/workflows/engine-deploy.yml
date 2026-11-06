@@ -1,0 +1,160 @@
+name: Deploy the engine
+
+# Merging a rule change used to be half a job: the table moved on `main`, and the
+# container kept deciding verdicts by the previous one until somebody
+# remembered to run `flyctl deploy` from their own machine. `verify-live.yml`
+# reports that gap; this closes it.
+#
+# What runs, in this order, and why the order is the point:
+#
+#   1. the same checks every pull request gets, on the commit being deployed.
+#      The image is built on Fly from this commit, so a red test here means a
+#      red image there — and a deploy is not the place to discover it.
+#   2. a queue check. A Fly volume is attached to one machine, so a rolling
+#      deploy stops it: an audit that is crawling at that moment dies mid-run
+#      and the customer holds a dossier that stopped. If the queue is not
+#      empty, this job refuses and says so rather than killing the work.
+#   3. the deploy itself, on Fly's builder (`--remote-only`), which is the same
+#      path a manual deploy takes — including the Chromium layer that a
+#      machine without Docker could not reproduce locally.
+#   4. `verify:live`, which asks the host afterwards what it is running. A
+#      deploy that finished is not a deploy that took effect: the rule stamp in
+#      `/api/health` is the only proof that the machine now serves the table
+#      this commit ships, and the pages check catches a tree that a CDN is
+#      still serving from before.
+#
+# The credential is `FLY_API_TOKEN`, an app-scoped deploy token: it can deploy
+# this one app and nothing else, so a runner that is compromised reaches no
+# other machine and cannot read the app's secrets.
+
+on:
+  push:
+    branches: [main]
+    # What the image is built from. `Dockerfile` copies each of these paths by
+    # name, so this list is that list: a change to anything the image carries
+    # deploys, and a change to a document or a workflow does not roll the
+    # machine for nothing.
+    paths:
+      - "server/**"
+      - "src/**"
+      - "api/**"
+      - "scripts/**"
+      - "public/**"
+      - "legal/**"
+      - "privacy/**"
+      - "cookies/**"
+      - "accessibility/**"
+      - "compliance/**"
+      - "demo/**"
+      - "MPR/**"
+      - "verify/**"
+      - "index.html"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - "tsconfig.server.json"
+      - "package.json"
+      - "package-lock.json"
+      - "Dockerfile"
+      - "fly.toml"
+      - ".github/workflows/engine-deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: engine-deploy
+  # Never cancelled. A deploy cut off halfway is a machine in a state nobody
+  # chose, and the next push is only minutes away — it will queue instead.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP: codeforwhat-engine
+      ENGINE: https://codeforwhat-engine.fly.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check, lint and test
+        # Deliberately not left to the CI workflow: that one runs beside this
+        # one, not before it, and a deploy that waited on another job's green
+        # light is a deploy that ships whatever raced past it.
+        run: npm run lint && npm test
+
+      - name: Refuse to interrupt a running audit
+        # A stopped machine does not pause a crawl, it ends it. The queue is
+        # open to read without a token, which is what makes this check possible
+        # from a runner that holds no operator credential.
+        run: |
+          set -euo pipefail
+          health="$(curl -fsS -m 20 "${ENGINE}/api/health" || true)"
+          if [ -z "${health}" ]; then
+            # A host that is already down is exactly what a deploy is for.
+            echo "::warning::${ENGINE} did not answer /api/health; deploying anyway, since a stopped host is what a deploy fixes."
+            exit 0
+          fi
+          busy="$(printf '%s' "${health}" | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{const q=JSON.parse(s).queue||{};process.stdout.write(String((q.running||0)+(q.queued||0)))})')"
+          echo "audits running or queued: ${busy}"
+          if [ "${busy}" != "0" ]; then
+            echo "::error::${busy} audit(s) are running or queued. A deploy stops the machine and would kill them mid-crawl. Re-run this job when the queue is empty."
+            exit 1
+          fi
+
+      - name: Install flyctl
+        # Pinned to a version and fetched over TLS from the project's own
+        # release assets, rather than piping an installer or tracking `master`:
+        # the tool that ships to production should be the tool that was tested.
+        run: |
+          set -euo pipefail
+          version="0.5.1"
+          mkdir -p "${HOME}/bin"
+          curl -sSL --fail --retry 3 \
+            "https://github.com/superfly/flyctl/releases/download/v${version}/flyctl_${version}_Linux_x86_64.tar.gz" \
+            -o /tmp/flyctl.tgz
+          tar -xzf /tmp/flyctl.tgz -C "${HOME}/bin" flyctl
+          chmod 755 "${HOME}/bin/flyctl"
+          echo "${HOME}/bin" >> "${GITHUB_PATH}"
+
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FLY_API_TOKEN}" ]; then
+            echo "::error::FLY_API_TOKEN is not set. Add an app-scoped deploy token: flyctl tokens create deploy --app ${APP}"
+            exit 1
+          fi
+          flyctl version
+          # `--remote-only` for the reason the docs give: Fly's builder is where
+          # the Chromium layer is installed, and it keeps the image identical to
+          # the one a manual deploy produces.
+          flyctl deploy --remote-only --yes --app "${APP}"
+
+      - name: Ask the live engine what it is running
+        # The step the whole workflow exists for. `verify:live` compares the
+        # host's rule stamp with the table in this commit and loads the public
+        # pages, so a deploy that did not take effect is a red run rather than a
+        # silent one.
+        run: npm run verify:live
+
+      - name: What is live now
+        if: always()
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          flyctl releases --app "${APP}" 2>/dev/null | head -5 || true
+          curl -fsS -m 20 "${ENGINE}/api/health" \
+            | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{const h=JSON.parse(s);process.stdout.write(`health: ok=${h.ok} rules=${h.rules} audits=${h.store?.audits} auth=${h.auth?.required}\n`)})' \
+            || true
