@@ -95,6 +95,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ALERT_STATE: failed
+          ALERT_SCOPE: site and engine
           ALERT_SUBJECT: Live site or engine check failed
           ALERT_DETAIL_FILE: ${{ runner.temp }}/verify-live.log
         run: npm run alert:live
@@ -105,5 +106,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ALERT_STATE: recovered
+          ALERT_SCOPE: site and engine
           ALERT_SUBJECT: Live site and engine check out
         run: npm run alert:live

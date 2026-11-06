@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   ALERT_TITLE,
+  alertTitle,
   clip,
   issueBody,
   recoveryComment,
@@ -101,6 +102,18 @@ describe("recoveryComment", () => {
       details: " ",
     });
     assert.doesNotMatch(comment, /```/);
+  });
+});
+
+describe("alertTitle", () => {
+  it("scopes the issue to the check that owns it", () => {
+    assert.equal(alertTitle("live audit"), `${ALERT_TITLE} (live audit)`);
+    assert.notEqual(alertTitle("live audit"), alertTitle("site and engine"));
+  });
+
+  it("falls back to the plain title when there is no scope", () => {
+    assert.equal(alertTitle(""), ALERT_TITLE);
+    assert.equal(alertTitle("   "), ALERT_TITLE);
   });
 });
 

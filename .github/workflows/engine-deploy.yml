@@ -160,6 +160,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ALERT_STATE: failed
+          ALERT_SCOPE: engine deploy
           ALERT_SUBJECT: Engine deploy or live check failed
           # One file for both steps above: the alert quotes whichever of them
           # failed, and the reader should not have to guess which one it was.
@@ -171,6 +172,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ALERT_STATE: recovered
+          ALERT_SCOPE: engine deploy
           ALERT_SUBJECT: Engine deploy verified
         run: npm run alert:live
 

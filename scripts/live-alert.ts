@@ -35,8 +35,21 @@
  * which is the output of the step that went red.
  */
 
-/** The title that identifies the open issue, and therefore the dedupe key. */
+/** The title every alert issue starts with; the scope is appended to it. */
 export const ALERT_TITLE = "Live deployment check is failing";
+
+/**
+ * The issue one check owns.
+ *
+ * A single title for every check was a bug with a shape: the checks share a
+ * channel, so a passing page check closed the issue an audit failure had just
+ * opened — the alarm went quiet while the thing it named was still broken. The
+ * scope is each workflow's name for itself, and a check closes only its own.
+ */
+export function alertTitle(scope: string): string {
+  const trimmed = scope.trim();
+  return trimmed ? ALERT_TITLE + " (" + trimmed + ")" : ALERT_TITLE;
+}
 
 /** How much of the failing output is quoted. Enough for every failing line a
  *  check can print, short enough that an issue stays readable on a phone. */
@@ -48,6 +61,8 @@ export interface AlertInput {
   details: string;
   runUrl: string | null;
   mention: string;
+  /** Which check this issue belongs to; empty means the single-check setup. */
+  scope?: string;
 }
 
 /**
@@ -101,6 +116,7 @@ export function issueBody(input: AlertInput, now = new Date()): string {
     "document, or a host that answers without a token.",
     "",
     `- State: **${input.state}** (${heading})`,
+    ...(input.scope ? [`- Check: **${input.scope}**`] : []),
     ...(input.runUrl ? [`- Run: ${input.runUrl}`] : []),
     "",
     "What the check said:",
@@ -159,6 +175,35 @@ async function github(
   return { status: response.status, json };
 }
 
+/**
+ * The open issue one check owns, or `undefined`.
+ *
+ * Asked twice, seconds apart, because GitHub's issue list is eventually
+ * consistent: an issue the failure step created a moment ago can be missing
+ * from the next read, which made recovery answer "nothing to close" and left an
+ * alert open for a run that had already gone green.
+ */
+async function findOpenIssue(
+  token: string,
+  repo: string,
+  title: string,
+): Promise<{ number?: number } | undefined> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const list = await github(
+      token,
+      "GET",
+      `/repos/${repo}/issues?state=open&per_page=100`,
+    );
+    const issues = Array.isArray(list.json)
+      ? (list.json as { title?: unknown; number?: number }[])
+      : [];
+    const found = issues.find((issue) => issue?.title === title);
+    if (found) return found;
+    if (attempt === 0) await new Promise((done) => setTimeout(done, 2500));
+  }
+  return undefined;
+}
+
 async function main(): Promise<number> {
   const state = env("ALERT_STATE") === "recovered" ? "recovered" : "failed";
   const subject =
@@ -167,6 +212,9 @@ async function main(): Promise<number> {
       ? "Live check is passing again"
       : "Live verification failed");
 
+  /* Which check is speaking. Without it every check shares one issue, and one
+     passing check silences another's failure. */
+  const scope = env("ALERT_SCOPE");
   const detailFile = env("ALERT_DETAIL_FILE");
   let details = env("ALERT_DETAIL");
   if (detailFile) {
@@ -209,7 +257,7 @@ async function main(): Promise<number> {
     if (typeof owner === "string" && owner) mention = `@${owner}`;
   }
 
-  const input: AlertInput = { state, subject, details, runUrl, mention };
+  const input: AlertInput = { state, subject, details, runUrl, mention, scope };
 
   // ── channel 1: the issue ────────────────────────────────────────────────
   if (!token) {
@@ -221,10 +269,7 @@ async function main(): Promise<number> {
         "GET",
         `/repos/${repo}/issues?state=open&per_page=100`,
       );
-      const issues = Array.isArray(list.json)
-        ? (list.json as { title?: unknown; number?: number }[])
-        : [];
-      const existing = issues.find((issue) => issue?.title === ALERT_TITLE);
+      const existing = await findOpenIssue(token, repo, alertTitle(scope));
 
       if (state === "recovered") {
         if (existing) {
@@ -264,7 +309,7 @@ async function main(): Promise<number> {
         }
       } else {
         const created = await github(token, "POST", `/repos/${repo}/issues`, {
-          title: ALERT_TITLE,
+          title: alertTitle(scope),
           body: issueBody(input),
         });
         if (created.status >= 300) {

@@ -117,6 +117,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ALERT_STATE: failed
+          ALERT_SCOPE: live audit
           ALERT_SUBJECT: The live audit failed
           ALERT_DETAIL_FILE: ${{ runner.temp }}/live-audit.log
         run: npm run alert:live
@@ -126,5 +127,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ALERT_STATE: recovered
+          ALERT_SCOPE: live audit
           ALERT_SUBJECT: The live audit is passing
         run: npm run alert:live
