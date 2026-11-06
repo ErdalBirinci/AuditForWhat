@@ -150,7 +150,7 @@ jobs:
         run: |
           set -o pipefail
           releases="$(flyctl releases --json --app "${APP}" 2>/dev/null || true)"
-          if ! printf '%s' "${releases}" | npm run --silent engine:rollback plan >> "${GITHUB_OUTPUT}"; then
+          if ! printf '%s' "${releases}" | npm run --silent engine:rollback -- plan >> "${GITHUB_OUTPUT}"; then
             echo "::warning::No complete release with an image was listed, so a failed live check would have nothing to roll back to."
           fi
           # The stamp this release is serving, so the rollback can prove the
@@ -215,7 +215,7 @@ jobs:
             sleep 10
             health="$(curl -fsS -m 20 "${ENGINE}/api/health" 2>/dev/null || true)"
             [ -n "${health}" ] || continue
-            if printf '%s' "${health}" | npm run --silent engine:rollback expect --rules "${PREVIOUS_RULES}"; then
+            if printf '%s' "${health}" | npm run --silent engine:rollback -- expect --rules "${PREVIOUS_RULES}"; then
               echo "ROLLBACK: release ${PREVIOUS_VERSION} is serving again on ${ENGINE}. The commit that failed the live check is not deployed; the engine is on the last release that passed." | tee -a "${LOG}"
               exit 0
             fi
