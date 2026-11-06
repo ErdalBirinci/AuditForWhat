@@ -31,6 +31,11 @@ on:
     # work, and away from the daily backup at 03:10.
     - cron: "40 4 * * 1"
   workflow_dispatch:
+    inputs:
+      min_score:
+        description: "Score floor for this run. Above 100 it always fails, which is how the red path is tested."
+        required: false
+        default: "70"
 
 concurrency:
   group: live-audit
@@ -86,6 +91,11 @@ jobs:
         # The output is kept as well as printed: the alert step quotes it, and a
         # notification that says "the audit failed" without the failing line
         # sends the reader to a log to find out which one.
+        env:
+          # The floor is a decision rather than a constant: a repository variable
+          # when the site's honest baseline moves, the dispatch form when the red
+          # path needs proving. An empty value falls through to 70.
+          LIVE_AUDIT_MIN_SCORE: ${{ github.event.inputs.min_score || vars.LIVE_AUDIT_MIN_SCORE || '70' }}
         run: |
           set -o pipefail
           npm run audit:live 2>&1 | tee "${RUNNER_TEMP}/live-audit.log"
