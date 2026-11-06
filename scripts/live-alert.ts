@@ -264,11 +264,6 @@ async function main(): Promise<number> {
     problems.push("no GH_TOKEN/GITHUB_TOKEN, so no issue could be filed");
   } else {
     try {
-      const list = await github(
-        token,
-        "GET",
-        `/repos/${repo}/issues?state=open&per_page=100`,
-      );
       const existing = await findOpenIssue(token, repo, alertTitle(scope));
 
       if (state === "recovered") {
