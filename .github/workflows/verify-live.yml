@@ -1,0 +1,79 @@
+name: Verify the live deployment
+
+# The checks that run before a publish all read this repository. None of them
+# asks the host what it is actually running, and both halves of this product
+# deploy outside `main`: the site is pushed to a second repository and built by
+# Pages on its own clock, and the engine is a container that keeps serving from
+# whatever image it was last given.
+#
+# That gap has already produced a real failure — a merged rule table, a green
+# CI, and a live engine still deciding verdicts by the previous table. Nothing
+# in the pipeline could see it, because nothing in the pipeline looked at the
+# deployment.
+#
+# So this workflow is the look. It reads seven public pages and `/api/health`,
+# and it needs no secret to do it: `/api/health` is open by design and the pages
+# are public. What it proves is narrow and worth having — the addresses answer
+# with their own documents, and the engine reports the control-table hash this
+# commit ships.
+#
+# When it fails after a merge that changed rules, the reading is not "CI broke":
+# it is "the engine has not been deployed", which is exactly the condition that
+# used to be invisible.
+#
+# Triggers:
+#   workflow_run   after the site publish finishes, because a publish is the
+#                  moment the live tree can disagree with this repository
+#   schedule       daily, so a restart, a rollback or a lapsed deploy is found
+#                  without anybody pushing anything
+#   workflow_dispatch  by hand, the form to use right after a deploy
+#
+# GitHub disables a scheduled workflow on a repository that has had no activity
+# for sixty days. That is a lapsed check rather than a broken one, and the
+# `workflow_run` trigger above keeps it moving whenever anything is published.
+
+on:
+  workflow_run:
+    workflows: ["Publish the public site"]
+    types: [completed]
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: verify-live
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    # A publish that failed has already said so on its own run. Verifying a
+    # tree that was never replaced would report the previous build as healthy,
+    # which is the confusion this job exists to remove.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        # The expected hash is computed from this repository's control table, so
+        # the comparison runs the same code the engine does. Reading a committed
+        # stamp instead would only prove that the file was committed.
+        run: npm ci
+
+      - name: Ask the live site and engine what they are running
+        # Empty variables fall back to the addresses the repository publishes to
+        # (`scripts/verify-live.ts`), so this job works without any repository
+        # variable being set first; a fork or a self-hosted copy overrides them.
+        env:
+          VERIFY_SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+          VERIFY_ENGINE_ORIGIN: ${{ vars.ENGINE_ORIGIN }}
+        run: npm run verify:live
