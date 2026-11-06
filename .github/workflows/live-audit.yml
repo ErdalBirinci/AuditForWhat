@@ -30,13 +30,6 @@ on:
     # Monday 04:40 UTC: after the weekly picture is stable, before the week's
     # work, and away from the daily backup at 03:10.
     - cron: "40 4 * * 1"
-    # TEMPORARY PROBE — removed in the commit that follows. It exists so the
-    # scheduler can be observed firing this exact workflow instead of trusting
-    # that a cron line means a run. Never lands on main as a permanent entry.
-    # One firing a day rather than one every ten minutes: a probe that keeps
-    # running real audits while nobody watches is a store filling up, and the
-    # thing being observed is the trigger, not the frequency.
-    - cron: "50 12 * * *"
   workflow_dispatch:
     inputs:
       min_score:

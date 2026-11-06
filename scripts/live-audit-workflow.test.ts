@@ -39,4 +39,16 @@ describe("live audit workflow", () => {
     // and no alarm is raised, which reads exactly like a healthy week.
     assert.match(workflow, /cancel-in-progress: false/);
   });
+
+  it("keeps exactly one weekly trigger, on Monday morning", () => {
+    // Monday 04:40 UTC. A cron that names another weekday is a silent gap, and
+    // a second cron left behind (a probe, a debugging aid) is a second crawl
+    // nobody meant to keep - neither shows up as a red run.
+    const crons = workflow
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("- cron:"))
+      .map((line) => line.split('"')[1]);
+    assert.deepEqual(crons, ["40 4 * * 1"]);
+  });
 });
