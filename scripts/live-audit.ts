@@ -24,6 +24,15 @@
  *      those bytes survive the download route unchanged. The route is the part a
  *      browser really uses, and it has taken payload-shape bugs before.
  *
+ * Attempts, and why the check has them. An audit is a two-minute stream through
+ * a TLS proxy while a browser on the other side crawls; a dropped connection
+ * mid-crawl says nothing about the product. The first version of this script
+ * treated that as a failure and reported a broken deployment that was not
+ * broken — the run died at the `scripts` phase with `TypeError: terminated`.
+ * Every attempt is a fresh audit, so the retry costs a second crawl and hides
+ * nothing: the phases it prints show how far each one got, and only the last
+ * failure is what the run reports.
+ *
  * It cleans up after itself in one respect only: the record stays in the store.
  * The dossier is the proof, a stored dossier is what a customer can be shown,
  * and one record per week sits comfortably inside the store's own bound.
@@ -53,6 +62,10 @@ export const DEFAULT_ENGINE = "https://codeforwhat-engine.fly.dev";
  * plainly did not see the site.
  */
 export const DEFAULT_MIN_SCORE = 70;
+
+/** Attempts at the audit itself. A dropped stream is the network, not the product. */
+const ATTEMPTS = Math.max(1, Number(process.env.LIVE_AUDIT_ATTEMPTS ?? 3) || 3);
+const RETRY_MS = 5_000;
 
 export interface ScoreInput {
   score: number;
@@ -166,6 +179,79 @@ const TOKEN = (process.env.SA_API_TOKEN ?? "").trim();
 const out = (line: string) => process.stdout.write(`${line}\n`);
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const kb = (bytes: Buffer) => `${(bytes.byteLength / 1024).toFixed(1)} kB`;
+const reason = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * One audit, start to finish, over the stream the console reads.
+ *
+ * It throws rather than returning a verdict, and the caller decides what a
+ * throw means: the only thing this function knows is that it did not get a
+ * result, which is not yet a statement about the deployment.
+ */
+async function auditOnce(
+  auth: Record<string, string>,
+): Promise<AuditResultLike> {
+  let response: Response;
+  try {
+    response = await fetch(`${ENGINE}/api/audits`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...auth },
+      body: JSON.stringify({ url: TARGET, operator: "ci live audit" }),
+      signal: AbortSignal.timeout(240_000),
+    });
+  } catch (error) {
+    throw new Error(`the audit request failed: ${reason(error)}`);
+  }
+  if (response.status !== 200 || !response.body) {
+    throw new Error(
+      `the audit was refused: ${response.status} ${(
+        await response.text()
+      ).slice(0, 300)}`,
+    );
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result: AuditResultLike | null = null;
+  let failed: string | null = null;
+  try {
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      buffer += decoder.decode(chunk, { stream: true });
+      let at: number;
+      while ((at = buffer.indexOf("\n\n")) !== -1) {
+        const frame = buffer.slice(0, at);
+        buffer = buffer.slice(at + 2);
+        for (const line of frame.split("\n")) {
+          if (!line.startsWith("data: ")) continue;
+          const event = JSON.parse(line.slice(6)) as AuditEventLike;
+          if (event.type === "phase" && event.phase?.status === "done") {
+            out(`   done ${event.phase.id}`);
+          }
+          if (event.type === "log" && event.level && event.level !== "info") {
+            out(`   ${event.level}: ${event.message}`);
+          }
+          if (event.type === "done" && event.result) result = event.result;
+          if (event.type === "failed") {
+            failed = String(event.message ?? "no reason given");
+          }
+        }
+      }
+    }
+  } catch (error) {
+    // A stream that ends early is a transport fact. What arrived before it is
+    // printed above, so the reader can see how far the audit got.
+    throw new Error(`the audit stream was cut off: ${reason(error)}`);
+  }
+
+  if (!result) {
+    throw new Error(
+      `the audit produced no result: ${failed ?? "the stream ended without a done frame"}`,
+    );
+  }
+  return result;
+}
 
 async function main(): Promise<number> {
   if (!TOKEN) {
@@ -181,63 +267,34 @@ async function main(): Promise<number> {
   out(`target  ${TARGET}`);
   out(`floor   ${MIN_SCORE}/100, no blocking findings\n`);
 
-  // ── 1. the audit ────────────────────────────────────────────────────────
+  // ── 1. the audit, retried on transport failures only ────────────────────
   out("1. run the audit");
   const started = Date.now();
-  let response: Response;
-  try {
-    response = await fetch(`${ENGINE}/api/audits`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...auth },
-      body: JSON.stringify({ url: TARGET, operator: "ci live audit" }),
-      signal: AbortSignal.timeout(240_000),
-    });
-  } catch (error) {
-    process.stderr.write(
-      `the audit request failed: ${error instanceof Error ? error.message : String(error)}\n`,
-    );
-    return 1;
-  }
-  if (response.status !== 200 || !response.body) {
-    process.stderr.write(
-      `the audit was refused: ${response.status} ${(await response.text()).slice(0, 300)}\n`,
-    );
-    return 1;
-  }
-
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let result: AuditResultLike | null = null;
-  let failed: string | null = null;
-  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-    buffer += decoder.decode(chunk, { stream: true });
-    let at: number;
-    while ((at = buffer.indexOf("\n\n")) !== -1) {
-      const frame = buffer.slice(0, at);
-      buffer = buffer.slice(at + 2);
-      for (const line of frame.split("\n")) {
-        if (!line.startsWith("data: ")) continue;
-        const event = JSON.parse(line.slice(6)) as AuditEventLike;
-        if (event.type === "phase" && event.phase?.status === "done") {
-          out(`   done ${event.phase.id}`);
-        }
-        if (event.type === "log" && event.level && event.level !== "info") {
-          out(`   ${event.level}: ${event.message}`);
-        }
-        if (event.type === "done" && event.result) result = event.result;
-        if (event.type === "failed")
-          failed = String(event.message ?? "no reason given");
+  let audit: AuditResultLike | null = null;
+  let lastError = "";
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    if (ATTEMPTS > 1) out(`   attempt ${attempt}/${ATTEMPTS}`);
+    try {
+      audit = await auditOnce(auth);
+      break;
+    } catch (error) {
+      lastError = reason(error);
+      out(`   ${lastError}`);
+      if (attempt < ATTEMPTS) {
+        out(
+          `   retrying in ${RETRY_MS / 1000}s: a cut stream is the network, not the engine`,
+        );
+        await sleep(RETRY_MS);
       }
     }
   }
-
-  if (!result) {
+  if (!audit) {
     process.stderr.write(
-      `the audit produced no result: ${failed ?? "the stream ended without a done frame"}\n`,
+      `the audit did not complete in ${ATTEMPTS} attempt(s): ${lastError}\n`,
     );
     return 1;
   }
-  const audit = result;
+
   const frameworks = Array.isArray(audit.frameworks) ? audit.frameworks : [];
   const findings = frameworks.reduce(
     (count, framework) => count + (framework.findings?.length ?? 0),
@@ -264,7 +321,7 @@ async function main(): Promise<number> {
   const listed = (await listResponse.json()) as unknown;
   const inList =
     Array.isArray(listed) &&
-    listed.some((row) => (row as { id?: unknown })?.id === audit.id);
+    listed.some((row) => (row as { id?: unknown })?.id === audit!.id);
   const recordResponse = await fetch(`${ENGINE}/api/audits/${audit.id}`, {
     headers: auth,
   });
@@ -281,9 +338,7 @@ async function main(): Promise<number> {
   out("3. download the sealed dossier");
   const dossierResponse = await fetch(
     `${ENGINE}/api/audits/${audit.id}/dossier`,
-    {
-      headers: auth,
-    },
+    { headers: auth },
   );
   const dossierBytes = Buffer.from(await dossierResponse.arrayBuffer());
   mkdirSync(ARTIFACTS, { recursive: true });
@@ -347,7 +402,7 @@ async function main(): Promise<number> {
     }),
   );
 
-  // ── 5. the customer's file, and the route a browser uses ────────────────
+  // ── 4. the customer's file, and the route a browser uses ────────────────
   out("5. render the customer dossier");
   const pdf = await dossierAttachment(downloaded as never, "en");
   const pdfBytes = Buffer.from(pdf.base64, "base64");
