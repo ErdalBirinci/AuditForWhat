@@ -23,6 +23,7 @@
     "engine:backup": "node --env-file-if-exists=.env --import tsx scripts/engine-backup.ts",
     "engine:cutover": "node scripts/engine-cutover.mjs",
     "engine:restore": "node --env-file-if-exists=.env --import tsx scripts/engine-restore.ts",
+    "engine:rollback": "node --import tsx scripts/engine-rollback.ts",
     "engine:live": "node scripts/engine-live.mjs",
     "verify": "node --import tsx scripts/verify-seal.ts",
     "verify:live": "node --import tsx scripts/verify-live.ts",

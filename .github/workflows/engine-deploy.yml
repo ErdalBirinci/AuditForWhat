@@ -23,6 +23,16 @@ name: Deploy the engine
 #      this commit ships, and the pages check catches a tree that a CDN is
 #      still serving from before.
 #
+#   5. a rollback, when that check is red. The image this job found serving
+#      *before* it deployed is put back, and the rule stamp is read again before
+#      the job says it recovered. A red check after a deploy is not a pending
+#      problem: the bad image is already answering, and every dossier it hands
+#      out until the next deploy succeeded was decided by rules no test here
+#      accepts. Waiting for a revert to be written and merged leaves that window
+#      open for as long as the fix takes. `scripts/engine-rollback.ts` makes the
+#      two decisions the rollback depends on, and it is tested, because the
+#      minute this runs is not the minute to discover one of them was wrong.
+#
 # The credential is `FLY_API_TOKEN`, an app-scoped deploy token: it can deploy
 # this one app and nothing else, so a runner that is compromised reaches no
 # other machine and cannot read the app's secrets.
@@ -129,6 +139,26 @@ jobs:
           chmod 755 "${HOME}/bin/flyctl"
           echo "${HOME}/bin" >> "${GITHUB_PATH}"
 
+      - name: Remember the release that is serving now
+        # Resolved *before* the deploy, because that is the only moment the
+        # answer is unambiguous: afterwards the bad release is also a release.
+        # No release listed, no image ref, or flyctl refusing to answer leaves
+        # this empty, and the rollback step then says so instead of guessing.
+        id: previous
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -o pipefail
+          releases="$(flyctl releases --json --app "${APP}" 2>/dev/null || true)"
+          if ! printf '%s' "${releases}" | npm run --silent engine:rollback plan >> "${GITHUB_OUTPUT}"; then
+            echo "::warning::No complete release with an image was listed, so a failed live check would have nothing to roll back to."
+          fi
+          # The stamp this release is serving, so the rollback can prove the
+          # host went back to it rather than merely accepting an image.
+          rules="$(curl -fsS -m 20 "${ENGINE}/api/health" 2>/dev/null             | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).rules||""))}catch{}})')"
+          echo "rules=${rules}" >> "${GITHUB_OUTPUT}"
+          echo "the release serving now stamps rules=${rules}"
+
       - name: Deploy
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
@@ -147,6 +177,7 @@ jobs:
           flyctl deploy --remote-only --yes --app "${APP}" 2>&1 | tee "${RUNNER_TEMP}/engine.log"
 
       - name: Ask the live engine what it is running
+        id: verify
         # The step the whole workflow exists for. `verify:live` compares the
         # host's rule stamp with the table in this commit and loads the public
         # pages, so a deploy that did not take effect is a red run rather than a
@@ -154,6 +185,45 @@ jobs:
         run: |
           set -o pipefail
           npm run verify:live 2>&1 | tee -a "${RUNNER_TEMP}/engine.log"
+
+      - name: Put the previous release back when the live check is red
+        # `steps.verify.outcome`, not `failure()` alone: a deploy that never
+        # reached the host is a deploy the host never left, and rolling back
+        # there would replace a working release with an older one for nothing.
+        if: failure() && steps.verify.outcome == 'failure'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          PREVIOUS_IMAGE: ${{ steps.previous.outputs.image }}
+          PREVIOUS_VERSION: ${{ steps.previous.outputs.version }}
+          PREVIOUS_RULES: ${{ steps.previous.outputs.rules }}
+        run: |
+          set -o pipefail
+          LOG="${RUNNER_TEMP}/engine.log"
+
+          if [ -z "${PREVIOUS_IMAGE}" ]; then
+            echo "::error::The live check failed and no previous release image was recorded. The engine is left on the release that failed it; deploy a fix." | tee -a "${LOG}"
+            exit 0
+          fi
+
+          echo "The live check failed. Rolling back to release ${PREVIOUS_VERSION} (${PREVIOUS_IMAGE})." | tee -a "${LOG}"
+          flyctl deploy --image "${PREVIOUS_IMAGE}" --app "${APP}" --yes 2>&1 | tee -a "${LOG}"
+
+          # A machine is replaced asynchronously, so the deploy exiting 0 is a
+          # request rather than an outcome. Read the stamp back until the host
+          # answers with the one the restored release serves.
+          for attempt in 1 2 3 4 5 6; do
+            sleep 10
+            health="$(curl -fsS -m 20 "${ENGINE}/api/health" 2>/dev/null || true)"
+            [ -n "${health}" ] || continue
+            if printf '%s' "${health}" | npm run --silent engine:rollback expect --rules "${PREVIOUS_RULES}"; then
+              echo "ROLLBACK: release ${PREVIOUS_VERSION} is serving again on ${ENGINE}. The commit that failed the live check is not deployed; the engine is on the last release that passed." | tee -a "${LOG}"
+              exit 0
+            fi
+            echo "rollback attempt ${attempt}: the host has not answered with the previous release's stamp yet" | tee -a "${LOG}"
+          done
+
+          echo "::error::ROLLBACK NOT CONFIRMED: release ${PREVIOUS_VERSION} was deployed but ${ENGINE}/api/health never reported its rules stamp (${PREVIOUS_RULES:-none recorded}). Treat the engine as unknown and check flyctl status." | tee -a "${LOG}"
+          exit 1
 
       - name: Say so when the deploy or its check is red
         if: failure()
