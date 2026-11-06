@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+
+/**
+ * The weekly audit's floor is a repository variable, and the workflow has two
+ * ways to stop that from being true: a dispatch default that is never empty
+ * (so `inputs.min_score` is always set and the variable is never read), and a
+ * fallback that hides a missing variable instead of failing. Both were real
+ * here, so both are pinned.
+ */
+const workflow = readFileSync(".github/workflows/live-audit.yml", "utf8");
+
+describe("live audit workflow", () => {
+  it("reads the floor from the repository variable, not from a dispatch default", () => {
+    assert.match(
+      workflow,
+      /LIVE_AUDIT_MIN_SCORE: \$\{\{ github\.event\.inputs\.min_score \|\| vars\.LIVE_AUDIT_MIN_SCORE \|\| '70' \}\}/,
+    );
+    // An empty dispatch default is what lets the variable win on a manual run.
+    assert.match(workflow, /default: ""/);
+    assert.doesNotMatch(workflow, /default: "70"/);
+  });
+
+  it("still runs on a schedule, and after every engine deploy", () => {
+    assert.match(workflow, /- cron: "40 4 \* \* 1"/);
+    assert.match(workflow, /workflows: \["Deploy the engine"\]/);
+  });
+
+  it("alerts through the shared path, under its own scope", () => {
+    assert.match(workflow, /npm run alert:live/);
+    assert.match(workflow, /ALERT_STATE: failed/);
+    assert.match(workflow, /ALERT_STATE: recovered/);
+    assert.match(workflow, /ALERT_SCOPE: live audit/);
+  });
+});

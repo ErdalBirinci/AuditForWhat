@@ -33,9 +33,9 @@ on:
   workflow_dispatch:
     inputs:
       min_score:
-        description: "Score floor for this run. Above 100 it always fails, which is how the red path is tested."
+        description: "Score floor for this run. Leave empty to use the repository variable LIVE_AUDIT_MIN_SCORE. Above 100 it always fails, which is how the red path is tested."
         required: false
-        default: "70"
+        default: ""
 
 concurrency:
   group: live-audit
@@ -92,9 +92,12 @@ jobs:
         # notification that says "the audit failed" without the failing line
         # sends the reader to a log to find out which one.
         env:
-          # The floor is a decision rather than a constant: a repository variable
-          # when the site's honest baseline moves, the dispatch form when the red
-          # path needs proving. An empty value falls through to 70.
+          # The floor is a decision rather than a constant: the repository
+          # variable `LIVE_AUDIT_MIN_SCORE` when the site's honest baseline moves,
+          # the dispatch form only when one run needs a different floor (empty
+          # there means "use the variable"). With neither set it falls through to
+          # 70. The dispatch default used to be "70", which shadowed the variable
+          # on every manual run — the trap this change removes.
           LIVE_AUDIT_MIN_SCORE: ${{ github.event.inputs.min_score || vars.LIVE_AUDIT_MIN_SCORE || '70' }}
         run: |
           set -o pipefail
