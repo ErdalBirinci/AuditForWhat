@@ -1003,6 +1003,9 @@ const en: Dict = {
   "landing.pay.error.site":
     "Enter a web address, for example example.com or https://example.com.",
   "landing.pay.error.email": "Enter the address the report should go to.",
+  "landing.pay.pack": "How many audits?",
+  "landing.pay.pack.hint":
+    "One credit is one audit. A bigger pack costs less per audit, and nothing renews — credits wait until you use them.",
   "landing.pay.note":
     "One credit per audit, all taxes included. The PDF is delivered within 24 hours.",
   "landing.chip.0": "Deterministic scoring",

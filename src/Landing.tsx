@@ -1370,10 +1370,12 @@ function OrderForm({
   t,
   plan,
   locale,
+  onChoose,
 }: {
   t: T;
   plan: PlanId;
   locale: Locale;
+  onChoose: (next: PlanId) => void;
 }) {
   const [site, setSite] = useState("");
   const [email, setEmail] = useState("");
@@ -1824,6 +1826,75 @@ function OrderForm({
           </p>
         ) : null}
       </div>
+
+      {/* The pack is chosen here as well as in the price list below: the amount
+          on the button is the purchase decision, and a buyer who has filled the
+          form in should not have to scroll back up to change what it costs. */}
+      <fieldset
+        style={{ margin: `${INSET} 0 0`, padding: 0, border: 0, minWidth: 0 }}
+      >
+        <legend style={{ ...LABEL, padding: 0 }}>
+          {t("landing.pay.pack")}
+        </legend>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gap: 8,
+          }}
+        >
+          {PLAN_ORDER.map((id) => {
+            const chosen = plan === id;
+            return (
+              <label
+                key={id}
+                htmlFor={`plan-${id}`}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "9px 11px",
+                  borderRadius: 12,
+                  border: `1px solid ${chosen ? "var(--color-accent)" : "var(--color-line-soft)"}`,
+                  backgroundColor: chosen
+                    ? "var(--color-surface-2)"
+                    : "transparent",
+                  cursor: "pointer",
+                  minWidth: 0,
+                }}
+              >
+                <input
+                  id={`plan-${id}`}
+                  type="radio"
+                  name="plan"
+                  value={id}
+                  checked={chosen}
+                  onChange={() => onChoose(id)}
+                  style={{ accentColor: "var(--color-accent)", margin: 0 }}
+                />
+                <span style={{ display: "grid", gap: 1, minWidth: 0 }}>
+                  <span style={{ fontSize: 13.5, fontWeight: 600 }}>
+                    {t(`plan.${id}.name`)}
+                  </span>
+                  <span style={{ fontSize: HINT, color: "var(--color-ink-2)" }}>
+                    {priceOf(id)}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        <p
+          style={{
+            margin: "6px 0 0",
+            fontSize: HINT,
+            lineHeight: 1.5,
+            color: "var(--color-ink-3)",
+          }}
+        >
+          {t("landing.pay.pack.hint")}
+        </p>
+      </fieldset>
 
       <div
         style={{
@@ -3586,7 +3657,7 @@ export function Landing() {
           {ordered ? (
             <Confirmation t={t} />
           ) : (
-            <OrderForm t={t} plan={plan} locale={locale} />
+            <OrderForm t={t} plan={plan} locale={locale} onChoose={setPlan} />
           )}
           {/* Beside the form rather than below the whole page: a buyer who
               already has credits is the reader the pack above does not serve,
