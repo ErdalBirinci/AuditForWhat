@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   DEFAULT_WINDOW_DAYS,
   evaluateSchedule,
+  fromApiRun,
   workflowId,
 } from "./schedule-watchdog.js";
 
@@ -86,6 +87,22 @@ describe("weekly audit watchdog", () => {
     assert.equal(verdict.said[2].includes("2026-11-06"), true);
   });
 
+  it("reads the field names the API actually sends", () => {
+    // The API says created_at; this script said createdAt, which made every run
+    // unreadable and every schedule look dead. The red result it produced was
+    // right by accident, so the mapping is pinned rather than assumed.
+    const raw = {
+      id: 42361814110,
+      event: "schedule",
+      created_at: "2026-11-07T09:56:26Z",
+      conclusion: "success",
+      html_url: "https://example.invalid/run",
+    };
+    const verdict = evaluateSchedule([fromApiRun(raw)], { now });
+    assert.equal(verdict.ok, true);
+    assert.equal(verdict.newest?.databaseId, 42361814110);
+    assert.match(verdict.said.at(-1) ?? "", /fired/);
+  });
   it("refuses a workflow name it would have to paste into a URL path", () => {
     assert.equal(workflowId("live-audit.yml"), "live-audit.yml");
     assert.equal(workflowId("audit-gate.yml"), "audit-gate.yml");

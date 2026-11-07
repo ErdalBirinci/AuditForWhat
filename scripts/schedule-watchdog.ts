@@ -39,6 +39,32 @@ export interface ScheduleRun {
   htmlUrl?: string | null;
 }
 
+/** The shape the REST API actually sends: snake_case, not the names we use. */
+export interface ApiRun {
+  id?: number | string | null;
+  event?: string | null;
+  created_at?: string | null;
+  conclusion?: string | null;
+  html_url?: string | null;
+}
+
+/**
+ * Normalise one API run at the boundary.
+ *
+ * Not ceremony: the first version read `createdAt` off objects that carry
+ * `created_at`, so every run dated as unreadable and a healthy schedule looked
+ * dead. The alarm it raised was right by accident, which is worse than wrong.
+ */
+export function fromApiRun(raw: ApiRun): ScheduleRun {
+  return {
+    databaseId: raw.id ?? null,
+    event: raw.event ?? null,
+    createdAt: raw.created_at ?? null,
+    conclusion: raw.conclusion ?? null,
+    htmlUrl: raw.html_url ?? null,
+  };
+}
+
 export interface EvaluateOptions {
   now?: Date;
   windowDays?: number;
@@ -181,8 +207,10 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  const body = (await response.json()) as { workflow_runs?: ScheduleRun[] };
-  const runs = Array.isArray(body.workflow_runs) ? body.workflow_runs : [];
+  const body = (await response.json()) as { workflow_runs?: ApiRun[] };
+  const runs = (
+    Array.isArray(body.workflow_runs) ? body.workflow_runs : []
+  ).map(fromApiRun);
   const verdict = evaluateSchedule(runs, { windowDays, workflow });
 
   for (const line of verdict.said) process.stdout.write(`${line}\n`);
