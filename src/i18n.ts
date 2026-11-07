@@ -992,20 +992,25 @@ const en: Dict = {
   "landing.pay.gate.sector": "Choose your sector before paying.",
   "landing.pay.site": "Website address",
   "landing.pay.email": "Email for the report",
+  "landing.pay.email.hint":
+    "The dossier is delivered to this address. Any inbox works — it does not have to be on the audited site's own domain.",
   "landing.pay.error.site":
     "Enter a web address, for example example.com or https://example.com.",
   "landing.pay.error.email": "Enter the address the report should go to.",
-  "landing.pay.note": "All taxes included. Delivery within 24 hours.",
+  "landing.pay.note":
+    "One credit per audit, all taxes included. The PDF is delivered within 24 hours.",
   "landing.chip.0": "Deterministic scoring",
   "landing.chip.1": "Hash-chained ledger",
   "landing.chip.2": "{count} instruments",
   "landing.chip.3": "PDF · JSON · CSV",
-  "landing.pay.consent": "I approve that this website is analysed.",
-  "landing.pay.consent.error": "Tick the approval box before ordering.",
+  "landing.pay.consent":
+    "I confirm I am authorised to have this website analysed.",
+  "landing.pay.consent.error":
+    "Confirm that you may have this site analysed before ordering.",
   "landing.pay.marketing": "Tell me about later audits, news and discounts.",
   "landing.pay.marketing.hint":
     "Optional. Used only to write to you, and every message says how to stop.",
-  "landing.pay.gate.consent": "Tick the approval box before paying.",
+  "landing.pay.gate.consent": "Confirm the box before paying.",
   "landing.pay.terms": "I accept the terms of service and the privacy notice.",
   "landing.pay.terms.error": "Accept the terms before ordering.",
   "landing.pay.withdrawal":

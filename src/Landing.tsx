@@ -1691,7 +1691,9 @@ function OrderForm({
             if (emailError) setEmailError(null);
           }}
           aria-invalid={emailError ? true : undefined}
-          aria-describedby={emailError ? "audit-email-error" : undefined}
+          aria-describedby={
+            emailError ? "audit-email-error" : "audit-email-hint"
+          }
           className="landing-field"
           style={INPUT}
         />
@@ -1699,7 +1701,18 @@ function OrderForm({
           <p id="audit-email-error" style={ERROR_TEXT}>
             {emailError}
           </p>
-        ) : null}
+        ) : (
+          <p
+            id="audit-email-hint"
+            style={{
+              fontSize: HINT,
+              color: "var(--color-ink-3)",
+              marginTop: 6,
+            }}
+          >
+            {t("landing.pay.email.hint")}
+          </p>
+        )}
       </div>
 
       <div className="pl-pay-extra">
