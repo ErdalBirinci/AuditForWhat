@@ -1979,6 +1979,657 @@ function OrderForm({
   );
 }
 
+/* ── Credits already bought ────────────────────────────────────────────────
+ *
+ * The order form sells a pack and the ledger remembers the address that paid,
+ * but nothing let that buyer come back: the credits sat behind an order they
+ * could not reopen. This panel is the way back in — an address, a six-digit
+ * code mailed to it, then the balance with one button to spend a credit on
+ * another audit.
+ *
+ * A code rather than a password because there is no account to keep: the only
+ * credential this shop has is the mailbox the credits belong to, and mail is
+ * what proves it. The token the engine returns lives in this tab's session
+ * storage, so closing it signs the buyer out — a bearer token left behind in a
+ * shared browser is the one thing this flow could leak.
+ */
+
+interface CreditLineView {
+  id: string;
+  at: string;
+  delta: number;
+  site: string;
+}
+
+interface CreditAccountBody {
+  email?: string;
+  balance?: number;
+  entries?: CreditLineView[];
+}
+
+const CREDIT_TOKEN_KEY = "codeforwhat.credits.token";
+
+function hostLabel(value: string): string {
+  try {
+    return new URL(value).hostname.replace(/^www\./, "");
+  } catch {
+    return value;
+  }
+}
+
+function readCreditToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(CREDIT_TOKEN_KEY);
+  } catch {
+    // A browser that refuses storage still works for this visit; it just
+    // forgets the buyer when the tab closes.
+    return null;
+  }
+}
+
+function keepCreditToken(token: string | null): void {
+  try {
+    if (token) window.sessionStorage.setItem(CREDIT_TOKEN_KEY, token);
+    else window.sessionStorage.removeItem(CREDIT_TOKEN_KEY);
+  } catch {
+    // nothing to do: the session in memory is what this page is using
+  }
+}
+
+function CreditAccess({ t }: { t: T }) {
+  const [step, setStep] = useState<"email" | "code" | "account">("email");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [token, setToken] = useState<string | null>(null);
+  const [balance, setBalance] = useState(0);
+  const [entries, setEntries] = useState<CreditLineView[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  /* The order this panel places, kept apart from the pack form above: one is a
+     purchase, the other spends what was already bought, and mixing their state
+     would let a half-filled purchase leak into a credit order. */
+  const [site, setSite] = useState("");
+  const [sector, setSector] = useState<Sector | "">("");
+  const [consent, setConsent] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [withdrawal, setWithdrawal] = useState(false);
+  const [placed, setPlaced] = useState<{ site: string; left: number } | null>(
+    null,
+  );
+  /* The shop sells one report language, so a credit order asks for the same
+     one the pack does rather than offering a choice nothing can honour. */
+  const language: ReportLanguage = "en";
+
+  /* A token from an earlier visit in this tab. Read once, and silently dropped
+     when the engine no longer accepts it: an expired session is not an error
+     the buyer needs to read, it is the form they were about to see anyway. */
+  useEffect(() => {
+    const saved = readCreditToken();
+    if (!saved) return;
+    let alive = true;
+    fetch(`${API_BASE}/api/credits/me`, {
+      headers: { authorization: `Bearer ${saved}` },
+    })
+      .then(async (response) => ({
+        ok: response.ok,
+        body: (await response
+          .json()
+          .catch(() => null)) as CreditAccountBody | null,
+      }))
+      .then(({ ok, body }) => {
+        if (!alive) return;
+        if (!ok || !body) {
+          keepCreditToken(null);
+          return;
+        }
+        setToken(saved);
+        setEmail(String(body.email ?? ""));
+        setBalance(Number(body.balance ?? 0));
+        setEntries(Array.isArray(body.entries) ? body.entries : []);
+        setStep("account");
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function requestCode(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (busy) return;
+    const address = email.trim();
+    if (!validEmail(address)) {
+      setError(t("landing.credits.error.email"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/credits/request`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: address }),
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(payload?.error ?? t("landing.credits.unreachable"));
+      }
+      setStep("code");
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : t("landing.credits.unreachable"),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signIn(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/credits/session`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), code }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        (CreditAccountBody & { token?: string; error?: string }) | null;
+      if (!response.ok || !payload?.token) {
+        throw new Error(payload?.error ?? t("landing.credits.badCode"));
+      }
+      keepCreditToken(payload.token);
+      setToken(payload.token);
+      setEmail(String(payload.email ?? email.trim()));
+      setBalance(Number(payload.balance ?? 0));
+      setEntries(Array.isArray(payload.entries) ? payload.entries : []);
+      setCode("");
+      setStep("account");
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : t("landing.credits.unreachable"),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function place(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (busy || !token) return;
+    const target = normalizeSite(site);
+    if (!target) {
+      setError(t("landing.pay.error.site"));
+      return;
+    }
+    if (!sector) {
+      setError(t("landing.pay.sector.error"));
+      return;
+    }
+    if (!consent) {
+      setError(t("landing.pay.consent.error"));
+      return;
+    }
+    if (!terms) {
+      setError(t("landing.pay.terms.error"));
+      return;
+    }
+    if (!withdrawal) {
+      setError(t("landing.pay.withdrawal.error"));
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/credits/order`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          site: target,
+          sector,
+          language,
+          consent,
+          terms,
+          withdrawal,
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        order?: { id: string };
+        balance?: number;
+        error?: string;
+        code?: string;
+      } | null;
+      if (response.status === 401) {
+        signOut();
+        throw new Error(t("landing.credits.expired"));
+      }
+      if (!response.ok || !payload?.order) {
+        throw new Error(
+          payload?.code === "no-credits"
+            ? t("landing.credits.noCredits")
+            : (payload?.error ?? t("landing.credits.unreachable")),
+        );
+      }
+      const left = Number(payload.balance ?? 0);
+      setBalance(left);
+      setPlaced({ site: target, left });
+      setEntries((current) => [
+        {
+          id: payload.order?.id ?? "",
+          at: new Date().toISOString(),
+          delta: -1,
+          site: target,
+        },
+        ...current,
+      ]);
+      setSite("");
+      setSector("");
+      setConsent(false);
+      setTerms(false);
+      setWithdrawal(false);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : t("landing.credits.unreachable"),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function signOut(): void {
+    keepCreditToken(null);
+    setToken(null);
+    setBalance(0);
+    setEntries([]);
+    setCode("");
+    setPlaced(null);
+    setError(null);
+    setStep("email");
+  }
+
+  return (
+    <div
+      className="pl-panel"
+      style={{ marginTop: INSET }}
+      aria-labelledby="credits-heading"
+    >
+      <p className="pl-kicker">{t("landing.credits.kicker")}</p>
+      <h3
+        id="credits-heading"
+        style={{ ...HEADING, fontSize: 19, marginTop: MICRO }}
+      >
+        {t("landing.credits.heading")}
+      </h3>
+      <p style={{ ...PARA, marginTop: 8 }}>{t("landing.credits.body")}</p>
+
+      {step === "email" ? (
+        <form
+          onSubmit={(event) => void requestCode(event)}
+          noValidate
+          style={{ marginTop: INSET, display: "grid", gap: 10 }}
+        >
+          <div>
+            <label htmlFor="credit-email" style={LABEL}>
+              {t("landing.credits.email")}
+            </label>
+            <input
+              id="credit-email"
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              spellCheck={false}
+              placeholder="you@company.eu"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (error) setError(null);
+              }}
+              className="landing-field"
+              style={INPUT}
+            />
+          </div>
+          <button
+            type="submit"
+            className="pl-cta"
+            disabled={busy}
+            aria-busy={busy || undefined}
+          >
+            {busy ? t("landing.credits.sending") : t("landing.credits.send")}
+          </button>
+        </form>
+      ) : null}
+
+      {step === "code" ? (
+        <form
+          onSubmit={(event) => void signIn(event)}
+          noValidate
+          style={{ marginTop: INSET, display: "grid", gap: 10 }}
+        >
+          <p style={{ margin: 0, fontSize: HINT, color: "var(--color-ink-2)" }}>
+            {t("landing.credits.code.sent").replace("{email}", email.trim())}
+          </p>
+          <div>
+            <label htmlFor="credit-code" style={LABEL}>
+              {t("landing.credits.code")}
+            </label>
+            <input
+              id="credit-code"
+              name="code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="123456"
+              value={code}
+              onChange={(event) => {
+                setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                if (error) setError(null);
+              }}
+              className="landing-field"
+              style={INPUT}
+            />
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button
+              type="submit"
+              className="pl-cta"
+              disabled={busy || code.length !== 6}
+              aria-busy={busy || undefined}
+            >
+              {busy
+                ? t("landing.credits.sending")
+                : t("landing.credits.signIn")}
+            </button>
+            <button
+              type="button"
+              className="pl-ghost"
+              onClick={() => {
+                setStep("email");
+                setCode("");
+                setError(null);
+              }}
+            >
+              {t("landing.credits.again")}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {step === "account" ? (
+        <div style={{ marginTop: INSET }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "baseline",
+              gap: INSET,
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: HINT,
+                  color: "var(--color-ink-3)",
+                }}
+              >
+                {t("landing.credits.signedIn").replace("{email}", email)}
+              </p>
+              <p
+                style={{
+                  margin: "2px 0 0",
+                  fontFamily: "var(--font-display)",
+                  fontSize: 26,
+                  fontWeight: 700,
+                  letterSpacing: "-0.04em",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {t("landing.credits.balance").replace(
+                  "{count}",
+                  String(balance),
+                )}
+              </p>
+            </div>
+            <button type="button" className="pl-linkbtn" onClick={signOut}>
+              {t("landing.credits.signOut")}
+            </button>
+          </div>
+
+          {entries.length > 0 ? (
+            <ul
+              style={{
+                margin: `${INSET} 0 0`,
+                padding: 0,
+                listStyle: "none",
+                display: "grid",
+                gap: 6,
+              }}
+            >
+              {entries.slice(0, 5).map((entry) => (
+                <li
+                  key={entry.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    background: "var(--color-surface-2)",
+                    border: "1px solid var(--color-line-soft)",
+                    fontSize: 13,
+                  }}
+                >
+                  <span
+                    style={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {entry.site
+                      ? hostLabel(entry.site)
+                      : t("landing.credits.line")}
+                  </span>
+                  <b
+                    style={{
+                      fontVariantNumeric: "tabular-nums",
+                      color:
+                        entry.delta > 0
+                          ? "var(--color-pass)"
+                          : "var(--color-ink-2)",
+                    }}
+                  >
+                    {entry.delta > 0 ? `+${entry.delta}` : String(entry.delta)}
+                  </b>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {placed ? (
+            <>
+              <p
+                role="status"
+                style={{
+                  marginTop: INSET,
+                  fontSize: HINT,
+                  lineHeight: 1.5,
+                  color: "var(--color-ink-2)",
+                }}
+              >
+                {t("landing.credits.placed")
+                  .replace("{site}", hostLabel(placed.site))
+                  .replace("{email}", email)
+                  .replace("{count}", String(placed.left))}
+              </p>
+              <button
+                type="button"
+                className="pl-ghost"
+                style={{ marginTop: 10 }}
+                onClick={() => setPlaced(null)}
+              >
+                {t("landing.credits.again.order")}
+              </button>
+            </>
+          ) : balance > 0 ? (
+            <form
+              onSubmit={(event) => void place(event)}
+              noValidate
+              style={{ marginTop: INSET, display: "grid", gap: 10 }}
+            >
+              <div>
+                <label htmlFor="credit-site" style={LABEL}>
+                  {t("landing.credits.site")}
+                </label>
+                <input
+                  id="credit-site"
+                  name="site"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
+                  spellCheck={false}
+                  placeholder="example.com"
+                  value={site}
+                  onChange={(event) => {
+                    setSite(event.target.value);
+                    if (error) setError(null);
+                  }}
+                  className="landing-field"
+                  style={INPUT}
+                />
+              </div>
+              <div>
+                <label htmlFor="credit-sector" style={LABEL}>
+                  {t("landing.credits.sector")}
+                </label>
+                <select
+                  id="credit-sector"
+                  name="sector"
+                  value={sector}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setSector(isSector(next) ? next : "");
+                  }}
+                  className="landing-field"
+                  style={INPUT}
+                >
+                  <option value="">
+                    {t("landing.pay.sector.placeholder")}
+                  </option>
+                  {SECTORS.map((id) => (
+                    <option key={id} value={id}>
+                      {sectorLabel(id, "en")}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* The same three agreements the pack asks for, because a credit
+                  pays for an audit of one site and not for a standing right to
+                  crawl whatever is typed here later. */}
+              <label className="pl-consent" htmlFor="credit-consent">
+                <input
+                  id="credit-consent"
+                  name="consent"
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(event) => setConsent(event.target.checked)}
+                />
+                <span>{t("landing.pay.consent")}</span>
+              </label>
+              <label className="pl-consent" htmlFor="credit-terms">
+                <input
+                  id="credit-terms"
+                  name="terms"
+                  type="checkbox"
+                  checked={terms}
+                  onChange={(event) => setTerms(event.target.checked)}
+                />
+                <span>
+                  {t("landing.pay.terms")}{" "}
+                  <a href={`${BASE}legal/#terms`}>{t("legal.terms")}</a> ·{" "}
+                  <a href={`${BASE}legal/#privacy`}>{t("legal.privacy")}</a>
+                </span>
+              </label>
+              <label className="pl-consent" htmlFor="credit-withdrawal">
+                <input
+                  id="credit-withdrawal"
+                  name="withdrawal"
+                  type="checkbox"
+                  checked={withdrawal}
+                  onChange={(event) => setWithdrawal(event.target.checked)}
+                />
+                <span>
+                  {t("landing.pay.withdrawal")}{" "}
+                  <a href={`${BASE}legal/#withdrawal`}>
+                    {t("legal.withdrawal")}
+                  </a>
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                className="pl-cta"
+                disabled={busy}
+                aria-busy={busy || undefined}
+              >
+                {busy
+                  ? t("landing.credits.ordering")
+                  : t("landing.credits.order")}
+              </button>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: HINT,
+                  lineHeight: 1.5,
+                  color: "var(--color-ink-3)",
+                }}
+              >
+                {t("landing.credits.note")}
+              </p>
+            </form>
+          ) : (
+            <p
+              style={{
+                marginTop: INSET,
+                fontSize: HINT,
+                lineHeight: 1.5,
+                color: "var(--color-ink-2)",
+              }}
+            >
+              {t("landing.credits.empty")}
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {error ? (
+        <p role="alert" style={{ ...ERROR_TEXT, marginTop: INSET }}>
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /* ── The free check ────────────────────────────────────────────────────────
  *
  * The order form asks for a site and an email and then for money, which means
@@ -2943,6 +3594,10 @@ export function Landing() {
           ) : (
             <OrderForm t={t} plan={plan} locale={locale} />
           )}
+          {/* Beside the form rather than below the whole page: a buyer who
+              already has credits is the reader the pack above does not serve,
+              and the two belong in one place. */}
+          <CreditAccess t={t} />
           <div className="pl-frame">
             <ReportPreview t={t} />
           </div>

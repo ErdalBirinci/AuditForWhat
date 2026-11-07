@@ -61,6 +61,15 @@ const OPEN_PATHS = new Set([
   // what guards them is the rate limit and, for the webhook, the signature.
   "/api/checkout",
   "/api/webhook",
+  // The buyer coming back for the credits already paid for. Open because the
+  // caller is a customer with no operator token and should never need one: the
+  // code proves the mailbox, and the token it returns is the capability. Each
+  // route is rate-limited, and none of them names an address the caller did not
+  // already prove.
+  "/api/credits/request",
+  "/api/credits/session",
+  "/api/credits/me",
+  "/api/credits/order",
 ]);
 /** Read-only, token-addressed routes that exist to be opened by someone who is
  *  not the operator: the customer checking a dossier, and the person a share

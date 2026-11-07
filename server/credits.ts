@@ -155,6 +155,34 @@ export function balanceOf(email: unknown): number {
   return balance;
 }
 
+/**
+ * One address's account, or null when it has never bought or spent.
+ *
+ * The console uses `listCreditAccounts` because its question is "who still has
+ * audits owed"; the buyer's own page asks the narrower one, and asking it here
+ * means the balance it shows is summed the same way the console sums it.
+ */
+export function accountFor(email: unknown): CreditAccount | null {
+  const address = normalizeEmail(email);
+  if (!address) return null;
+  let account: CreditAccount | null = null;
+  for (const entry of entries.values()) {
+    if (entry.email !== address) continue;
+    account ??= {
+      email: address,
+      balance: 0,
+      purchased: 0,
+      spent: 0,
+      lastAt: entry.at,
+    };
+    account.balance += entry.delta;
+    if (entry.delta > 0) account.purchased += entry.delta;
+    else account.spent += -entry.delta;
+    if (entry.at > account.lastAt) account.lastAt = entry.at;
+  }
+  return account;
+}
+
 /** Spend one credit on one order. Refused when there is nothing to spend, so
  *  a balance can never be driven below zero by a late or duplicated delivery. */
 export function spendCredit(input: {

@@ -169,6 +169,13 @@ export const config = {
       precheck: envInt("RATE_LIMIT_PRECHECK", 6),
       /** Stripe sessions per caller per minute. */
       checkout: envInt("RATE_LIMIT_CHECKOUT", 8),
+      /** Sign-in codes per caller per minute. Each request can send one mail,
+       *  so this is the antispam budget. */
+      credits: envInt("RATE_LIMIT_CREDITS", 6),
+      /** Balance reads and credit orders. The order path is the one a legitimate
+       *  buyer repeats — one audit per site — so its ceiling is a burst guard,
+       *  not a mailbox guard. */
+      creditOrders: envInt("RATE_LIMIT_CREDIT_ORDERS", 30),
       /** Funnel events per caller per minute; one page view is one event. */
       funnel: envInt("RATE_LIMIT_FUNNEL", 120),
     },

@@ -164,6 +164,10 @@ is why the key belongs in the environment, not in the image.
 | `GET` | `/api/leads` | The addresses the free check collected |
 | `GET` · `DELETE` | `/api/subscriptions` · `/:id` | Paid monitoring plans, and a local cancellation |
 | `GET` | `/api/credits` | Credit balances per address, summed from the signed ledger, with the newest lines |
+| `POST` | `/api/credits/request` | Mails a six-digit sign-in code to the address a pack was bought with; the same answer whether or not the address has credits |
+| `POST` | `/api/credits/session` | Trades that code for an hour-long signed token naming the address |
+| `GET` | `/api/credits/me` | The balance and the lines behind it, for the address inside the token |
+| `POST` | `/api/credits/order` | Spends one credit on one audit against a named site, with the same approvals the checkout asks for, and mails the work order |
 | `GET` | `/api/orders/language` | The language the newest paid order of a site asked for |
 | `POST` | `/api/orders/state` | Order facts forwarded from a serverless webhook: the language, the credits bought and spent, the subscription |
 

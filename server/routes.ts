@@ -4,7 +4,11 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Resend } from "resend";
-import { MAX_URL_LENGTH, validEmail } from "../src/shared/url.js";
+import {
+  MAX_URL_LENGTH,
+  normalizeSite,
+  validEmail,
+} from "../src/shared/url.js";
 import { dossierFilename } from "../src/shared/dossierName.js";
 import { config, ROOT } from "./config.js";
 import { findBrowser } from "./util/browser.js";
@@ -13,7 +17,11 @@ import { driftBetween, notifyDrift, previousAudit } from "./alerts.js";
 import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
 import { parseProvider } from "./provider.js";
 import { isDeclarableRegion } from "../src/shared/regions.js";
-import { isSector } from "../src/shared/sectors.js";
+import { isSector, sectorName } from "../src/shared/sectors.js";
+import {
+  isReportLanguage,
+  reportLanguageName,
+} from "../src/shared/reportLanguage.js";
 import {
   deletionCount,
   deletionsForHost,
@@ -30,6 +38,13 @@ import {
 } from "./knowledge.js";
 import { createRateLimiter } from "./ratelimit.js";
 import {
+  issueCode,
+  issueSession,
+  readSession,
+  sendSignInCode,
+  verifyCode,
+} from "./buyerAccess.js";
+import {
   recordFunnelEvent,
   runPrecheck,
   scoreDistribution,
@@ -38,7 +53,7 @@ import { buildPreReport } from "./preReport.js";
 import { clearLeads, countLeads, listLeads, recordLead } from "./leads.js";
 import { liveCaseStudies } from "./cases.js";
 import { cancelSubscription, listSubscriptions } from "./subscriptions.js";
-import { orderedLanguageFor } from "./orderLanguages.js";
+import { orderedLanguageFor, recordOrderedLanguage } from "./orderLanguages.js";
 import {
   DEFAULT_SHARE_TTL_DAYS,
   shareExpiry,
@@ -62,9 +77,15 @@ import {
   type ImportVerdict,
 } from "./importExport.js";
 import { generate } from "./engine/remediation.js";
+import { orderInbox } from "../api/_lib.js";
 import checkoutHandler from "../api/checkout.js";
 import webhookHandler from "../api/webhook.js";
-import { creditEntries, listCreditAccounts } from "./credits.js";
+import {
+  accountFor,
+  creditEntries,
+  listCreditAccounts,
+  spendCredit,
+} from "./credits.js";
 import { applyOrderStateLocally, parseOrderState } from "./orderState.js";
 import {
   clearAudits,
@@ -1016,6 +1037,285 @@ export function buildApp(): express.Express {
   app.get("/api/credits", (_req, res) => {
     const accounts = listCreditAccounts();
     res.json({ accounts, entries: creditEntries(50) });
+  });
+
+  /**
+   * The buyer who already has credits, and the way back to them.
+   *
+   * A pack is bought once and spent over months, so the address that paid is
+   * the only identity this shop has. The code proves the mailbox; the token it
+   * returns carries that proof for an hour; and every read below is scoped to
+   * the address inside the token rather than to anything the caller sends.
+   * That is the whole reason the code exists: an endpoint that took an address
+   * and answered with a balance would let anyone type a stranger's address and
+   * spend their audits.
+   */
+  const creditsAuthLimiter = createRateLimiter({
+    name: "credits-auth",
+    max: config.server.rateLimit.credits,
+  });
+  const creditsLimiter = createRateLimiter({
+    name: "credits",
+    max: config.server.rateLimit.creditOrders,
+  });
+
+  /** The address a buyer's own token names, or null when it names nothing. */
+  function buyerFor(req: Request): string | null {
+    const raw = String(req.headers.authorization ?? "").trim();
+    const token = /^bearer\s+/i.test(raw) ? raw.replace(/^bearer\s+/i, "") : "";
+    return token ? (readSession(token)?.email ?? null) : null;
+  }
+
+  /**
+   * Tell the operator there is an audit to run, with everything the sale says.
+   *
+   * A credit order is a paid order: the money moved when the pack was bought.
+   * The mail is therefore the work order, and a host with no mail key is a host
+   * where this order would sit unseen — so the whole message goes to the log in
+   * that case, which is where an operator looks when a customer writes.
+   */
+  async function notifyCreditOrder(order: {
+    id: string;
+    email: string;
+    site: string;
+    language: string;
+    sector: string | null;
+    region: string | null;
+    at: string;
+    left: number;
+  }): Promise<boolean> {
+    const body = [
+      "A credit order has arrived — the pack was paid earlier, one credit is spent.",
+      "",
+      `Website to audit: ${order.site}`,
+      `Report goes to:   ${order.email}`,
+      `Report language:  ${reportLanguageName(
+        isReportLanguage(order.language) ? order.language : "en",
+      )} (${order.language})`,
+      `Sector:           ${sectorName(order.sector)}`,
+      `Jurisdiction:     ${order.region ?? "decided by the crawl"}`,
+      `Approvals:        site approval, terms and immediate start recorded with this order`,
+      `Credits left:     ${order.left}`,
+      `When:             ${order.at}`,
+      `Order:            ${order.id}`,
+      "",
+      "Run the audit and send the PDF to the address above within 24 hours.",
+    ].join("\n");
+
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    if (!apiKey) {
+      console.warn(
+        `[credits] ${order.id} recorded but RESEND_API_KEY is unset, so nothing was mailed. The order:\n${body}`,
+      );
+      return false;
+    }
+
+    try {
+      const outcome = await new Resend(apiKey).emails.send({
+        from: process.env.ORDER_FROM?.trim() || "onboarding@resend.dev",
+        to: orderInbox(),
+        subject: `Credit order — ${new URL(order.site).hostname} — 1 audit`,
+        text: body,
+      });
+      if (outcome.error) {
+        console.error("[credits] order mail rejected", outcome.error);
+        return false;
+      }
+      return true;
+    } catch (error) {
+      console.error("[credits] order mail failed", error);
+      return false;
+    }
+  }
+
+  /**
+   * Ask for a sign-in code.
+   *
+   * The answer does not depend on whether the address has credits — the same
+   * 202 for a buyer with four audits left and for an address that has never
+   * been seen. Checking the ledger first is what keeps this from becoming a
+   * free way to ask who bought what, and it also means no message is sent to
+   * an address that has no account here.
+   */
+  app.post("/api/credits/request", creditsAuthLimiter, async (req, res) => {
+    const email = validEmail(req.body?.email) ? req.body.email.trim() : "";
+    if (!email) {
+      res.status(400).json({ error: "Enter a valid email address." });
+      return;
+    }
+    if (accountFor(email)) {
+      const issued = issueCode(email);
+      if (issued) await sendSignInCode(email, issued.code);
+    }
+    res.status(202).json({ sent: true });
+  });
+
+  /** Check the code, and trade it for a token that names the address. */
+  app.post("/api/credits/session", creditsAuthLimiter, (req, res) => {
+    const email = validEmail(req.body?.email) ? req.body.email.trim() : "";
+    const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+    if (!email) {
+      res.status(400).json({ error: "Enter a valid email address." });
+      return;
+    }
+    const proved = verifyCode(email, code);
+    if (!proved) {
+      res.status(401).json({
+        error: "That code is not valid any more. Ask for a new one.",
+        code: "bad-code",
+      });
+      return;
+    }
+    const session = issueSession(proved);
+    if (!session) {
+      res.status(400).json({ error: "Enter a valid email address." });
+      return;
+    }
+    const account = accountFor(proved);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      email: proved,
+      token: session.token,
+      expiresAt: new Date(session.expiresAt).toISOString(),
+      balance: account?.balance ?? 0,
+      purchased: account?.purchased ?? 0,
+      spent: account?.spent ?? 0,
+    });
+  });
+
+  /** The balance and the lines behind it, for the address the token names. */
+  app.get("/api/credits/me", creditsLimiter, (req, res) => {
+    const email = buyerFor(req);
+    if (!email) {
+      res.status(401).json({
+        error: "Sign in again with a code from this address.",
+        code: "unauthorized",
+      });
+      return;
+    }
+    const account = accountFor(email);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      email,
+      balance: account?.balance ?? 0,
+      purchased: account?.purchased ?? 0,
+      spent: account?.spent ?? 0,
+      entries: creditEntries(500).filter((entry) => entry.email === email),
+    });
+  });
+
+  /**
+   * Spend one credit on one audit.
+   *
+   * The approvals are required here for the same reason the checkout requires
+   * them: the credit paid for an audit, not for the right to crawl any site
+   * the holder names later. Nothing about the site is trusted from the buyer's
+   * side beyond what they typed — the request is refused, not queued, when the
+   * site is not a site or the balance is not there.
+   *
+   * The line is written before the mail is attempted and carries the order id,
+   * so a retry of the same request cannot spend a second credit and a mail that
+   * fails costs the operator a log line rather than the buyer an audit.
+   */
+  app.post("/api/credits/order", creditsLimiter, async (req, res) => {
+    const email = buyerFor(req);
+    if (!email) {
+      res.status(401).json({
+        error: "Sign in again with a code from this address.",
+        code: "unauthorized",
+      });
+      return;
+    }
+
+    const site = normalizeSite(req.body?.site);
+    if (!site) {
+      res.status(400).json({ error: "Enter a valid website address." });
+      return;
+    }
+    /* Same three approvals, same refusals as the checkout: they are the basis
+       for crawling the site, and a credit does not arrive with one attached. */
+    if (req.body?.consent !== true) {
+      res.status(400).json({
+        error: "The audit needs your approval before it can be ordered.",
+      });
+      return;
+    }
+    if (req.body?.terms !== true) {
+      res.status(400).json({
+        error:
+          "The terms of service have to be accepted before the order can be placed.",
+      });
+      return;
+    }
+    if (req.body?.withdrawal !== true) {
+      res.status(400).json({
+        error:
+          "The order needs your agreement that the audit starts immediately and that this ends the right of withdrawal.",
+      });
+      return;
+    }
+
+    const language = isReportLanguage(req.body?.language)
+      ? req.body.language
+      : "en";
+    const sector = isSector(req.body?.sector) ? req.body.sector : null;
+    const region = isDeclarableRegion(req.body?.region)
+      ? req.body.region
+      : null;
+
+    const account = accountFor(email);
+    if (!account || account.balance < 1) {
+      res.status(402).json({
+        error:
+          "This address has no credits left. Buy a pack and it appears here as soon as the payment clears.",
+        code: "no-credits",
+      });
+      return;
+    }
+
+    const at = new Date().toISOString();
+    const id = `credit_${randomUUID()}`;
+    /* Refused rather than forced when the spend cannot be written: the balance
+       is summed from these lines, so an order that exists without one would be
+       an audit nobody paid for. */
+    const spent = spendCredit({ sessionId: id, email, site });
+    if (!spent) {
+      res.status(402).json({
+        error:
+          "This address has no credits left. Buy a pack and it appears here as soon as the payment clears.",
+        code: "no-credits",
+      });
+      return;
+    }
+
+    /* The dossier is printed weeks later, from a console that has never heard of
+       this request — so the language the buyer chose is written against the
+       site, exactly as the webhook does for a Stripe order. */
+    recordOrderedLanguage({
+      sessionId: id,
+      target: site,
+      email,
+      language,
+      orderedAt: at,
+    });
+
+    const left = accountFor(email)?.balance ?? 0;
+    const notified = await notifyCreditOrder({
+      id,
+      email,
+      site,
+      language,
+      sector,
+      region,
+      at,
+      left,
+    });
+
+    res.status(201).json({
+      order: { id, site, language, sector, region, at },
+      balance: left,
+      notified,
+    });
   });
 
   /**

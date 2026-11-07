@@ -1035,6 +1035,42 @@ const en: Dict = {
   "landing.pay.still.order": "You can still order by",
   "landing.pay.still.email": "email",
 
+  "landing.credits.kicker": "Credits",
+  "landing.credits.heading": "Already bought credits?",
+  "landing.credits.body":
+    "If you bought a pack earlier and still have audits left, sign in with the address the order was placed with. We mail a six-digit code — there is no password to remember.",
+  "landing.credits.email": "Email the credits were bought with",
+  "landing.credits.send": "Email me a sign-in code",
+  "landing.credits.sending": "Sending…",
+  "landing.credits.code": "Six-digit code",
+  "landing.credits.code.sent":
+    "If {email} has credits, a six-digit code is on its way. It expires in ten minutes, so check the spam folder before asking again.",
+  "landing.credits.signIn": "Sign in",
+  "landing.credits.again": "Use another address",
+  "landing.credits.signedIn": "Signed in as {email}",
+  "landing.credits.balance": "{count} audits left",
+  "landing.credits.signOut": "Sign out",
+  "landing.credits.line": "Pack purchase",
+  "landing.credits.site": "Website to audit",
+  "landing.credits.sector": "Your sector",
+  "landing.credits.order": "Order this audit — 1 credit",
+  "landing.credits.ordering": "Placing the order…",
+  "landing.credits.note":
+    "One credit is spent when the order is placed. The PDF reaches the address above within 24 hours.",
+  "landing.credits.placed":
+    "Order placed. The audit runs against {site} and the PDF reaches {email} within 24 hours. Credits left: {count}.",
+  "landing.credits.again.order": "Audit another site",
+  "landing.credits.empty":
+    "This address has no credits left. Buy a pack above and it appears here once the payment clears.",
+  "landing.credits.noCredits": "This address has no credits left.",
+  "landing.credits.expired":
+    "That session expired. Sign in again with a new code.",
+  "landing.credits.badCode":
+    "That code is not valid any more. Ask for a new one.",
+  "landing.credits.error.email":
+    "Enter the address the credits were bought with.",
+  "landing.credits.unreachable": "The credit service could not be reached.",
+
   "landing.confirm.title": "Payment received.",
   "landing.confirm.body":
     "Your order is in. The audit runs against your public pages and the PDF reaches the address you gave within 24 hours. Nothing further is required from you.",
