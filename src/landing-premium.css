@@ -3031,7 +3031,7 @@
   color: var(--color-ink);
 }
 
-/* Price and qualifier on one baseline: “39,00 €” with “per month” floating at
+/* Price and qualifier on one baseline: “29,99 €” with “VAT included” floating at
    display size would read as a decimal, not as a term. */
 .pl-plan-price {
   display: flex;

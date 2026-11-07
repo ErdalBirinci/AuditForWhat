@@ -7,70 +7,54 @@
  * was told at the moment of the sale — so a price change was three edits and a
  * silent failure whenever one of them was missed.
  *
- * `single` is the audit the product was built around. The two recurring plans
- * are the same engine on a calendar: a monitoring plan re-audits one site and
- * sends the diff, and the agency plan is the same thing across the ten sites a
- * studio keeps for its clients. The difference between them is the number of
- * targets and the name on the document, not the depth of the audit.
+ * One credit is one audit. There are no plans and no subscriptions: a buyer
+ * buys a pack of credits once and spends a credit on each site they want
+ * measured, which is the whole catalogue. The three packs differ only in how
+ * many audits they carry and what that makes each one cost.
  */
-export type PlanId = "single" | "monitoring" | "agency";
+export type PlanId = "credit1" | "credit5" | "credit10";
 
 export interface Plan {
   id: PlanId;
+  /** Audits this pack pays for. One credit is one audit. */
+  credits: number;
   /** Charged in euro cents, tax included, exactly as advertised. */
   priceCents: number;
-  /** `null` is a one-off payment; `"month"` is a Stripe recurring price. */
-  interval: "month" | null;
-  /** How many targets one purchase covers. */
-  sites: number;
-  /**
-   * Whether the dossier carries the buyer's name instead of the engine's.
-   *
-   * White-label is not a cosmetic flag: the client of an agency should not have
-   * to learn which tool the agency uses, and the audit record already carries
-   * the provider it was filed by, so the PDF can print that.
-   */
-  whiteLabel: boolean;
 }
 
 export const PLANS: Record<PlanId, Plan> = {
-  single: {
-    id: "single",
+  credit1: {
+    id: "credit1",
+    credits: 1,
     priceCents: 2999,
-    interval: null,
-    sites: 1,
-    whiteLabel: false,
   },
-  monitoring: {
-    id: "monitoring",
-    priceCents: 3900,
-    interval: "month",
-    sites: 1,
-    whiteLabel: false,
+  credit5: {
+    id: "credit5",
+    credits: 5,
+    priceCents: 12500,
   },
-  agency: {
-    id: "agency",
-    priceCents: 19900,
-    interval: "month",
-    sites: 10,
-    whiteLabel: true,
+  credit10: {
+    id: "credit10",
+    credits: 10,
+    priceCents: 24000,
   },
 };
 
-export const PLAN_IDS: readonly PlanId[] = ["single", "monitoring", "agency"];
+export const PLAN_IDS: readonly PlanId[] = ["credit1", "credit5", "credit10"];
 
 /**
- * The plan a request names, or the one-off audit.
+ * The pack a request names, or one credit.
  *
  * Deliberately forgiving about a missing or unrecognised value and strict about
- * nothing else: an old page in a cached bundle posts no `plan` at all, and
- * refusing it would break the only purchase that existed before this catalogue
- * did. An unknown string is not an error either — it is a client that is newer
- * than this deployment, and it buys the default rather than nothing.
+ * nothing else: a page cached before this catalogue existed posts `single`, or
+ * `monitoring`, or nothing at all, and refusing it would break the only purchase
+ * that page knows how to make. It buys one credit, which is what it was priced
+ * at. An unknown string is not an error either — it is a client newer than this
+ * deployment, and it buys the smallest pack rather than nothing.
  */
 export function planById(input: unknown): Plan {
-  if (typeof input !== "string") return PLANS.single;
-  return PLANS[input as PlanId] ?? PLANS.single;
+  if (typeof input !== "string") return PLANS.credit1;
+  return PLANS[input as PlanId] ?? PLANS.credit1;
 }
 
 /** `29,99` — the sales page's format, comma decimal, no trailing zero padding. */

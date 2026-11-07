@@ -58,9 +58,9 @@ export default async function handler(
     withdrawal?: unknown;
   };
   const site = normalizeSite(body.site);
-  /* Which of the three things on the price list this is. An unknown or absent
-     value buys the one-off audit, which is what every cached page in front of
-     this deployment still posts. */
+  /* Which pack of credits this is. An unknown or absent value buys one
+     credit, which is what every cached page in front of this deployment still
+     posts. */
   const plan = planById(body.plan);
   const email = validEmail(body.email) ? body.email.trim() : null;
   /*
@@ -154,10 +154,7 @@ export default async function handler(
     /* Named on the payment page as well as in the metadata: the buyer chose it
        two fields earlier and this is the last screen before the money, so the
        one place it must not be silently different is here. */
-    const description =
-      plan.interval === "month"
-        ? `Monthly re-audit of ${new URL(site).hostname} with the change report, for up to ${plan.sites} ${plan.sites === 1 ? "site" : "sites"}.`
-        : `Regulatory audit of ${new URL(site).hostname}, delivered as a PDF within 24 hours.`;
+    const description = `Compliance audit credits for ${new URL(site).hostname}: ${plan.credits} ${plan.credits === 1 ? "credit" : "credits"}, one credit per audit, delivered as a PDF within 24 hours.`;
     /* The facts the operator cannot reconstruct afterwards: the address the
        report goes to, that the buyer approved the analysis and when, and
        whether they agreed to hear about later audits. The last one is recorded
@@ -175,6 +172,7 @@ export default async function handler(
       withdrawalAt: new Date().toISOString(),
       marketing: marketing ? "yes" : "no",
       plan: plan.id,
+      credits: String(plan.credits),
       language,
       ...(region ? { region } : {}),
       ...(sector ? { sector } : {}),
@@ -182,10 +180,10 @@ export default async function handler(
       ...(vatId ? { vatId } : {}),
     };
     const session = await stripe().checkout.sessions.create({
-      /* A recurring price is a different kind of object in Stripe, not a flag:
-         `payment` charges once and the subscription never exists, which would
-         leave the monitoring plans sold but unwatched. */
-      mode: plan.interval ? "subscription" : "payment",
+      /* Credits are bought once. `payment` is the only mode this shop uses:
+         a subscription would bill a credit pack again next month, and that is
+         the one thing the catalogue stopped selling. */
+      mode: "payment",
       customer_email: email,
       line_items: [
         {
@@ -198,27 +196,14 @@ export default async function handler(
                operator carries the VAT question, which the README states
                rather than hides. */
             tax_behavior: "inclusive",
-            ...(plan.interval
-              ? { recurring: { interval: plan.interval } }
-              : {}),
             product_data: {
-              name:
-                plan.id === "single"
-                  ? "Website compliance audit"
-                  : plan.id === "monitoring"
-                    ? "Website compliance monitoring"
-                    : "Agency monitoring — ten sites",
+              name: `Compliance audit credits — ${plan.credits} ${plan.credits === 1 ? "audit" : "audits"}`,
               description: `${description} Report language: ${reportLanguageName(language)}.`,
             },
           },
         },
       ],
       metadata,
-      /* The session's metadata does not follow the subscription: a renewal or a
-         cancellation arrives as a `customer.subscription.*` event that has no
-         session to read, so the site and the address are copied onto the
-         subscription itself. */
-      ...(plan.interval ? { subscription_data: { metadata } } : {}),
       success_url: `${base}/?ordered=1&plan=${plan.id}`,
       cancel_url: `${base}/`,
     });

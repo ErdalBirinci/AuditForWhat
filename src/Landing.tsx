@@ -97,8 +97,8 @@ const CONTACT_EMAIL = "erdalbirinci@gmail.com";
 function priceOf(plan: PlanId): string {
   return `${formatPrice(PLANS[plan].priceCents)} €`;
 }
-/** The one-off audit, which is still what the sticky bar and the hero quote. */
-const PRICE = priceOf("single");
+/** One credit, which is the price the sticky bar and the hero quote. */
+const PRICE = priceOf("credit1");
 
 /*
  * The four facts a buyer checks before reading the argument, drawn as chips
@@ -1831,8 +1831,8 @@ function OrderForm({
         }}
       >
         <div>
-          {/* The plan's own name above its price: a form that says 199,00 €
-              without saying which of the three it is would be a form a buyer
+          {/* The pack's own name above its price: a form that says 240,00 €
+              without saying how many audits that is would be a form a buyer
               has to remember the answer to. */}
           <div
             style={{
@@ -1863,7 +1863,7 @@ function OrderForm({
               marginTop: 2,
             }}
           >
-            {t(PLANS[plan].interval ? "pricing.monthly" : "pricing.once")}
+            {t("pricing.vat")}
           </div>
         </div>
 
@@ -2237,7 +2237,7 @@ function Precheck({ t, locale }: { t: T; locale: Locale }) {
 /* ── The price list ───────────────────────────────────────────────────────
  *
  * Three plans, one engine. The cards are a chooser, not a checkout: a visitor
- * who picks one is taken to the order form with that plan already selected,
+ * who picks one is taken to the order form with that pack already selected,
  * because a second copy of the site-and-email form per card would be three
  * places for the same order to be written differently.
  *
@@ -2268,13 +2268,12 @@ function Pricing({
       <div className="pl-plans">
         {PLAN_ORDER.map((id) => {
           const chosen = plan === id;
-          const monthly = Boolean(PLANS[id].interval);
           return (
             <article key={id} className="pl-plan" data-chosen={chosen}>
               <h3>{t(`plan.${id}.name`)}</h3>
               <p className="pl-plan-price">
                 {priceOf(id)}
-                <span>{t(monthly ? "pricing.monthly" : "pricing.once")}</span>
+                <span>{t("pricing.vat")}</span>
               </p>
               <p className="pl-plan-body">{t(`plan.${id}.body`)}</p>
               <button
@@ -2295,8 +2294,8 @@ function Pricing({
   );
 }
 
-/** The order the cards are shown in, cheapest commitment first. */
-const PLAN_ORDER: readonly PlanId[] = ["single", "monitoring", "agency"];
+/** The order the cards are shown in: the smallest pack first. */
+const PLAN_ORDER: readonly PlanId[] = ["credit1", "credit5", "credit10"];
 
 /* ── Cases, from the store ────────────────────────────────────────────────
  *
@@ -2614,8 +2613,8 @@ function StickyCta({ t, plan }: { t: T; plan: PlanId }) {
   return (
     <div className={`pl-sticky${visible ? " is-on" : ""}`} aria-hidden="true">
       <span className="pl-sticky-price">{priceOf(plan)}</span>
-      {/* The bar quotes the plan the form is selling, so a reader who chose
-          monitoring does not see the single-audit price beside the button. */}
+      {/* The bar quotes the pack the form is selling, so a reader who chose
+          ten credits does not see the one-credit price beside the button. */}
       <a href="#order" className="pl-cta" tabIndex={visible ? 0 : -1}>
         {t("landing.hero.cta")}
         <ArrowRight size={16} aria-hidden />
@@ -2632,10 +2631,10 @@ export function Landing() {
   );
   const { locale, t } = useT();
   const [lightbox, setLightbox] = useState<number | null>(null);
-  /* Which plan the order form is selling. Chosen in the price list and read by
-     the form, both of which live on this page — the state belongs here, or the
-     two would each hold half of the answer. */
-  const [plan, setPlan] = useState<PlanId>("single");
+  /* Which credit pack the order form is selling. Chosen in the price list and
+     read by the form, both of which live on this page — the state belongs here,
+     or the two would each hold half of the answer. */
+  const [plan, setPlan] = useState<PlanId>("credit1");
 
   /* The hero scene turns with the pointer — about ten degrees, no more. The
      page has already made its argument by the time a reader moves the mouse;

@@ -828,26 +828,23 @@ const en: Dict = {
     "One page: the facts above, what they do not prove, and nothing else done with the address.",
 
   "pricing.kicker": "Prices",
-  "pricing.heading": "One audit, or a site that stays watched",
+  "pricing.heading": "One credit, one audit",
   "pricing.body":
-    "The engine is the same in all three. The plans differ in how often it runs, how many sites it covers and whose name the document carries.",
-  "pricing.once": "one-off, VAT included",
-  "pricing.monthly": "per month, VAT included",
+    "Every audit costs one credit. Buy a single credit, or five or ten at a lower price each, and spend them on the sites you want measured. Nothing renews.",
+  "pricing.vat": "VAT included",
   "pricing.choose": "Choose",
   "pricing.chosen": "Chosen",
-  "pricing.selected": "In the order form: {plan}",
   "pricing.note":
-    "A monitoring plan re-audits the same site and sends the change report. Cancel in the billing portal at any time.",
-  "plan.single.name": "Single audit",
-  "plan.single.body":
-    "One crawl of up to 25 pages, the sealed dossier, and the PDF within 24 hours.",
-  "plan.monitoring.name": "Monitoring",
-  "plan.monitoring.body":
-    "The same audit every month, with the difference against last month's record.",
-  "plan.agency.name": "Agency",
-  "plan.agency.body":
-    "Ten sites, monitored monthly, on your letterhead instead of ours.",
-
+    "One credit buys one audit of one site: the crawl, the sealed dossier and the PDF within 24 hours. Credits are bought once — there is no subscription and nothing renews.",
+  "plan.credit1.name": "1 credit",
+  "plan.credit1.body":
+    "One audit: a crawl of up to 25 pages, the sealed dossier and the PDF within 24 hours.",
+  "plan.credit5.name": "5 credits",
+  "plan.credit5.body":
+    "Five audits at 25,00 € each: 125,00 € for the pack, spent whenever you need them.",
+  "plan.credit10.name": "10 credits",
+  "plan.credit10.body":
+    "Ten audits at 24,00 € each: 240,00 € for the pack, the lowest price per audit.",
   "cases.kicker": "From the records",
   "cases.heading": "Dossiers this engine actually produced",
   "cases.body":

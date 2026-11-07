@@ -93,7 +93,7 @@ export interface SubscriptionView {
   id: string;
   site: string;
   email: string;
-  plan: "single" | "monitoring" | "agency";
+  plan: "credit1" | "credit5" | "credit10";
   status: "active" | "past_due" | "paused" | "canceled";
   createdAt: string;
   updatedAt: string;
