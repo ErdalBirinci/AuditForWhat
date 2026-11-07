@@ -64,7 +64,6 @@ import {
 import { generate } from "./engine/remediation.js";
 import checkoutHandler from "../api/checkout.js";
 import webhookHandler from "../api/webhook.js";
-import verifyHandler from "../api/verify.js";
 import { applyOrderStateLocally, parseOrderState } from "./orderState.js";
 import {
   clearAudits,
@@ -437,12 +436,6 @@ export function buildApp(): express.Express {
   });
   /* Checkout is open by necessity — a customer has no token — so the only
      thing between this process and a Stripe session farm is this ceiling. */
-  /* Mailing a code costs money on every call, so it is limited like the free
-     check rather than like a page view. */
-  const verifyLimiter = createRateLimiter({
-    name: "verify",
-    max: config.server.rateLimit.verify,
-  });
   const checkoutLimiter = createRateLimiter({
     name: "checkout",
     max: config.server.rateLimit.checkout,
@@ -844,14 +837,6 @@ export function buildApp(): express.Express {
    * without them the answer is a 500 that names the missing variable, which is
    * the truth, rather than a 401 that blames the customer.
    */
-  /* The step before checkout: the same handler the serverless host would run,
-     mounted here because this origin is the one the published page posts to.
-     Without it the global operator guard answered 401 and the form's code
-     button failed on the live site. */
-  app.post("/api/verify", verifyLimiter, (req, res, next) => {
-    Promise.resolve(verifyHandler(req, res)).catch(next);
-  });
-
   app.post("/api/checkout", checkoutLimiter, (req, res, next) => {
     Promise.resolve(checkoutHandler(req, res)).catch(next);
   });

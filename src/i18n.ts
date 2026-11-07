@@ -1003,28 +1003,11 @@ const en: Dict = {
   "landing.chip.1": "Hash-chained ledger",
   "landing.chip.2": "{count} instruments",
   "landing.chip.3": "PDF · JSON · CSV",
-  "landing.pay.domain":
-    "The report address must be on the site's own domain: {domain}.",
-  "landing.pay.verify": "Verification code",
-  "landing.pay.verify.hint":
-    "Send a code to the report address, then type what arrives here.",
-  "landing.pay.verify.send": "Send code",
-  "landing.pay.verify.again": "Send again",
-  "landing.pay.verify.sending": "Sending…",
-  "landing.pay.verify.placeholder": "6-digit code",
-  "landing.pay.verify.sent":
-    "A code is on its way to {email}. It expires in 15 minutes.",
-  "landing.pay.verify.wrong":
-    "That code is not the one we sent, or it has expired.",
-  "landing.pay.verify.unavailable": "The code could not be sent right now.",
   "landing.pay.consent": "I approve that this website is analysed.",
   "landing.pay.consent.error": "Tick the approval box before ordering.",
   "landing.pay.marketing": "Tell me about later audits, news and discounts.",
   "landing.pay.marketing.hint":
     "Optional. Used only to write to you, and every message says how to stop.",
-  "landing.pay.gate.domain":
-    "The report address has to match the site's domain.",
-  "landing.pay.gate.code": "Confirm the code we sent before paying.",
   "landing.pay.gate.consent": "Tick the approval box before paying.",
   "landing.pay.terms": "I accept the terms of service and the privacy notice.",
   "landing.pay.terms.error": "Accept the terms before ordering.",

@@ -281,8 +281,7 @@ separately to Vercel:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/verify` | Mail a six-digit code to the report address, and return the sealed envelope checkout checks it against. |
-| `POST` | `/api/checkout` | Validate the form, the code and the approval, and open a Stripe Checkout session. |
+| `POST` | `/api/checkout` | Validate the form and the approval, and open a Stripe Checkout session. |
 | `POST` | `/api/webhook` | Verify Stripe's signature and email the order. |
 
 The address and the report destination are written into the Checkout session's
@@ -292,24 +291,18 @@ it goes to, and nothing on the customer's side can edit metadata after the
 session is created. The webhook reads those same fields back, so the mail it
 raises already contains both.
 
-Configuration is in `.env.example`. Three variables are needed before the
+Configuration is in `.env.example`. Two variables are needed before the
 endpoints will take money. `STRIPE_SECRET_KEY`, and `SITE_BASE` — Stripe
 redirects the customer back to a URL that includes the path the site is served
 under, and the Origin header does not carry a path, so it cannot be derived
-from the request. The third is `ORDER_CODE_SECRET`: the order form mails a
-six-digit code to the report address, and `/api/checkout` opens the sealed
-envelope `/api/verify` returned for it under that secret, so an order cannot be
-started by a page that skipped the step. The endpoint refuses rather than
-guessing. `RESEND_API_KEY` is optional for the webhook — without it the order
-still lands in the Stripe dashboard with its metadata intact and the webhook
-logs a warning instead of mailing — but `/api/verify` has no fallback: with no
-provider, or with an `ORDER_FROM` the provider has not verified, it answers 503
-and says so instead of promising a mail that will not arrive.
+from the request. `RESEND_API_KEY` is optional: without it the order still lands
+in the Stripe dashboard with its metadata intact and the webhook logs a warning
+instead of mailing.
 
-The same gate is enforced in both places, for the same reason. The report
-address has to be on the domain of the site being audited (the site may sit on
-a subdomain of the address, or the address on one of the site's own), the code
-has to be confirmed, and the buyer has to tick that they approve the analysis.
+The same gate is enforced in both places, for the same reason. The report goes
+to whatever address the buyer names — it does not have to be on the site's own
+domain, and no code is mailed — and the buyer has to tick that they approve the
+analysis.
 Consent to be written to later is a second, separate box, recorded as
 `marketing=yes|no` in the session metadata with the time of the approval beside
 it — agreeing to hear about later audits is not a condition of buying one. The

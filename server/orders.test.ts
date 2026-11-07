@@ -10,10 +10,9 @@ import { serve } from "./testkit.js";
  * operator guard started answering 401 to every customer — so the primary call
  * to action on a page that sells an audit could not take money. The assertion
  * that matters is therefore the first one: not 401. What comes next is the
- * order gate — an approval box, a code mailed to the address, and the domain
- * rule that pairs the address with the site — and after that, configuration (a
- * missing key is a 500 that names it). Each is a different failure from being
- * locked out, which is the one this test exists to rule out.
+ * order gate — an approval box and two contract boxes — and after that,
+ * configuration (a missing key is a 500 that names it). Each is a different
+ * failure from being locked out, which is the one this test exists to rule out.
  */
 describe("the order endpoints", () => {
   const configured = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
@@ -40,38 +39,39 @@ describe("the order endpoints", () => {
         "the operator guard is in front of the buy button",
       );
       /* The gate answers next, and it answers 400 rather than 401: the body
-         above carries neither the approval nor a code, so the handler refuses
-         it before it reaches Stripe. That is still the proof this test is for —
+         above carries no approval, so the handler refuses it before it reaches
+         Stripe. That is still the proof this test is for —
          the request reached the handler instead of the operator guard — and the
          message says what the buyer has to supply. */
       assert.equal(res.status, 400);
       const body = (await res.json()) as { error?: string };
-      assert.match(body.error ?? "", /approval|code|ORDER_CODE_SECRET/);
+      assert.match(body.error ?? "", /approval/);
     } finally {
       await close();
     }
   });
 
-  it("lets a customer ask for a code without an operator token", async () => {
+  it("lets a report go to an address on another domain", async () => {
     const { base, close } = await serve();
     try {
-      const res = await fetch(`${base}/api/verify`, {
+      const res = await fetch(`${base}/api/checkout`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ site: "example.com", email: "buyer@gmail.com" }),
+        body: JSON.stringify({
+          site: "example.com",
+          email: "buyer@gmail.com",
+          consent: true,
+          terms: true,
+          withdrawal: true,
+        }),
       });
-      /* The published page posts here, so the operator guard must not answer
-         first — that is exactly what it did when this route existed only on the
-         serverless host. A 400 for the domain rule (or a 500 naming a missing
-         variable) is the handler speaking; 401 is the guard. */
-      assert.notEqual(
-        res.status,
-        401,
-        "the operator guard is in front of the code",
-      );
-      assert.equal(res.status, 400);
+      /* Nothing pairs the inbox with the site any more, so this address must
+         not be refused on the way in. The handler speaks next — an approval,
+         a configuration error or Stripe itself — and any of those is the
+         handler; 401 is the guard and a domain complaint is the old rule. */
+      assert.notEqual(res.status, 401, "the operator guard is in front of it");
       const body = (await res.json()) as { error?: string };
-      assert.match(body.error ?? "", /domain/i);
+      assert.doesNotMatch(body.error ?? "", /domain/i);
     } finally {
       await close();
     }

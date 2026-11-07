@@ -12,8 +12,6 @@ import {
 import { planById } from "../src/shared/plans";
 import { isDeclarableRegion } from "../src/shared/regions";
 import { isSector } from "../src/shared/sectors";
-import { emailMatchesSite, siteHost } from "../src/shared/orderGate";
-import { checkOrderCode, type CodeVerdict } from "../server/orderCode";
 import {
   isReportLanguage,
   reportLanguageName,
@@ -30,28 +28,6 @@ import {
  * email that already contains both. Nothing on the customer's side can edit
  * metadata after the session is created, so the pairing cannot drift.
  */
-/**
- * What a rejected code means to the person who typed it.
- *
- * The page prints the same sentences, but the endpoint has to say something of
- * its own to a caller that never saw the page — which is exactly the caller
- * worth refusing.
- */
-function codeProblem(verdict: CodeVerdict): string {
-  switch (verdict) {
-    case "missing":
-      return "Type the code we mailed you.";
-    case "expired":
-      return "That code has expired. Send a new one.";
-    case "wrong":
-      return "That code is not the one we mailed.";
-    case "mismatch":
-      return "That code was issued for another address or another site. Send a new one.";
-    default:
-      return "That code could not be checked. Send a new one.";
-  }
-}
-
 export default async function handler(
   req: ApiRequest,
   res: ApiResponse,
@@ -76,8 +52,6 @@ export default async function handler(
     language?: unknown;
     region?: unknown;
     sector?: unknown;
-    code?: unknown;
-    challenge?: unknown;
     consent?: unknown;
     marketing?: unknown;
     terms?: unknown;
@@ -134,21 +108,6 @@ export default async function handler(
     return;
   }
   /*
-   * The address has to be on the site's own domain.
-   *
-   * Asking the form to check this is not enough. The dossier goes to an inbox
-   * and the crawl goes to a site, and a body assembled anywhere but this page —
-   * a cached one, a script, a hand-edited request — must still pair the two
-   * that belong together, or an audit of somebody else's site is sold to a
-   * stranger.
-   */
-  if (!emailMatchesSite(site, email)) {
-    res.status(400).json({
-      error: `The report address must be on the domain of the site being audited (${siteHost(site)}).`,
-    });
-    return;
-  }
-  /*
    * The buyer's approval of the analysis. This is the operator's record of a
    * basis for crawling the site, so an order without it is refused rather than
    * completed with a consent nobody gave.
@@ -182,34 +141,6 @@ export default async function handler(
     });
     return;
   }
-  /*
-   * The mailbox proof. `/api/verify` sealed the digits it mailed under a secret
-   * this deployment holds; opening that envelope is the only evidence that a
-   * code was issued at all. A page's word for it is not evidence, and a body
-   * without one is refused exactly like a wrong one.
-   *
-   * The marketing flag is read beside it and never required: agreeing to be
-   * written to later is not a condition of buying an audit.
-   */
-  const codeSecret = process.env.ORDER_CODE_SECRET?.trim();
-  if (!codeSecret || codeSecret.length < 16) {
-    res.status(500).json({
-      error:
-        "ORDER_CODE_SECRET is not set, so no purchase can be verified. Set it to at least 16 characters and redeploy.",
-    });
-    return;
-  }
-  const verdict = checkOrderCode({
-    token: body.challenge,
-    code: body.code,
-    email,
-    site,
-    secret: codeSecret,
-  });
-  if (verdict !== "ok") {
-    res.status(400).json({ error: codeProblem(verdict) });
-    return;
-  }
   const marketing = body.marketing === true;
 
   try {
@@ -227,14 +158,15 @@ export default async function handler(
       plan.interval === "month"
         ? `Monthly re-audit of ${new URL(site).hostname} with the change report, for up to ${plan.sites} ${plan.sites === 1 ? "site" : "sites"}.`
         : `Regulatory audit of ${new URL(site).hostname}, delivered as a PDF within 24 hours.`;
-    /* Three facts the operator cannot reconstruct afterwards: that the address
-       was proved by a code mailed to it, that the buyer approved the analysis
-       and when, and whether they agreed to hear about later audits. The last
-       one is recorded as given or not given, never inferred from silence. */
+    /* The facts the operator cannot reconstruct afterwards: the address the
+       report goes to, that the buyer approved the analysis and when, and
+       whether they agreed to hear about later audits. The last one is recorded
+       as given or not given, never inferred from silence. The address is not
+       proved beyond its shape — a buyer may have the dossier sent anywhere,
+       and the payment is what stands behind the order. */
     const metadata: Record<string, string> = {
       site,
       email,
-      emailVerified: "code",
       consent: "analysis",
       consentAt: new Date().toISOString(),
       terms: "accepted",
