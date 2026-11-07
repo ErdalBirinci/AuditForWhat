@@ -40,75 +40,39 @@ export type Sector = (typeof SECTORS)[number];
 const LABELS: Record<Sector, Record<Locale, string>> = {
   ecommerce: {
     en: "Online retail and marketplaces",
-    tr: "E-ticaret ve pazar yerleri",
-    de: "Online-Handel und Marktplätze",
-    fr: "Commerce en ligne et places de marché",
   },
   saas: {
     en: "Software, SaaS and apps",
-    tr: "Yazılım, SaaS ve uygulamalar",
-    de: "Software, SaaS und Apps",
-    fr: "Logiciels, SaaS et applications",
   },
   finance: {
     en: "Finance, insurance and payments",
-    tr: "Finans, sigorta ve ödeme",
-    de: "Finanzen, Versicherung und Zahlungsverkehr",
-    fr: "Finance, assurance et paiements",
   },
   health: {
     en: "Health, clinics and pharmacies",
-    tr: "Sağlık, klinikler ve eczaneler",
-    de: "Gesundheit, Praxen und Apotheken",
-    fr: "Santé, cabinets et pharmacies",
   },
   food: {
     en: "Food, restaurants and hotels",
-    tr: "Gıda, restoran ve otel",
-    de: "Gastronomie, Lebensmittel und Hotels",
-    fr: "Restauration, alimentation et hôtellerie",
   },
   travel: {
     en: "Travel and mobility",
-    tr: "Seyahat ve ulaşım",
-    de: "Reisen und Mobilität",
-    fr: "Voyage et mobilité",
   },
   education: {
     en: "Education and training",
-    tr: "Eğitim ve öğretim",
-    de: "Bildung und Weiterbildung",
-    fr: "Éducation et formation",
   },
   realestate: {
     en: "Real estate and construction",
-    tr: "Gayrimenkul ve inşaat",
-    de: "Immobilien und Bauen",
-    fr: "Immobilier et construction",
   },
   agency: {
     en: "Agency, marketing and media",
-    tr: "Ajans, pazarlama ve medya",
-    de: "Agentur, Marketing und Medien",
-    fr: "Agence, marketing et médias",
   },
   industry: {
     en: "Industry, logistics and manufacturing",
-    tr: "Sanayi, lojistik ve üretim",
-    de: "Industrie, Logistik und Produktion",
-    fr: "Industrie, logistique et production",
   },
   nonprofit: {
     en: "Non-profit and public bodies",
-    tr: "Kâr amacı gütmeyen kuruluşlar ve kamu",
-    de: "Non-Profit und öffentliche Stellen",
-    fr: "Associations et organismes publics",
   },
   other: {
     en: "Other",
-    tr: "Diğer",
-    de: "Andere",
-    fr: "Autre",
   },
 };
 

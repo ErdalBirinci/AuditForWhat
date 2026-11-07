@@ -30,7 +30,6 @@ import { Empty, Notice } from "./components/ui";
 import { isConsolePath } from "./lib/mpr";
 import { DECLARABLE_REGIONS } from "./shared/regions";
 import { SECTORS, isSector, sectorLabel, type Sector } from "./shared/sectors";
-import { useLocale } from "./lib/useLocale";
 
 /** `restoring` exists so a shared link does not flash the start form for a
  *  frame before its report arrives — the reader would see the page decide
@@ -38,7 +37,7 @@ import { useLocale } from "./lib/useLocale";
 type Stage = "idle" | "scanning" | "done" | "restoring";
 
 export function App() {
-  const [locale, setLocale] = useLocale();
+  const locale = "en" as const;
   const t: T = useCallback((key) => translate(locale, key), [locale]);
 
   const [stage, setStage] = useState<Stage>(() => {
@@ -531,8 +530,6 @@ export function App() {
     <div className="min-h-screen lg:pl-[280px]">
       <Sidebar
         t={t}
-        locale={locale}
-        onLocaleChange={setLocale}
         open={showReport}
         subject={
           result

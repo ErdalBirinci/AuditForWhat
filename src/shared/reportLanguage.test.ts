@@ -36,6 +36,9 @@ describe("report languages", () => {
       "DE",
       "de-DE",
       "deutsch",
+      "de",
+      "tr",
+      "fr",
       "",
       "en ",
       5,
@@ -47,10 +50,7 @@ describe("report languages", () => {
     }
   });
 
-  it("names each language for the operator's mail", () => {
-    assert.equal(reportLanguageName("de"), "German");
-    assert.equal(reportLanguageName("tr"), "Turkish");
-    assert.equal(reportLanguageName("fr"), "French");
+  it("names the one language for the operator's mail", () => {
     assert.equal(reportLanguageName("en"), "English");
   });
 

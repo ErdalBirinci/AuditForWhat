@@ -7,10 +7,12 @@ import { describe, it } from "node:test";
 /**
  * The order's language, held where the console can find it.
  *
- * The cases that matter are the ones the sales page cannot check: an order that
- * repeats (Stripe retries deliveries), an order that names a language this build
- * cannot print, and two orders for the same site — the console has to pick one,
- * and picking the wrong one prints yesterday's language on today's dossier.
+ * The shop sells one language now, so the cases that matter are the ones the
+ * sales page cannot check: an order that repeats (Stripe retries deliveries),
+ * an order that names a language this build cannot print — which after the cut
+ * is every language that is not English, including the ones that used to be
+ * sold — and two orders for the same site, where the console has to take the
+ * newer one rather than the first it finds.
  *
  * Environment and file are set before the dynamic import, because the module
  * reads both at load: the same order the deletion-trail tests use.
@@ -36,20 +38,20 @@ describe("ordered report languages", () => {
       order(
         "cs_1",
         "https://shop.example.com/",
-        "de",
+        "en",
         "2026-03-01T09:00:00.000Z",
       ),
     );
-    assert.equal(row?.language, "de");
+    assert.equal(row?.language, "en");
     assert.equal(orderedLanguageCount(), 1);
   });
 
   it("finds the site by its folded host, whatever spelling was ordered", () => {
     assert.equal(
       orderedLanguageFor("https://WWW.shop.example.com/pricing")?.language,
-      "de",
+      "en",
     );
-    assert.equal(orderedLanguageFor("shop.example.com")?.language, "de");
+    assert.equal(orderedLanguageFor("shop.example.com")?.language, "en");
   });
 
   it("answers nothing for a site nobody ordered", () => {
@@ -64,7 +66,7 @@ describe("ordered report languages", () => {
       order(
         "cs_1",
         "https://shop.example.com/",
-        "de",
+        "en",
         "2026-03-01T09:00:00.000Z",
       ),
     );
@@ -72,16 +74,22 @@ describe("ordered report languages", () => {
   });
 
   it("refuses a language this build cannot print, rather than storing a guess", () => {
-    assert.equal(
-      recordOrderedLanguage(
-        order("cs_2", "https://nl.example/", "nl", "2026-03-02T09:00:00.000Z"),
-      ),
-      null,
-    );
-    assert.equal(
-      recordOrderedLanguage(order("cs_3", "https://x.example/", "", "")),
-      null,
-    );
+    // `de`, `tr` and `fr` are the languages the shop used to sell and no longer
+    // prints: a dossier in one of them is now a report nobody can produce.
+    for (const language of ["nl", "de", "tr", "fr", "", 5, null]) {
+      assert.equal(
+        recordOrderedLanguage(
+          order(
+            "cs_2",
+            "https://nl.example/",
+            language,
+            "2026-03-02T09:00:00.000Z",
+          ),
+        ),
+        null,
+        `accepted ${String(language)}`,
+      );
+    }
     assert.equal(orderedLanguageFor("nl.example"), null);
   });
 
@@ -90,9 +98,9 @@ describe("ordered report languages", () => {
       order("cs_4", "https://twice.example/", "en", "2026-03-03T09:00:00.000Z"),
     );
     recordOrderedLanguage(
-      order("cs_5", "https://twice.example/", "fr", "2026-03-04T09:00:00.000Z"),
+      order("cs_5", "https://twice.example/", "en", "2026-03-04T09:00:00.000Z"),
     );
-    assert.equal(orderedLanguageFor("twice.example")?.language, "fr");
+    assert.equal(orderedLanguageFor("twice.example")?.language, "en");
     // Older order still findable by its own session id, so a replay does not
     // resurrect it under the site's newest answer.
     assert.equal(orderedLanguageCount() >= 2, true);
@@ -104,6 +112,6 @@ describe("ordered report languages", () => {
     };
     assert.equal(Array.isArray(parsed.orders), true);
     const shop = parsed.orders?.find((row) => row.sessionId === "cs_1");
-    assert.equal(shop?.language, "de");
+    assert.equal(shop?.language, "en");
   });
 });

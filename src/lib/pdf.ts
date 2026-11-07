@@ -995,7 +995,7 @@ async function buildDossier(
   doc.addFont("Lato-Bold.ttf", "Lato", "bold");
   doc.setFont("Lato", "normal");
 
-  const LOCALES: readonly string[] = ["en", "tr", "de", "fr"];
+  const LOCALES: readonly string[] = ["en"];
   // An unknown label (an old link, a hand-edited query) falls back to English
   // rather than producing a file whose every lookup is `undefined`.
   const locale: Locale = LOCALES.includes(localeLabel)

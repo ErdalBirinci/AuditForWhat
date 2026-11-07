@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type { Verdict } from "../types";
 import type { AuditSummary } from "../api";
-import { LOCALES, verdictLabel, type Locale, type T } from "../i18n";
+import { verdictLabel, type T } from "../i18n";
 import { useTheme, type ThemeMode } from "../lib/useTheme";
 import { SectionRail } from "./SectionRail";
 
@@ -78,72 +78,8 @@ export function ThemeToggle({
 }
 
 /** Language picker, same segmented treatment for the same reason. */
-/**
- * The four-language switcher, shared by the auditor and the sales page.
- *
- * Exported rather than copied for the part that is not the markup: the
- * keyboard contract. One tab stop for the group, arrows to move between
- * options, `aria-checked` on the current one. A second implementation of that
- * is a second place to get it wrong, and the two would be maintained on
- * different days — which is how one of them ends up untabbable.
- *
- * `tone` changes only the colour. The auditor mounts this on its dark
- * navigation pane; the sales page sits on the page surface, where the nav
- * variant would be invisible.
- */
-export function LocalePicker({
-  locale,
-  onChange,
-  t,
-  tone = "nav",
-}: {
-  locale: Locale;
-  onChange: (l: Locale) => void;
-  t: T;
-  tone?: "nav" | "page";
-}) {
-  const index = LOCALES.findIndex((l) => l.id === locale);
-  return (
-    <div
-      className={tone === "nav" ? "seg seg-on-nav" : "seg"}
-      role="radiogroup"
-      aria-label={t("app.language")}
-    >
-      {LOCALES.map((option, i) => (
-        <button
-          key={option.id}
-          type="button"
-          role="radio"
-          aria-checked={locale === option.id}
-          tabIndex={locale === option.id ? 0 : -1}
-          title={option.label}
-          onClick={() => onChange(option.id)}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowRight") {
-              event.preventDefault();
-              onChange(LOCALES[(i + 1) % LOCALES.length]?.id ?? option.id);
-            }
-            if (event.key === "ArrowLeft") {
-              event.preventDefault();
-              onChange(
-                LOCALES[(i - 1 + LOCALES.length) % LOCALES.length]?.id ??
-                  option.id,
-              );
-            }
-          }}
-        >
-          {option.id.toUpperCase()}
-        </button>
-      ))}
-      <span className="sr-only">{LOCALES[index]?.label}</span>
-    </div>
-  );
-}
-
 interface SidebarProps {
   t: T;
-  locale: Locale;
-  onLocaleChange: (l: Locale) => void;
   /** A report is on screen, so there is a document to index and a reason to
    *  start another one. */
   open: boolean;
@@ -183,8 +119,6 @@ interface SidebarProps {
  */
 export function Sidebar({
   t,
-  locale,
-  onLocaleChange,
   open,
   subject,
   history,
@@ -226,7 +160,7 @@ export function Sidebar({
             {subject.label}
           </p>
           <p className="mt-0.5 truncate text-[11.5px] text-nav-ink-3">
-            {verdictLabel(locale, subject.verdict)}
+            {verdictLabel("en", subject.verdict)}
           </p>
         </div>
       )}
@@ -329,7 +263,6 @@ export function Sidebar({
 
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-nav-line px-5 py-3 lg:px-6">
         <ThemeToggle t={t} />
-        <LocalePicker locale={locale} onChange={onLocaleChange} t={t} />
       </div>
     </aside>
   );

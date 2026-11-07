@@ -17,8 +17,7 @@ import {
   TOTAL_FRAMEWORKS,
 } from "./landingCounts";
 import { summary } from "./api";
-import { useLocale } from "./lib/useLocale";
-import { LocalePicker, ThemeToggle } from "./components/Chrome";
+import { ThemeToggle } from "./components/Chrome";
 import { SystemFilm } from "./components/SystemFilm";
 import { PixelTrailer } from "./components/PixelTrailer";
 import { StudioFilm } from "./components/StudioFilm";
@@ -32,11 +31,7 @@ import {
 import { PLANS, formatPrice, type PlanId } from "./shared/plans";
 import { DECLARABLE_REGIONS } from "./shared/regions";
 import { SECTORS, isSector, sectorLabel, type Sector } from "./shared/sectors";
-import {
-  REPORT_LANGUAGES,
-  isReportLanguage,
-  type ReportLanguage,
-} from "./shared/reportLanguage";
+import { type ReportLanguage } from "./shared/reportLanguage";
 import { bindingPreview } from "./lib/binding-preview";
 import type { Region } from "./types";
 import {
@@ -85,7 +80,7 @@ import "./landing-premium.css";
  * assignment in the dossier. Everything decorative runs on blue, violet,
  * teal and indigo, which carry no verdict anywhere in the product.
  *
- * The copy runs through the same four-language dictionary as the auditor.
+ * The copy runs through the same English dictionary as the auditor.
  * This page and the product must agree on what a finding is called before a
  * reader reaches it, and they were written a month apart — so the landing
  * takes the dictionary rather than keeping a private English one.
@@ -324,9 +319,9 @@ const JURIS_EXCLUDED: readonly number[] = [7, 8, 9];
 /** The dictionary lookups in one place: a component takes `t`, the page
  *  derives it from locale, and nothing reads a language other than through
  *  this — so switching a control re-renders every string on screen. */
-function useT(): { locale: Locale; t: T; setLocale: (next: Locale) => void } {
-  const [locale, setLocale] = useLocale();
-  return { locale, t: (key: string) => translate(locale, key), setLocale };
+function useT(): { locale: Locale; t: T } {
+  const locale: Locale = "en";
+  return { locale, t: (key: string) => translate(locale, key) };
 }
 
 /** The countries a hosting question can name, each mapped to the region the
@@ -1442,18 +1437,9 @@ function OrderForm({
      payment session's metadata, so the pairing cannot drift. */
   const [company, setCompany] = useState("");
   const [vatId, setVatId] = useState("");
-  /* The language the dossier should be written in.
-
-     `null` rather than a value means "whatever language this page is in": a
-     buyer who switches the page to German before writing their address gets a
-     German report without touching this control, and one who picks a language
-     explicitly keeps it when they switch the page back. The choice is the
-     buyer's, not the browser's — the two are only the same by default. */
-  const [chosenLanguage, setChosenLanguage] = useState<ReportLanguage | null>(
-    null,
-  );
-  const language: ReportLanguage =
-    chosenLanguage ?? (isReportLanguage(locale) ? locale : "en");
+  /* The dossier is written in English. The shop no longer sells another
+     language, so this is a constant rather than a choice a buyer makes. */
+  const language: ReportLanguage = "en";
 
   /* What the gate wants, derived from the fields on every keystroke instead of
      stored beside them: four answers kept in state are four answers that can
@@ -1869,45 +1855,6 @@ function OrderForm({
             {codeError}
           </p>
         ) : null}
-      </div>
-
-      {/* Asked before the optional company fields, because it is not optional:
-          a dossier in the wrong language is a document the buyer has to pay a
-          translator for. It defaults to the page's own language, so the common
-          case is a field the buyer reads and leaves alone. */}
-      <div style={{ marginTop: INSET }}>
-        <label htmlFor="audit-language" style={LABEL}>
-          {t("landing.pay.language")}
-        </label>
-        <select
-          id="audit-language"
-          name="language"
-          value={language}
-          onChange={(event) => {
-            const next = event.target.value;
-            if (isReportLanguage(next)) setChosenLanguage(next);
-          }}
-          aria-describedby="audit-language-hint"
-          className="landing-field"
-          style={INPUT}
-        >
-          {REPORT_LANGUAGES.map((id) => (
-            <option key={id} value={id}>
-              {LOCALES.find((entry) => entry.id === id)?.native ?? id}
-            </option>
-          ))}
-        </select>
-        <p
-          id="audit-language-hint"
-          style={{
-            margin: `${MICRO} 0 0`,
-            fontSize: HINT,
-            lineHeight: 1.5,
-            color: "var(--color-ink-2)",
-          }}
-        >
-          {t("landing.pay.language.hint")}
-        </p>
       </div>
 
       <div className="pl-pay-extra">
@@ -2842,7 +2789,7 @@ export function Landing() {
   const [ordered] = useState(() =>
     new URLSearchParams(window.location.search).has("ordered"),
   );
-  const { locale, t, setLocale } = useT();
+  const { locale, t } = useT();
   const [lightbox, setLightbox] = useState<number | null>(null);
   /* Which plan the order form is selling. Chosen in the price list and read by
      the form, both of which live on this page — the state belongs here, or the
@@ -2956,12 +2903,6 @@ export function Landing() {
 
         <div className="pl-nav-tools">
           <ThemeToggle t={t} tone="page" />
-          <LocalePicker
-            locale={locale}
-            onChange={setLocale}
-            t={t}
-            tone="page"
-          />
           <a href="#order" className="pl-nav-cta">
             {t("landing.hero.cta")}
             <ArrowRight size={14} aria-hidden="true" />

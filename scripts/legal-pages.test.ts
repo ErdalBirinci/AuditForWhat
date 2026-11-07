@@ -14,10 +14,7 @@ import { describe, it } from "node:test";
  * language, and that the operator block is still visibly marked as the one
  * place a human has to fill in.
  */
-const PAGES = [
-  { file: "legal/index.html", lang: "en" },
-  { file: "legal/de/index.html", lang: "de" },
-] as const;
+const PAGES = [{ file: "legal/index.html", lang: "en" }] as const;
 
 const SECTIONS = [
   "imprint",
@@ -64,14 +61,6 @@ for (const page of PAGES) {
     it("names the controller's email in both the imprint and the notice", () => {
       const hits = html.match(/mailto:erdalbirinci@gmail\.com/g) ?? [];
       assert.ok(hits.length >= 3, `only ${hits.length} contact links`);
-    });
-
-    it("links the other language", () => {
-      const other = page.lang === "en" ? "../" : "../";
-      assert.ok(
-        html.includes(`hreflang="${page.lang === "en" ? "de" : "en"}"`),
-      );
-      assert.ok(html.includes(other));
     });
   });
 }
