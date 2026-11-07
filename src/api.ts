@@ -89,6 +89,24 @@ export interface LeadView {
 }
 
 /** A plan Stripe says is being paid for. */
+export interface CreditAccountView {
+  email: string;
+  balance: number;
+  purchased: number;
+  spent: number;
+  lastAt: string;
+}
+
+/** One signed line in the credit ledger: a pack bought, or a credit spent. */
+export interface CreditEntryView {
+  id: string;
+  at: string;
+  email: string;
+  delta: number;
+  reason: "purchase" | "spend";
+  site: string;
+}
+
 export interface SubscriptionView {
   id: string;
   site: string;
@@ -558,6 +576,11 @@ export const api = {
     serverOnly<{ subscription: SubscriptionView }>(
       `/api/subscriptions/${encodeURIComponent(id)}`,
       { method: "DELETE" },
+    ),
+
+  credits: () =>
+    serverOnly<{ accounts: CreditAccountView[]; entries: CreditEntryView[] }>(
+      "/api/credits",
     ),
 
   /**

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Mail, RefreshCw, ReceiptText } from "lucide-react";
-import { api, type LeadView, type SubscriptionView } from "../api";
+import {
+  api,
+  type CreditAccountView,
+  type LeadView,
+  type SubscriptionView,
+} from "../api";
 import type { Locale, T } from "../i18n";
 import { Notice } from "./ui";
 
@@ -24,6 +29,7 @@ export function Commerce({ t, locale }: { t: T; locale: Locale }) {
     null,
   );
   const [leads, setLeads] = useState<LeadView[] | null>(null);
+  const [credits, setCredits] = useState<CreditAccountView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -32,12 +38,14 @@ export function Commerce({ t, locale }: { t: T; locale: Locale }) {
     setBusy(true);
     setError(null);
     try {
-      const [plans, addresses] = await Promise.all([
+      const [plans, addresses, ledger] = await Promise.all([
         api.subscriptions(),
         api.leads(),
+        api.credits(),
       ]);
       setSubscriptions(plans.subscriptions);
       setLeads(addresses.leads);
+      setCredits(ledger.accounts);
     } catch (failure) {
       // A console that cannot reach the engine must say so; an empty list would
       // be read as "nobody bought anything", which is a different fact.
@@ -96,6 +104,60 @@ export function Commerce({ t, locale }: { t: T; locale: Locale }) {
           <Notice tone="warn">{error}</Notice>
         </div>
       )}
+
+      {/* ── Credits ──────────────────────────────────────────────────── */}
+      <section className="mt-8" aria-labelledby="commerce-credits">
+        <h2 id="commerce-credits" className="label mb-2 block">
+          {t("commerce.credits")}
+        </h2>
+        <p className="mb-2 max-w-[70ch] text-[12.5px] leading-relaxed text-ink-3">
+          {t("commerce.credits.body")}
+        </p>
+        <div className="panel overflow-hidden">
+          {credits === null ? null : credits.length === 0 ? (
+            <p className="p-5 text-[13.5px] text-ink-2">
+              {t("commerce.empty.credits")}
+            </p>
+          ) : (
+            <ul className="divide-y divide-line-soft">
+              {credits.map((row) => (
+                <li
+                  key={row.email}
+                  className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 p-4"
+                >
+                  <a
+                    className="link truncate text-[13px]"
+                    href={"mailto:" + row.email}
+                  >
+                    {row.email}
+                  </a>
+                  <span className="flex flex-wrap items-baseline gap-2">
+                    <span
+                      className={
+                        "badge " + (row.balance > 0 ? "badge-pass" : "badge-na")
+                      }
+                    >
+                      {t("commerce.credits.balance").replace(
+                        "{count}",
+                        String(row.balance),
+                      )}
+                    </span>
+                    <span className="text-[12.5px] text-ink-2">
+                      {t("commerce.credits.spent").replace(
+                        "{count}",
+                        String(row.spent),
+                      )}
+                    </span>
+                    <span className="text-[12px] text-ink-3">
+                      {when(row.lastAt)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
       {/* ── Monitoring plans ─────────────────────────────────────────── */}
       <section className="mt-8" aria-labelledby="commerce-plans">

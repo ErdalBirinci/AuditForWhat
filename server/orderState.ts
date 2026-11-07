@@ -1,3 +1,4 @@
+import { purchaseCredits } from "./credits.js";
 import { createSchedule, listSchedules, updateSchedule } from "./schedules.js";
 import { recordOrderedLanguage } from "./orderLanguages.js";
 import {
@@ -34,6 +35,13 @@ export type OrderState =
       email: string;
       language?: unknown;
       orderedAt?: string;
+    }
+  | {
+      kind: "credits";
+      sessionId: string;
+      email: string;
+      credits: number;
+      site: string;
     }
   | {
       kind: "subscription";
@@ -94,6 +102,28 @@ export function parseOrderState(value: unknown): OrderState | null {
       email: row.email,
       language: row.language,
       orderedAt: row.orderedAt,
+    };
+  }
+
+  if (row.kind === "credits") {
+    if (typeof row.sessionId !== "string" || row.sessionId.trim() === "")
+      return null;
+    if (row.sessionId.length > 200) return null;
+    if (typeof row.email !== "string" || !row.email.includes("@")) return null;
+    if (
+      typeof row.credits !== "number" ||
+      !Number.isInteger(row.credits) ||
+      row.credits < 1 ||
+      row.credits > 100
+    )
+      return null;
+    if (typeof row.site !== "string") return null;
+    return {
+      kind: "credits",
+      sessionId: row.sessionId.trim(),
+      email: row.email.trim(),
+      credits: row.credits,
+      site: row.site,
     };
   }
 
@@ -169,6 +199,24 @@ export function applyOrderStateLocally(state: OrderState): void {
       language: state.language,
       orderedAt: state.orderedAt,
     });
+    return;
+  }
+
+  if (state.kind === "credits") {
+    const outcome = purchaseCredits({
+      sessionId: state.sessionId,
+      email: state.email,
+      credits: state.credits,
+      site: state.site,
+    });
+    if (!outcome) {
+      console.error(
+        "[order] could not record " +
+          state.credits +
+          " credits for " +
+          (state.email || "an address"),
+      );
+    }
     return;
   }
 

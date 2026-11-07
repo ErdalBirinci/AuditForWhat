@@ -64,6 +64,7 @@ import {
 import { generate } from "./engine/remediation.js";
 import checkoutHandler from "../api/checkout.js";
 import webhookHandler from "../api/webhook.js";
+import { creditEntries, listCreditAccounts } from "./credits.js";
 import { applyOrderStateLocally, parseOrderState } from "./orderState.js";
 import {
   clearAudits,
@@ -1002,6 +1003,19 @@ export function buildApp(): express.Express {
   app.get("/api/subscriptions", (_req, res) => {
     const subscriptions = listSubscriptions();
     res.json({ count: subscriptions.length, subscriptions });
+  });
+
+  /**
+   * The credit ledger, summed per address.
+   *
+   * One credit is one audit, so this answers "how many reports does this buyer
+   * still have" without opening Stripe. The lines travel with the balances,
+   * because a balance the console cannot check against its own history is a
+   * number the operator has to take on trust.
+   */
+  app.get("/api/credits", (_req, res) => {
+    const accounts = listCreditAccounts();
+    res.json({ accounts, entries: creditEntries(50) });
   });
 
   /**

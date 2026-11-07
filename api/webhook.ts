@@ -35,6 +35,14 @@ function formatAmount(amount: number | null): string {
 /** Stripe types `currency` as nullable even though a completed payment always
  *  carries one. Falling back keeps the email readable instead of crashing on a
  *  field the dashboard displays without ceremony. */
+function creditCount(raw: unknown): number {
+  const parsed =
+    typeof raw === "string" ? Number.parseInt(raw, 10) : Number(raw);
+  if (!Number.isFinite(parsed)) return 1;
+  const credits = Math.trunc(parsed);
+  return credits >= 1 && credits <= 100 ? credits : 1;
+}
+
 function currencyCode(session: Stripe.Checkout.Session): string {
   return session.currency?.toUpperCase() ?? "EUR";
 }
@@ -124,6 +132,7 @@ function textBody(session: Stripe.Checkout.Session, paidAt: string): string {
     session.customer_details?.email ??
     "(no email recorded)";
   const amount = formatAmount(session.amount_total);
+  const credits = creditCount(session.metadata?.credits);
   /* The language the buyer asked for, printed as a line of its own rather than
      left inside the metadata: the dossier is printed by hand, and a term of the
      sale that only exists in a dashboard field is a term nobody reads at the
@@ -139,11 +148,6 @@ function textBody(session: Stripe.Checkout.Session, paidAt: string): string {
     "",
     `Website to audit: ${site}`,
     `Report goes to:   ${customer}`,
-    /* The proof and the two approvals, printed where the order is printed: an
-       order that arrives without them is one this deployment no longer accepts,
-       but a message from before this check existed says so instead of looking
-       like an oversight. */
-    `Address proof:    ${session.metadata?.emailVerified === "code" ? "code mailed to that inbox, confirmed at checkout" : "none recorded"}`,
     `Report language:  ${language}`,
     `Sector:           ${sectorName(session.metadata?.sector)}`,
     `Analysis consent: ${session.metadata?.consentAt ?? "not recorded"}`,
@@ -151,6 +155,7 @@ function textBody(session: Stripe.Checkout.Session, paidAt: string): string {
     `Withdrawal:       ${session.metadata?.withdrawal === "immediate-performance" ? "immediate start agreed, right of withdrawal ends with performance" : "not recorded"}`,
     `Marketing:        ${session.metadata?.marketing === "yes" ? "yes — may be written to about later audits and offers" : "no"}`,
     `Paid:             ${amount} (${currencyCode(session)}, all taxes included)`,
+    `Credits:          ${credits} bought, 1 spent on this audit, ${credits - 1} left for this address`,
     `When:             ${paidAt}`,
     `Stripe session:   ${session.id}`,
     `Dashboard:        https://dashboard.payments.stripe.com/payments/${session.payment_intent ?? ""}`,
@@ -266,6 +271,18 @@ export default async function handler(
         } catch (error) {
           console.error("[order] could not record the report language", error);
         }
+        /* The pack arrives and the audit spends one credit, in that order, so a
+           balance can never be driven below zero by the same order. Both lines
+           carry the session id, which is what makes a retried delivery rewrite
+           them rather than credit the pack a second time. */
+        await keep({
+          kind: "credits",
+          sessionId: session.id,
+          email:
+            session.metadata?.email ?? session.customer_details?.email ?? "",
+          credits: creditCount(session.metadata?.credits),
+          site: session.metadata?.site ?? "",
+        });
       }
       /* A monitoring plan is a subscription, and the console has to be able to
          say which sites are being watched without opening Stripe. Recording it

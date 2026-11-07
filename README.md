@@ -163,8 +163,9 @@ is why the key belongs in the environment, not in the image.
 | `POST` | `/api/funnel` | The sales page's own counters, no identifier. Open and rate-limited. |
 | `GET` | `/api/leads` | The addresses the free check collected |
 | `GET` · `DELETE` | `/api/subscriptions` · `/:id` | Paid monitoring plans, and a local cancellation |
+| `GET` | `/api/credits` | Credit balances per address, summed from the signed ledger, with the newest lines |
 | `GET` | `/api/orders/language` | The language the newest paid order of a site asked for |
-| `POST` | `/api/orders/state` | Order facts forwarded from a serverless webhook: the language, the subscription, the schedule a plan arms |
+| `POST` | `/api/orders/state` | Order facts forwarded from a serverless webhook: the language, the credits bought and spent, the subscription |
 
 ### Who may call it
 

@@ -859,6 +859,12 @@ const en: Dict = {
     "Subscriptions arrive from Stripe; addresses arrive from the free check. Both live with the engine so this console can answer without a second dashboard.",
   "commerce.subscriptions": "Monitoring plans",
   "commerce.leads": "Free-check addresses",
+  "commerce.credits": "Credits",
+  "commerce.credits.body":
+    "One credit is one audit. A paid pack adds its credits here and the audit it bought spends one, so the balance is how many reports are still owed.",
+  "commerce.credits.balance": "{count} left",
+  "commerce.credits.spent": "{count} spent",
+  "commerce.empty.credits": "No credit has been bought yet.",
   "commerce.empty.subscriptions": "No subscription has arrived yet.",
   "commerce.empty.leads": "Nobody has asked for a free report yet.",
   "commerce.cancel": "Mark cancelled here",
