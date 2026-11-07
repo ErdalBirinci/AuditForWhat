@@ -1684,7 +1684,7 @@ function OrderForm({
           type="email"
           autoComplete="email"
           spellCheck={false}
-          placeholder="you@company.com"
+          placeholder="Your email address"
           value={email}
           onChange={(event) => {
             setEmail(event.target.value);
