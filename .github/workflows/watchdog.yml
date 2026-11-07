@@ -1,0 +1,86 @@
+name: Watch the weekly audit
+
+# `live-audit.yml` says `- cron: "40 4 * * 1"`, and a cron line is a wish, not a
+# run. GitHub's scheduler is best-effort, and a workflow whose schedule was never
+# registered looks exactly like a healthy week: both are silent. The audit cannot
+# notice its own absence, and nobody refreshes the Actions tab on a Monday — so
+# this asks, every day, whether that workflow produced a `schedule` run lately.
+#
+# It asks through the shared alarm path, under a scope of its own: closing the
+# audit's issue can never close this one, and this one closing means the audit
+# ran, which is a different claim from the audit passing.
+
+on:
+  # Daily rather than Mondays only: a Monday check would itself depend on the
+  # scheduler it is questioning, and would go unanswered on the exact day it
+  # mattered. 06:10 UTC leaves the 04:40 audit its lag before the question.
+  schedule:
+    - cron: "10 6 * * *"
+  workflow_dispatch:
+    inputs:
+      workflow:
+        description: "Workflow file to ask about. Empty watches live-audit.yml."
+        required: false
+        default: ""
+      window_days:
+        description: "How far back a scheduled run counts as alive. Empty means 8."
+        required: false
+        default: ""
+
+concurrency:
+  group: weekly-audit-watchdog
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # Reading the run list of another workflow is an Actions permission, not a
+  # contents one. Without it the API answers 403 and the check dies before it
+  # has looked at anything.
+  actions: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Ask whether the scheduled audit ran
+        # The verdict is kept as well as printed: the alert step quotes it, and
+        # an alarm that says "the watchdog failed" without the line that says
+        # which week is missing sends the reader to a log to find out.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WATCHDOG_WORKFLOW: ${{ github.event.inputs.workflow || 'live-audit.yml' }}
+          WATCHDOG_WINDOW_DAYS: ${{ github.event.inputs.window_days || '8' }}
+        run: |
+          set -o pipefail
+          npm run audit:watch 2>&1 | tee "${RUNNER_TEMP}/watchdog.log"
+
+      - name: Say so when the scheduled audit did not run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: failed
+          ALERT_SCOPE: weekly audit
+          ALERT_SUBJECT: The weekly audit did not run on schedule
+          ALERT_DETAIL_FILE: ${{ runner.temp }}/watchdog.log
+        run: npm run alert:live
+
+      - name: Clear the alert once the scheduled audit has run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: recovered
+          ALERT_SCOPE: weekly audit
+          ALERT_SUBJECT: The weekly audit is running on schedule
+        run: npm run alert:live
