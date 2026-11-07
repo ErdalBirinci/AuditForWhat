@@ -2329,7 +2329,7 @@ function CreditAccess({ t }: { t: T }) {
 
   return (
     <div
-      className="pl-panel"
+      className="pl-panel pl-credits"
       style={{ marginTop: INSET }}
       aria-labelledby="credits-heading"
     >
