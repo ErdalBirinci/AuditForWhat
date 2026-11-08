@@ -78,9 +78,12 @@ test("every row ships the icon the page draws beside it", () => {
 
 test("the month is a real month, and the comparison is the one before it", () => {
   assert.match(WORLD_AUDIT_MONTH, /^\d{4}-\d{2}$/);
+  /* An early run is allowed — a dispatch can measure a month before it starts —
+     but a snapshot filed under a month earlier than the day it was crawled
+     would be back-dated, which is the one thing this table cannot do. */
   assert.ok(
-    WORLD_AUDIT_MEASURED_AT.startsWith(WORLD_AUDIT_MONTH),
-    "the crawl date belongs to the month it is filed under",
+    WORLD_AUDIT_MEASURED_AT.slice(0, 7) <= WORLD_AUDIT_MONTH,
+    "a crawl is never filed under a month earlier than the day it ran",
   );
   if (WORLD_AUDIT_PREVIOUS_MONTH === null) {
     for (const entry of GLOBAL_TOP10) {
@@ -104,6 +107,10 @@ test("the month is a real month, and the comparison is the one before it", () =>
         entry.previousScore! <= 100,
       `${entry.domain} has a usable previous score`,
     );
+    /* A blocked month keeps last month's figure for reference, but there is no
+       movement to claim from a crawl that did not finish: the delta needs two
+       numbers, not one and a memory. */
+    if (entry.status !== "measured") continue;
     assert.notEqual(
       deltaOf(entry.score, entry.previousScore),
       null,

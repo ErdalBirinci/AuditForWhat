@@ -183,7 +183,10 @@ async function auditDomain(domain: string): Promise<WorldSnapshotEntry> {
     verdict: null,
     pages: 0,
     blocking: 0,
-    note: `Not readable by the crawl: ${lastError.slice(0, 180)}`,
+    /* Neutral about cause on purpose: a 503 from the engine and a
+       challenge from the site look the same from here, and blaming the site
+       for our own host's refusal would be a false claim on a public page. */
+    note: `The crawl did not complete: ${lastError.slice(0, 180)}`,
     auditId: null,
   };
 }
