@@ -102,6 +102,42 @@ function normalizeEmail(email: unknown): string {
   return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
 
+/** Whether the operator has already been told the file is growing. */
+let ceilingNoted = false;
+
+/**
+ * Make one slot in the cap without ever deleting a purchase.
+ *
+ * A purchase is money that was paid; a spend is the audit that money bought.
+ * They are not interchangeable when the file is full, and the previous rule
+ * — oldest line wins, whatever kind it is — could drop the purchase and keep
+ * the spend. An address whose remaining lines then summed to -1 was shown a
+ * negative balance, refused the audit it had already paid for, and left the
+ * operator with a ledger that says the buyer owes credits rather than owns
+ * them.
+ *
+ * Spends are therefore the only candidates. Dropping one can only raise a
+ * balance, which errs towards handing an audit back rather than charging for
+ * one, and it is the oldest line the operator is least likely to be reading.
+ * When nothing but purchases is left the map is allowed to grow past the cap
+ * and says so once: purchases are bounded by sales, and refusing to record a
+ * paid pack to keep a file small is the worse trade of the two.
+ */
+function makeRoom(): void {
+  const oldestSpend = [...entries.values()]
+    .filter((entry) => entry.reason === "spend")
+    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))[0];
+  if (oldestSpend) {
+    entries.delete(oldestSpend.id);
+    return;
+  }
+  if (ceilingNoted) return;
+  ceilingNoted = true;
+  console.warn(
+    `[credits] all ${entries.size} lines in ${file} are purchases, so the ledger grows past ${MAX_ENTRIES} rather than delete a paid line.`,
+  );
+}
+
 /** One line, idempotent by id. Returns null for anything that is not a line
  *  this ledger can sum: an empty address, a zero delta, a missing id. */
 export function recordCredit(input: {
@@ -129,14 +165,7 @@ export function recordCredit(input: {
     sessionId: input.sessionId?.trim() ?? "",
   };
 
-  if (!entries.has(id) && entries.size >= MAX_ENTRIES) {
-    /* Oldest first: the oldest line is the least likely to be the one an
-       operator is looking for, and dropping it keeps the file readable. */
-    const oldest = [...entries.values()].sort((a, b) =>
-      a.at.localeCompare(b.at),
-    )[0];
-    if (oldest) entries.delete(oldest.id);
-  }
+  if (!entries.has(id) && entries.size >= MAX_ENTRIES) makeRoom();
 
   entries.set(id, row);
   write();
