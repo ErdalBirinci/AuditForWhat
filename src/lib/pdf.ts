@@ -2564,6 +2564,55 @@ async function buildDossier(
   }
 
   /*
+   * Credentials in the public source.
+   *
+   * Printed before the "not measured" list because it is a measurement. Each
+   * row carries the masked value and the page it came from — never the key: a
+   * report is forwarded, and a dossier that leaked what it found would be worse
+   * than not having looked.
+   */
+  if (result.secrets) {
+    const scan = result.secrets;
+    w.ruleHeading(t("dossier.secrets"));
+    mark(t("dossier.secrets"));
+    w.body(
+      t("dossier.secretsLead")
+        .replace("{pages}", String(scan.scannedPages))
+        .replace("{bytes}", String(scan.scannedBytes)),
+      9.5,
+      [70, 70, 74],
+    );
+    if (scan.hits.length === 0) {
+      w.body(t("dossier.secretsNone"), 9.5, [70, 70, 74]);
+    } else {
+      for (const hit of scan.hits) {
+        w.pageBreakIfNeeded(24);
+        doc.setFont("Lato", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(...INK);
+        doc.text(clip(`${hit.kind}  ${hit.masked}`, 60), MARGIN, w.y + 5);
+        doc.setFont("Lato", "normal");
+        doc.setFontSize(7.6);
+        doc.setTextColor(...FAINT);
+        doc.text(clip(hit.page, 70), PAGE.width - MARGIN, w.y + 5, {
+          align: "right",
+        });
+        w.y += 11;
+        for (const line of doc.splitTextToSize(
+          clip(hit.context, 150),
+          PAGE.width - MARGIN * 2 - 6,
+        ) as string[]) {
+          doc.text(line, MARGIN + 6, w.y);
+          w.y += 8.5;
+        }
+        w.y += 3;
+      }
+    }
+    w.body(t("dossier.secretsScope"), 8.5, [95, 95, 100]);
+    w.y += 4;
+  }
+
+  /*
    * What this audit did not measure.
    *
    * Every line is derived from what the run actually did: pages that came back

@@ -67,6 +67,7 @@ import { captureRecord } from "../util/capture.js";
 import type { CaptureShot } from "../util/capture.js";
 import { FRAMEWORKS, CONTROLS, CONTROLS_BY_ID } from "./frameworks.js";
 import { evaluateExtras, manualExtraReasons } from "./extraEvaluators.js";
+import { scanForSecrets } from "./leakedKeys.js";
 import { UNASSESSED, UNASSESSED_NOTE } from "./unassessed.js";
 import { RULES_VERSION } from "./rule-version.js";
 
@@ -1134,6 +1135,13 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       )
     : undefined;
 
+  /* The served bytes are already in hand: searching them costs no request, and
+     a key published in the bundle is exactly the kind of fact a crawl can
+     establish and a questionnaire cannot. */
+  const secrets = scanForSecrets(
+    pages.map((page) => ({ url: page.finalUrl || page.url, body: page.body })),
+  );
+
   const partial: Omit<AuditResult, "dossier"> = {
     id: auditId,
     version: config.version,
@@ -1170,6 +1178,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     transparency,
     serviceSurface: surface,
     deepInspection,
+    secrets,
     frameworks,
     scorecard,
     ledger: ledger.list,

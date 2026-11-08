@@ -319,6 +319,33 @@ export function buildDossier(
     ],
   });
 
+  if (result.secrets) {
+    const scan = result.secrets;
+    sections.push({
+      heading: "Credentials in the public source",
+      body: [
+        `${scan.scannedPages} page(s) searched for live credential material, ${scan.scannedBytes} bytes in total.`,
+        scan.hits.length
+          ? `${scan.hits.length} match(es) found. The values below are masked: the full credential is not stored in this record, and the page that served it is the place to revoke it.`
+          : "No live credential pattern matched the served HTML.",
+        "The search covers the bytes the crawl received and nothing else. A key that a script fetches after load, one held behind a login, or one in an artefact the crawl never requested is outside it, so a clean result here is not a statement that the site holds no secrets.",
+      ],
+      ...(scan.hits.length
+        ? {
+            table: {
+              columns: ["Page", "Kind", "Value (masked)", "Confidence"],
+              rows: scan.hits.map((hit) => [
+                hit.page,
+                hit.kind,
+                hit.masked,
+                hit.confidence,
+              ]),
+            },
+          }
+        : {}),
+    });
+  }
+
   sections.push({
     heading: "Sovereign territoriality determination",
     body: [

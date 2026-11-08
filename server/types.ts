@@ -1462,6 +1462,18 @@ export interface AuditResult {
    * written before the layer existed says "not measured", not "nothing found".
    */
   deepInspection?: DeepInspection;
+  /**
+   * Credential material found in the bytes the crawl received.
+   *
+   * Optional because records frozen before the check existed carry none, and a
+   * record that silently invented an empty scan would read as "nothing found"
+   * when the truth is "not searched".
+   *
+   * The values are masked before they reach this object: a dossier is
+   * downloadable and forwarded, so storing a live key in it would make the
+   * auditor the leak.
+   */
+  secrets?: SecretScan;
   frameworks: FrameworkAssessment[];
   scorecard: Scorecard;
   ledger: LedgerEntry[];
@@ -1484,6 +1496,35 @@ export interface AuditResult {
    */
   sectorReview?: SectorReview;
   scope?: ScopeRegister;
+}
+
+export type SecretKind =
+  | "stripe-live"
+  | "aws-access-key"
+  | "google-api-key"
+  | "github-token"
+  | "slack-token"
+  | "sendgrid-key"
+  | "private-key"
+  | "openai-key";
+
+export type SecretConfidence = "critical" | "high" | "medium";
+
+/** One match, already redacted: no field here holds the credential itself. */
+export interface LeakedKeyHit {
+  page: string;
+  kind: SecretKind;
+  /** `sk_live_…4f2a`: enough to recognise the key, not enough to use it. */
+  masked: string;
+  /** The characters around the match, with the match replaced by a marker. */
+  context: string;
+  confidence: SecretConfidence;
+}
+
+export interface SecretScan {
+  scannedPages: number;
+  scannedBytes: number;
+  hits: LeakedKeyHit[];
 }
 
 export interface DossierSection {

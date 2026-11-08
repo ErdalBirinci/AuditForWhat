@@ -218,6 +218,13 @@ const en: Dict = {
   "dossier.methodLedger": "Ledger entries",
   "dossier.methodRules": "Rule set (version · controls)",
   "dossier.methodRoot": "Evidence root",
+  "dossier.secrets": "Credentials in the public source",
+  "dossier.secretsLead":
+    "The {pages} page(s) the crawl received were searched for live credential material, {bytes} bytes in total.",
+  "dossier.secretsNone":
+    "No live credential pattern matched the served HTML. That is a statement about these bytes, not about the site's secrets.",
+  "dossier.secretsScope":
+    "Pattern match on the served source: vendor prefixes, key headers and payment keys. A key fetched by script after load, held behind a login or present in an artefact the crawl never requested is outside this check. Revoke anything listed here before editing the copy that served it.",
   "dossier.notMeasured": "Not measured",
   "dossier.notMeasuredLead":
     "Stated plainly: a report that claims more coverage than it has is worse than a short one.",
