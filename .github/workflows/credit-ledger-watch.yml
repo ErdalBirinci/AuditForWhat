@@ -1,0 +1,141 @@
+name: Watch the credit ledger
+
+# The ledger holds at most 5000 lines, and when it is full it makes room by
+# deleting the oldest spend. That is deliberate — a purchase is money, a spend
+# is the audit that money bought — but it is also the moment the file stops
+# being a complete history. Until now the only evidence was a console line in
+# the container log, which nobody reads until a buyer asks where the audit they
+# ran last year went.
+#
+# The engine cannot send this itself: the host has no mail key and the container
+# holds no GitHub token. So this asks the engine the one question it can answer,
+# once a day, and files an issue the first time the answer is not zero. The
+# owner's mention is the delivery — GitHub mails it, so no SMTP credential and no
+# third party hold a copy of the alert.
+#
+# Filed once, not every night: a trim stays in the count forever, so
+# `ALERT_ONCE` keeps the issue open and quiet while the fact holds rather than
+# commenting on it daily. A ledger the cap has never touched closes it again.
+on:
+  schedule:
+    # 05:35 UTC, just after the daily live verification, so a host that is down
+    # has already been reported by the check whose subject that is.
+    - cron: "35 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: credit-ledger-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # The alert is an issue: that is the inbox this check has without a mail key.
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ENGINE: https://codeforwhat-engine.fly.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Ask the ledger whether its cap has deleted anything
+        # Kept as outputs as well as printed: the alert steps branch on them, and
+        # a run that says only "the check failed" sends the reader to a log to
+        # find out what it saw.
+        id: read
+        run: |
+          set -o pipefail
+          LOG="${RUNNER_TEMP}/credits.log"
+          health="$(curl -fsS -m 20 --retry 3 --retry-delay 3 --retry-all-errors "${ENGINE}/api/health" 2>/dev/null || true)"
+          if [ -z "${health}" ]; then
+            echo "::error::${ENGINE}/api/health did not answer, so the credit ledger could not be read." | tee -a "${LOG}"
+            echo "readable=false" >> "${GITHUB_OUTPUT}"
+            exit 1
+          fi
+          printf '%s' "${health}" | node -e '
+            let body = "";
+            process.stdin.on("data", (chunk) => (body += chunk)).on("end", () => {
+              const credits = JSON.parse(body).credits ?? {};
+              process.stdout.write(
+                `credit ledger: entries=${credits.entries} max=${credits.maxEntries} trimmed=${credits.trimmed}\n`,
+              );
+            });
+          ' | tee -a "${LOG}"
+          trimmed="$(printf '%s' "${health}" | node -e '
+            let body = "";
+            process.stdin.on("data", (chunk) => (body += chunk)).on("end", () => {
+              const credits = JSON.parse(body).credits;
+              process.stdout.write(
+                credits && Number.isFinite(credits.trimmed)
+                  ? String(credits.trimmed)
+                  : "",
+              );
+            });
+          ')"
+          if [ -z "${trimmed}" ]; then
+            # An older engine answers health without the ledger block, and a
+            # missing number is not zero: this check cannot tell a clean file
+            # from one nobody has asked about.
+            echo "::error::/api/health answered without a credit ledger, so a trim could not be ruled out." | tee -a "${LOG}"
+            echo "readable=false" >> "${GITHUB_OUTPUT}"
+            exit 1
+          fi
+          echo "readable=true" >> "${GITHUB_OUTPUT}"
+          echo "trimmed=${trimmed}" >> "${GITHUB_OUTPUT}"
+          if [ "${trimmed}" -gt 0 ]; then
+            echo "::warning::The cap has deleted ${trimmed} spend line(s). Balances still sum correctly, but the ledger's history is no longer complete." | tee -a "${LOG}"
+          fi
+
+      - name: File the alert the first time the cap has deleted
+        if: steps.read.outputs.readable == 'true' && steps.read.outputs.trimmed != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: failed
+          ALERT_SCOPE: credit ledger
+          ALERT_SUBJECT: The credit ledger's cap has started deleting spends
+          # Once: the count never goes back down on its own, so a nightly
+          # comment would only teach the reader to ignore the issue.
+          ALERT_ONCE: "1"
+          ALERT_DETAIL_FILE: ${{ runner.temp }}/credits.log
+        run: npm run alert:live
+
+      - name: Close that alert when the cap has never deleted
+        if: steps.read.outputs.readable == 'true' && steps.read.outputs.trimmed == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: recovered
+          ALERT_SCOPE: credit ledger
+          ALERT_SUBJECT: The credit ledger has not needed a trim
+        run: npm run alert:live
+
+      - name: Say so when the ledger could not be read
+        # A different scope, because this is an outage of the check and it
+        # deserves to repeat on every run until the host answers again.
+        if: steps.read.outputs.readable != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: failed
+          ALERT_SCOPE: credit ledger read
+          ALERT_SUBJECT: The credit ledger could not be read
+          ALERT_DETAIL_FILE: ${{ runner.temp }}/credits.log
+        run: npm run alert:live
+
+      - name: Close the read alert once the ledger answers
+        if: steps.read.outputs.readable == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: recovered
+          ALERT_SCOPE: credit ledger read
+          ALERT_SUBJECT: The credit ledger is readable again
+        run: npm run alert:live

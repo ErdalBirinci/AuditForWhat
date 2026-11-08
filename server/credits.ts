@@ -53,6 +53,13 @@ const MAX_ENTRIES = 5000;
 
 const entries = new Map<string, CreditEntry>();
 
+/** Whether the operator has already been told the file is growing. */
+let ceilingNoted = false;
+
+/** How many spend lines the cap has removed, carried in the file so that a
+ *  restart does not report a trimmed ledger as clean. */
+let trimmedEntries = 0;
+
 function write(): void {
   if (!persisted) return;
   try {
@@ -60,7 +67,11 @@ function write(): void {
     const temp = `${file}.tmp`;
     writeFileSync(
       temp,
-      JSON.stringify({ entries: [...entries.values()] }, null, 2),
+      JSON.stringify(
+        { entries: [...entries.values()], trimmed: trimmedEntries },
+        null,
+        2,
+      ),
     );
     renameSync(temp, file);
   } catch {
@@ -73,8 +84,18 @@ function load(): void {
   try {
     const parsed = JSON.parse(readFileSync(file, "utf8")) as {
       entries?: unknown;
+      trimmed?: unknown;
     };
     if (!Array.isArray(parsed.entries)) return;
+    /* The count travels with the file, because a trim that happened before a
+       restart is still a trim: the daily watch reads this number and would
+       report a process that has forgotten it as a ledger nothing was ever
+       deleted from. An older file has no field and reads as zero, which is
+       what a ledger written before the cap ever deleted anything means. */
+    trimmedEntries =
+      typeof parsed.trimmed === "number" && Number.isFinite(parsed.trimmed)
+        ? Math.max(0, Math.trunc(parsed.trimmed))
+        : 0;
     for (const entry of parsed.entries) {
       const row = entry as Partial<CreditEntry>;
       if (typeof row.id !== "string" || typeof row.email !== "string") continue;
@@ -101,12 +122,6 @@ load();
 function normalizeEmail(email: unknown): string {
   return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
-
-/** Whether the operator has already been told the file is growing. */
-let ceilingNoted = false;
-
-/** How many spend lines the cap has removed since this process started. */
-let trimmedEntries = 0;
 
 /**
  * Make one slot in the cap without ever deleting a purchase.
@@ -358,9 +373,11 @@ export function creditEntryCount(): number {
  * console line in the container log, which is not where anybody looks until a
  * buyer asks why an audit they ran last year is missing.
  *
- * `trimmed` counts this process. The file records no such line on purpose: a
- * trim is bookkeeping of ours, not something anybody paid for, and writing it
- * into the ledger would spend a slot on a line that is not a credit.
+ * `trimmed` is a lifetime count, read back from the file at boot: a restart
+ * that forgot it would make a trimmed ledger look clean, and the watch that
+ * reads this number would have nothing to say. It is not a ledger line on
+ * purpose — a trim is bookkeeping of ours, not something anybody paid for, and
+ * a line for it would spend a slot on a credit nobody bought.
  */
 export function creditLedgerStats(): {
   entries: number;

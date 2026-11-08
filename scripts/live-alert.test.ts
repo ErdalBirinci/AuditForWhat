@@ -6,6 +6,7 @@ import {
   clip,
   issueBody,
   recoveryComment,
+  repeatIsQuiet,
   webhookPayload,
   type AlertInput,
 } from "./live-alert.js";
@@ -102,6 +103,27 @@ describe("recoveryComment", () => {
       details: " ",
     });
     assert.doesNotMatch(comment, /```/);
+  });
+});
+
+describe("repeatIsQuiet", () => {
+  it("files a standing fact once, and repeats a repeated outage", () => {
+    assert.equal(repeatIsQuiet("failed", true, true), true);
+    assert.equal(
+      repeatIsQuiet("failed", false, true),
+      false,
+      "an outage without ALERT_ONCE must keep commenting",
+    );
+    assert.equal(
+      repeatIsQuiet("failed", true, false),
+      false,
+      "the first sighting is not a repeat",
+    );
+    assert.equal(
+      repeatIsQuiet("recovered", true, true),
+      false,
+      "a recovery must always close the issue",
+    );
   });
 });
 

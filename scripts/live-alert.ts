@@ -51,6 +51,23 @@ export function alertTitle(scope: string): string {
   return trimmed ? ALERT_TITLE + " (" + trimmed + ")" : ALERT_TITLE;
 }
 
+/**
+ * Whether a second failing run should stay quiet.
+ *
+ * An outage that repeats is worth repeating: every comment is a new sighting of
+ * it. A fact that stays true until somebody acts is not — a trim already
+ * reported would be commented on again every night the schedule runs, and an
+ * alert that noisy stops being read. `ALERT_ONCE` is how a caller says which of
+ * the two it has.
+ */
+export function repeatIsQuiet(
+  state: AlertInput["state"],
+  once: boolean,
+  hasOpenIssue: boolean,
+): boolean {
+  return once && state === "failed" && hasOpenIssue;
+}
+
 /** How much of the failing output is quoted. Enough for every failing line a
  *  check can print, short enough that an issue stays readable on a phone. */
 export const DETAIL_LIMIT = 6000;
@@ -215,6 +232,8 @@ async function main(): Promise<number> {
   /* Which check is speaking. Without it every check shares one issue, and one
      passing check silences another's failure. */
   const scope = env("ALERT_SCOPE");
+  /* A caller watching a fact rather than an outage asks to be heard once. */
+  const once = env("ALERT_ONCE") === "1";
   const detailFile = env("ALERT_DETAIL_FILE");
   let details = env("ALERT_DETAIL");
   if (detailFile) {
@@ -286,6 +305,11 @@ async function main(): Promise<number> {
         } else {
           process.stdout.write("no open alert to close\n");
         }
+        openedWorked = true;
+      } else if (repeatIsQuiet(state, once, true)) {
+        process.stdout.write(
+          `#${existing?.number} already reports this; not repeating it\n`,
+        );
         openedWorked = true;
       } else if (existing) {
         const posted = await github(

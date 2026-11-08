@@ -865,7 +865,7 @@ const en: Dict = {
   "commerce.credits.balance": "{count} left",
   "commerce.credits.spent": "{count} spent",
   "commerce.credits.ledger":
-    "{entries} of {max} ledger lines held · {trimmed} spends trimmed by the cap since this engine started",
+    "{entries} of {max} ledger lines held · {trimmed} spends trimmed by the cap",
   "commerce.empty.credits": "No credit has been bought yet.",
   "commerce.empty.subscriptions": "No subscription has arrived yet.",
   "commerce.empty.leads": "Nobody has asked for a free report yet.",
