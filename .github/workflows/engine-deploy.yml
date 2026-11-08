@@ -145,18 +145,32 @@ jobs:
           fi
 
       - name: Install flyctl
-        # Pinned to a version and fetched over TLS from the project's own
-        # release assets, rather than piping an installer or tracking `master`:
-        # the tool that ships to production should be the tool that was tested.
+        # GitHub's release CDN answered 504 four times in a row on 2026-11-08
+        # and took the whole release with it: the deploy never started, and the
+        # run was red over a file that was never ours. The download now retries
+        # across a minute with backoff, and `flyctl version` is the check that
+        # what arrived is a working binary rather than an error page saved under
+        # the right name.
         run: |
           set -euo pipefail
           version="0.5.1"
           mkdir -p "${HOME}/bin"
-          curl -sSL --fail --retry 3 \
-            "https://github.com/superfly/flyctl/releases/download/v${version}/flyctl_${version}_Linux_x86_64.tar.gz" \
-            -o /tmp/flyctl.tgz
+          url="https://github.com/superfly/flyctl/releases/download/v${version}/flyctl_${version}_Linux_x86_64.tar.gz"
+          attempt=1
+          until curl -sSL --fail --retry 2 --retry-all-errors --retry-delay 2 --max-time 120 \
+            "${url}" -o /tmp/flyctl.tgz; do
+            if [ "${attempt}" -ge 6 ]; then
+              echo "::error::flyctl could not be downloaded after ${attempt} attempts. The release was not attempted; re-run this job when the CDN answers." >&2
+              exit 1
+            fi
+            wait_seconds=$((attempt * 10))
+            echo "flyctl download attempt ${attempt} failed; retrying in ${wait_seconds}s" >&2
+            sleep "${wait_seconds}"
+            attempt=$((attempt + 1))
+          done
           tar -xzf /tmp/flyctl.tgz -C "${HOME}/bin" flyctl
           chmod 755 "${HOME}/bin/flyctl"
+          "${HOME}/bin/flyctl" version
           echo "${HOME}/bin" >> "${GITHUB_PATH}"
 
       - name: Remember the release that is serving now
