@@ -7,6 +7,8 @@ process.env.SA_ATTESTATION_DIR = "data/attestations-na-test";
 const { recordAttestation, ATTESTATION_RESULTS } =
   await import("./attestations.js");
 
+/* The real record carries far more than this; the annex only reads the id, the
+   findings it must be able to name, and the seal digest. */
 const audit = {
   id: "audit_na_test",
   frameworks: [
@@ -23,7 +25,7 @@ const audit = {
     },
   ],
   seal: { root: "a".repeat(64), recordDigest: "b".repeat(64) },
-};
+} as unknown as Parameters<typeof recordAttestation>[0];
 
 test("a duty that does not reach the service can be recorded as na", () => {
   const annex = recordAttestation(
@@ -39,7 +41,7 @@ test("a duty that does not reach the service can be recorded as na", () => {
     new Date("2026-11-08T00:00:00Z"),
   );
   assert.equal(annex.entries.length, 1);
-  assert.equal(annex.entries[0].result, "na");
+  assert.equal(annex.entries[0]?.result, "na");
   assert.ok(anexIntact(annex), "the annex seal still covers an na entry");
 });
 
@@ -74,6 +76,6 @@ test("na still needs a method and a sample", () => {
   );
 });
 
-function anexIntact(annex) {
+function anexIntact(annex: { seal: { root: string }; entries: unknown[] }) {
   return annex.seal.root.length === 64 && annex.entries.length > 0;
 }
