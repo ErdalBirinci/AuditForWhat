@@ -779,15 +779,21 @@
   }
 }
 
-/* The credit panel and the dossier it buys are one block beside the form, so
-   they sit closer to each other than the page rhythm asks for elsewhere. The
-   column is its own grid because a form spanning both rows of the outer one
-   made the outer grid spread the form's spare height across those rows, and
-   the preview drifted 200px away from the panel that belongs to it. */
+/* The credit panel and the dossier it buys are one block, so on a phone they
+   keep the page's own rhythm. The column is its own grid because a form
+   spanning both rows of the outer one made that grid spread the form's spare
+   height across them, and the preview drifted 200px from the panel. */
 .pl-order-side {
   display: grid;
-  gap: clamp(14px, 1.6vw, 22px);
+  gap: clamp(24px, 4vw, 40px);
   align-content: start;
+}
+
+/* Beside the form the two read as one object, closer than the page rhythm. */
+@media (min-width: 980px) {
+  .pl-order-side {
+    gap: clamp(14px, 1.6vw, 22px);
+  }
 }
 
 /* The one object on the page that converts gets the only coloured halo. */
