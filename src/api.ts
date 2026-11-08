@@ -211,7 +211,12 @@ export interface HealthInfo {
   ok: boolean;
   version: string;
   engine: { analysis: string; remote: boolean };
-  crawl: { maxPages: number; maxDepth: number; userAgent: string };
+  crawl: {
+    maxPages: number;
+    sitemapPages?: number;
+    maxDepth: number;
+    userAgent: string;
+  };
 }
 
 /** What `evidence/verify` answers: the chain check, the root comparison, the

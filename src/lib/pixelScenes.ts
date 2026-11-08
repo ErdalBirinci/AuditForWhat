@@ -320,7 +320,7 @@ function sceneCrawl(ctx: Ctx, progress: number, now: number): void {
   // crawl is a sequence, not a fetch of the home page.
   const at = clamp01(progress / 0.9);
   crawler(ctx, 18 + at * 262, 120, now);
-  text(ctx, "25 PAGES · 3 LEVELS · ROBOTS OK", 16, 146, C.dim);
+  text(ctx, "15 PAGES · 3 LEVELS · ROBOTS OK", 16, 146, C.dim);
 }
 
 /* ── 02 · The render ──────────────────────────────────────────────────────── */

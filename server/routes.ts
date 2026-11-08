@@ -580,6 +580,7 @@ export function buildApp(): express.Express {
       },
       crawl: {
         maxPages: config.crawl.maxPages,
+        sitemapPages: config.crawl.sitemapPages,
         maxDepth: config.crawl.maxDepth,
         userAgent: config.crawl.userAgent,
       },

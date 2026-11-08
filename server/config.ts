@@ -46,18 +46,31 @@ export const config = {
 
   crawl: {
     /*
-     * Twenty-five pages, three levels deep.
+     * Fifteen pages, three levels deep.
      *
      * Six was not a sample, it was the navigation bar: home, pricing, about,
      * contact, privacy, imprint — the same six pages on every site, which is
-     * why every audit found the same things. Twenty-five is enough to reach the
+     * why every audit found the same things. Fifteen is enough to reach the
      * sub-pages a legal notice links to and the checkout flow a shop hides one
-     * level down, while staying inside a wall clock a customer will wait for.
+     * level down, while staying inside a wall clock a customer will wait for
+     * and inside the memory a 2 GB worker has left once Chromium is running.
      * The crawl is politeness-bounded (three at a time, robots honoured, a WAF
      * refusal ends it) and the page budget is a ceiling, not a target: a
      * six-page site still costs six pages.
      */
-    maxPages: envInt("CRAWL_MAX_PAGES", 25),
+    maxPages: envInt("CRAWL_MAX_PAGES", 15),
+    /**
+     * How many of those pages may come from the sitemap.
+     *
+     * A sitemap declares the whole public surface, and a shop with a thousand
+     * products declares a thousand URLs. Reading the file is one request;
+     * seeding every entry into the queue would cost a page each, so the sitemap
+     * gets a slice of the same budget instead of a lane of its own. On a
+     * thousand-page site the audit reads fifteen pages and its coverage line
+     * says fifteen of a thousand — a larger sample is not worth a worker that
+     * is still crawling when the next audit arrives.
+     */
+    sitemapPages: envInt("CRAWL_MAX_SITEMAP_PAGES", 15),
     maxDepth: envInt("CRAWL_MAX_DEPTH", 3),
     timeoutMs: envInt("CRAWL_TIMEOUT_MS", 12_000),
     concurrency: envInt("CRAWL_CONCURRENCY", 3),

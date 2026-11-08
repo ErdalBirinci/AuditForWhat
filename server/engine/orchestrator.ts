@@ -387,6 +387,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
 
   const crawlOutcome = await crawl(target.toString(), {
     maxPages: config.crawl.maxPages,
+    sitemapPages: config.crawl.sitemapPages,
     maxDepth: config.crawl.maxDepth,
     concurrency: config.crawl.concurrency,
     timeoutMs: config.crawl.timeoutMs,

@@ -242,6 +242,18 @@ export function parseSitemap(xml: string, limit = 400): string[] {
   return out;
 }
 
+/**
+ * How many `<loc>` entries a sitemap document declares.
+ *
+ * Counted rather than parsed: the coverage denominator should say a site is a
+ * thousand pages wide, but building a thousand candidate URLs just to say so is
+ * work the crawl would then have to carry. This is one regex pass over bytes
+ * that are already in memory, and it returns a number.
+ */
+export function countSitemapEntries(xml: string): number {
+  return (xml.match(/<loc>/gi) ?? []).length;
+}
+
 /** True when the document lists other sitemaps rather than pages. */
 export function isSitemapIndex(xml: string): boolean {
   return /<sitemapindex[\s>]/i.test(xml);
@@ -253,6 +265,13 @@ export interface SitemapSeedState {
   templateCounts: Map<string, number>;
   queue: { url: string; depth: number }[];
   templateShare: number;
+  /**
+   * How many entries this sitemap may queue. Everything beyond it is still
+   * counted as discovered — a coverage bar that reported "15 of 15" because the
+   * sitemap was capped would be lying about the size of the site — but it is
+   * not queued, so a thousand-page catalogue costs one request, not a thousand.
+   */
+  limit?: number;
 }
 
 /**
@@ -269,10 +288,12 @@ export function seedFromSitemap(
   normalize: (href: string) => string | null,
   rules: RobotsRules,
   state: SitemapSeedState,
-): { seeded: number; clustered: number; disallowed: number } {
+): { seeded: number; clustered: number; disallowed: number; capped: number } {
   let seeded = 0;
   let clustered = 0;
   let disallowed = 0;
+  let capped = 0;
+  const limit = state.limit ?? Number.POSITIVE_INFINITY;
   /*
    * `state.seen` cannot carry this: the crawl fills it when a URL is drawn
    * from the queue, so a URL seeded here but not yet fetched is absent from it
@@ -288,6 +309,10 @@ export function seedFromSitemap(
     // dropped for robots or clustering still belongs in the denominator.
     state.discovered.add(normalized);
     if (state.seen.has(normalized) || queued.has(normalized)) continue;
+    if (seeded >= limit) {
+      capped += 1;
+      continue;
+    }
     const pathname = new URL(normalized).pathname;
     if (isDisallowed(pathname, rules)) {
       disallowed += 1;
@@ -304,7 +329,7 @@ export function seedFromSitemap(
     queued.add(normalized);
     seeded += 1;
   }
-  return { seeded, clustered, disallowed };
+  return { seeded, clustered, disallowed, capped };
 }
 
 export interface CrawlOptions {
@@ -318,6 +343,8 @@ export interface CrawlOptions {
   onLog?: (level: "info" | "warn" | "error", message: string) => void;
   /** Lets a rendered page be filed as evidence under the audit it belongs to. */
   auditId?: string;
+  /** How many pages the sitemap may seed; defaults to the whole budget. */
+  sitemapPages?: number;
   /**
    * Cookies to carry into every page request.
    *
@@ -483,12 +510,28 @@ export async function crawl(
    * recurse without a bound.
    */
   const sitemapPages: string[] = [];
+  /*
+   * The sitemap's slice of the page budget.
+   *
+   * Parsing is bounded too, and for the same reason: a catalogue sitemap can
+   * list tens of thousands of URLs, and an audit that spends its wall clock
+   * building a queue it will never drain has already failed. Six candidates per
+   * page are enough to survive robots, deduplication and the template ceiling
+   * and still fill the slice.
+   */
+  const sitemapBudget = Math.max(
+    1,
+    Math.min(opts.sitemapPages ?? opts.maxPages, opts.maxPages),
+  );
+  const sitemapParseLimit = Math.max(60, sitemapBudget * 6);
   const sitemapSources = robots.sitemaps.length
     ? robots.sitemaps.slice(0, 3)
     : [new URL("/sitemap.xml", origin).toString()];
   let sitemapsRead = 0;
+  /** Every URL the sitemaps declared, parsed or not — the coverage base. */
+  let sitemapDeclared = 0;
   for (const sitemapUrl of sitemapSources) {
-    if (sitemapPages.length >= 400) break;
+    if (sitemapPages.length >= sitemapParseLimit) break;
     const sitemapRes = await request(sitemapUrl, {
       timeoutMs: Math.min(opts.timeoutMs, 8000),
       observer,
@@ -504,10 +547,10 @@ export async function crawl(
       continue;
     }
     sitemapsRead += 1;
-    const entries = parseSitemap(sitemapRes.body);
+    const entries = parseSitemap(sitemapRes.body, sitemapParseLimit);
     if (isSitemapIndex(sitemapRes.body)) {
       for (const child of entries.slice(0, 4)) {
-        if (sitemapPages.length >= 400) break;
+        if (sitemapPages.length >= sitemapParseLimit) break;
         const childRes = await request(child, {
           timeoutMs: Math.min(opts.timeoutMs, 8000),
           observer,
@@ -517,9 +560,11 @@ export async function crawl(
               : {},
         });
         if (!childRes.ok || !childRes.body) continue;
-        sitemapPages.push(...parseSitemap(childRes.body));
+        sitemapDeclared += countSitemapEntries(childRes.body);
+        sitemapPages.push(...parseSitemap(childRes.body, sitemapParseLimit));
       }
     } else {
+      sitemapDeclared += countSitemapEntries(sitemapRes.body);
       sitemapPages.push(...entries);
     }
   }
@@ -530,10 +575,11 @@ export async function crawl(
       templateCounts,
       queue,
       templateShare: TEMPLATE_SHARE,
+      limit: sitemapBudget,
     });
     onLog(
       "info",
-      `${sitemapsRead} sitemap(s) read: ${sitemapPages.length} URL(s), ${seeded.seeded} seeded into the crawl${
+      `${sitemapsRead} sitemap(s) read: ${sitemapDeclared} URL(s) declared, ${sitemapPages.length} parsed, ${seeded.seeded} seeded into the crawl (ceiling ${sitemapBudget})${
         seeded.clustered
           ? `, ${seeded.clustered} clustered into templates already covered`
           : ""
@@ -869,7 +915,11 @@ export async function crawl(
      * incomplete depending on who is reading it; with it the reader is told
      * six of forty, and can judge the finding list accordingly.
      */
-    discovered: Math.max(discoveredUrls.size, artifacts.length + queue.length),
+    discovered: Math.max(
+      discoveredUrls.size,
+      artifacts.length + queue.length,
+      sitemapDeclared,
+    ),
   };
 }
 

@@ -59,7 +59,7 @@ const COPY: Record<string, Copy> = {
       "This is one response, not an audit. There was no crawl, no consent run, no ledger and no score — those need the pages behind the front door. A passing line below means the server sent that header on this page, not that the site complies.",
     cta: "The full dossier",
     ctaBody:
-      "Crawls up to 25 pages, runs the consent gate both ways, checks the cookies actually set against the notice that declares them, and seals every observation with a hash chain. Delivered as a PDF.",
+      "Crawls up to 15 pages, runs the consent gate both ways, checks the cookies actually set against the notice that declares them, and seals every observation with a hash chain. Delivered as a PDF.",
     contact: "Questions: reply to the address this report was sent from.",
     labels: {
       csp: "Content-Security-Policy",
@@ -83,7 +83,7 @@ const COPY: Record<string, Copy> = {
       "Bu tek bir yanıt, denetim değil. Tarama yok, onay akışı çalıştırılmadı, defter yok, skor yok — bunlar kapının arkasındaki sayfaları gerektirir. Aşağıdaki “var” satırı, sunucunun bu sayfada o başlığı gönderdiği anlamına gelir; sitenin uyumlu olduğu anlamına gelmez.",
     cta: "Tam dossie",
     ctaBody:
-      "25 sayfaya kadar tarar, onay kapısını iki yönde çalıştırır, gerçekten kurulan çerezleri bildirilen çerezlerle karşılaştırır ve her gözlemi hash zinciriyle mühürler. PDF olarak teslim edilir.",
+      "15 sayfaya kadar tarar, onay kapısını iki yönde çalıştırır, gerçekten kurulan çerezleri bildirilen çerezlerle karşılaştırır ve her gözlemi hash zinciriyle mühürler. PDF olarak teslim edilir.",
     contact: "Sorularınız için bu raporun gönderildiği adrese yanıt verin.",
     labels: {
       csp: "Content-Security-Policy",
@@ -107,7 +107,7 @@ const COPY: Record<string, Copy> = {
       "Das ist eine Antwort, kein Audit. Kein Crawl, kein Consent-Durchlauf, kein Journal, keine Bewertung — dafür braucht es die Seiten hinter der Startseite. Ein „vorhanden“ unten heißt: der Server hat diesen Header auf dieser Seite gesendet, nicht: die Website ist konform.",
     cta: "Das vollständige Dossier",
     ctaBody:
-      "Crawlt bis zu 25 Seiten, fährt das Consent-Gate in beide Richtungen, vergleicht tatsächlich gesetzte Cookies mit den erklärten und versiegelt jede Beobachtung mit einer Hash-Kette. Lieferung als PDF.",
+      "Crawlt bis zu 15 Seiten, fährt das Consent-Gate in beide Richtungen, vergleicht tatsächlich gesetzte Cookies mit den erklärten und versiegelt jede Beobachtung mit einer Hash-Kette. Lieferung als PDF.",
     contact:
       "Fragen: antworten Sie auf die Adresse, von der dieser Bericht kam.",
     labels: {
@@ -132,7 +132,7 @@ const COPY: Record<string, Copy> = {
       "Il s'agit d'une réponse, pas d'un audit. Aucun crawl, aucune exécution du consentement, aucun registre, aucun score — il faudrait les pages derrière la porte d'entrée. Une ligne « présent » ci-dessous signifie que le serveur a envoyé cet en-tête sur cette page, pas que le site est conforme.",
     cta: "Le dossier complet",
     ctaBody:
-      "Explore jusqu'à 25 pages, exécute le portail de consentement dans les deux sens, compare les cookies réellement déposés à ceux qui sont déclarés et scelle chaque observation par une chaîne de hachage. Livré en PDF.",
+      "Explore jusqu'à 15 pages, exécute le portail de consentement dans les deux sens, compare les cookies réellement déposés à ceux qui sont déclarés et scelle chaque observation par une chaîne de hachage. Livré en PDF.",
     contact:
       "Questions : répondez à l'adresse depuis laquelle ce rapport est envoyé.",
     labels: {

@@ -845,7 +845,7 @@ const en: Dict = {
     "One credit buys one audit of one site: the crawl, the sealed dossier and the PDF within 24 hours. Credits are bought once — there is no subscription and nothing renews.",
   "plan.credit1.name": "1 credit",
   "plan.credit1.body":
-    "One audit: a crawl of up to 25 pages, the sealed dossier and the PDF within 24 hours.",
+    "One audit: a crawl of up to 15 pages, the sealed dossier and the PDF within 24 hours.",
   "plan.credit5.name": "5 credits",
   "plan.credit5.body":
     "Five audits at 25,00 € each: 125,00 € for the pack, spent whenever you need them.",

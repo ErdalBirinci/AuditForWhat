@@ -1533,6 +1533,48 @@ describe("crawl coverage", () => {
     // crawl that deliberately skipped a third of the site.
     assert.equal(state.discovered.size, 5);
   });
+
+  test("a thousand-page sitemap may only seed its share of the crawl", () => {
+    // The scenario the ceiling exists for: an online catalogue that declares
+    // every product in its sitemap. The file costs one request; the queue must
+    // not grow by a thousand entries because of it.
+    const origin = "https://example.com";
+    const normalize = (href: string): string | null => {
+      try {
+        return new URL(href, origin).toString();
+      } catch {
+        return null;
+      }
+    };
+    const rules = {
+      sitemaps: [],
+      crawlDelay: null,
+      disallow: [],
+      matchedAgent: null,
+      raw: "",
+    };
+    const state = {
+      seen: new Set<string>(),
+      discovered: new Set<string>(),
+      templateCounts: new Map<string, number>(),
+      queue: [] as { url: string; depth: number }[],
+      // A high template share so the ceiling, not clustering, is what binds.
+      templateShare: 100,
+      limit: 15,
+    };
+
+    const entries = Array.from({ length: 1000 }, (_, i) => `/product/${i + 1}`);
+    const result = seedFromSitemap(entries, normalize, rules, state);
+
+    assert.equal(result.seeded, 15, "exactly the sitemap's slice is queued");
+    assert.equal(result.capped, 985, "the rest is counted, not crawled");
+    assert.equal(state.queue.length, 15);
+    assert.equal(
+      state.discovered.size,
+      1000,
+      "coverage still reports 15 of 1000, not 15 of 15",
+    );
+  });
 });
 
 /**

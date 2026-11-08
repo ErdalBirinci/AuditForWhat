@@ -16,7 +16,7 @@
 #   - one machine, `min_machines_running = 1`: a Fly volume is attached to a
 #     single machine, so a second one would answer with an empty store — a
 #     console that lists nothing while the dossiers sit on the other machine.
-#   - 2 GB: Chromium plus up to 25 crawled pages. At 1 GB the renderer dies on
+#   - 2 GB: Chromium plus up to 15 crawled pages. At 1 GB the renderer dies on
 #     a heavy page and the transport reports "no page", which reads in the
 #     dossier as the target refusing us.
 #   - `SA_BROWSER_NO_SANDBOX=1`: Fly's runtime does not give the renderer the
