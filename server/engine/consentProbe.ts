@@ -1226,15 +1226,68 @@ function nonEssentialCookies(cookies: string[]): string[] {
     .filter((c) => classifyCookie(c.split("=")[0] ?? "") !== "essential");
 }
 
-function nonEssentialRequests(urls: string[]): string[] {
+/** The words a URL carries: host labels and path segments.
+ *
+ *  Not the query string: a campaign parameter or a search term can contain any
+ *  word at all, and `?ref=analytics` on a stylesheet says nothing about who
+ *  receives the request. */
+function urlWords(value: string): string[] {
+  let text = value;
+  try {
+    const parsed = new URL(value);
+    text = `${parsed.hostname} ${parsed.pathname}`;
+  } catch {
+    /* Not a URL on its own: a host or a path is read the same way. */
+  }
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 0);
+}
+
+/**
+ * The words that say what a request is for.
+ *
+ * Matched whole, because the letters are not the name. The previous test ran a
+ * substring regex over the entire URL, so this engine's own bundle
+ * `assets/sectors-Dacad9V5.js` matched `ads?` inside its build hash and was
+ * reported as advertising requested before consent: a critical GDPR Art. 25 and
+ * CIPA section 631 finding against a site that sets no cookie and calls nobody.
+ * The deploy gate then refused a release for it, and the audit of that site
+ * scored 92 where the same site scored 100 minutes earlier — the only thing
+ * that had changed was the hash, and a hash is rebuilt on every release, so the
+ * false positive is a class rather than an incident.
+ */
+const NON_ESSENTIAL_WORDS = new Set([
+  "ad",
+  "ads",
+  "adserver",
+  "adserving",
+  "analytic",
+  "analytics",
+  "beacon",
+  "clarity",
+  "doubleclick",
+  "facebook",
+  "hotjar",
+  "pixel",
+  "sentry",
+  "telemetry",
+  "tiktok",
+  "track",
+  "tracker",
+  "tracking",
+  "twitter",
+]);
+
+/** A request a reader would call non-essential, by vendor table or by name. */
+export function nonEssentialRequests(urls: string[]): string[] {
   const isNonEssential = (u: string): boolean => {
     const vendor = identifyVendor(u);
     if (vendor && NON_ESSENTIAL.has(vendor.purpose)) return true;
     // A vendor the table does not know is not thereby essential. Judge it by
-    // the name the URL itself carries, which is what a reader would do.
-    return /(analytic|telemetry|track|pixel|beacon|ads?|doubleclick|facebook|twitter|tiktok|hotjar|clarity|sentry-insights)/i.test(
-      u,
-    );
+    // the words the URL itself carries, which is what a reader would do.
+    return urlWords(u).some((word) => NON_ESSENTIAL_WORDS.has(word));
   };
   return [...new Set(urls)].filter(isNonEssential);
 }
