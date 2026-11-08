@@ -292,6 +292,9 @@
           >
         </li>
         <li><a href="cookies/">Cookie policy</a></li>
+        <li>
+          <a href="#cookie-settings" data-consent-open>Cookie settings</a>
+        </li>
         <li><a href="accessibility/">Accessibility statement</a></li>
         <li><a href="compliance/">Compliance register</a></li>
         <li><a href="legal/">Legal notice and terms</a></li>
@@ -326,12 +329,19 @@
           Read the <a href="privacy/">privacy notice</a> or the
           <a href="cookies/">cookie policy</a>.
         </p>
+        <!--
+          Refusal first in the source order, not just beside acceptance. The
+          source order is what a screen reader and a keyboard reach first, and
+          the accept-before-reject order is a recognised visual-interference
+          pattern under DSA Art. 25(1)(b): a choice is only free if the way out
+          of it is as easy to find as the way in.
+        -->
         <div class="cookie-banner-actions">
-          <button type="button" class="cb-btn" data-consent="accept">
-            Accept all
-          </button>
           <button type="button" class="cb-btn" data-consent="reject">
             Reject all
+          </button>
+          <button type="button" class="cb-btn" data-consent="accept">
+            Accept all
           </button>
           <button type="button" class="cb-btn" data-consent="save">
             Save choices
@@ -359,6 +369,29 @@
 
         var banner = document.getElementById("cookie-banner");
         if (!banner) return;
+
+        /* A choice given once has to be takeable back, and this is the control
+           the banner text promises: the footer's "Cookie settings" opens the
+           banner again instead of asking a visitor to clear storage by hand.
+           Registered before the stored-choice branch below, because that branch
+           returns and the opener has to exist on the page of a returning
+           visitor — exactly the reader who needs it. */
+        function openBanner() {
+          banner.hidden = false;
+          document.documentElement.removeAttribute("data-consent");
+          var first = banner.querySelector("[data-consent]");
+          if (first && first.focus) first.focus();
+        }
+        document.addEventListener("click", function (event) {
+          var opener =
+            event.target && event.target.closest
+              ? event.target.closest("[data-consent-open]")
+              : null;
+          if (!opener) return;
+          event.preventDefault();
+          openBanner();
+        });
+
         var KEY = "cfw-consent-v1";
         var stored = null;
         try {

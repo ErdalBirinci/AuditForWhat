@@ -4190,6 +4190,13 @@ export function Landing() {
                 <a href={`${BASE}privacy/`}>{t("legal.privacy")}</a>
                 <a href={`${BASE}accessibility/`}>{t("legal.accessibility")}</a>
                 <a href={`${BASE}cookies/`}>{t("landing.footer.cookies")}</a>
+                {/* The sentence in the banner says the choice can be withdrawn
+                    through a control in the footer. This is that control, and
+                    keeping it in the footer is what makes withdrawal one click
+                    from any page rather than a storage reset. */}
+                <a href="#cookie-settings" data-consent-open>
+                  Cookie settings
+                </a>
                 <a href={`${BASE}compliance/`}>
                   {t("landing.footer.compliance")}
                 </a>
