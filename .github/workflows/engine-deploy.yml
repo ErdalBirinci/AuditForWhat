@@ -175,7 +175,7 @@ jobs:
           fi
           # The stamp this release is serving, so the rollback can prove the
           # host went back to it rather than merely accepting an image.
-          rules="$(curl -fsS -m 20 "${ENGINE}/api/health" 2>/dev/null             | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).rules||""))}catch{}})')"
+          rules="$(curl -fsS -m 20 --retry 3 --retry-delay 3 --retry-all-errors "${ENGINE}/api/health" 2>/dev/null             | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).rules||""))}catch{}})' || true)"
           echo "rules=${rules}" >> "${GITHUB_OUTPUT}"
           echo "the release serving now stamps rules=${rules}"
 
@@ -315,6 +315,6 @@ jobs:
         run: |
           set -euo pipefail
           flyctl releases --app "${APP}" 2>/dev/null | head -5 || true
-          curl -fsS -m 20 "${ENGINE}/api/health" \
+          curl -fsS -m 20 --retry 3 --retry-delay 3 --retry-all-errors "${ENGINE}/api/health" \
             | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{const h=JSON.parse(s);process.stdout.write(`health: ok=${h.ok} rules=${h.rules} audits=${h.store?.audits} auth=${h.auth?.required}\n`)})' \
             || true
