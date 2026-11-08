@@ -35,6 +35,10 @@ concurrency:
 
 permissions:
   contents: write
+  # A failed run files an issue and a passing one closes it. Without this the
+  # month fails where nobody looks: the cron simply produces no snapshot, and
+  # the landing page keeps showing last month's figures as if nothing happened.
+  issues: write
 
 jobs:
   refresh:
@@ -70,9 +74,14 @@ jobs:
           echo "SA_API_TOKEN=${token}" >> "${GITHUB_ENV}"
 
       - name: Audit the ten domains and publish the snapshot
+        # The output is kept as well as printed: the alert step quotes the
+        # failing line, and a notification that says "the month failed" without
+        # it sends the reader to a log to find out which domain, and why.
         env:
           GLOBAL_TOP10_MONTH: ${{ github.event.inputs.month }}
-        run: npm run top10:refresh
+        run: |
+          set -o pipefail
+          npm run top10:refresh 2>&1 | tee "${RUNNER_TEMP}/top10.log"
 
       - name: Keep the run's log
         if: always()
@@ -98,3 +107,32 @@ jobs:
           month="$(ls -1 data/globalTop10/*.json | sort | tail -1 | xargs -n1 basename | sed 's/\.json$//')"
           git commit -m "top10: measure ${month}"
           git push
+
+      # The check that matters runs on the first of the month, when nobody is
+      # looking, and a red run in the Actions tab is not a notification. Same
+      # channel as the other live checks: one issue per scope, opened on the
+      # first failure, commented on while it lasts, closed when the month is
+      # measured again.
+      - name: Say so when the month could not be measured
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: failed
+          ALERT_SCOPE: monthly top ten
+          ALERT_SUBJECT: The monthly top-ten audit failed
+          ALERT_DETAIL_FILE: ${{ runner.temp }}/top10.log
+        run: |
+          set -euo pipefail
+          # A run can fail before the audit starts — install, token derivation —
+          # and an empty file is a better report than a missing one.
+          touch "${RUNNER_TEMP}/top10.log"
+          npm run alert:live
+
+      - name: Clear the alert once the month is measured
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_STATE: recovered
+          ALERT_SCOPE: monthly top ten
+          ALERT_SUBJECT: The monthly top-ten audit is passing
+        run: npm run alert:live
