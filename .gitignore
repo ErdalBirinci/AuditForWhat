@@ -9,7 +9,11 @@ evidence
 backups
 dist
 dist-server
+# The audit store lives in data/; the landing page's measured table is source.
+# Without this line the rule above also swallows src/data, and a clean clone
+# cannot resolve the module the section imports.
 data
+!src/data/
 *.log
 .env
 .env.local
