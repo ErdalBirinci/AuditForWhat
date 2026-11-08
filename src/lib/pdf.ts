@@ -222,19 +222,23 @@ const TRACK: RGB = [232, 232, 236];
    weights: the fill colours are the ones the browser draws, and the tints
    are their wash backgrounds for chips. Typed with literal keys because
    indexed access on a Record would make every lookup possibly undefined. */
-const VERDICT_FILL: { pass: RGB; warn: RGB; fail: RGB; neutral: RGB } = {
-  pass: [0, 167, 106],
-  warn: [183, 110, 0],
-  fail: [179, 38, 30],
-  neutral: [90, 90, 95],
-};
+const VERDICT_FILL: { pass: RGB; warn: RGB; fail: RGB; na: RGB; neutral: RGB } =
+  {
+    pass: [0, 167, 106],
+    warn: [183, 110, 0],
+    fail: [179, 38, 30],
+    na: [90, 90, 95],
+    neutral: [90, 90, 95],
+  };
 
-const VERDICT_TINT: { pass: RGB; warn: RGB; fail: RGB; neutral: RGB } = {
-  pass: [230, 246, 240],
-  warn: [252, 243, 224],
-  fail: [253, 236, 234],
-  neutral: [240, 240, 242],
-};
+const VERDICT_TINT: { pass: RGB; warn: RGB; fail: RGB; na: RGB; neutral: RGB } =
+  {
+    pass: [230, 246, 240],
+    warn: [252, 243, 224],
+    fail: [253, 236, 234],
+    na: [240, 240, 242],
+    neutral: [240, 240, 242],
+  };
 
 function tone(verdict: string): RGB {
   if (verdict === "pass") return VERDICT_FILL.pass;

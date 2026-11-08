@@ -28,6 +28,7 @@
     "verify": "node --import tsx scripts/verify-seal.ts",
     "verify:live": "node --import tsx scripts/verify-live.ts",
     "alert:live": "node --import tsx scripts/live-alert.ts",
+    "audit:attest": "node --import tsx scripts/attest-standing.ts",
     "audit:live": "node --import tsx scripts/live-audit.ts",
     "audit:watch": "node --import tsx scripts/schedule-watchdog.ts",
     "build:site": "vite build && node scripts/check-public-bundle.mjs dist",

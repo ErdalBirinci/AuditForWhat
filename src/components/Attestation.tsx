@@ -58,7 +58,11 @@ function manualControls(frameworks: FrameworkAssessment[]): ManualControl[] {
     );
 }
 
-const RESULTS: AttestationResult[] = ["pass", "warn", "fail"];
+/* Four outcomes, not three. A statute that does not reach this service cannot
+   be answered "pass" without claiming work nobody did, and cannot be left
+   undecided without the dossier reporting it as a gap forever. "na" carries the
+   screening that showed why the duty does not attach. */
+const RESULTS: AttestationResult[] = ["pass", "warn", "fail", "na"];
 
 function AttestationRow({
   auditId,
@@ -156,7 +160,9 @@ function AttestationRow({
                     ? "border-pass/30 bg-pass/5 text-pass"
                     : entry.result === "warn"
                       ? "border-warn/30 bg-warn/5 text-warn"
-                      : "border-fail/30 bg-fail/5 text-fail"
+                      : entry.result === "na"
+                        ? "border-line-soft bg-surface-2 text-ink-2"
+                        : "border-fail/30 bg-fail/5 text-fail"
                 }`}
               >
                 <Check size={11} aria-hidden />

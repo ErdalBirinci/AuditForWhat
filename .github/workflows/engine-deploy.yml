@@ -256,9 +256,23 @@ jobs:
         # moves with the site's honest baseline instead of needing an edit here.
         env:
           LIVE_AUDIT_MIN_SCORE: ${{ vars.LIVE_AUDIT_MIN_SCORE || '70' }}
+          LIVE_AUDIT_RECORD_OUT: ${{ runner.temp }}/live-audit-record.json
         run: |
           set -o pipefail
           npm run audit:live 2>&1 | tee -a "${RUNNER_TEMP}/engine.log"
+
+      - name: Apply the operator's standing attestations
+        id: attest
+        # The record is born on every crawl, so the declarations in
+        # compliance/attestations.json are carried onto this one and the annex is
+        # read back. A refused declaration fails the step: a record that claims
+        # a review it did not receive is worse than a warning. Controls still
+        # waiting for the operator are printed as annotations, not failures.
+        env:
+          LIVE_AUDIT_RECORD_OUT: ${{ runner.temp }}/live-audit-record.json
+        run: |
+          set -o pipefail
+          npm run audit:attest 2>&1 | tee -a "${RUNNER_TEMP}/engine.log"
 
       - name: Put the previous release back when a live check is red
         # `steps.verify.outcome` and `steps.audit.outcome`, not `failure()`

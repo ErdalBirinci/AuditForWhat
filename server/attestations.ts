@@ -61,6 +61,7 @@ export const ATTESTATION_RESULTS: readonly AttestationResult[] = [
   "pass",
   "warn",
   "fail",
+  "na",
 ];
 
 const cache = new Map<string, AttestationAnnex>();
@@ -145,7 +146,12 @@ function parseEntry(raw: unknown): Attestation | null {
   const row = raw as Record<string, unknown>;
   const controlId = typeof row.controlId === "string" ? row.controlId : "";
   if (!SAFE_CONTROL.test(controlId)) return null;
-  if (row.result !== "pass" && row.result !== "warn" && row.result !== "fail") {
+  if (
+    row.result !== "pass" &&
+    row.result !== "warn" &&
+    row.result !== "fail" &&
+    row.result !== "na"
+  ) {
     return null;
   }
   const method = text(row.method, MAX_METHOD);
@@ -273,8 +279,13 @@ export function recordAttestation(
     throw new Error(`This audit has no control "${controlId}".`);
   }
   const result = body.result;
-  if (result !== "pass" && result !== "warn" && result !== "fail") {
-    throw new Error("An attestation must be pass, warn or fail.");
+  if (
+    result !== "pass" &&
+    result !== "warn" &&
+    result !== "fail" &&
+    result !== "na"
+  ) {
+    throw new Error("An attestation must be pass, warn, fail or na.");
   }
   const method = text(body.method, MAX_METHOD);
   if (method === null) {

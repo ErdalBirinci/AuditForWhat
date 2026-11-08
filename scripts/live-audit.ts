@@ -307,6 +307,15 @@ async function main(): Promise<number> {
     `   frameworks=${frameworks.length} binding=${frameworks.filter((entry) => entry.binding).length} findings=${findings} pages=${audit.crawl?.pages?.length ?? 0}\n`,
   );
 
+  /* The attestation step runs after this one and has to know which record it
+     speaks about: the id is the only thing that ties a declaration to the seal
+     it closes. A pointer file, because scraping the id back out of the log the
+     runner just tee'd is a second parser waiting to drift. */
+  const recordOut = process.env.LIVE_AUDIT_RECORD_OUT;
+  if (recordOut) {
+    writeFileSync(recordOut, JSON.stringify({ id: audit.id }, null, 2));
+  }
+
   problems.push(
     ...scoreProblems({
       score: audit.scorecard.overall,

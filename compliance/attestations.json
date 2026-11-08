@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "target": "https://erdalbirinci.github.io/codeforwhat/",
+  "declaredBy": "Erdal Birinci",
+  "rule": "Each entry closes one control the crawl cannot decide. A result is either pass, warn, fail, or na. `na` means the duty does not reach this service, and the method has to name the screening that showed it. `warn` means the duty applies but only part of it is evidenced by what this repository and the published pages contain. Nothing here is written into the sealed record: the engine files these as a separate annex with its own chain, and the dossier prints the measured score and the attested score side by side.",
+  "entries": [
+    {
+      "controlId": "GDPR-A30",
+      "result": "warn",
+      "method": "Read the published privacy notice end to end, listed every processing activity it states (fields, purpose, legal basis, recipient, retention), then searched this repository for the Art. 30 register itself.",
+      "sample": "privacy/index.html sections 3-7; repository tree at the commit that added this file",
+      "note": "The notice carries the content of an Art. 30 record in public form for each activity it describes. The internal register is not held in this repository, so the control is evidenced in substance and not as the instrument."
+    },
+    {
+      "controlId": "GDPR-A35",
+      "result": "na",
+      "method": "Screened the processing against the three Art. 35(3) triggers - systematic and extensive evaluation of personal aspects, large-scale processing of special categories, large-scale systematic monitoring of a publicly accessible area - then confirmed the same facts in the notice.",
+      "sample": "privacy/index.html; product and order pages; the audit record this annex is attached to",
+      "note": "None of the triggers is met. The service processes account, order and audit records for business customers and monitors no public area at scale, so no DPIA is required for this processing."
+    },
+    {
+      "controlId": "GDPR-A44",
+      "result": "pass",
+      "method": "Read the transfer section of the published notice and checked that it names the transfer instrument, the impact assessment and the recipient categories.",
+      "sample": "privacy/index.html section 5",
+      "note": "The notice names the Standard Contractual Clauses and a transfer impact assessment for processors outside the EEA, which is the safeguard Arts. 44-49 ask for.",
+      "evidence": [
+        {
+          "name": "privacy/index.html section 5, transfers",
+          "text": "Standard Contractual Clauses (Implementing Decision (EU) 2021/914) with the transfer impact assessment"
+        }
+      ]
+    },
+    {
+      "controlId": "CCPA-ADMT",
+      "result": "na",
+      "method": "Reviewed what the engine decides and who it decides about: audits score public pages and produce a dossier about a website, and no consumer-level decision is automated.",
+      "sample": "product pages, order flow, a completed audit record",
+      "note": "Automated decision-making technology under the CCPA definition produces legal or similarly significant effects on a consumer. This service produces compliance findings about a website, not decisions about people."
+    },
+    {
+      "controlId": "CCPA-RISK",
+      "result": "warn",
+      "method": "Checked the processing against the risk-assessment and cybersecurity-audit triggers (sale or sharing, sensitive data, significant volume) and searched this repository for a completed assessment.",
+      "sample": "privacy/index.html; repository tree",
+      "note": "The notice states that no sensitive personal information is collected and no personal information is sold or shared, which removes most triggers. The revenue and consumer-volume thresholds are business facts kept outside this repository, so the assessment itself is not evidenced here."
+    },
+    {
+      "controlId": "FTC-ENDORSE",
+      "result": "warn",
+      "method": "Read every page the crawl reached and listed the endorsement-shaped content: testimonials, customer logos, review scores and affiliate arrangements.",
+      "sample": "all pages of the published site reached by the crawl",
+      "note": "No testimonial, review score or affiliate arrangement appears on the crawled pages. Any arrangement held off-site is not evidenced in this repository, so the control is reported as partly evidenced rather than cleared."
+    },
+    {
+      "controlId": "US-SP-SENSITIVE",
+      "result": "na",
+      "method": "Read the sensitive-data statement in the published notice and checked the order and audit schemas for special-category fields.",
+      "sample": "privacy/index.html; order and audit record schemas",
+      "note": "The notice states that no sensitive personal information is collected, and the schemas carry contact, order and URL data only, so the consent duty for sensitive data has nothing to attach to.",
+      "evidence": [
+        {
+          "name": "privacy/index.html, limit the use of sensitive personal information",
+          "text": "we do not collect sensitive personal information"
+        }
+      ]
+    },
+    {
+      "controlId": "US-SP-ASSESS",
+      "result": "na",
+      "method": "Screened the processing against the assessment triggers in the state statutes (sale, targeted advertising, sensitive data, profiling with significant effects) using the published notice and the product's data flows.",
+      "sample": "privacy/index.html; order flow; audit record",
+      "note": "No sale, no targeted advertising, no sensitive data and no profiling with significant effects, so no data protection assessment is triggered for this processing."
+    },
+    {
+      "controlId": "US-SP-MINORS",
+      "result": "na",
+      "method": "Read the children's section of the notice and checked that the service has no account type, marketing or content aimed at readers under 18.",
+      "sample": "privacy/index.html section 12; sign-up and order pages",
+      "note": "The service is a business tool sold to organisations, so a consumer known to be under 18 is not a category it serves.",
+      "evidence": [
+        {
+          "name": "privacy/index.html section 12, children's privacy",
+          "text": "The service is a business tool and is not directed to children."
+        }
+      ]
+    },
+    {
+      "controlId": "US-COPPA-CONSENT",
+      "result": "na",
+      "method": "Confirmed the service is not directed to children and that no child account, profile or user-generated content exists to collect from.",
+      "sample": "privacy/index.html section 12; account and order flows",
+      "note": "Verifiable parental consent is owed by operators of child-directed services and sites with actual knowledge of child users. Neither condition is present.",
+      "evidence": [
+        {
+          "name": "privacy/index.html section 12, children's privacy",
+          "text": "The service is a business tool and is not directed to children."
+        }
+      ]
+    },
+    {
+      "controlId": "US-COPPA-FIELD",
+      "result": "na",
+      "method": "Checked what participation is conditioned on: an order needs a business contact and a target URL, and no child-facing feature gates access on extra data.",
+      "sample": "order form; audit request schema",
+      "note": "The rule bars conditioning a child's participation on unnecessary collection. There is no child-facing participation to condition."
+    },
+    {
+      "controlId": "US-VPPA-CONSENT",
+      "result": "na",
+      "method": "Read the product pages and the crawl output: the service sells website audits and publishes no video content, rental, sale or streaming, and keeps no consumer viewing records.",
+      "sample": "product and pricing pages; audit record; repository tree",
+      "note": "The VPPA attaches to providers of pre-recorded video and to the disclosure of a consumer's viewing history. Neither exists here."
+    },
+    {
+      "controlId": "US-VPPA-RETAIN",
+      "result": "na",
+      "method": "Searched the data model for viewer or viewing-history records and confirmed none is collected or retained.",
+      "sample": "audit, order and account schemas",
+      "note": "The one-year destruction duty applies to viewing records, and no such record is created by this service."
+    },
+    {
+      "controlId": "US-AI-ILHB3773",
+      "result": "na",
+      "method": "Reviewed what the engine outputs and whether it is used to screen, rank or select applicants or employees.",
+      "sample": "product pages; audit record; repository tree",
+      "note": "The service evaluates websites for regulatory coverage and makes no employment decision, so the Illinois AI employment duty does not attach."
+    },
+    {
+      "controlId": "US-AI-CO",
+      "result": "na",
+      "method": "Screened the engine's output against the Colorado definition of a high-risk system: a model that makes, or materially informs, a consequential decision about a consumer.",
+      "sample": "product pages; a completed audit dossier",
+      "note": "The output is a compliance report about a website. No consequential decision about a person is made or materially informed, so the developer and deployer duties are not triggered."
+    },
+    {
+      "controlId": "US-MHMDA-SALE",
+      "result": "na",
+      "method": "Checked the notice's sensitive-data statement and searched the schemas for health fields, then confirmed no consumer health data is collected, sold or shared.",
+      "sample": "privacy/index.html; order and audit record schemas",
+      "note": "Authorisation to sell consumer health data presupposes consumer health data. The service states it collects no sensitive personal information and holds no health fields.",
+      "evidence": [
+        {
+          "name": "privacy/index.html, limit the use of sensitive personal information",
+          "text": "we do not collect sensitive personal information"
+        }
+      ]
+    },
+    {
+      "controlId": "US-HIPAA-TRACK",
+      "result": "na",
+      "method": "Checked whether the operator is a covered entity or business associate, whether protected health information is processed, and which third-party requests the authenticated console makes.",
+      "sample": "privacy/index.html; operator console; repository request list",
+      "note": "The tracking bulletin binds covered entities and business associates. The operator is neither, no protected health information is processed, and the console sits behind the operator token rather than on a patient-facing page, so the duty has nothing to attach to."
+    },
+    {
+      "controlId": "US-FERPA-99",
+      "result": "na",
+      "method": "Confirmed the operator is not an educational agency or institution and receives no education records from one.",
+      "sample": "product pages; order schema; repository tree",
+      "note": "FERPA consent duties bind recipients of education records from institutions that receive federal funding. The operator is neither."
+    },
+    {
+      "controlId": "US-FCRA-615",
+      "result": "na",
+      "method": "Checked whether the service assembles or evaluates consumer information to furnish consumer reports.",
+      "sample": "product pages; audit record; repository tree",
+      "note": "The engine evaluates a website's public pages. It neither assembles consumer reports nor furnishes them for a permissible purpose."
+    },
+    {
+      "controlId": "US-TSR-DNC",
+      "result": "na",
+      "method": "Listed every outbound contact channel the product uses: transactional email about an order, and nothing else.",
+      "sample": "order and delivery code; product pages",
+      "note": "The Telemarketing Sales Rule governs telephone calls and texts to consumers. The service makes neither, so do-not-call and abandonment limits do not attach."
+    },
+    {
+      "controlId": "US-AI-SB53",
+      "result": "na",
+      "method": "Checked whether the operator develops a frontier model above the statute's compute and revenue thresholds, or publishes such a model.",
+      "sample": "product pages; repository tree; engine provider configuration",
+      "note": "The engine calls a hosted model provider and trains nothing. The operator is not a frontier-model developer within SB 53."
+    },
+    {
+      "controlId": "US-42CFR2",
+      "result": "na",
+      "method": "Searched the data model and the product description for substance-use-disorder treatment records and for any programme receiving federal assistance for such treatment.",
+      "sample": "order and audit schemas; product pages",
+      "note": "Part 2 governs records of identity, diagnosis, prognosis or treatment held by a covered programme. No such record is created or received."
+    },
+    {
+      "controlId": "US-FISMA",
+      "result": "na",
+      "method": "Checked whether the service operates an information system on behalf of a federal agency or under a federal contract.",
+      "sample": "product pages; repository tree; deployment configuration",
+      "note": "FISMA duties attach to federal agencies and their contractors. The service is sold commercially and holds no federal system authorisation."
+    },
+    {
+      "controlId": "BIPA-15A",
+      "result": "na",
+      "method": "Searched the crawl and the client for any capture of face geometry, voiceprint, fingerprint or iris, and read the notice's sensitive-data statement.",
+      "sample": "client bundle; privacy/index.html; audit record",
+      "note": "No biometric identifier is collected, so a written retention policy and destruction schedule has nothing to govern.",
+      "evidence": [
+        {
+          "name": "privacy/index.html, limit the use of sensitive personal information",
+          "text": "we do not collect sensitive personal information"
+        }
+      ]
+    },
+    {
+      "controlId": "BIPA-15B",
+      "result": "na",
+      "method": "Same search as BIPA-15A, plus a check that no feature asks for a camera, microphone or fingerprint capture.",
+      "sample": "client bundle; product pages; audit record",
+      "note": "A written release is owed before collection of a biometric identifier. Nothing in the service collects one."
+    },
+    {
+      "controlId": "BIPA-15C",
+      "result": "na",
+      "method": "Checked the revenue model and the data flows for any sale, lease or profit from biometric identifiers.",
+      "sample": "pricing pages; order schema; repository tree",
+      "note": "The service sells audits, not data, and holds no biometric identifier to sell or profit from."
+    }
+  ]
+}

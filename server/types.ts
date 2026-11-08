@@ -198,7 +198,14 @@ export interface TriageEntry {
  * attestation is what a person tested afterwards. Merging them would put a
  * human's assertion inside a number the engine signs.
  */
-export type AttestationResult = "pass" | "warn" | "fail";
+/**
+ * The outcome a person recorded. `na` is not a fourth opinion about the same
+ * question: it says the duty does not reach this service, which is the honest
+ * answer for a video-privacy or biometric statute at a business that rents no
+ * video and captures no face. Scoring skips it, and the annex keeps the
+ * screening that produced it so a later reader can disagree with the reason.
+ */
+export type AttestationResult = "pass" | "warn" | "fail" | "na";
 
 export interface AttestationEvidence {
   name: string;
