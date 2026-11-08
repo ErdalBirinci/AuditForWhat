@@ -83,8 +83,10 @@ import webhookHandler from "../api/webhook.js";
 import {
   accountFor,
   creditEntries,
+  creditEntriesFor,
   listCreditAccounts,
   spendCredit,
+  spendForSession,
 } from "./credits.js";
 import { applyOrderStateLocally, parseOrderState } from "./orderState.js";
 import {
@@ -1180,6 +1182,9 @@ export function buildApp(): express.Express {
       balance: account?.balance ?? 0,
       purchased: account?.purchased ?? 0,
       spent: account?.spent ?? 0,
+      /* The panel draws this list the moment the buyer is signed in. Answering
+         with a balance and no lines left it empty until a reload asked /me. */
+      entries: creditEntriesFor(proved, 200),
     });
   });
 
@@ -1200,7 +1205,7 @@ export function buildApp(): express.Express {
       balance: account?.balance ?? 0,
       purchased: account?.purchased ?? 0,
       spent: account?.spent ?? 0,
-      entries: creditEntries(500).filter((entry) => entry.email === email),
+      entries: creditEntriesFor(email, 200),
     });
   });
 
@@ -1263,6 +1268,48 @@ export function buildApp(): express.Express {
       ? req.body.region
       : null;
 
+    /* A request that arrives twice must buy one audit.
+     *
+     * The caller names the order it is placing, and the line that name
+     * produces is the idempotency key the ledger already keeps — so a double
+     * click, a re-sent form or a fetch retried by the browser finds the first
+     * attempt's line instead of spending a second credit. This used to mint a
+     * fresh id on every delivery, which made the comment above the spend the
+     * one thing in the file that was wrong about itself.
+     *
+     * The check comes before the balance check on purpose: a retry of an order
+     * that spent the last credit must be answered with that order, not with
+     * "no credits left". A key naming somebody else's line is ignored rather
+     * than answered — this caller gets an order of its own. */
+    const requestedKey =
+      typeof req.body?.idempotencyKey === "string"
+        ? req.body.idempotencyKey.trim()
+        : "";
+    const requestedId = /^[A-Za-z0-9_-]{8,64}$/.test(requestedKey)
+      ? `credit_${requestedKey}`
+      : "";
+    const already = requestedId ? spendForSession(requestedId) : null;
+    if (already && already.email === email) {
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({
+        order: {
+          /* The id the first delivery answered with, not the ledger's own
+             `session:<id>:spend` key: a caller holding the order id has to
+             see the same one when it asks twice. */
+          id: requestedId,
+          site: already.site,
+          language,
+          sector,
+          region,
+          at: already.at,
+        },
+        balance: accountFor(email)?.balance ?? 0,
+        notified: false,
+        repeated: true,
+      });
+      return;
+    }
+
     const account = accountFor(email);
     if (!account || account.balance < 1) {
       res.status(402).json({
@@ -1274,7 +1321,7 @@ export function buildApp(): express.Express {
     }
 
     const at = new Date().toISOString();
-    const id = `credit_${randomUUID()}`;
+    const id = requestedId && !already ? requestedId : `credit_${randomUUID()}`;
     /* Refused rather than forced when the spend cannot be written: the balance
        is summed from these lines, so an order that exists without one would be
        an audit nobody paid for. */

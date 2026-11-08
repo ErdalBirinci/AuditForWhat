@@ -246,6 +246,37 @@ export function purchaseCredits(input: {
   return { purchased, spent };
 }
 
+/** The line an order already spent, or null.
+ *
+ *  The credit order asks this before it spends anything: the caller's own
+ *  order id is what `spendCredit` files the line under, so a request
+ *  delivered twice finds the first attempt's line instead of writing a
+ *  second. Looked up under the key `spendCredit` actually writes
+ *  (`session:<id>:spend`) rather than the `credit_<id>` the route builds —
+ *  the two are not the same string, which is what made an earlier version of
+ *  this check never match. */
+export function spendForSession(sessionId: string): CreditEntry | null {
+  const key = sessionId.trim();
+  if (!key) return null;
+  return entries.get(`session:${key}:spend`) ?? null;
+}
+
+/** One address's own lines, newest first.
+ *
+ *  The buyer's page asked for the newest 500 lines of the whole ledger and
+ *  filtered them afterwards, so once other buyers had written more than that
+ *  a buyer's own purchases fell out of the answer while the balance beside
+ *  them stayed summed from every line. Filtering first is the fix. */
+export function creditEntriesFor(email: unknown, limit = 50): CreditEntry[] {
+  const address = normalizeEmail(email);
+  if (!address) return [];
+  const cap = Number.isFinite(limit) ? Math.max(1, Math.trunc(limit)) : 50;
+  return [...entries.values()]
+    .filter((entry) => entry.email === address)
+    .sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))
+    .slice(0, cap);
+}
+
 /** One row per address, most credits first — the operator's question is
  *  "who still has audits owed", not "what happened on Tuesday". */
 export function listCreditAccounts(): CreditAccount[] {

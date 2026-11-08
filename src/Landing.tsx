@@ -2101,6 +2101,19 @@ function keepCreditToken(token: string | null): void {
   }
 }
 
+/** The name one order is filed under.
+ *
+ *  Sent with the request so the engine can tell a retry from a second
+ *  purchase: without it a form delivered twice spends two credits, and the
+ *  buyer sees one audit ordered and one credit missing. `randomUUID` is the
+ *  browser's own, with a fallback for a page served over plain HTTP on a
+ *  host that does not expose it. */
+function newOrderKey(): string {
+  const api = globalThis.crypto;
+  if (api && typeof api.randomUUID === "function") return api.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 function CreditAccess({ t }: { t: T }) {
   const [step, setStep] = useState<"email" | "code" | "account">("email");
   const [email, setEmail] = useState("");
@@ -2122,6 +2135,10 @@ function CreditAccess({ t }: { t: T }) {
   const [placed, setPlaced] = useState<{ site: string; left: number } | null>(
     null,
   );
+  /* The key the order being placed is filed under. Held across retries so a
+     submit delivered twice is answered with the line the first one wrote,
+     and replaced once it lands, because the next audit is a new order. */
+  const [orderKey, setOrderKey] = useState(newOrderKey);
   /* The shop sells one report language, so a credit order asks for the same
      one the pack does rather than offering a choice nothing can honour. */
   const language: ReportLanguage = "en";
@@ -2269,6 +2286,7 @@ function CreditAccess({ t }: { t: T }) {
           consent,
           terms,
           withdrawal,
+          idempotencyKey: orderKey,
         }),
       });
       const payload = (await response.json().catch(() => null)) as {
@@ -2291,6 +2309,7 @@ function CreditAccess({ t }: { t: T }) {
       const left = Number(payload.balance ?? 0);
       setBalance(left);
       setPlaced({ site: target, left });
+      setOrderKey(newOrderKey());
       setEntries((current) => [
         {
           id: payload.order?.id ?? "",
