@@ -23,6 +23,7 @@ import { changeBullets, changeRows } from "./compare";
 import { endpoint, probeRuntime, type DeletionEntry } from "../api";
 import { authorizationHeader } from "./token";
 import { dossierFilename } from "../shared/dossierName";
+import { verifyPageBase, verifyPageUrl } from "./verifyLink";
 import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
 
 const PAGE = { width: 595.28, height: 841.89 }; // A4 at 72dpi
@@ -2723,17 +2724,19 @@ async function buildDossier(
    * Verify by scanning.
    *
    * The dossier is often printed, forwarded or filed, and in all three the
-   * reader is holding a copy they did not download from the operator. A code
-   * that opens the public verify endpoint turns that copy into a checkable
-   * one: the endpoint recomputes the chain and compares the root hash, so the
-   * paper carries a route back to the evidence it describes. Printed as text
-   * as well, because a scanner is not always at hand.
+   * reader is holding a copy they did not download from the operator. The code
+   * and the address both open the verification *page* with this audit id
+   * already in place — not the JSON endpoint, which is what a phone used to
+   * show after a scan, and not a bare id, which the reader would have to retype
+   * from a printed line. Printed as text as well, because a scanner is not
+   * always at hand, and the id is printed on its own line for the same reason.
    */
-  const verifyPath = endpoint(`/api/verify/${encodeURIComponent(result.id)}`);
-  const verifyUrl =
-    /^https?:/i.test(verifyPath) || typeof location === "undefined"
-      ? verifyPath
-      : `${location.origin}${verifyPath.startsWith("/") ? "" : "/"}${verifyPath}`;
+  const verifyUrl = verifyPageUrl(
+    result.id,
+    verifyPageBase(
+      typeof location === "undefined" ? undefined : location.origin,
+    ),
+  );
   /*
    * What a person proved, printed beside what the machine measured.
    *
@@ -2970,9 +2973,11 @@ async function buildDossier(
   w.ruleHeading(t("dossier.verify"));
   mark(t("dossier.verify"));
   w.body(t("dossier.verifyLead"), 9.5, [70, 70, 74]);
+  w.pageBreakIfNeeded(96);
   const qrSize = 74;
+  const verifyTop = w.y;
   const qrDrawn = /^https?:/i.test(verifyUrl)
-    ? w.qr(MARGIN, w.y + 4, qrSize, verifyUrl)
+    ? w.qr(MARGIN, verifyTop + 4, qrSize, verifyUrl)
     : 0;
   if (qrDrawn) {
     doc.setFont("Lato", "bold");
@@ -2981,7 +2986,7 @@ async function buildDossier(
     doc.text(
       t("dossier.qrCaption").toLocaleUpperCase(locale),
       MARGIN,
-      w.y + qrSize + 16,
+      verifyTop + qrSize + 16,
     );
   }
   const verifyX = MARGIN + (qrDrawn ? qrSize + 20 : 0);
@@ -2991,7 +2996,7 @@ async function buildDossier(
   doc.text(
     t("dossier.verifyLink").toLocaleUpperCase(locale),
     verifyX,
-    w.y + 12,
+    verifyTop + 12,
   );
   doc.setFont("Lato", "normal");
   doc.setFontSize(9);
@@ -3001,9 +3006,21 @@ async function buildDossier(
     PAGE.width - MARGIN - verifyX,
   ) as string[];
   verifyLines.forEach((line, index) => {
-    doc.text(line, verifyX, w.y + 26 + index * 11);
+    doc.text(line, verifyX, verifyTop + 26 + index * 11);
   });
-  w.y += Math.max(qrSize + 22, 26 + verifyLines.length * 11) + 6;
+  /* The id on its own line: a reader with a flat phone, a long URL broken
+     across two lines, or a copy of the page can still type it into the form
+     the address opens. */
+  const idLabelY = verifyTop + 26 + verifyLines.length * 11 + 4;
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(7);
+  doc.setTextColor(...LABEL);
+  doc.text(t("dossier.verifyId").toLocaleUpperCase(locale), verifyX, idLabelY);
+  doc.setFont("Lato", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...INK);
+  doc.text(clip(result.id, 60), verifyX, idLabelY + 10);
+  w.y = verifyTop + Math.max(qrSize + 22, idLabelY - verifyTop + 16) + 6;
 
   /*
    * Method and reproducibility.

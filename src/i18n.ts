@@ -204,9 +204,10 @@ const en: Dict = {
     "Measured from the phase timestamps of the run itself, not estimated.",
   "dossier.verify": "Verify this dossier",
   "dossier.verifyLead":
-    "The seal can be checked without trusting this document: open the address or scan the code. The endpoint recomputes the chain and compares the root hash.",
-  "dossier.verifyLink": "Verification address",
-  "dossier.qrCaption": "Scan to verify",
+    "The seal can be checked without trusting this document: open the address or scan the code, and the verification page opens with this audit id already filled in. It recomputes the chain and compares the root hash.",
+  "dossier.verifyLink": "Verification page",
+  "dossier.verifyId": "Audit id",
+  "dossier.qrCaption": "Scan to open the verification page",
   "dossier.method": "Method and reproducibility",
   "dossier.methodLead":
     "What a reader needs in order to reproduce these numbers, or to contest them.",
