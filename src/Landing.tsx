@@ -11,6 +11,11 @@ import {
 import { scriptJson } from "./lib/scriptJson";
 import { LOCALES, translate, type Locale, type T } from "./i18n";
 import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
+import {
+  GLOBAL_TOP10,
+  WORLD_AUDIT_MEASURED_AT,
+  WORLD_AUDIT_SOURCE,
+} from "./data/globalTop10";
 import { summary } from "./api";
 import { ThemeToggle } from "./components/Chrome";
 import { SystemFilm } from "./components/SystemFilm";
@@ -3063,6 +3068,78 @@ interface CaseCardData {
   month: string;
 }
 
+/* ── The world's ten busiest sites, measured ───────────────────────────────
+ *
+ * A buyer's real question is not "does this work" but "what does it say about
+ * a site I already know". The ten domains below are the ones the public traffic
+ * rankings agree on, and every score beside them came out of this engine
+ * against the public pages, on the date printed under the list. Nothing here is
+ * illustrative: a site that answers a crawler with a challenge says so instead
+ * of showing a number, because a score invented for a page nobody read would be
+ * the one lie a compliance product cannot afford.
+ */
+function GlobalTop10({ t }: { t: T }) {
+  return (
+    <section id="world" aria-labelledby="world-heading" className="pl-section">
+      <p className="pl-kicker">{t("world.kicker")}</p>
+      <h2 id="world-heading" className="pl-h2">
+        {t("world.heading")}
+      </h2>
+      <p className="pl-sub">{t("world.body")}</p>
+
+      <ol className="pl-world">
+        {GLOBAL_TOP10.map((site) => (
+          <li key={site.domain} className="pl-world-row">
+            <span aria-hidden="true" className="pl-world-rank">
+              {String(site.rank).padStart(2, "0")}
+            </span>
+            <span className="pl-world-name">
+              <b>{site.domain}</b>
+              <span className="pl-world-cat">
+                {t("world.category." + site.category)}
+              </span>
+            </span>
+            {site.status === "measured" ? (
+              <>
+                <span className="pl-world-score">
+                  <b>{site.score}</b>
+                  <span>/100</span>
+                </span>
+                <span className="pl-world-meta">
+                  <span className={"pl-world-verdict pl-world-" + site.verdict}>
+                    {t("world.verdict." + site.verdict)}
+                  </span>
+                  {t("world.pages").replace("{pages}", String(site.pages))}
+                  {" · "}
+                  {t("world.blocking").replace(
+                    "{blocking}",
+                    String(site.blocking),
+                  )}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="pl-world-score pl-world-blind">
+                  {t("world.notMeasured")}
+                </span>
+                <span className="pl-world-meta">
+                  {site.note ?? t("world.challenge")}
+                </span>
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      <p className="pl-world-note">
+        {t("world.note")
+          .replace("{date}", WORLD_AUDIT_MEASURED_AT)
+          .replace("{source}", WORLD_AUDIT_SOURCE)}
+      </p>
+    </section>
+  );
+}
+
 function CaseStudies({ t }: { t: T }) {
   const [cases, setCases] = useState<CaseCardData[]>([]);
 
@@ -3724,6 +3801,10 @@ export function Landing() {
         />
 
         <CaseStudies t={t} />
+
+        {/* Directly under the dossiers this engine produced for clients: the
+            same measurement, applied to sites the reader already visits. */}
+        <GlobalTop10 t={t} />
 
         <section
           id="how"

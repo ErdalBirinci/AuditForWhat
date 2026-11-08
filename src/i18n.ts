@@ -854,6 +854,28 @@ const en: Dict = {
   "cases.binding": "{count} instruments bound the site",
   "cases.empty": "No dossiers have been published yet.",
 
+  "world.kicker": "Measured, not illustrated",
+  "world.heading": "The web's ten busiest sites, audited like yours",
+  "world.body":
+    "Every score below came out of this engine against the public pages of a domain the public traffic rankings place among the ten most visited in the world. The same crawl, the same rules and the same seal a paying order gets - and the same limits: what a crawler can read, not what happens behind a login.",
+  "world.verdict.pass": "Pass",
+  "world.verdict.warn": "Warn",
+  "world.verdict.fail": "Fail",
+  "world.notMeasured": "Not measured",
+  "world.pages": "{pages} pages read",
+  "world.blocking": "{blocking} blocking",
+  "world.challenge":
+    "The site answered the crawler with a challenge, so there is no honest number to print.",
+  "world.note":
+    "Traffic ranking: {source}. Audits run on {date} against the public landing page of each domain, inside the engine's own crawl bounds. A busy site is not a compliant one: the ranking says how many people arrive, the score says what they meet when they do.",
+  "world.category.search": "Search",
+  "world.category.video": "Video",
+  "world.category.social": "Social",
+  "world.category.ai": "AI assistant",
+  "world.category.community": "Community",
+  "world.category.messaging": "Messaging",
+  "world.category.reference": "Reference",
+
   "commerce.heading": "Sales",
   "commerce.body":
     "Subscriptions arrive from Stripe; addresses arrive from the free check. Both live with the engine so this console can answer without a second dashboard.",
