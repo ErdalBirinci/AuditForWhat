@@ -3079,6 +3079,39 @@ interface CaseCardData {
  * of showing a number, because a score invented for a page nobody read would be
  * the one lie a compliance product cannot afford.
  */
+/**
+ * The site's own icon beside its name.
+ *
+ * Shipped with the page (`public/logos/<domain>.png`) rather than fetched from
+ * a favicon service while the reader watches: ten third-party calls would hand
+ * ten hosts the visitor's address to draw a table about what those hosts do
+ * with one. If a file is missing the row falls back to the domain's initial,
+ * which is still a mark somebody can match, not a torn-image glyph.
+ */
+function SiteMark({ domain }: { domain: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span
+      className={"pl-world-mark" + (failed ? " pl-world-monogram" : "")}
+      aria-hidden="true"
+    >
+      {failed ? (
+        domain.charAt(0).toUpperCase()
+      ) : (
+        <img
+          src={`${BASE}logos/${domain}.png`}
+          alt=""
+          width={20}
+          height={20}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </span>
+  );
+}
+
 function GlobalTop10({ t }: { t: T }) {
   return (
     <section id="world" aria-labelledby="world-heading" className="pl-section">
@@ -3103,6 +3136,7 @@ function GlobalTop10({ t }: { t: T }) {
                 {String(site.rank).padStart(2, "0")}
               </span>
               <span className="pl-world-name">
+                <SiteMark domain={site.domain} />
                 <b>{site.domain}</b>
                 <span className="pl-world-cat">
                   {t("world.category." + site.category)}

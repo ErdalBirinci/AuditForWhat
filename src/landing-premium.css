@@ -3196,6 +3196,35 @@
   color: var(--color-ink-3);
 }
 
+/* The site's own icon beside the name: a wordmark is what a reader recognises
+   before the domain string resolves. A fixed 20px box keeps ten rows on the
+   same baseline whether the file is square, round, 23px or missing. */
+.pl-world-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid var(--color-line-soft);
+  background: color-mix(in srgb, var(--color-ink-3) 6%, transparent);
+}
+.pl-world-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pl-world-mark.pl-world-monogram {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-ink-3);
+}
+
 .pl-world-score {
   display: flex;
   align-items: baseline;

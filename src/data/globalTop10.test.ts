@@ -7,6 +7,8 @@ import {
   WORLD_AUDIT_PREVIOUS_MONTH,
   WORLD_AUDIT_SOURCE,
 } from "./globalTop10";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { deltaOf } from "./top10History";
 
 test("the published table is exactly the ten ranked domains", () => {
@@ -55,6 +57,23 @@ test("a blocked row prints no number, and says why", () => {
 test("the footnote names the date and the ranking it was measured against", () => {
   assert.match(WORLD_AUDIT_MEASURED_AT, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(WORLD_AUDIT_SOURCE.length > 0);
+});
+
+test("every row ships the icon the page draws beside it", () => {
+  for (const entry of GLOBAL_TOP10) {
+    const file = join("public", "logos", `${entry.domain}.png`);
+    assert.ok(existsSync(file), `${entry.domain} is missing ${file}`);
+    const bytes = readFileSync(file);
+    assert.equal(
+      bytes.subarray(0, 8).toString("hex"),
+      "89504e470d0a1a0a",
+      `${entry.domain}'s icon is a PNG`,
+    );
+    assert.ok(
+      bytes.byteLength > 200,
+      `${entry.domain}'s icon is not an empty file`,
+    );
+  }
 });
 
 test("the month is a real month, and the comparison is the one before it", () => {
