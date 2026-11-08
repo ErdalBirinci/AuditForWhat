@@ -20,6 +20,7 @@ const {
   balanceOf,
   creditEntryCount,
   creditEntriesFor,
+  creditLedgerStats,
   listCreditAccounts,
   recordCredit,
   resetCreditsForTests,
@@ -89,6 +90,11 @@ describe("the credit ledger's cap", () => {
     });
 
     assert.equal(creditEntryCount(), CAP, "the trim did not make room");
+    assert.equal(
+      creditLedgerStats().trimmed,
+      1,
+      "the trim went uncounted, so the operator cannot see it happened",
+    );
     assert.ok(
       creditEntriesFor(buyer, 10).some((entry) => entry.delta === 5),
       "the purchase was deleted and the spend that orphaned it was kept",
@@ -138,6 +144,15 @@ describe("the credit ledger's cap", () => {
       "the oldest purchase was deleted to make room for the newest",
     );
     assert.equal(balanceOf("late@example.com"), 1);
+    /* A ledger of nothing but purchases deletes nothing, so the count stays
+       zero while the file grows past the cap; both numbers have to be true. */
+    assert.equal(
+      creditLedgerStats().trimmed,
+      0,
+      "a ledger of purchases claims the cap deleted something",
+    );
+    assert.equal(creditLedgerStats().entries, CAP + 1);
+    assert.equal(creditLedgerStats().maxEntries, CAP);
   });
 
   it("keeps trimming spends without ever driving an account negative", () => {
@@ -198,6 +213,11 @@ describe("the credit ledger's cap", () => {
     }
 
     assert.equal(creditEntryCount(), CAP, "the cap stopped holding");
+    assert.equal(
+      creditLedgerStats().trimmed,
+      25,
+      "the count does not match the trims this case made",
+    );
     assert.ok(
       creditEntriesFor(buyer, 40).some((entry) => entry.delta === 30),
       "the purchase was trimmed",

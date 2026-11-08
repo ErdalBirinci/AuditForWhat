@@ -28,7 +28,7 @@ process.env.SA_CREDITS_FILE = join(root, "credits.json");
 process.env.SA_BUYER_SECRET = "credit-order-test-secret-0123456789";
 delete process.env.RESEND_API_KEY;
 
-const { balanceOf, purchaseCredits, resetCreditsForTests } =
+const { balanceOf, creditEntryCount, purchaseCredits, resetCreditsForTests } =
   await import("./credits.js");
 const { issueCode, issueSession } = await import("./buyerAccess.js");
 const { serve } = await import("./testkit.js");
@@ -171,6 +171,34 @@ describe("a credit order", () => {
         (body.entries ?? []).some((entry) => entry.delta === 3),
         "the pack the buyer paid for is not in the list",
       );
+    } finally {
+      await close();
+    }
+  });
+
+  it("puts the ledger's size and its trims where the operator already looks", async () => {
+    resetCreditsForTests();
+    purchaseCredits({
+      sessionId: "cs_credit_order_4",
+      email: EMAIL,
+      credits: 3,
+    });
+
+    const { base, close } = await serve();
+    try {
+      const res = await fetch(`${base}/api/health`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as {
+        credits?: { entries?: number; maxEntries?: number; trimmed?: number };
+      };
+      assert.ok(body.credits, "health did not report the credit ledger");
+      assert.equal(
+        body.credits.entries,
+        creditEntryCount(),
+        "the size health reports is not the ledger's own size",
+      );
+      assert.equal(body.credits.maxEntries, 5000);
+      assert.equal(body.credits.trimmed, 0);
     } finally {
       await close();
     }

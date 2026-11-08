@@ -3,6 +3,7 @@ import { Mail, RefreshCw, ReceiptText } from "lucide-react";
 import {
   api,
   type CreditAccountView,
+  type CreditLedgerView,
   type LeadView,
   type SubscriptionView,
 } from "../api";
@@ -30,6 +31,7 @@ export function Commerce({ t, locale }: { t: T; locale: Locale }) {
   );
   const [leads, setLeads] = useState<LeadView[] | null>(null);
   const [credits, setCredits] = useState<CreditAccountView[] | null>(null);
+  const [ledger, setLedger] = useState<CreditLedgerView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -38,14 +40,15 @@ export function Commerce({ t, locale }: { t: T; locale: Locale }) {
     setBusy(true);
     setError(null);
     try {
-      const [plans, addresses, ledger] = await Promise.all([
+      const [plans, addresses, book] = await Promise.all([
         api.subscriptions(),
         api.leads(),
         api.credits(),
       ]);
       setSubscriptions(plans.subscriptions);
       setLeads(addresses.leads);
-      setCredits(ledger.accounts);
+      setCredits(book.accounts);
+      setLedger(book.ledger ?? null);
     } catch (failure) {
       // A console that cannot reach the engine must say so; an empty list would
       // be read as "nobody bought anything", which is a different fact.
@@ -113,6 +116,16 @@ export function Commerce({ t, locale }: { t: T; locale: Locale }) {
         <p className="mb-2 max-w-[70ch] text-[12.5px] leading-relaxed text-ink-3">
           {t("commerce.credits.body")}
         </p>
+        {/* The cap only deletes spend lines. Saying how full the file is turns
+            "a credit is missing" into "the ledger trim reached this line". */}
+        {ledger && (
+          <p className="mb-2 text-[12px] text-ink-3">
+            {t("commerce.credits.ledger")
+              .replace("{entries}", String(ledger.entries))
+              .replace("{max}", String(ledger.maxEntries))
+              .replace("{trimmed}", String(ledger.trimmed))}
+          </p>
+        )}
         <div className="panel overflow-hidden">
           {credits === null ? null : credits.length === 0 ? (
             <p className="p-5 text-[13.5px] text-ink-2">

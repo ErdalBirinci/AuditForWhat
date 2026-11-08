@@ -105,6 +105,9 @@ function normalizeEmail(email: unknown): string {
 /** Whether the operator has already been told the file is growing. */
 let ceilingNoted = false;
 
+/** How many spend lines the cap has removed since this process started. */
+let trimmedEntries = 0;
+
 /**
  * Make one slot in the cap without ever deleting a purchase.
  *
@@ -129,6 +132,7 @@ function makeRoom(): void {
     .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))[0];
   if (oldestSpend) {
     entries.delete(oldestSpend.id);
+    trimmedEntries += 1;
     return;
   }
   if (ceilingNoted) return;
@@ -345,8 +349,35 @@ export function creditEntryCount(): number {
   return entries.size;
 }
 
+/**
+ * How full the ledger is, and whether its cap has started deleting.
+ *
+ * The cap only ever removes spend lines, so these two numbers are what an
+ * operator watching it needs: the file is at its ceiling, and history has
+ * stopped being complete. Without the count the only evidence of a trim was a
+ * console line in the container log, which is not where anybody looks until a
+ * buyer asks why an audit they ran last year is missing.
+ *
+ * `trimmed` counts this process. The file records no such line on purpose: a
+ * trim is bookkeeping of ours, not something anybody paid for, and writing it
+ * into the ledger would spend a slot on a line that is not a credit.
+ */
+export function creditLedgerStats(): {
+  entries: number;
+  maxEntries: number;
+  trimmed: number;
+} {
+  return {
+    entries: entries.size,
+    maxEntries: MAX_ENTRIES,
+    trimmed: trimmedEntries,
+  };
+}
+
 /** Test-only: forget the in-memory ledger between cases in one process. */
 export function resetCreditsForTests(): void {
   entries.clear();
+  trimmedEntries = 0;
+  ceilingNoted = false;
   write();
 }

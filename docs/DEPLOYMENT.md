@@ -3,12 +3,12 @@
 The product is one repository and two deployments, and the boundary between
 them is the point of this document.
 
-|             | Public                                                                                          | Private                                                                                   |
-| ----------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| **What**    | The marketing page, and the recorded demo at `/demo/`                                           | The audit API, its rule tables, the audit store, the evidence ledger, the order functions |
-| **Where**   | GitHub Pages (`https://erdalbirinci.github.io/codeforwhat/`), from a public repository that holds build output only | A container you control (`deploy/engine/docker-compose.yml`), or any host that runs Node |
-| **Source**  | Nothing. The public repository receives `dist/` and never a file from `src/` or `server/`       | This repository, private                                                                  |
-| **Secrets** | None. The publish credential (`SITE_DEPLOY_KEY`) lives in Actions, `SA_API_TOKEN` on the server | `SA_API_TOKEN`, `OPERATOR_HMAC_KEY`, `RESEND_API_KEY`, the order keys                     |
+|             | Public                                                                                                              | Private                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **What**    | The marketing page, and the recorded demo at `/demo/`                                                               | The audit API, its rule tables, the audit store, the evidence ledger, the order functions |
+| **Where**   | GitHub Pages (`https://erdalbirinci.github.io/codeforwhat/`), from a public repository that holds build output only | A container you control (`deploy/engine/docker-compose.yml`), or any host that runs Node  |
+| **Source**  | Nothing. The public repository receives `dist/` and never a file from `src/` or `server/`                           | This repository, private                                                                  |
+| **Secrets** | None. The publish credential (`SITE_DEPLOY_KEY`) lives in Actions, `SA_API_TOKEN` on the server                     | `SA_API_TOKEN`, `OPERATOR_HMAC_KEY`, `RESEND_API_KEY`, the order keys                     |
 
 Nothing about the engine ships in the public bundle, because the engine is
 server-side: the browser receives a report, never the rules that produced it.
@@ -29,7 +29,7 @@ the step instead of quietly checking only the door.
 After the push, the same script runs again against the live address, because
 publishing is not pushing: the public repository's Pages build is a separate
 step on GitHub's clock, and until it lands the address answers 200 with the
-*previous* bundle. So the step does not sleep for a guessed minute. It reads
+_previous_ bundle. So the step does not sleep for a guessed minute. It reads
 the asset names out of `dist/index.html` and waits — up to five minutes — until
 the published page references exactly those files and the host answers all of
 them 200. A publish that changed nothing matches at once, since the site
@@ -132,7 +132,7 @@ the same either way.
    asset 404s with a page that looks like a blank screen.
 
    The order API needs the same fact in a different form: its `SITE_BASE` is
-   the absolute site URL *including the path* —
+   the absolute site URL _including the path_ —
    `https://erdalbirinci.github.io/codeforwhat` — because Stripe returns the
    customer there after paying and the Origin header carries no path. Origin,
    without the path, is what `ALLOWED_ORIGINS` names.
@@ -343,14 +343,14 @@ npm run engine:cutover -- --origin https://<domain>
 It asks six questions of the running engine and refuses to go on if any of them
 fails, because each failure is one that a healthy-looking `/api/health` hides:
 
-| Check | What a pass means |
-| --- | --- |
-| the engine answers | something that returns this engine's JSON is on that host, not a CDN error page |
-| a token is required | `SA_API_TOKEN` is set, so a stranger cannot aim the crawler |
-| the store is on a volume | `SA_PERSIST_DIR` is under a mount, so dossiers survive the next deploy |
-| the browser is in the image | Chromium is present: managed challenges clear and the post-script DOM is read |
-| an unauthenticated list is refused | `/api/audits` answers 401 without a token |
-| the console's origin is allowed | `ALLOWED_ORIGINS` echoes `https://erdalbirinci.github.io` |
+| Check                              | What a pass means                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------- |
+| the engine answers                 | something that returns this engine's JSON is on that host, not a CDN error page |
+| a token is required                | `SA_API_TOKEN` is set, so a stranger cannot aim the crawler                     |
+| the store is on a volume           | `SA_PERSIST_DIR` is under a mount, so dossiers survive the next deploy          |
+| the browser is in the image        | Chromium is present: managed challenges clear and the post-script DOM is read   |
+| an unauthenticated list is refused | `/api/audits` answers 401 without a token                                       |
+| the console's origin is allowed    | `ALLOWED_ORIGINS` echoes `https://erdalbirinci.github.io`                       |
 
 A failure changes nothing and says which of the six it was; `--check-only` runs
 the six and stops there, which is the form to use before DNS is even pointed.
@@ -451,7 +451,7 @@ genesis, the root is compared with the last chain value, and the HMAC is checked
 under the operator key when the key id matches — the same three checks the
 importer applies. Every capture's bytes are hashed and compared with both the
 digest in the file and the digest the sealed record names. A record sealed under
-a key this host does not hold is reported as *not checkable*, not as verified.
+a key this host does not hold is reported as _not checkable_, not as verified.
 
 The daily job deliberately has no operator key — a signing key in the
 repository's secrets is a key anyone who can change the repository can use — so
@@ -500,6 +500,7 @@ Afterwards, the count is the check that matters:
 
 ```bash
 curl -s https://<domain>/api/health | jq '.store.audits'
+curl -s https://<domain>/api/health | jq '.credits'
 curl -s -H "Authorization: Bearer $SA_API_TOKEN" \
   https://<domain>/api/audits/<id>/evidence/verify | jq '{chain, rootMatches, signatureVerified}'
 ```

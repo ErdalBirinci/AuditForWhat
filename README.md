@@ -28,13 +28,13 @@ npm run dev               # UI on :5180
 
 ## What it assesses
 
-**EU.** GDPR (Reg. (EU) 2016/679), ePrivacy (Dir. 2002/58/EC as construed in C-673/17, *Planet49*), European Accessibility Act (Dir. (EU) 2019/882 with EN 301 549 and WCAG 2.1 AA), Digital Services Act (Reg. (EU) 2022/2065, Art. 25 dark patterns), EU AI Act (Reg. (EU) 2024/1689, Art. 50), NIS 2 (Dir. (EU) 2022/2555), the Cyber Resilience Act (Reg. (EU) 2024/2847, vulnerability handling and support periods), the Unfair Commercial Practices Directive (Dir. 2005/29/EC, Arts. 5-8 and the Annex I blacklist), and German DDG § 5 (Impressum).
+**EU.** GDPR (Reg. (EU) 2016/679), ePrivacy (Dir. 2002/58/EC as construed in C-673/17, _Planet49_), European Accessibility Act (Dir. (EU) 2019/882 with EN 301 549 and WCAG 2.1 AA), Digital Services Act (Reg. (EU) 2022/2065, Art. 25 dark patterns), EU AI Act (Reg. (EU) 2024/1689, Art. 50), NIS 2 (Dir. (EU) 2022/2555), the Cyber Resilience Act (Reg. (EU) 2024/2847, vulnerability handling and support periods), the Unfair Commercial Practices Directive (Dir. 2005/29/EC, Arts. 5-8 and the Annex I blacklist), and German DDG § 5 (Impressum).
 
 **Global.** CCPA/CPRA, ADA Title III, FTC Act § 5, UK GDPR, PECR, LGPD, an APAC baseline (Singapore PDPA, Thailand PDPA, Indonesia PDP Law, Japan APPI), and the national instruments: PIPEDA (Canada), the revised FADP (Switzerland), the Privacy Act 1988 with the Australian Privacy Principles (Australia), POPIA (South Africa), PIPL (China), plus the US state consumer privacy acts (VCDPA, CPA, CTDPA, UCPA), COPPA and the Video Privacy Protection Act.
 
 ## Sovereign territoriality
 
-The auditor resolves the target's IP, ASN, operator and country, then gates every instrument on that jurisdiction. A service hosted in Germany is assessed against the full EU set — from GDPR to the Cyber Resilience Act — and *excludes* CCPA, ADA and FTC Act, but each exclusion records the excluded instrument's own extraterritorial trigger, because a framework nobody tested cannot be reported as inapplicable. The gate reads hosting, TLD and language for the conduct-based statutes too: PIPEDA binds on Canadian activity, the FADP on a Swiss connection, PIPL on PRC-facing services, and COPPA only once a children's surface appears in the crawl.
+The auditor resolves the target's IP, ASN, operator and country, then gates every instrument on that jurisdiction. A service hosted in Germany is assessed against the full EU set — from GDPR to the Cyber Resilience Act — and _excludes_ CCPA, ADA and FTC Act, but each exclusion records the excluded instrument's own extraterritorial trigger, because a framework nobody tested cannot be reported as inapplicable. The gate reads hosting, TLD and language for the conduct-based statutes too: PIPEDA binds on Canadian activity, the FADP on a Swiss connection, PIPL on PRC-facing services, and COPPA only once a children's surface appears in the crawl.
 
 The gate is deliberately conservative in one direction only: it never excludes an instrument whose trigger it cannot rule out. CCPA turns on revenue and data-volume thresholds that a web page cannot reveal, so a non-US service is marked out of the binding set with that limitation stated, not silently dropped.
 
@@ -127,49 +127,49 @@ is why the key belongs in the environment, not in the image.
 
 ## API
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/health` | Engine, queue, store and authentication state. Open. |
-| `POST` | `/api/audits` | Run an audit. Returns an SSE stream of phase, timeline and log events. |
-| `GET` | `/api/audits` | Session summaries |
-| `GET` | `/api/audits/:id` | Full result |
-| `GET` | `/api/audits/:id/dossier` | Downloadable dossier JSON |
-| `GET` | `/api/audits/:id/evidence/verify` | Recompute and verify the chain |
-| `GET` | `/api/audits/:id/screenshots/:file` | One capture, as evidence |
-| `GET` | `/api/share/:token/captures/:file` | One capture of a shared dossier, under the link's own token. Open. |
-| `GET` | `/api/verify/:id` | Public integrity check for a dossier. Open. |
-| `POST` | `/api/audits/:id/share` | Mint a revocable read-only link |
-| `DELETE` | `/api/audits/:id/share` | Revoke every link for that audit |
-| `GET` | `/api/share/:token` | The report behind a link. Open. |
-| `DELETE` | `/api/audits` | Forget every stored audit and capture — and with them the schedules that would crawl those targets again, every share link, and the addresses the free check collected |
-| `POST` | `/api/remediation/:id` | Generate a remediation document |
-| `POST` | `/api/deliver` | Mail the finished dossier to an address |
-| `POST` | `/api/download` | Hand a generated file to the browser's download manager. Open (a form cannot send a header). |
-| `GET` | `/api/schedules` | Armed re-audits |
-| `POST` | `/api/schedules` | Arm one |
-| `PATCH` | `/api/schedules/:id` | Pause, resume, change the interval |
-| `DELETE` | `/api/schedules/:id` | Disarm |
-| `GET` | `/api/knowledge` | The engine's vendor and cookie tables, as JSON. Open. |
-| `GET` | `/api/knowledge/trackers` · `.csv` | Every vendor the engine recognises, with its purpose, category, establishment country and match patterns. Open. |
-| `GET` | `/api/knowledge/cookies` · `.csv` | The cookie name-to-purpose table `classifyCookie` uses. Open. |
-| `GET` | `/api/audits/:id/changes` | What changed since the previous audit of the same target |
-| `GET` | `/api/audits/:id/accessibility/vpat` · `/statement` | The Accessibility Conformance Report and the accessibility statement, generated from this audit. `?format=md` for markdown; the default is a printable HTML file. |
-| `DELETE` | `/api/audits/:id` | Remove one audit, its captures and the decisions recorded about it |
-| `GET` · `POST` | `/api/audits/export` · `/api/audits/import` | The whole store as one file, and back |
-| `GET` | `/api/audits/deleted` | The deletion trail, newest first |
-| `GET` · `PUT` · `DELETE` | `/api/audits/:id/triage` · `/:findingId` | The operator's decisions about this audit's findings |
-| `POST` | `/api/precheck` · `/api/precheck/report` | The free one-page check the sales page offers, and its PDF. Open and rate-limited. |
-| `GET` | `/api/stats/distribution` · `/api/stats/cases` | Score distribution and anonymised case cards. Open. |
-| `POST` | `/api/funnel` | The sales page's own counters, no identifier. Open and rate-limited. |
-| `GET` | `/api/leads` | The addresses the free check collected |
-| `GET` · `DELETE` | `/api/subscriptions` · `/:id` | Paid monitoring plans, and a local cancellation |
-| `GET` | `/api/credits` | Credit balances per address, summed from the signed ledger, with the newest lines |
-| `POST` | `/api/credits/request` | Mails a six-digit sign-in code to the address a pack was bought with; the same answer whether or not the address has credits |
-| `POST` | `/api/credits/session` | Trades that code for an hour-long signed token naming the address |
-| `GET` | `/api/credits/me` | The balance and the lines behind it, for the address inside the token |
-| `POST` | `/api/credits/order` | Spends one credit on one audit against a named site, with the same approvals the checkout asks for, and mails the work order |
-| `GET` | `/api/orders/language` | The language the newest paid order of a site asked for |
-| `POST` | `/api/orders/state` | Order facts forwarded from a serverless webhook: the language, the credits bought and spent, the subscription |
+| Method                   | Path                                                | Purpose                                                                                                                                                                |
+| ------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`                    | `/api/health`                                       | Engine, queue, store, credit ledger (size, cap and trims) and authentication state. Open.                                                                              |
+| `POST`                   | `/api/audits`                                       | Run an audit. Returns an SSE stream of phase, timeline and log events.                                                                                                 |
+| `GET`                    | `/api/audits`                                       | Session summaries                                                                                                                                                      |
+| `GET`                    | `/api/audits/:id`                                   | Full result                                                                                                                                                            |
+| `GET`                    | `/api/audits/:id/dossier`                           | Downloadable dossier JSON                                                                                                                                              |
+| `GET`                    | `/api/audits/:id/evidence/verify`                   | Recompute and verify the chain                                                                                                                                         |
+| `GET`                    | `/api/audits/:id/screenshots/:file`                 | One capture, as evidence                                                                                                                                               |
+| `GET`                    | `/api/share/:token/captures/:file`                  | One capture of a shared dossier, under the link's own token. Open.                                                                                                     |
+| `GET`                    | `/api/verify/:id`                                   | Public integrity check for a dossier. Open.                                                                                                                            |
+| `POST`                   | `/api/audits/:id/share`                             | Mint a revocable read-only link                                                                                                                                        |
+| `DELETE`                 | `/api/audits/:id/share`                             | Revoke every link for that audit                                                                                                                                       |
+| `GET`                    | `/api/share/:token`                                 | The report behind a link. Open.                                                                                                                                        |
+| `DELETE`                 | `/api/audits`                                       | Forget every stored audit and capture — and with them the schedules that would crawl those targets again, every share link, and the addresses the free check collected |
+| `POST`                   | `/api/remediation/:id`                              | Generate a remediation document                                                                                                                                        |
+| `POST`                   | `/api/deliver`                                      | Mail the finished dossier to an address                                                                                                                                |
+| `POST`                   | `/api/download`                                     | Hand a generated file to the browser's download manager. Open (a form cannot send a header).                                                                           |
+| `GET`                    | `/api/schedules`                                    | Armed re-audits                                                                                                                                                        |
+| `POST`                   | `/api/schedules`                                    | Arm one                                                                                                                                                                |
+| `PATCH`                  | `/api/schedules/:id`                                | Pause, resume, change the interval                                                                                                                                     |
+| `DELETE`                 | `/api/schedules/:id`                                | Disarm                                                                                                                                                                 |
+| `GET`                    | `/api/knowledge`                                    | The engine's vendor and cookie tables, as JSON. Open.                                                                                                                  |
+| `GET`                    | `/api/knowledge/trackers` · `.csv`                  | Every vendor the engine recognises, with its purpose, category, establishment country and match patterns. Open.                                                        |
+| `GET`                    | `/api/knowledge/cookies` · `.csv`                   | The cookie name-to-purpose table `classifyCookie` uses. Open.                                                                                                          |
+| `GET`                    | `/api/audits/:id/changes`                           | What changed since the previous audit of the same target                                                                                                               |
+| `GET`                    | `/api/audits/:id/accessibility/vpat` · `/statement` | The Accessibility Conformance Report and the accessibility statement, generated from this audit. `?format=md` for markdown; the default is a printable HTML file.      |
+| `DELETE`                 | `/api/audits/:id`                                   | Remove one audit, its captures and the decisions recorded about it                                                                                                     |
+| `GET` · `POST`           | `/api/audits/export` · `/api/audits/import`         | The whole store as one file, and back                                                                                                                                  |
+| `GET`                    | `/api/audits/deleted`                               | The deletion trail, newest first                                                                                                                                       |
+| `GET` · `PUT` · `DELETE` | `/api/audits/:id/triage` · `/:findingId`            | The operator's decisions about this audit's findings                                                                                                                   |
+| `POST`                   | `/api/precheck` · `/api/precheck/report`            | The free one-page check the sales page offers, and its PDF. Open and rate-limited.                                                                                     |
+| `GET`                    | `/api/stats/distribution` · `/api/stats/cases`      | Score distribution and anonymised case cards. Open.                                                                                                                    |
+| `POST`                   | `/api/funnel`                                       | The sales page's own counters, no identifier. Open and rate-limited.                                                                                                   |
+| `GET`                    | `/api/leads`                                        | The addresses the free check collected                                                                                                                                 |
+| `GET` · `DELETE`         | `/api/subscriptions` · `/:id`                       | Paid monitoring plans, and a local cancellation                                                                                                                        |
+| `GET`                    | `/api/credits`                                      | Credit balances per address, summed from the signed ledger, with the newest lines                                                                                      |
+| `POST`                   | `/api/credits/request`                              | Mails a six-digit sign-in code to the address a pack was bought with; the same answer whether or not the address has credits                                           |
+| `POST`                   | `/api/credits/session`                              | Trades that code for an hour-long signed token naming the address                                                                                                      |
+| `GET`                    | `/api/credits/me`                                   | The balance and the lines behind it, for the address inside the token                                                                                                  |
+| `POST`                   | `/api/credits/order`                                | Spends one credit on one audit against a named site, with the same approvals the checkout asks for, and mails the work order                                           |
+| `GET`                    | `/api/orders/language`                              | The language the newest paid order of a site asked for                                                                                                                 |
+| `POST`                   | `/api/orders/state`                                 | Order facts forwarded from a serverless webhook: the language, the credits bought and spent, the subscription                                                          |
 
 ### Who may call it
 
@@ -178,7 +178,7 @@ holding their client's evidence and able to send mail under their domain. That
 is not a public surface.
 
 `SA_API_TOKEN` is the operator token. When it is set, every `/api` route above
-except the handful marked *Open* requires `Authorization: Bearer <token>`; the
+except the handful marked _Open_ requires `Authorization: Bearer <token>`; the
 browser UI asks for it once, keeps it in local storage and sends it on every
 call. The token guards the API and not the interface: a browser loading a page
 cannot send a header, so the `dist/` this process can serve is public files and
@@ -238,8 +238,7 @@ turn and is told how many audits are ahead of it; past the queue it gets a 429
 with the depth. The scheduler uses the same queue, so an interval firing while
 two audits are running queues instead of stacking on top of them.
 
-The store keeps `SA_MAX_AUDITS` finished audits (default 500, previously a hard
-25) as `<id>.json` plus a small `<id>.summary.json`, and holds only
+The store keeps `SA_MAX_AUDITS` finished audits (default 500, previously a hard 25) as `<id>.json` plus a small `<id>.summary.json`, and holds only
 `SA_CACHE_AUDITS` full records in memory. The list view reads the summaries; a
 report reads its file when it is opened.
 
@@ -284,10 +283,10 @@ The site is static and hosted on GitHub Pages, so the two things a static host
 cannot do — take a payment and raise an order — live in `api/` and deploy
 separately to Vercel:
 
-| Method | Path | Purpose |
-| --- | --- | --- |
+| Method | Path            | Purpose                                                                 |
+| ------ | --------------- | ----------------------------------------------------------------------- |
 | `POST` | `/api/checkout` | Validate the form and the approval, and open a Stripe Checkout session. |
-| `POST` | `/api/webhook` | Verify Stripe's signature and email the order. |
+| `POST` | `/api/webhook`  | Verify Stripe's signature and email the order.                          |
 
 The address and the report destination are written into the Checkout session's
 `metadata`, not carried in a redirect parameter. That is what makes an order a
@@ -342,7 +341,7 @@ prefilled with what was typed, rather than a button that goes nowhere.
 `VITE_ENGINE_POINTER` is the second half of that, and it exists because a
 build-time address cannot survive an engine behind a quick tunnel: the hostname
 changes on every start. It names a small public document holding the engine's
-*current* origin, which the console reads when the page loads and prefers over
+_current_ origin, which the console reads when the page loads and prefers over
 the baked one (`src/lib/engineAddress.ts`); `npm run engine:live` rewrites it
 after opening the tunnel. Leave it empty and the baked `VITE_API_BASE` is the
 only address used — correct for a fixed host, and the reason
@@ -513,7 +512,7 @@ needing the audit data, which is gitignored because an audit of somebody's
 site is not this repository's to publish.
 
 The base path comes from `VITE_BASE`. The public repository (`codeforwhat`) is a
-*project* page, mounted at `https://erdalbirinci.github.io/codeforwhat/` rather
+_project_ page, mounted at `https://erdalbirinci.github.io/codeforwhat/` rather
 than at the domain root, so the workflow builds with `/codeforwhat/` from the
 repository variable `SITE_BASE_PATH`. A user page sets that variable back to
 `/` and nothing else changes.

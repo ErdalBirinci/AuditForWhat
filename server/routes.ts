@@ -84,6 +84,7 @@ import {
   accountFor,
   creditEntries,
   creditEntriesFor,
+  creditLedgerStats,
   listCreditAccounts,
   spendCredit,
   spendForSession,
@@ -560,6 +561,11 @@ export function buildApp(): express.Express {
       auth: { required: tokenConfigured() },
       queue: auditQueue.snapshot,
       store: storeStats(),
+      /* The credit ledger's size and how often its cap has had to delete a
+         spend. A ledger at its ceiling is not broken, but it is the moment the
+         history it holds stops being complete, and the operator should be able
+         to see that before a buyer asks why an old line is gone. */
+      credits: creditLedgerStats(),
       /* Whether this host can sign a dossier at all. A chain that verifies and a
          signature nobody can check are different promises, and this is the field
          that says which one a dossier from this host carries. */
@@ -1038,7 +1044,11 @@ export function buildApp(): express.Express {
    */
   app.get("/api/credits", (_req, res) => {
     const accounts = listCreditAccounts();
-    res.json({ accounts, entries: creditEntries(50) });
+    res.json({
+      accounts,
+      entries: creditEntries(50),
+      ledger: creditLedgerStats(),
+    });
   });
 
   /**

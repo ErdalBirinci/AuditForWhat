@@ -864,6 +864,8 @@ const en: Dict = {
     "One credit is one audit. A paid pack adds its credits here and the audit it bought spends one, so the balance is how many reports are still owed.",
   "commerce.credits.balance": "{count} left",
   "commerce.credits.spent": "{count} spent",
+  "commerce.credits.ledger":
+    "{entries} of {max} ledger lines held · {trimmed} spends trimmed by the cap since this engine started",
   "commerce.empty.credits": "No credit has been bought yet.",
   "commerce.empty.subscriptions": "No subscription has arrived yet.",
   "commerce.empty.leads": "Nobody has asked for a free report yet.",

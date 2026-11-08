@@ -107,6 +107,13 @@ export interface CreditEntryView {
   site: string;
 }
 
+/** How full the credit ledger is, and whether its cap has started deleting. */
+export interface CreditLedgerView {
+  entries: number;
+  maxEntries: number;
+  trimmed: number;
+}
+
 export interface SubscriptionView {
   id: string;
   site: string;
@@ -579,9 +586,11 @@ export const api = {
     ),
 
   credits: () =>
-    serverOnly<{ accounts: CreditAccountView[]; entries: CreditEntryView[] }>(
-      "/api/credits",
-    ),
+    serverOnly<{
+      accounts: CreditAccountView[];
+      entries: CreditEntryView[];
+      ledger: CreditLedgerView;
+    }>("/api/credits"),
 
   /**
    * Remove one audit, and keep the engine's entry saying it happened.
