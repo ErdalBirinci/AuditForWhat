@@ -31,6 +31,8 @@
     "audit:attest": "node --import tsx scripts/attest-standing.ts",
     "audit:live": "node --import tsx scripts/live-audit.ts",
     "audit:watch": "node --import tsx scripts/schedule-watchdog.ts",
+    "top10:refresh": "node --env-file-if-exists=.env --import tsx scripts/global-top10.ts",
+    "top10:render": "node --import tsx scripts/global-top10.ts --render-only",
     "build:site": "vite build && node scripts/check-public-bundle.mjs dist",
     "smoke:site": "node scripts/smoke-site.mjs dist",
     "og:image": "node --import tsx scripts/og-image.ts"

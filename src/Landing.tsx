@@ -13,6 +13,7 @@ import { LOCALES, translate, type Locale, type T } from "./i18n";
 import { FRAMEWORK_COUNT, SHOTS, TOTAL_FRAMEWORKS } from "./landingCounts";
 import {
   GLOBAL_TOP10,
+  WORLD_AUDIT_PREVIOUS_MONTH,
   WORLD_AUDIT_MEASURED_AT,
   WORLD_AUDIT_SOURCE,
 } from "./data/globalTop10";
@@ -3088,53 +3089,92 @@ function GlobalTop10({ t }: { t: T }) {
       <p className="pl-sub">{t("world.body")}</p>
 
       <ol className="pl-world">
-        {GLOBAL_TOP10.map((site) => (
-          <li key={site.domain} className="pl-world-row">
-            <span aria-hidden="true" className="pl-world-rank">
-              {String(site.rank).padStart(2, "0")}
-            </span>
-            <span className="pl-world-name">
-              <b>{site.domain}</b>
-              <span className="pl-world-cat">
-                {t("world.category." + site.category)}
+        {GLOBAL_TOP10.map((site) => {
+          /* Movement is printed only where both months measured the same
+             domain; a blocked crawl on either side leaves it blank rather
+             than turning an absent reading into a zero. */
+          const delta =
+            site.previousScore === null
+              ? null
+              : (site.score ?? 0) - site.previousScore;
+          return (
+            <li key={site.domain} className="pl-world-row">
+              <span aria-hidden="true" className="pl-world-rank">
+                {String(site.rank).padStart(2, "0")}
               </span>
-            </span>
-            {site.status === "measured" ? (
-              <>
-                <span className="pl-world-score">
-                  <b>{site.score}</b>
-                  <span>/100</span>
+              <span className="pl-world-name">
+                <b>{site.domain}</b>
+                <span className="pl-world-cat">
+                  {t("world.category." + site.category)}
                 </span>
-                <span className="pl-world-meta">
-                  <span className={"pl-world-verdict pl-world-" + site.verdict}>
-                    {t("world.verdict." + site.verdict)}
+              </span>
+              {site.status === "measured" ? (
+                <>
+                  <span className="pl-world-score">
+                    <b>{site.score}</b>
+                    <span>/100</span>
+                    {delta !== null ? (
+                      <span
+                        className={
+                          "pl-world-delta pl-world-delta-" +
+                          (delta > 0 ? "up" : delta < 0 ? "down" : "flat")
+                        }
+                        aria-label={t(
+                          delta > 0
+                            ? "world.delta.up"
+                            : delta < 0
+                              ? "world.delta.down"
+                              : "world.delta.flat",
+                        )
+                          .replace("{n}", String(Math.abs(delta)))
+                          .replace("{month}", WORLD_AUDIT_PREVIOUS_MONTH ?? "")}
+                      >
+                        {delta > 0 ? "+" : delta < 0 ? "−" : "±"}
+                        {Math.abs(delta)}
+                      </span>
+                    ) : null}
                   </span>
-                  {t("world.pages").replace("{pages}", String(site.pages))}
-                  {" · "}
-                  {t("world.blocking").replace(
-                    "{blocking}",
-                    String(site.blocking),
-                  )}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="pl-world-score pl-world-blind">
-                  {t("world.notMeasured")}
-                </span>
-                <span className="pl-world-meta">
-                  {site.note ?? t("world.challenge")}
-                </span>
-              </>
-            )}
-          </li>
-        ))}
+                  <span className="pl-world-meta">
+                    <span
+                      className={"pl-world-verdict pl-world-" + site.verdict}
+                    >
+                      {t("world.verdict." + site.verdict)}
+                    </span>
+                    {t("world.pages").replace("{pages}", String(site.pages))}
+                    {" · "}
+                    {t("world.blocking").replace(
+                      "{blocking}",
+                      String(site.blocking),
+                    )}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="pl-world-score pl-world-blind">
+                    {t("world.notMeasured")}
+                  </span>
+                  <span className="pl-world-meta">
+                    {site.note ?? t("world.challenge")}
+                  </span>
+                </>
+              )}
+            </li>
+          );
+        })}
       </ol>
 
       <p className="pl-world-note">
         {t("world.note")
           .replace("{date}", WORLD_AUDIT_MEASURED_AT)
           .replace("{source}", WORLD_AUDIT_SOURCE)}
+      </p>
+
+      {/* A comparison the page cannot make yet says so, instead of printing
+          the first month as if it were a baseline. */}
+      <p className="pl-world-note">
+        {WORLD_AUDIT_PREVIOUS_MONTH
+          ? t("world.compare").replace("{month}", WORLD_AUDIT_PREVIOUS_MONTH)
+          : t("world.first")}
       </p>
     </section>
   );

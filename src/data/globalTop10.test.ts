@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import {
   GLOBAL_TOP10,
   WORLD_AUDIT_MEASURED_AT,
+  WORLD_AUDIT_MONTH,
+  WORLD_AUDIT_PREVIOUS_MONTH,
   WORLD_AUDIT_SOURCE,
 } from "./globalTop10";
+import { deltaOf } from "./top10History";
 
 test("the published table is exactly the ten ranked domains", () => {
   assert.equal(GLOBAL_TOP10.length, 10);
@@ -28,12 +31,16 @@ test("a measured row carries a real score and the crawl behind it", () => {
       `${entry.domain} has a usable score`,
     );
     assert.ok(
-      entry.verdict === "pass" || entry.verdict === "warn" || entry.verdict === "fail",
+      entry.verdict === "pass" ||
+        entry.verdict === "warn" ||
+        entry.verdict === "fail",
       `${entry.domain} has an engine verdict`,
     );
     assert.ok(entry.pages >= 1, `${entry.domain} read at least one page`);
     assert.ok(entry.blocking >= 0);
-    assert.ok(entry.auditId === null || /^audit_[0-9a-f-]{36}$/.test(entry.auditId));
+    assert.ok(
+      entry.auditId === null || /^audit_[0-9a-f-]{36}$/.test(entry.auditId),
+    );
   }
 });
 
@@ -48,4 +55,40 @@ test("a blocked row prints no number, and says why", () => {
 test("the footnote names the date and the ranking it was measured against", () => {
   assert.match(WORLD_AUDIT_MEASURED_AT, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(WORLD_AUDIT_SOURCE.length > 0);
+});
+
+test("the month is a real month, and the comparison is the one before it", () => {
+  assert.match(WORLD_AUDIT_MONTH, /^\d{4}-\d{2}$/);
+  assert.ok(
+    WORLD_AUDIT_MEASURED_AT.startsWith(WORLD_AUDIT_MONTH),
+    "the crawl date belongs to the month it is filed under",
+  );
+  if (WORLD_AUDIT_PREVIOUS_MONTH === null) {
+    for (const entry of GLOBAL_TOP10) {
+      assert.equal(
+        entry.previousScore,
+        null,
+        `${entry.domain} has no movement to claim without an earlier month`,
+      );
+    }
+    return;
+  }
+  assert.ok(
+    WORLD_AUDIT_PREVIOUS_MONTH < WORLD_AUDIT_MONTH,
+    "the compared month is earlier than the published one",
+  );
+  for (const entry of GLOBAL_TOP10) {
+    if (entry.previousScore === null) continue;
+    assert.ok(
+      Number.isInteger(entry.previousScore) &&
+        entry.previousScore! >= 0 &&
+        entry.previousScore! <= 100,
+      `${entry.domain} has a usable previous score`,
+    );
+    assert.notEqual(
+      deltaOf(entry.score, entry.previousScore),
+      null,
+      `${entry.domain} can show its movement`,
+    );
+  }
 });

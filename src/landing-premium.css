@@ -3220,6 +3220,33 @@
   color: var(--color-ink-3);
 }
 
+/* The month's movement beside the score. Small and tabular: it is a second
+   reading of the same row, not a second score, and a chip that competes with
+   the number would make the page look like it is selling the delta. */
+.pl-world-score .pl-world-delta {
+  align-self: center;
+  margin-left: 7px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line-soft);
+  background: color-mix(in srgb, var(--color-ink-3) 6%, transparent);
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--color-ink-3);
+}
+.pl-world-score .pl-world-delta-up {
+  color: var(--color-pass, #00694b);
+  border-color: color-mix(in srgb, var(--color-pass, #00694b) 32%, transparent);
+  background: color-mix(in srgb, var(--color-pass, #00694b) 8%, transparent);
+}
+.pl-world-score .pl-world-delta-down {
+  color: var(--color-fail, #a3221a);
+  border-color: color-mix(in srgb, var(--color-fail, #a3221a) 32%, transparent);
+  background: color-mix(in srgb, var(--color-fail, #a3221a) 8%, transparent);
+}
+
 .pl-world-meta {
   grid-column: 2 / -1;
   display: flex;

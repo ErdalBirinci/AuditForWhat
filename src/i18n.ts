@@ -874,6 +874,13 @@ const en: Dict = {
   "world.blocking": "{blocking} blocking",
   "world.challenge":
     "The site answered the crawler with a challenge, so there is no honest number to print.",
+  "world.delta.up": "{n} points higher than in {month}",
+  "world.delta.down": "{n} points lower than in {month}",
+  "world.delta.flat": "Unchanged since {month}",
+  "world.compare":
+    "The figure beside a score is its movement since the {month} run: the same engine, the same rules, the same crawl bounds. A site that could not be read in either month shows no figure.",
+  "world.first":
+    "This is the first monthly run of this table. Next month's run puts the change beside every score; nothing here is back-filled with a number no crawl produced.",
   "world.note":
     "Traffic ranking: {source}. Audits run on {date} against the public landing page of each domain, inside the engine's own crawl bounds. A busy site is not a compliant one: the ranking says how many people arrive, the score says what they meet when they do.",
   "world.category.search": "Search",

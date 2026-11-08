@@ -1,0 +1,100 @@
+name: Refresh the top ten
+
+# The landing page says its table is measured, and a table measured once is a
+# claim with a date on it rather than a trend. This workflow is what makes the
+# sentence true month after month: on the first of each month it re-audits the
+# ten domains, writes the month's snapshot into `data/globalTop10/`, and
+# regenerates the module the site imports so the page can show what moved since
+# the previous run.
+#
+# It commits the result rather than leaving it in an artifact: the table is part
+# of the published site, and the snapshot is the record a reader can check the
+# printed number against. The commit is generated output only — a run that
+# measured nothing writes nothing and fails instead.
+#
+# The crawl is ten real audits through a browser on the other side, so this is
+# not a fast job; the ceiling allows for a slow site and a retry, not for speed.
+
+on:
+  schedule:
+    # 06:00 UTC on the first: after the month's backups, before the day's work,
+    # and nowhere near the weekly live audit.
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Snapshot month (YYYY-MM). Leave empty for the current month."
+        required: false
+        default: ""
+
+concurrency:
+  group: global-top10
+  # A cancelled run would leave the snapshot half-written and the page unable to
+  # say what changed; a second trigger queues instead.
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      # Same derivation as the live audit: one passphrase, not a second secret.
+      - name: Derive the operator token
+        env:
+          MPR_PASSPHRASE: ${{ secrets.MPR_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MPR_PASSPHRASE}" ]; then
+            echo "::error::MPR_PASSPHRASE is not set, so there is no token to authenticate an audit with."
+            exit 1
+          fi
+          token="$(npm run --silent token:derive)"
+          if [ -z "${token}" ]; then
+            echo "::error::token:derive printed nothing."
+            exit 1
+          fi
+          echo "::add-mask::${token}"
+          echo "SA_API_TOKEN=${token}" >> "${GITHUB_ENV}"
+
+      - name: Audit the ten domains and publish the snapshot
+        env:
+          GLOBAL_TOP10_MONTH: ${{ github.event.inputs.month }}
+        run: npm run top10:refresh
+
+      - name: Keep the run's log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: global-top10-${{ github.run_id }}
+          path: |
+            data/globalTop10/
+            src/data/globalTop10.ts
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Commit the month
+        run: |
+          set -euo pipefail
+          git config user.name "Codeforwhat monthly audit"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/globalTop10 src/data/globalTop10.ts
+          if git diff --cached --quiet; then
+            echo "::notice::The month produced no change against the previous snapshot."
+            exit 0
+          fi
+          month="$(ls -1 data/globalTop10/*.json | sort | tail -1 | xargs -n1 basename | sed 's/\.json$//')"
+          git commit -m "top10: measure ${month}"
+          git push

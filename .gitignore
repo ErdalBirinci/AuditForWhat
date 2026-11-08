@@ -10,9 +10,13 @@ backups
 dist
 dist-server
 # The audit store lives in data/; the landing page's measured table is source.
+# `data/*` rather than `data`: excluding the directory itself would also swallow
+# the monthly snapshots under data/globalTop10, and a rule that cannot be
+# re-included is a rule that silently drops the record the table cites.
+data/*
+!data/globalTop10/
 # Without this line the rule above also swallows src/data, and a clean clone
 # cannot resolve the module the section imports.
-data
 !src/data/
 *.log
 .env
