@@ -2329,7 +2329,7 @@ function CreditAccess({ t }: { t: T }) {
 
   return (
     <div
-      className="pl-panel pl-credits"
+      className="pl-panel"
       style={{ marginTop: INSET }}
       aria-labelledby="credits-heading"
     >
@@ -3661,10 +3661,14 @@ export function Landing() {
           )}
           {/* Beside the form rather than below the whole page: a buyer who
               already has credits is the reader the pack above does not serve,
-              and the two belong in one place. */}
-          <CreditAccess t={t} />
-          <div className="pl-frame">
-            <ReportPreview t={t} />
+              and the two belong in one place. The credit panel and the
+              dossier it pays for share this column, so the preview follows
+              the panel instead of being pushed down by the taller form. */}
+          <div className="pl-order-side">
+            <CreditAccess t={t} />
+            <div className="pl-frame">
+              <ReportPreview t={t} />
+            </div>
           </div>
         </section>
 

@@ -777,23 +777,17 @@
   .pl-order {
     grid-template-columns: minmax(0, 470px) minmax(0, 1fr);
   }
+}
 
-  /* The form keeps the left column for its whole height; the credit panel and
-     the finished-dossier preview stack in the right one, credits first. An
-     auto-placed grid put the preview under the form instead, so the panel a
-     returning buyer needs sat above a dossier they had already seen. */
-  .pl-order > form {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-  .pl-credits {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .pl-order > .pl-frame {
-    grid-column: 2;
-    grid-row: 2;
-  }
+/* The credit panel and the dossier it buys are one block beside the form, so
+   they sit closer to each other than the page rhythm asks for elsewhere. The
+   column is its own grid because a form spanning both rows of the outer one
+   made the outer grid spread the form's spare height across those rows, and
+   the preview drifted 200px away from the panel that belongs to it. */
+.pl-order-side {
+  display: grid;
+  gap: clamp(14px, 1.6vw, 22px);
+  align-content: start;
 }
 
 /* The one object on the page that converts gets the only coloured halo. */
