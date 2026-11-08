@@ -69,6 +69,16 @@ export interface EvaluateOptions {
   now?: Date;
   windowDays?: number;
   workflow?: string;
+  /**
+   * When the workflow file itself first appeared, from the API.
+   *
+   * A workflow that did not exist when the window opened cannot have missed a
+   * firing inside it. This repository's weekly audit was added on a Friday and
+   * the watchdog demanded a Monday run from a window that began eight days
+   * before the file existed — an alarm about a cron that was not due yet, which
+   * is how the next real silence gets ignored.
+   */
+  workflowSince?: string | null;
 }
 
 export interface Verdict {
@@ -105,6 +115,15 @@ export function evaluateSchedule(
   const windowDays =
     Number.isFinite(asked) && asked > 0 ? asked : DEFAULT_WINDOW_DAYS;
   const since = new Date(now.getTime() - windowDays * DAY_MS);
+  const created = Date.parse(String(options.workflowSince ?? ""));
+  const ageDays = Number.isFinite(created)
+    ? (now.getTime() - created) / DAY_MS
+    : null;
+  const notYetDue = ageDays !== null && ageDays < windowDays;
+  const startAt =
+    Number.isFinite(created) && created > since.getTime()
+      ? new Date(created)
+      : since;
 
   const scheduled = (Array.isArray(runs) ? runs : [])
     .map((run) => ({ run, at: Date.parse(String(run?.createdAt ?? "")) }))
@@ -112,7 +131,7 @@ export function evaluateSchedule(
     // A run whose date cannot be read is not evidence of anything; treating it
     // as fresh would be the one way this check could lie in the safe direction.
     .filter((entry) => Number.isFinite(entry.at))
-    .filter((entry) => entry.at >= since.getTime())
+    .filter((entry) => entry.at >= startAt.getTime())
     .sort((left, right) => right.at - left.at);
 
   const newest = scheduled[0]?.run ?? null;
@@ -122,16 +141,30 @@ export function evaluateSchedule(
 
   const said = [
     `watched   ${workflow} (event=schedule)`,
-    `window    ${windowDays} days, since ${since.toISOString()}`,
+    Number.isFinite(created) && created > since.getTime()
+      ? `window    ${windowDays} days, counted from ${startAt.toISOString()} because the workflow only appeared then`
+      : `window    ${windowDays} days, since ${since.toISOString()}`,
+    ...(ageDays !== null
+      ? [`age       the workflow file is ${span(ageDays * 24)} old`]
+      : []),
     newest && ageHours !== null
       ? `last      #${newest.databaseId ?? "?"} ${new Date(Date.parse(String(newest.createdAt))).toISOString()} (${newest.conclusion ?? "no conclusion"}), ${span(ageHours)} ago`
       : "last      none - no schedule run of it in that window",
     newest && ageHours !== null
       ? `RESULT: the scheduled trigger fired, last ${span(ageHours)} ago`
-      : `RESULT: ${workflow} has not run on schedule in ${windowDays} days - the weekly trigger is not firing`,
+      : notYetDue
+        ? `RESULT: ${workflow} is younger than the ${windowDays}-day window, so no scheduled run is overdue yet`
+        : `RESULT: ${workflow} has not run on schedule in ${windowDays} days - the weekly trigger is not firing`,
   ];
 
-  return { ok: newest !== null, workflow, windowDays, newest, ageHours, said };
+  return {
+    ok: newest !== null || notYetDue,
+    workflow,
+    windowDays,
+    newest,
+    ageHours,
+    said,
+  };
 }
 
 /**
@@ -178,6 +211,30 @@ async function main(): Promise<number> {
     return 1;
   }
 
+  /* When the workflow file appeared. Read before the run list so the window
+     can start there; a failure here only costs the softening, never the check. */
+  let workflowSince: string | null = null;
+  try {
+    const meta = await fetch(
+      `${API}/repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}`,
+      {
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: "application/vnd.github+json",
+          "x-github-api-version": "2022-11-28",
+          "user-agent": "codeforwhat-schedule-watchdog/1.0",
+        },
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
+    if (meta.ok) {
+      const body = (await meta.json()) as { created_at?: string | null };
+      workflowSince = body.created_at ?? null;
+    }
+  } catch {
+    /* The age is a courtesy; the run list is the check. */
+  }
+
   const url = `${API}/repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}/runs?event=schedule&per_page=50`;
   let response: Response;
   try {
@@ -211,7 +268,11 @@ async function main(): Promise<number> {
   const runs = (
     Array.isArray(body.workflow_runs) ? body.workflow_runs : []
   ).map(fromApiRun);
-  const verdict = evaluateSchedule(runs, { windowDays, workflow });
+  const verdict = evaluateSchedule(runs, {
+    windowDays,
+    workflow,
+    workflowSince,
+  });
 
   for (const line of verdict.said) process.stdout.write(`${line}\n`);
   return verdict.ok ? 0 : 1;
