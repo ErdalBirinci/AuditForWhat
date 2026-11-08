@@ -180,6 +180,10 @@ export const config = {
       writes: envInt("RATE_LIMIT_WRITES", 60),
       /** The anonymous free check: one outbound fetch per call. */
       precheck: envInt("RATE_LIMIT_PRECHECK", 6),
+      /** Public report reads: a share link or an integrity lookup. Generous for
+       *  a reader reopening a dossier, tight enough that walking an identifier
+       *  one digit at a time is not a strategy. */
+      reportReads: envInt("RATE_LIMIT_REPORT_READS", 60),
       /** Stripe sessions per caller per minute. */
       checkout: envInt("RATE_LIMIT_CHECKOUT", 8),
       /** Sign-in codes per caller per minute. Each request can send one mail,

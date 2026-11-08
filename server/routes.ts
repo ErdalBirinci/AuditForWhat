@@ -38,6 +38,11 @@ import {
 } from "./knowledge.js";
 import { createRateLimiter } from "./ratelimit.js";
 import {
+  isLegacyShareToken,
+  mintReportKey,
+  readReportKey,
+} from "./reportKey.js";
+import {
   issueCode,
   issueSession,
   readSession,
@@ -450,6 +455,14 @@ export function buildApp(): express.Express {
   const writeLimiter = createRateLimiter({
     name: "writes",
     max: config.server.rateLimit.writes,
+  });
+  /* The two routes a stranger legitimately reaches — a forwarded report and the
+     integrity check printed on it — share one budget per caller. A reader
+     refreshing a dossier never notices it; a script trying identifiers in
+     sequence runs out of them. */
+  const reportReadLimiter = createRateLimiter({
+    name: "report-reads",
+    max: config.server.rateLimit.reportReads,
   });
   /* The free check is the one route an anonymous caller may use to make this
      process reach out to a third party, so it is the one that most needs a
@@ -2449,39 +2462,52 @@ export function buildApp(): express.Express {
    * the answer — valid or not, and the facts that identify the dossier — not
    * the findings, which the dossier itself already carries.
    */
-  app.get("/api/verify/:id", (req, res) => {
-    const audit = getAudit(req.params.id);
-    if (!audit) {
-      res
-        .status(404)
-        .json({ error: "That audit is not in this process's memory." });
-      return;
-    }
-    const chain = EvidenceLedger.verifyChain(audit.ledger);
-    /* The annex is a second chain and is answered as one. A record can verify
+  app.get(
+    "/api/verify/:id",
+    reportReadLimiter,
+    (req: Request<{ id: string }>, res) => {
+      /* An identifier that is only digits is not one this engine mints — audit
+       ids are `audit_<uuid>` — and it is exactly what a reader walking the
+       address one number at a time would try. Refused before the store. */
+      if (/^\d+$/.test(req.params.id)) {
+        res
+          .status(404)
+          .json({ error: "That audit is not in this process's memory." });
+        return;
+      }
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res
+          .status(404)
+          .json({ error: "That audit is not in this process's memory." });
+        return;
+      }
+      const chain = EvidenceLedger.verifyChain(audit.ledger);
+      /* The annex is a second chain and is answered as one. A record can verify
        while the manual outcomes travelling beside it were edited after they
        were filed, and the reader holding the PDF has no other way to see that:
        the annex root printed on the page is the fact they can compare. */
-    const annex = readAttestations(audit.id);
-    res.json({
-      auditId: audit.id,
-      target: audit.target,
-      finishedAt: audit.finishedAt,
-      overall: audit.scorecard.overall,
-      verdict: audit.scorecard.verdict,
-      chain: { ok: chain.ok, entries: audit.ledger.length },
-      root: audit.seal.root,
-      sealedAt: audit.seal.sealedAt,
-      annex: annex
-        ? {
-            root: annex.seal.root,
-            sealedAt: annex.seal.sealedAt,
-            entries: annex.entries.length,
-            intact: annexIntact(annex),
-          }
-        : null,
-    });
-  });
+      const annex = readAttestations(audit.id);
+      res.json({
+        auditId: audit.id,
+        target: audit.target,
+        finishedAt: audit.finishedAt,
+        overall: audit.scorecard.overall,
+        verdict: audit.scorecard.verdict,
+        chain: { ok: chain.ok, entries: audit.ledger.length },
+        root: audit.seal.root,
+        sealedAt: audit.seal.sealedAt,
+        annex: annex
+          ? {
+              root: annex.seal.root,
+              sealedAt: annex.seal.sealedAt,
+              entries: annex.entries.length,
+              intact: annexIntact(annex),
+            }
+          : null,
+      });
+    },
+  );
 
   /**
    * A share link: read-only access to one audit under a revocable token.
@@ -2503,9 +2529,17 @@ export function buildApp(): express.Express {
           .json({ error: "That audit is not in this process's memory." });
         return;
       }
-      const token = `share_${randomUUID()}`;
+      /*
+       * The link carries its own proof.
+       *
+       * mintReportKey signs the audit id and the expiry, so the token cannot
+       * be edited into a link for a neighbouring report and cannot be guessed
+       * from the one the reader already holds: the signature is over the whole
+       * payload, not over an identifier that increments.
+       */
       const createdAt = new Date().toISOString();
       const expiresAt = shareExpiry(createdAt, shareLifetime);
+      const token = mintReportKey(audit.id, expiresAt);
       pruneShares();
       shares.set(token, { auditId: audit.id, createdAt, expiresAt });
       persistShares();
@@ -2540,28 +2574,66 @@ export function buildApp(): express.Express {
     },
   );
 
-  app.get("/api/share/:token", (req, res) => {
-    const row = shares.get(req.params.token);
-    const audit = row ? getAudit(row.auditId) : undefined;
-    if (!row || !audit) {
-      res
-        .status(404)
-        .json({ error: "That share link is not valid on this host." });
-      return;
+  /**
+   * Open a share link: the signature first, then the store.
+   *
+   * A token this host did not mint — a real key with one character changed, an
+   * invented key, a numeric id where a key belongs — is refused before the map
+   * is consulted. The map is then asked for the exact string, and the audit the
+   * signature names must be the audit the map recorded: a future bug that
+   * collided two map keys still could not hand one reader another's dossier.
+   * Legacy random tokens have no signature to check, so they keep the old
+   * shape check and the map lookup.
+   */
+  const openShare = (
+    token: string,
+  ): { auditId: string } | { expired: string } | null => {
+    const signed = readReportKey(token);
+    if (!signed && !isLegacyShareToken(token)) return null;
+    const row = shares.get(token);
+    if (!row) return null;
+    if (
+      signed &&
+      (signed.auditId !== row.auditId || signed.expiresAt !== row.expiresAt)
+    ) {
+      return null;
     }
-    /* 410 rather than 404: the reader was given this link by somebody, and
+    if (shareExpired(row.expiresAt)) return { expired: row.expiresAt };
+    return { auditId: row.auditId };
+  };
+
+  app.get(
+    "/api/share/:token",
+    reportReadLimiter,
+    (req: Request<{ token: string }>, res) => {
+      const opened = openShare(req.params.token);
+      if (!opened) {
+        res
+          .status(404)
+          .json({ error: "That share link is not valid on this host." });
+        return;
+      }
+      /* 410 rather than 404: the reader was given this link by somebody, and
        "never existed" sends them back to ask for a new one while "expired"
        tells them why. The date is in the message because that is the fact the
        person forwarding it needs. */
-    if (shareExpired(row.expiresAt)) {
-      res.status(410).json({
-        error: `That share link expired on ${row.expiresAt.slice(0, 10)}.`,
-        expiredAt: row.expiresAt,
-      });
-      return;
-    }
-    res.json(audit);
-  });
+      if ("expired" in opened) {
+        res.status(410).json({
+          error: `That share link expired on ${opened.expired.slice(0, 10)}.`,
+          expiredAt: opened.expired,
+        });
+        return;
+      }
+      const audit = getAudit(opened.auditId);
+      if (!audit) {
+        res
+          .status(404)
+          .json({ error: "That share link is not valid on this host." });
+        return;
+      }
+      res.json(audit);
+    },
+  );
 
   /**
    * One capture of a shared dossier.
@@ -2574,21 +2646,28 @@ export function buildApp(): express.Express {
    * not have run out, and its record must still be in the store. Nothing else
    * is addressable through it.
    */
-  app.get("/api/share/:token/captures/:file", (req, res) => {
-    const row = shares.get(req.params.token);
-    if (!row || shareExpired(row.expiresAt)) {
-      res.status(404).end();
-      return;
-    }
-    const bytes = readScreenshot(row.auditId, req.params.file);
-    if (!bytes) {
-      res.status(404).end();
-      return;
-    }
-    res.setHeader("Content-Type", "image/png");
-    res.setHeader("Cache-Control", "private, no-store");
-    res.send(bytes);
-  });
+  app.get(
+    "/api/share/:token/captures/:file",
+    reportReadLimiter,
+    (req: Request<{ token: string; file: string }>, res) => {
+      const opened = openShare(req.params.token);
+      if (!opened || "expired" in opened) {
+        res.status(404).end();
+        return;
+      }
+      /* The file is looked up under the audit the link names, never under a
+       second identifier supplied by the caller: a picture from another dossier
+       is not reachable through this link even if its name is known. */
+      const bytes = readScreenshot(opened.auditId, req.params.file);
+      if (!bytes) {
+        res.status(404).end();
+        return;
+      }
+      res.setHeader("Content-Type", "image/png");
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(bytes);
+    },
+  );
 
   app.post(
     "/api/remediation/:id",

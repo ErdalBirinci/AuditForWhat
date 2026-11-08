@@ -118,6 +118,72 @@ describe("a shared dossier", () => {
   });
 });
 
+describe("a share link is a capability, not a guessable address", () => {
+  it("refuses a token whose last character was changed", async () => {
+    const { base, close } = await serve();
+    try {
+      saveAudit(record("audit_tamper_1"));
+      const token = await createShare(base, "audit_tamper_1");
+      const last = token.slice(-1);
+      const edited = token.slice(0, -1) + (last === "A" ? "B" : "A");
+
+      const honest = await fetch(`${base}/api/share/${token}`);
+      assert.equal(honest.status, 200);
+      const tampered = await fetch(`${base}/api/share/${edited}`);
+      assert.equal(
+        tampered.status,
+        404,
+        "a token one character away from a real one opened a report",
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("opens only the audit it was minted for, and no picture of another", async () => {
+    const { base, close } = await serve();
+    try {
+      saveAudit(record("audit_scope_1"));
+      saveAudit(record("audit_scope_2"));
+      const own = saveScreenshot("audit_scope_1", 1, PNG);
+      const foreign = saveScreenshot("audit_scope_2", 1, PNG);
+      assert.ok(own && foreign);
+      const token = await createShare(base, "audit_scope_1");
+
+      const opened = (await (
+        await fetch(`${base}/api/share/${token}`)
+      ).json()) as { id?: string };
+      assert.equal(opened.id, "audit_scope_1");
+
+      // Knowing the neighbouring dossier's id does not turn this link into a
+      // key for it, and naming its picture does not fetch it either.
+      const other = await fetch(
+        `${base}/api/share/${token}/captures/${foreign}`,
+      );
+      assert.equal(other.status, 404);
+      const mine = await fetch(`${base}/api/share/${token}/captures/${own}`);
+      assert.equal(mine.status, 200);
+    } finally {
+      await close();
+    }
+  });
+
+  it("answers the public check for an exact id and nothing next to it", async () => {
+    const { base, close } = await serve();
+    try {
+      saveAudit(record("audit_verify_7"));
+      const exact = await fetch(`${base}/api/verify/audit_verify_7`);
+      assert.equal(exact.status, 200);
+      for (const guess of ["audit_verify_8", "audit_verify_6", "1", "2"]) {
+        const miss = await fetch(`${base}/api/verify/${guess}`);
+        assert.equal(miss.status, 404, `${guess} was answered`);
+      }
+    } finally {
+      await close();
+    }
+  });
+});
+
 describe("a store wipe", () => {
   it("also disarms schedules and closes every share link", async () => {
     const { base, close } = await serve();
