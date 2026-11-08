@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { join } from "node:path";
 
 process.env.SA_PERSIST = "0";
 process.env.SA_ATTESTATION_DIR = "data/attestations-na-test";
 
-const { recordAttestation, ATTESTATION_RESULTS } =
+const { recordAttestation, ATTESTATION_RESULTS, attestationDir } =
   await import("./attestations.js");
 
 /* The real record carries far more than this; the annex only reads the id, the
@@ -26,6 +27,20 @@ const audit = {
   ],
   seal: { root: "a".repeat(64), recordDigest: "b".repeat(64) },
 } as unknown as Parameters<typeof recordAttestation>[0];
+
+test("the annex lives in the deployment's data volume, not in the image", () => {
+  /* The live deploy failed exactly here: the store wrote to the mounted volume
+     while the annex tried to create a directory inside the read-only image. */
+  assert.equal(
+    attestationDir({ DATA_DIR: "/data" }),
+    join("/data", "attestations"),
+  );
+  assert.equal(
+    attestationDir({ DATA_DIR: "/data", SA_ATTESTATION_DIR: "/tmp/annex" }),
+    "/tmp/annex",
+  );
+  assert.equal(attestationDir({}), join(process.cwd(), "data", "attestations"));
+});
 
 test("a duty that does not reach the service can be recorded as na", () => {
   const annex = recordAttestation(

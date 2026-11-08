@@ -38,12 +38,26 @@ import type {
  * Merging them would put a human assertion inside a number the machine signs.
  *
  *   SA_PERSIST=0           attestations live in memory only
- *   SA_ATTESTATION_DIR     override the directory (default <cwd>/data/attestations)
+ *   SA_ATTESTATION_DIR     override the directory outright
+ *   DATA_DIR               where the deployment keeps its data (default <cwd>/data)
+ *
+ * The annex lives inside the same volume as the records it speaks about. A
+ * container image is read-only, so a default of <cwd>/data put the annex in a
+ * directory the running process could not create: the deploy's first
+ * declaration came back EACCES while the store beside it wrote to /data fine.
  */
 
 const persisted = process.env.SA_PERSIST !== "0";
-const directory =
-  process.env.SA_ATTESTATION_DIR ?? join(process.cwd(), "data", "attestations");
+
+/** Where the annex lives: inside the data volume when the deployment has one. */
+export function attestationDir(env: NodeJS.ProcessEnv = process.env): string {
+  const override = env.SA_ATTESTATION_DIR?.trim();
+  if (override) return override;
+  const base = env.DATA_DIR?.trim() || join(process.cwd(), "data");
+  return join(base, "attestations");
+}
+
+const directory = attestationDir();
 
 /** The id becomes a file name, so it is the same shape the store accepts. */
 const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
