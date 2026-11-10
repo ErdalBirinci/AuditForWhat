@@ -26,10 +26,11 @@ on:
   workflow_run:
     workflows: ["Deploy the engine"]
     types: [completed]
-  schedule:
-    # Monday 04:40 UTC: after the weekly picture is stable, before the week's
-    # work, and away from the daily backup at 03:10.
-    - cron: "40 4 * * 1"
+  # Cron removed on 2026-11-10: Actions cannot start a job on this account
+  # until its billing is restored, so every scheduled run died at step 0 and
+  # mailed a failure for a check that never ran. The cron is one commit back in
+  # history — restore it when a run can start. `workflow_dispatch` runs the same
+  # job by hand today.
   workflow_dispatch:
     inputs:
       min_score:

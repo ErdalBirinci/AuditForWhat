@@ -11,11 +11,11 @@ name: Watch the weekly audit
 # ran, which is a different claim from the audit passing.
 
 on:
-  # Daily rather than Mondays only: a Monday check would itself depend on the
-  # scheduler it is questioning, and would go unanswered on the exact day it
-  # mattered. 06:10 UTC leaves the 04:40 audit its lag before the question.
-  schedule:
-    - cron: "10 6 * * *"
+  # Cron removed on 2026-11-10: Actions cannot start a job on this account
+  # until its billing is restored, so every scheduled run died at step 0 and
+  # mailed a failure for a check that never ran. The cron is one commit back in
+  # history — restore it when a run can start. `workflow_dispatch` runs the same
+  # job by hand today.
   workflow_dispatch:
     inputs:
       workflow:

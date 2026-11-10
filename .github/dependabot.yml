@@ -9,7 +9,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
+    # Paused on 2026-11-10: each update arrived as a pull request whose CI
+    # could not start, and every one of those reported itself by email. Zero
+    # stops new pull requests; restore 5 when billing is back.
+    open-pull-requests-limit: 0
     groups:
       production:
         dependency-type: production
@@ -31,5 +34,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Paused with the npm updates below — see the note there.
+    open-pull-requests-limit: 0
     commit-message:
       prefix: ci

@@ -36,8 +36,11 @@ on:
   workflow_run:
     workflows: ["Publish the public site"]
     types: [completed]
-  schedule:
-    - cron: "23 5 * * *"
+  # Cron removed on 2026-11-10: Actions cannot start a job on this account
+  # until its billing is restored, so every scheduled run died at step 0 and
+  # mailed a failure for a check that never ran. The cron is one commit back in
+  # history — restore it when a run can start. `workflow_dispatch` runs the same
+  # job by hand today.
   workflow_dispatch:
 
 concurrency:

@@ -33,8 +33,9 @@ name: Publish the public site
 # worth of repositories with a scope attached to it.
 
 on:
-  push:
-    branches: [main]
+  # Push trigger removed on 2026-11-10 for the same reason: the run it started
+  # could not start a job, and reported that by email. Dispatch by hand until
+  # billing is restored.
   workflow_dispatch:
 
 concurrency:

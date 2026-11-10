@@ -7,10 +7,11 @@ name: Back up the engine's store
 # verifies every record's seal before it calls the copy good.
 
 on:
-  schedule:
-    # 03:10 UTC, after Fly's own snapshot window, so the two copies are not
-    # written at the same moment from the same state.
-    - cron: "10 3 * * *"
+  # Cron removed on 2026-11-10: Actions cannot start a job on this account
+  # until its billing is restored, so every scheduled run died at step 0 and
+  # mailed a failure for a check that never ran. The cron is one commit back in
+  # history — restore it when a run can start. `workflow_dispatch` runs the same
+  # job by hand today.
   workflow_dispatch:
 
 concurrency:

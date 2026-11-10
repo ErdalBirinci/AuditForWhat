@@ -17,10 +17,11 @@ name: Watch the credit ledger
 # `ALERT_ONCE` keeps the issue open and quiet while the fact holds rather than
 # commenting on it daily. A ledger the cap has never touched closes it again.
 on:
-  schedule:
-    # 05:35 UTC, just after the daily live verification, so a host that is down
-    # has already been reported by the check whose subject that is.
-    - cron: "35 5 * * *"
+  # Cron removed on 2026-11-10: Actions cannot start a job on this account
+  # until its billing is restored, so every scheduled run died at step 0 and
+  # mailed a failure for a check that never ran. The cron is one commit back in
+  # history — restore it when a run can start. `workflow_dispatch` runs the same
+  # job by hand today.
   workflow_dispatch:
 
 concurrency:

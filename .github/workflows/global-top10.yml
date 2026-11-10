@@ -16,10 +16,11 @@ name: Refresh the top ten
 # not a fast job; the ceiling allows for a slow site and a retry, not for speed.
 
 on:
-  schedule:
-    # 06:00 UTC on the first: after the month's backups, before the day's work,
-    # and nowhere near the weekly live audit.
-    - cron: "0 6 1 * *"
+  # Cron removed on 2026-11-10: Actions cannot start a job on this account
+  # until its billing is restored, so every scheduled run died at step 0 and
+  # mailed a failure for a check that never ran. The cron is one commit back in
+  # history — restore it when a run can start. `workflow_dispatch` runs the same
+  # job by hand today.
   workflow_dispatch:
     inputs:
       month:

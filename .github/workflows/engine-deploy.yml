@@ -48,35 +48,9 @@ name: Deploy the engine
 # other machine and cannot read the app's secrets.
 
 on:
-  push:
-    branches: [main]
-    # What the image is built from. `Dockerfile` copies each of these paths by
-    # name, so this list is that list: a change to anything the image carries
-    # deploys, and a change to a document or a workflow does not roll the
-    # machine for nothing.
-    paths:
-      - "server/**"
-      - "src/**"
-      - "api/**"
-      - "scripts/**"
-      - "public/**"
-      - "legal/**"
-      - "privacy/**"
-      - "cookies/**"
-      - "accessibility/**"
-      - "compliance/**"
-      - "demo/**"
-      - "MPR/**"
-      - "verify/**"
-      - "index.html"
-      - "vite.config.ts"
-      - "tsconfig.json"
-      - "tsconfig.server.json"
-      - "package.json"
-      - "package-lock.json"
-      - "Dockerfile"
-      - "fly.toml"
-      - ".github/workflows/engine-deploy.yml"
+  # Push trigger removed on 2026-11-10 for the same reason: the run it started
+  # could not start a job, and reported that by email. Dispatch by hand until
+  # billing is restored.
   workflow_dispatch:
 
 concurrency:

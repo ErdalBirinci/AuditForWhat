@@ -22,14 +22,11 @@ name: Audit gate
 
 on:
   pull_request:
-  # A direct push to the branch the site is published from skips the pull
-  # request this gate was written for, and publishing is what the audit is
-  # about. The push is audited too rather than waiting for Monday.
-  push:
-    branches: [main]
-  schedule:
-    # Monday, before anyone starts reading last week's reports.
-    - cron: "0 4 * * 1"
+  # Cron removed on 2026-11-10: Actions cannot start a job on this account
+  # until its billing is restored, so every scheduled run died at step 0 and
+  # mailed a failure for a check that never ran. The cron is one commit back in
+  # history — restore it when a run can start. `workflow_dispatch` runs the same
+  # job by hand today.
   workflow_dispatch:
     inputs:
       url:

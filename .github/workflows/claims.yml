@@ -24,8 +24,9 @@ name: Prove the smoke's claims
 # the archive walk is checked at all.
 
 on:
-  push:
-    branches: [main]
+  # Push trigger removed on 2026-11-10 for the same reason: the run it started
+  # could not start a job, and reported that by email. Dispatch by hand until
+  # billing is restored.
   pull_request:
   workflow_dispatch:
 
