@@ -178,7 +178,7 @@ async function github(
       accept: "application/vnd.github+json",
       "x-github-api-version": "2022-11-28",
       "content-type": "application/json",
-      "user-agent": "codeforwhat-live-alert/1.0",
+      "user-agent": "todiste-live-alert/1.0",
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });

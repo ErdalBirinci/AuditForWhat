@@ -265,7 +265,7 @@ test("a gate learned on one URL is not rediscovered on the next", async () => {
   const server = http.createServer((req, res) => {
     const ua = String(req.headers["user-agent"] ?? "");
     seen.push({ path: req.url ?? "", ua });
-    if (ua.includes("CodeforwhatSovereignAuditor")) {
+    if (ua.includes("Todiste")) {
       res.writeHead(200, { "content-type": "text/plain" });
       res.end("declared");
       return;
@@ -296,7 +296,7 @@ test("a gate learned on one URL is not rediscovered on the next", async () => {
     // because the classification says no cookie set passes this challenge.
     assert.equal(seen.length, 2, JSON.stringify(seen));
     assert.ok(seen[0]?.ua.includes("Chrome"), seen[0]?.ua);
-    assert.ok(seen[1]?.ua.includes("CodeforwhatSovereignAuditor"), seen[1]?.ua);
+    assert.ok(seen[1]?.ua.includes("Todiste"), seen[1]?.ua);
     assert.ok(
       first.observation.detail?.includes("cleared-with-identifying-ua"),
     );
@@ -315,7 +315,7 @@ test("a gate learned on one URL is not rediscovered on the next", async () => {
     // identity, with no ladder walked and no blocked row in the timeline.
     assert.equal(seen.length, 3, JSON.stringify(seen));
     assert.ok(seen[2]?.path === "/two", seen[2]?.path);
-    assert.ok(seen[2]?.ua.includes("CodeforwhatSovereignAuditor"), seen[2]?.ua);
+    assert.ok(seen[2]?.ua.includes("Todiste"), seen[2]?.ua);
     assert.equal(second.observation.detail, undefined);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -335,7 +335,7 @@ test("a passable rate limit still walks the cookie round-trip", async () => {
   const server = http.createServer((req, res) => {
     const ua = String(req.headers["user-agent"] ?? "");
     seen.push({ ua });
-    if (ua.includes("CodeforwhatSovereignAuditor")) {
+    if (ua.includes("Todiste")) {
       res.writeHead(200, { "content-type": "text/plain" });
       res.end("declared");
       return;
@@ -362,7 +362,7 @@ test("a passable rate limit still walks the cookie round-trip", async () => {
     // ran, unlike on the managed challenge above.
     assert.equal(seen.length, 3, JSON.stringify(seen));
     assert.ok(seen[1]?.ua.includes("Chrome"), seen[1]?.ua);
-    assert.ok(seen[2]?.ua.includes("CodeforwhatSovereignAuditor"), seen[2]?.ua);
+    assert.ok(seen[2]?.ua.includes("Todiste"), seen[2]?.ua);
     assert.ok(
       first.observation.detail?.includes("cleared-with-identifying-ua"),
     );
@@ -378,7 +378,7 @@ test("a passable rate limit still walks the cookie round-trip", async () => {
       `memory should clear, got ${second.status}`,
     );
     assert.equal(seen.length, 4, JSON.stringify(seen));
-    assert.ok(seen[3]?.ua.includes("CodeforwhatSovereignAuditor"), seen[3]?.ua);
+    assert.ok(seen[3]?.ua.includes("Todiste"), seen[3]?.ua);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

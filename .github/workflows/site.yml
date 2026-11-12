@@ -168,7 +168,7 @@ jobs:
           touch out/.nojekyll
 
           cd out
-          git config user.name "Codeforwhat site publisher"
+          git config user.name "Todiste site publisher"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then

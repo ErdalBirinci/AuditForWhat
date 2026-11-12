@@ -98,7 +98,7 @@ jobs:
       - name: Commit the month
         run: |
           set -euo pipefail
-          git config user.name "Codeforwhat monthly audit"
+          git config user.name "Todiste monthly audit"
           git config user.email "actions@users.noreply.github.com"
           git add data/globalTop10 src/data/globalTop10.ts
           if git diff --cached --quiet; then

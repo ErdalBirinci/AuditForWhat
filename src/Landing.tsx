@@ -2078,7 +2078,7 @@ interface CreditAccountBody {
   entries?: CreditLineView[];
 }
 
-const CREDIT_TOKEN_KEY = "codeforwhat.credits.token";
+const CREDIT_TOKEN_KEY = "todiste.credits.token";
 
 function hostLabel(value: string): string {
   try {
@@ -3627,7 +3627,7 @@ export function Landing() {
           rides the whole document, dark against the light pages below it. */}
       <header className="pl-nav">
         <a href={SELF} className="pl-mark">
-          Codeforwhat<span aria-hidden="true">*</span>
+          Todiste<span aria-hidden="true">*</span>
         </a>
 
         {/* The section links are the page's own table of contents. On a phone
@@ -4311,7 +4311,7 @@ export function Landing() {
           <div className="pl-footer-top">
             <div className="pl-footer-brand">
               <div className="pl-footer-mark">
-                Codeforwhat<span aria-hidden="true">*</span>
+                Todiste<span aria-hidden="true">*</span>
               </div>
               <p className="pl-footer-note">{t("landing.footer.note")}</p>
               <p className="pl-footer-badge">

@@ -259,7 +259,7 @@ describe("operator token", () => {
       assert.equal(res.status, 401);
       assert.equal(
         res.headers.get("www-authenticate"),
-        'Bearer realm="sovereign-auditor"',
+        'Bearer realm="todiste"',
       );
     } finally {
       await close();
@@ -353,7 +353,7 @@ describe("operator token", () => {
      * strongest reason to keep a token, and the way out was to start without
      * one. Files are not the capability — `/api/*` is.
      */
-    const dir = join(tmpdir(), "codeforwhat-security-ui");
+    const dir = join(tmpdir(), "todiste-security-ui");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "index.html"), "<!doctype html><title>ui</title>");
     writeFileSync(join(dir, "app.js"), "console.log(1)");
@@ -558,7 +558,7 @@ describe("record removal", () => {
       assert.match(res.headers.get("content-type") ?? "", /application\/json/);
       assert.match(
         res.headers.get("content-disposition") ?? "",
-        /attachment; filename="codeforwhat-store-\d{4}-\d{2}-\d{2}\.json"/,
+        /attachment; filename="todiste-store-\d{4}-\d{2}-\d{2}\.json"/,
       );
 
       const body = (await res.json()) as {

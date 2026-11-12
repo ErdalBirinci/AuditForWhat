@@ -1,9 +1,9 @@
 {
-  "name": "codeforwhat-sovereign-auditor",
+  "name": "todiste",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Sovereign Auditor - regulatory compliance and web telemetry platform for DPOs, cybersecurity auditors and legal teams.",
+  "description": "Todiste - regulatory compliance and web telemetry platform for DPOs, cybersecurity auditors and legal teams.",
   "scripts": {
     "build": "vite build",
     "dev": "vite --port=5180 --host=127.0.0.1",

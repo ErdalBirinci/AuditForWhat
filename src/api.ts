@@ -655,7 +655,7 @@ export const api = {
     }
     const disposition = response.headers.get("content-disposition") ?? "";
     const filename =
-      /filename="([^"]+)"/.exec(disposition)?.[1] ?? "codeforwhat-store.json";
+      /filename="([^"]+)"/.exec(disposition)?.[1] ?? "todiste-store.json";
     return { blob: await response.blob(), filename };
   },
 

@@ -73,7 +73,7 @@ if (isDemo && !isConsole) freezeRuntime();
    sales one — the tab would keep a price in it while the product is on screen.
    Corrected here, where the entry already knows which page won. */
 if (import.meta.env.DEV && (isDemo || isPublic)) {
-  document.title = "Sovereign Auditor";
+  document.title = "Todiste";
 }
 if (import.meta.env.DEV && isConsole) {
   document.title = "MPR — internal console";

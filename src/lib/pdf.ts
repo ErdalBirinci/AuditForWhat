@@ -3383,13 +3383,13 @@ async function buildDossier(
   doc.setProperties({
     title: `${host} - ${t("pdf.letterhead")}`,
     subject: `${result.id} - ${t("dossier.summary")}: ${result.scorecard.overall}/100 (${verdictLabel(locale, result.scorecard.verdict)})`,
-    author: result.provider?.name?.trim() || "Codeforwhat Sovereign Auditor",
+    author: result.provider?.name?.trim() || "Todiste",
     keywords: [
       result.canonicalUrl,
       ...result.territoriality.binding.map((id) => FRAMEWORK_SHORT[id]),
       result.seal.root,
     ].join(", "),
-    creator: `${result.provider?.name?.trim() || "Codeforwhat Sovereign Auditor"} ${result.version}`,
+    creator: `${result.provider?.name?.trim() || "Todiste"} ${result.version}`,
   });
 
   // Footer on every page

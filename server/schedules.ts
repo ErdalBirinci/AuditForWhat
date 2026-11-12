@@ -446,7 +446,7 @@ async function notifyRegression(
 
   const hostname = hostnameOf(current.target);
   const lines = [
-    `Sovereign Auditor - regression on ${hostname}`,
+    `Todiste - regression on ${hostname}`,
     "",
     `The scheduled re-audit of ${current.target} finished ${current.finishedAt}.`,
     `Score: ${current.scorecard.overall}/100, down from ${before.scorecard.overall}/100 on ${before.finishedAt}.`,

@@ -86,7 +86,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
       <form style={card} onSubmit={submit} noValidate>
         <p style={kicker}>
           <LockKeyhole size={13} strokeWidth={2} aria-hidden="true" />
-          Codeforwhat · MPR
+          Todiste · MPR
         </p>
 
         <h1 style={heading}>Restricted console</h1>

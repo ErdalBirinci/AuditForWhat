@@ -1,5 +1,5 @@
 name: Site audit gate
-description: Audit a URL with the Codeforwhat engine, and fail the step when the site is under the score floor or has regressed since the baseline.
+description: Audit a URL with the Todiste engine, and fail the step when the site is under the score floor or has regressed since the baseline.
 
 # Used from another workflow in this repository:
 #

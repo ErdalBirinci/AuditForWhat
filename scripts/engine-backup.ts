@@ -123,7 +123,7 @@ async function main() {
     process.stdout.write(`Verifying ${file}\n`);
   } else {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    file = join(dir, `codeforwhat-store-${stamp}.json`);
+    file = join(dir, `todiste-store-${stamp}.json`);
 
     process.stdout.write(`Backing up ${args.origin}\n`);
     const response = await fetch(`${args.origin}/api/audits/export`, {

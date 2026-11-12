@@ -90,7 +90,7 @@ export const config = {
      */
     userAgent:
       process.env.REQUEST_USER_AGENT ??
-      `CodeforwhatSovereignAuditor/${"1.0"} (+https://codeforwhat.net/auditor; compliance-audit)`,
+      `Todiste/${"1.0"} (+https://codeforwhat.net/auditor; compliance-audit)`,
     /**
      * Operator-supplied credentials for an authorised audit of a protected
      * target. `CRAWL_EXTRA_COOKIES` accepts a `name=value` pair separated by

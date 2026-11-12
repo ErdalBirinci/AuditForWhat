@@ -9,7 +9,9 @@ import { describe, it } from "node:test";
  * fallback that hides a missing variable instead of failing. Both were real
  * here, so both are pinned.
  */
-const workflow = readFileSync(".github/workflows/live-audit.yml", "utf8");
+const workflow = readFileSync(".github/workflows/live-audit.yml", "utf8")
+  .split(String.fromCharCode(13, 10))
+  .join(String.fromCharCode(10));
 
 describe("live audit workflow", () => {
   it("reads the floor from the repository variable, not from a dispatch default", () => {
@@ -22,9 +24,15 @@ describe("live audit workflow", () => {
     assert.doesNotMatch(workflow, /default: "70"/);
   });
 
-  it("still runs on a schedule, and after every engine deploy", () => {
-    assert.match(workflow, /- cron: "40 4 \* \* 1"/);
+  it("still runs after every engine deploy, and says why its cron is gone", () => {
+    // The Monday 04:40 slot is one commit back in history: until Actions can
+    // start a job, the file states the removal instead of leaving a check that
+    // never ran looking like one that passed. The chain after a deploy stays,
+    // because a manual deploy can still succeed.
     assert.match(workflow, /workflows: \["Deploy the engine"\]/);
+    assert.match(workflow, /workflow_dispatch:/);
+    assert.doesNotMatch(workflow, /^s{2}schedule:/m);
+    assert.match(workflow, /Cron removed on 2026-11-10/);
   });
 
   it("alerts through the shared path, under its own scope", () => {
@@ -40,15 +48,15 @@ describe("live audit workflow", () => {
     assert.match(workflow, /cancel-in-progress: false/);
   });
 
-  it("keeps exactly one weekly trigger, on Monday morning", () => {
-    // Monday 04:40 UTC. A cron that names another weekday is a silent gap, and
-    // a second cron left behind (a probe, a debugging aid) is a second crawl
-    // nobody meant to keep - neither shows up as a red run.
-    const crons = workflow
-      .split("\n")
+  it("keeps exactly one automatic chain, and no second crawl path", () => {
+    // With the cron removed, the deploy chain is the only automatic trigger
+    // left. A second "workflows:" entry (a probe, a debugging aid) would be a
+    // second crawl nobody meant to keep, and it would not show up as a red run.
+    const chains = workflow
+      .split(String.fromCharCode(10))
       .map((line) => line.trim())
-      .filter((line) => line.startsWith("- cron:"))
-      .map((line) => line.split('"')[1]);
-    assert.deepEqual(crons, ["40 4 * * 1"]);
+      .filter((line) => line.startsWith("workflows:"))
+      .map((line) => line.replace(/^workflows:\s*/, ""));
+    assert.deepEqual(chains, ['["Deploy the engine"]']);
   });
 });

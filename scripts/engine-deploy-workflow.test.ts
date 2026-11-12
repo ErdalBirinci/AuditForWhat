@@ -10,7 +10,9 @@ import { describe, it } from "node:test";
  * on the wrong failure replaces a working release for no reason. So the wiring
  * is asserted here rather than trusted.
  */
-const workflow = readFileSync(".github/workflows/engine-deploy.yml", "utf8");
+const workflow = readFileSync(".github/workflows/engine-deploy.yml", "utf8")
+  .split(String.fromCharCode(13, 10))
+  .join(String.fromCharCode(10));
 
 function at(needle: string): number {
   const index = workflow.indexOf(needle);

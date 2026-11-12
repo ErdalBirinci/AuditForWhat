@@ -12,7 +12,7 @@
 services:
   auditor:
     build: .
-    image: codeforwhat/sovereign-auditor:local
+    image: todiste/engine:local
     restart: unless-stopped
     ports:
       - "${AUDIT_PORT:-5181}:5181"

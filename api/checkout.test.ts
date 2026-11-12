@@ -51,7 +51,7 @@ describe("/api/checkout and the order gate", () => {
   before(() => {
     /* The handler builds success_url before it touches Stripe, so a stub with
        no SITE_BASE would stop one step earlier than this test is about. */
-    process.env.SITE_BASE = "https://example.test/codeforwhat";
+    process.env.SITE_BASE = "https://example.test/todiste";
     delete process.env.STRIPE_SECRET_KEY;
   });
   after(() => {

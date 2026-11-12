@@ -1,4 +1,4 @@
-# Codeforwhat Sovereign Auditor
+# Todiste
 
 A regulatory compliance and web-telemetry platform for data protection officers, cybersecurity auditors and legal teams. Point it at a public target; it crawls the site, resolves where it is actually hosted, and assesses it against the instruments that bind that controller - producing a tamper-evident evidence trail and a set of remediation documents you can deploy.
 
@@ -110,7 +110,7 @@ The same check runs outside the service, which is what a customer with the
 dossier in their hand actually needs:
 
 ```bash
-npm run verify -- sovereign-auditor-....pdf.json         # chain + seal
+npm run verify -- todiste-....pdf.json         # chain + seal
 npm run verify -- audit_....json --key ./data/operator.key
 ```
 

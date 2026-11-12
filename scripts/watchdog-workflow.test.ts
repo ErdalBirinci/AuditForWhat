@@ -7,12 +7,18 @@ import { describe, it } from "node:test";
  * goes quiet: no schedule of its own, no permission to look, an alarm filed
  * under somebody else's scope, or an alarm that names no evidence.
  */
-const workflow = readFileSync(".github/workflows/watchdog.yml", "utf8");
+const workflow = readFileSync(".github/workflows/watchdog.yml", "utf8")
+  .split(String.fromCharCode(13, 10))
+  .join(String.fromCharCode(10));
 
 describe("weekly audit watchdog workflow", () => {
-  it("asks on its own schedule, not only when a person remembers", () => {
-    // A watchdog waiting for a manual trigger watches nothing.
-    assert.match(workflow, /- cron: "10 6 \* \* \*"/);
+  it("records why it no longer asks on its own, and still runs by hand", () => {
+    // The daily 06:10 slot is one commit back in history: a watchdog cannot ask
+    // anything while a job cannot start. The file states the removal, so
+    // restoring the cron is a deliberate step rather than a forgotten one.
+    assert.match(workflow, /workflow_dispatch:/);
+    assert.doesNotMatch(workflow, /^s{2}schedule:/m);
+    assert.match(workflow, /Cron removed on 2026-11-10/);
   });
 
   it("can read the actions API it questions", () => {

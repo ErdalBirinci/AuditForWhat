@@ -222,7 +222,7 @@ async function main(): Promise<number> {
           authorization: `Bearer ${token}`,
           accept: "application/vnd.github+json",
           "x-github-api-version": "2022-11-28",
-          "user-agent": "codeforwhat-schedule-watchdog/1.0",
+          "user-agent": "todiste-schedule-watchdog/1.0",
         },
         signal: AbortSignal.timeout(30_000),
       },
@@ -243,7 +243,7 @@ async function main(): Promise<number> {
         authorization: `Bearer ${token}`,
         accept: "application/vnd.github+json",
         "x-github-api-version": "2022-11-28",
-        "user-agent": "codeforwhat-schedule-watchdog/1.0",
+        "user-agent": "todiste-schedule-watchdog/1.0",
       },
       signal: AbortSignal.timeout(30_000),
     });

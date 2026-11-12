@@ -320,7 +320,7 @@ function deliveryBody(
     "observed — the report says so in its own limits section rather",
     "than leaving it to be inferred.",
     "",
-    "— Codeforwhat Sovereign Auditor",
+    "— Todiste",
   ].join("\n");
 }
 
@@ -620,7 +620,7 @@ export function buildApp(): express.Express {
     {
       path: "/api/knowledge/trackers",
       csv: "/api/knowledge/trackers.csv",
-      file: "codeforwhat-trackers.csv",
+      file: "todiste-trackers.csv",
       rows: trackerKnowledge,
       csvBody: trackersCsv,
       key: "trackers" as const,
@@ -628,7 +628,7 @@ export function buildApp(): express.Express {
     {
       path: "/api/knowledge/cookies",
       csv: "/api/knowledge/cookies.csv",
-      file: "codeforwhat-cookies.csv",
+      file: "todiste-cookies.csv",
       rows: cookieKnowledge,
       csvBody: cookiesCsv,
       key: "cookies" as const,
@@ -1482,7 +1482,7 @@ export function buildApp(): express.Express {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader(
       "content-disposition",
-      `attachment; filename="codeforwhat-store-${day}.json"`,
+      `attachment; filename="todiste-store-${day}.json"`,
     );
     res.setHeader("cache-control", "no-store");
 
@@ -2210,12 +2210,12 @@ export function buildApp(): express.Express {
     }
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="sovereign-auditor-${audit.id}.json"`,
+      `attachment; filename="todiste-${audit.id}.json"`,
     );
     const attestations = readAttestations(audit.id);
     res.json({
       exportedAt: new Date().toISOString(),
-      generator: `Codeforwhat Sovereign Auditor ${config.version}`,
+      generator: `Todiste ${config.version}`,
       audit,
       ...(attestations && attestations.entries.length > 0
         ? { attestations }

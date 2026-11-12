@@ -502,8 +502,7 @@ export async function request(
   const honest: Record<string, string> = {
     ...config.crawl.extraHeaders,
     ...(opts.headers ?? {}),
-    "user-agent":
-      opts.userAgent ?? "CodeforwhatSovereignAuditor/1.0 (compliance-audit)",
+    "user-agent": opts.userAgent ?? "Todiste/1.0 (compliance-audit)",
     accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
   };
   const operatorCookies = config.crawl.extraCookies;

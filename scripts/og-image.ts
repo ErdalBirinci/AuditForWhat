@@ -95,7 +95,7 @@ const CARD = `<!doctype html>
   </head>
   <body>
     <div class="left">
-      <span class="mark"><b></b>Codeforwhat</span>
+      <span class="mark"><b></b>Todiste</span>
       <h1>Website compliance, <em>proved</em>.</h1>
       <p class="lede">GDPR, ePrivacy, the EAA and thirteen more instruments, measured on your public site.</p>
       <div class="chips">

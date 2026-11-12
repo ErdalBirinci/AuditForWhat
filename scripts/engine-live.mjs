@@ -100,7 +100,7 @@ function gh(args, input) {
 const POINTER_STATE = join(ROOT, ".tools", "engine-pointer.json");
 
 const POINTER_DESCRIPTION =
-  "Codeforwhat console: where the engine answers right now. Written by npm run engine:live; read by the published console at load time.";
+  "Todiste console: where the engine answers right now. Written by npm run engine:live; read by the published console at load time.";
 
 function readPointerState() {
   try {

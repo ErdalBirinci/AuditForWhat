@@ -3,7 +3,7 @@ const target = process.argv[2] ?? "https://www.selfhack.ai/";
 
 const SETS = {
   "A) auditor UA (current plain retry)": {
-    "user-agent": "CodeforwhatSovereignAuditor/1.0 (compliance-audit)",
+    "user-agent": "Todiste/1.0 (compliance-audit)",
     accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
   },
   "B) browserish (current primary)": {

@@ -2,7 +2,7 @@
 /**
  * Put a backup back, on this engine or on a fresh one.
  *
- *   npm run engine:restore -- --bundle backups/codeforwhat-store-….json \
+ *   npm run engine:restore -- --bundle backups/todiste-store-….json \
  *     --origin https://codeforwhat-engine.fly.dev
  *
  * The restore path already existed as an endpoint: it reads the document as a

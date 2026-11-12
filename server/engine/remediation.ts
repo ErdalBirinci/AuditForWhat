@@ -165,7 +165,7 @@ export function cookieBanner(
   const contact = req.contactEmail?.trim() || "[contact email]";
   const existing = audit?.consent.bannerLibrary;
 
-  const code = `<!-- Codeforwhat Sovereign Auditor - ePrivacy consent gate.
+  const code = `<!-- Todiste - ePrivacy consent gate.
      Drop this in <head> BEFORE any other script. It is deliberately dependency-free
      so nothing about the consent path can be broken by a CDN outage. -->
 <script id="cw-consent-gate">
@@ -485,7 +485,7 @@ export function securityTxt(
     .slice(0, 10);
   const canonical = `https://${host}/.well-known/security.txt`;
   const code = [
-    "# Codeforwhat Sovereign Auditor - RFC 9116 security.txt",
+    "# Todiste - RFC 9116 security.txt",
     "# Place at /.well-known/security.txt over HTTPS. Expires within 12 months,",
     "# because consumers treat a lapsed file as absent.",
     `Contact: mailto:${contactEmail}`,
@@ -631,7 +631,7 @@ export function aiDisclosure(
   const hasAi = surfaces.length > 0;
   const host = audit?.infrastructure.hostname ?? "example.org";
 
-  const badgeCode = `<!-- Codeforwhat Sovereign Auditor - EU AI Act Art. 50 disclosure.
+  const badgeCode = `<!-- Todiste - EU AI Act Art. 50 disclosure.
      Place adjacent to the AI surface, not in the footer. Art. 50(1) requires that
      the person is informed at the point of interaction. -->
 <div class="cw-ai-notice" role="note" aria-label="AI disclosure">

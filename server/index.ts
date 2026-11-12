@@ -27,7 +27,7 @@ app.listen(config.port, config.host, () => {
   process.stdout.write(
     [
       "",
-      "  Codeforwhat Sovereign Auditor",
+      "  Todiste",
       `  API      http://${config.host}:${config.port}/api/health`,
       `  Data     ${config.dataDir}`,
       `  Engine   local heuristic rule engine, no remote dependency`,

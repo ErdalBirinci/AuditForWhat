@@ -1,5 +1,5 @@
 /**
- * Domain model for the Sovereign Auditor.
+ * Domain model for the Todiste.
  *
  * The engine produces these shapes and the UI consumes them verbatim, so this
  * file is the contract for the whole application.

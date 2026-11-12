@@ -8,7 +8,7 @@ export const LOCALES: { id: Locale; label: string; native: string }[] = [
 type Dict = Record<string, string>;
 
 const en: Dict = {
-  "app.name": "Sovereign Auditor",
+  "app.name": "Todiste",
   "app.tagline":
     "Regulatory compliance and web telemetry for teams that have to prove it.",
   "app.description":
@@ -81,7 +81,7 @@ const en: Dict = {
   "masthead.duration": "Duration",
   "masthead.issuedBy": "Issued by",
 
-  "pdf.letterhead": "Sovereign Auditor - regulatory compliance dossier",
+  "pdf.letterhead": "Todiste - regulatory compliance dossier",
   "pdf.benchmark": "Median of the last {count} dossiers: {median}/100",
   "pdf.preparedBy": "Prepared by {provider}",
   "pdf.footer.brand": "{brand} - {id} - page {page} of {pages}",
@@ -112,7 +112,7 @@ const en: Dict = {
   "pdf.disallows": "disallow rule(s)",
   "pdf.trackersIntro":
     "{n} distinct third-party resource(s) were referenced by the crawled pages. {m} vendor(s) are established outside the Union and require a Chapter V transfer tool.",
-  "pdf.footer": "Codeforwhat Sovereign Auditor - {id} - page {page} of {pages}",
+  "pdf.footer": "Todiste - {id} - page {page} of {pages}",
 
   /* The dossier's own vocabulary. These strings are longer than the screen's
      because paper has no tooltip, no hover and no expand: a section has to
@@ -1393,7 +1393,7 @@ const en: Dict = {
   "landing.footer.product": "Product",
   "landing.footer.legalHeading": "Legal",
   "landing.footer.contact": "Contact",
-  "landing.footer.rights": "© {year} Codeforwhat*. All rights reserved.",
+  "landing.footer.rights": "© {year} Todiste*. All rights reserved.",
   "landing.footer.status": "Evidence sealed locally",
   "landing.footer.place": "Built and operated in Berlin, Germany.",
   "landing.footer.cookies": "Cookies",
@@ -1402,7 +1402,7 @@ const en: Dict = {
   "landing.footer.price":
     "{price} all taxes included. Delivery within 24 hours to the address you give. Questions before you order:",
   "landing.footer.note":
-    "Codeforwhat. The audit reads public pages only and never submits a form, signs in, or types into a field.",
+    "Todiste. The audit reads public pages only and never submits a form, signs in, or types into a field.",
 
   "landing.preview.badge": "Non-conforming",
   "landing.preview.aria": "Overall score {score} out of 100",
@@ -1581,7 +1581,7 @@ const en: Dict = {
   "invoice.documentTitle": "Invoice",
   "invoice.billTo": "Billed to",
   "invoice.payment": "Payment details",
-  "invoice.footer": "Issued from the Sovereign Auditor console",
+  "invoice.footer": "Issued from the Todiste console",
   "invoice.taxId": "Tax ID",
   "invoice.sellerFallback": "Your company",
   "section.scope": "Scope and exclusions",
