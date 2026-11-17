@@ -302,7 +302,7 @@ to the first one:
 
 ```bash
 MPR_PASSPHRASE='the second passphrase' npm run token:derive
-fly secrets set SA_API_TOKENS=<printed value> -a codeforwhat-engine
+flyctl secrets set SA_API_TOKENS=<printed value> -a codeforwhat-engine
 ```
 
 `SA_API_TOKEN` goes on working untouched, and `SA_API_TOKENS` is a list, so a
@@ -310,6 +310,69 @@ third passphrase is a third entry rather than a migration. Without it the
 second passphrase still opens the console, which then asks for the operator
 token in place — no reload, no second visit to the gate.
 
+**Removing a passphrase again.** Two places hold it, and both have to go — the
+gate admits a verifier, the engine admits the token that verifier's passphrase
+derives. Revoke the engine token first: it is the credential that drives the
+crawler, and the passphrase on its own then opens the console and stops at the
+operator-token prompt, which is harmless. The other order leaves a working API
+token behind for anyone who already had it.
+
+1. Find the entry in `GATE_KEYS` that belongs to that passphrase. The entries
+   carry no labels on purpose — a label would say which passphrase is the
+   operator's — so match them by deriving from each salt:
+
+   ```bash
+   read -rsp "passphrase being removed: " PW; echo
+   PW="$PW" node -e 'const c=require("node:crypto"),fs=require("fs");
+   const src=fs.readFileSync("src/lib/mpr.ts","utf8");
+   const it=/const ITERATIONS = ([\d_]+)/.exec(src)[1].replace(/_/g,"");
+   const re=/saltB64: "([^"]+)",\s*verifierB64: "([^"]+)"/g;
+   for(let m;(m=re.exec(src));){
+     const v=c.pbkdf2Sync(process.env.PW,Buffer.from(m[1],"base64"),Number(it),32,"sha256").toString("base64");
+     console.log((v===m[2]?"REMOVE":"keep  "),m[1]);
+   }'
+   unset PW
+   ```
+
+   Exactly one line says `REMOVE`; delete that `{ saltB64, verifierB64 }` pair
+   from `src/lib/mpr.ts`. Nothing else in the file changes: `ITERATIONS` and the
+   operator-token salt stay as they are.
+
+2. Run `npm test` — `GATE_KEYS` keeps its own invariants (unique salts, unique
+   verifiers, 16 and 32 bytes) and the passphrases themselves are nowhere in the
+   repository — then publish. The passphrase now fails at the gate.
+
+3. Drop its token from the engine. `flyctl secrets set` replaces the whole
+   value, so name every token that stays:
+
+   ```bash
+   flyctl secrets set SA_API_TOKENS=<the remaining token(s), comma-separated> -a codeforwhat-engine
+   # or, when it was the only extra one:
+   flyctl secrets unset SA_API_TOKENS -a codeforwhat-engine
+   ```
+
+   `SA_API_TOKEN` is never part of this and is not touched. Deleting the
+   workflow that deploys the engine is not needed either: `engine-deploy.yml`
+   runs `flyctl deploy` and nothing else, so a deploy neither sets nor unsets a
+   secret (`scripts/engine-deploy-workflow.test.ts` asserts that).
+
+4. Prove it, with the removed token and with one that stays:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' \
+     -H "Authorization: Bearer <removed token>" https://codeforwhat-engine.fly.dev/api/schedules
+   # 401
+   curl -s -o /dev/null -w '%{http_code}\n' \
+     -H "Authorization: Bearer <remaining token>" https://codeforwhat-engine.fly.dev/api/schedules
+   # 200
+   ```
+
+   Then open `/MPR/` and try the removed passphrase: it is refused at the gate,
+   as `That passphrase is not the one for this console.`
+
+Only removing the `GATE_KEYS` entry leaves the token usable by anyone holding
+it; only removing the engine token leaves the passphrase opening a console that
+cannot reach the API. Remove both, in the order above.
 **If it needs real access control.** Put it behind something that can say no:
 the engine serves its own UI and already requires `SA_API_TOKEN`, or a
 Cloudflare Access policy in front of a Pages/Worker deployment. A static bundle
