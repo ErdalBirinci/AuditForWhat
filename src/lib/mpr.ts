@@ -32,10 +32,10 @@ const ITERATIONS = 600_000;
 /**
  * The passphrases this gate admits, one salt/verifier pair each.
  *
- * The first is the operator's own; the second is a second authorised
+ * The first is the operator's own; each further entry is another authorised
  * passphrase, so a colleague can open the console without being handed the
- * first one. Separate salts keep the two derived keys unrelated — a guess can
- * only ever be tested against one of them at a time.
+ * first one. Separate salts keep the derived keys unrelated — a guess can only
+ * ever be tested against one of them at a time.
  *
  * Each salt is 16 random bytes, base64: not secret, a salt only has to be
  * unique. Each verifier is the PBKDF2-SHA-256 key for its passphrase, 32
@@ -49,6 +49,10 @@ export const GATE_KEYS: readonly { saltB64: string; verifierB64: string }[] = [
   {
     saltB64: "3OBQnI5z+y+K32j/vlsIRA==",
     verifierB64: "mXAAC1LEyHLfTnrzUAgS69JRA/D2fBsSDN5Aep16uN8=",
+  },
+  {
+    saltB64: "tTYiJTUOF87Vki5dq9f8yw==",
+    verifierB64: "VNNOpjHQz72AMpqUQ+O11n+Vpf8CP0HOf7xAAJBKlcs=",
   },
 ];
 
