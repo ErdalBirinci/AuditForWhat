@@ -503,9 +503,10 @@ has for it, and the copy is **verified before it is called good**.
 ### The copy the engine takes itself
 
 The engine writes its own copy into `DATA_DIR/backups`: every
-`BACKUP_INTERVAL_HOURS` (default 24, `0` disables the timer), the first one
-`BACKUP_FIRST_DELAY_MINUTES` after boot (default 5, so a restart loop cannot
-fill the volume with copies of a store nothing changed). The newest
+`BACKUP_INTERVAL_HOURS` (default 24, `0` disables the timer). A minute after boot
+(`BACKUP_FIRST_DELAY_MINUTES`) it checks the copies already on disk and takes one
+only if the newest is older than the interval, so a host that restarts still gets
+its daily copy and a restart loop gets none. The newest
 `BACKUP_KEEP` copies (default 7) are kept, each with its `.sha256` sidecar, and
 every copy is verified before the log line calls it good. Copies are not the size
 of the store — captures are base64 in the export, so a 61 MB store wrote a
@@ -517,6 +518,15 @@ when the account's billing lapsed, which is the failure this move is about: a
 backup whose schedule lives in a second service stops without anybody touching
 the engine. `engine-backup.yml` remains only for taking a copy from a host that
 does not hold the store — it is no longer the schedule.
+
+The other half of why nothing had ever been copied: this app still runs on the
+platform's trial, which stops the machine every five minutes (`Trial machine
+stopping. To run for longer than 5m0s, add a credit card`). A 24-hour in-process
+timer can never fire there, and neither could the old five-minute first delay.
+That is why the check runs on boot and compares against the copies on disk: one
+copy a day appears on whichever boot finds it due, whatever the platform does to
+the machine in between. Adding billing is still what makes the interval timer
+itself meaningful.
 
 Take one now, without waiting for the timer:
 
