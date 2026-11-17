@@ -988,6 +988,27 @@ const en: Dict = {
   "engine.note":
     "Written by the local rule engine from the engine's own observations. No remote model is involved, so the analysis is reproducible from the evidence chain alone.",
   "engine.jurisdiction": "Jurisdiction reasoning",
+  "jurisdiction.lead":
+    "Hosted in {country}, this service sits inside {binding} instruments' binding circle. The other {excluded} are reported as cross-references, each with the territorial trigger that would pull it in.",
+  "jurisdiction.hosted": "Hosted in",
+  "jurisdiction.bindingCount": "Binding instruments",
+  "jurisdiction.excludedCount": "Cross-references",
+  "jurisdiction.ofAssessed": "of {n} assessed",
+  "jurisdiction.excludedNote": "outside the circle, with reasons",
+  "jurisdiction.open": "Open controls",
+  "jurisdiction.openNote":
+    "attention or non-conforming, of {n} in the binding set",
+  "jurisdiction.share": "Binding share",
+  "jurisdiction.shareCaption":
+    "of the {n} instruments assessed bind this service",
+  "jurisdiction.mix": "How the binding set is doing",
+  "jurisdiction.mixNote":
+    "Findings across the {n} instruments that bind this service. {open} of them need attention or do not conform.",
+  "jurisdiction.declared":
+    "Reported against the declared jurisdiction: {region}.",
+  "jurisdiction.bindingList": "Instruments inside the circle",
+  "jurisdiction.full": "The engine's full reasoning",
+  "jurisdiction.paragraphs": "({n} paragraphs)",
   "engine.priority": "Priority actions",
   "engine.residual": "Residual risk",
 

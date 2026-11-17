@@ -51,6 +51,7 @@ import { Remediation } from "./Remediation";
 import { VerdictHero } from "./VerdictHero";
 import { AiActBadge } from "./AiActBadge";
 import { Overview } from "./Overview";
+import { JurisdictionBlock } from "./Jurisdiction";
 import {
   KeyValue,
   Meter,
@@ -1184,9 +1185,9 @@ export function Report({
               <h3 className="text-[14.5px] font-semibold">
                 {t("engine.jurisdiction")}
               </h3>
-              <p className="mt-2.5 max-w-[74ch] text-[13.5px] leading-[1.8] text-ink-2">
-                {result.engine.intelligence.jurisdictionReasoning}
-              </p>
+              <div className="mt-3">
+                <JurisdictionBlock result={result} t={t} />
+              </div>
             </div>
 
             <div className="border-t border-line pt-5">
