@@ -16,6 +16,8 @@ import { describe, it } from "node:test";
  */
 process.env.SA_PERSIST = "0";
 process.env.SA_API_TOKEN = "";
+process.env.SA_BUYER_SECRET = "";
+process.env.OPERATOR_HMAC_KEY = "";
 process.env.SA_API_TOKENS = "alpha-operator-token, beta-operator-token";
 
 const { assertSafeBind, authorized, tokenConfigured } =
@@ -49,5 +51,79 @@ describe("tokens only in SA_API_TOKENS", () => {
     } finally {
       await close();
     }
+  });
+});
+const { createHash, createHmac } = await import("node:crypto");
+const { issueSession, readSession } = await import("./buyerAccess.js");
+const { mintReportKey, readReportKey } = await import("./reportKey.js");
+
+describe("secrets derived from the operator tokens", () => {
+  const keyFor = (prefix: string, token: string) =>
+    createHash("sha256")
+      .update(prefix + token, "utf8")
+      .digest();
+
+  it("signs buyer sessions with the first listed token, not a per-boot key", () => {
+    // Signed here from the documented derivation rather than through the
+    // module: a key that had fallen back to the per-boot secret would refuse
+    // this token, which is the restart problem the list is meant to fix.
+    const expiresAt = Date.now() + 60_000;
+    const payload = Buffer.from(
+      JSON.stringify({ email: "buyer@example.com", expiresAt }),
+      "utf8",
+    ).toString("base64url");
+    const signature = createHmac(
+      "sha256",
+      keyFor("buyer-access|", "alpha-operator-token"),
+    )
+      .update(payload, "utf8")
+      .digest()
+      .toString("base64url");
+
+    assert.deepEqual(readSession(payload + "." + signature), {
+      email: "buyer@example.com",
+      expiresAt,
+    });
+
+    const minted = issueSession("buyer@example.com");
+    assert.equal(readSession(minted?.token)?.email, "buyer@example.com");
+  });
+
+  it("mints and reads report keys under the first listed token", () => {
+    const expiresAt = "2030-01-01T00:00:00.000Z";
+    const payload = Buffer.from(
+      JSON.stringify({
+        a: "audit-1",
+        e: expiresAt,
+        n: "00112233445566778899aabb",
+      }),
+      "utf8",
+    ).toString("base64url");
+    const signWith = (token: string) =>
+      createHmac("sha256", keyFor("report-key|", token))
+        .update("codeforwhat/share/v1|" + payload, "utf8")
+        .digest()
+        .toString("base64url");
+
+    assert.deepEqual(
+      readReportKey(
+        "share_v1_" + payload + "." + signWith("alpha-operator-token"),
+      ),
+      { auditId: "audit-1", expiresAt },
+    );
+
+    // Only the first listed token seeds the key, so a link stays readable after
+    // a restart even when the list is written in a different order.
+    assert.equal(
+      readReportKey(
+        "share_v1_" + payload + "." + signWith("beta-operator-token"),
+      ),
+      null,
+    );
+
+    assert.equal(
+      readReportKey(mintReportKey("audit-2", expiresAt))?.auditId,
+      "audit-2",
+    );
   });
 });

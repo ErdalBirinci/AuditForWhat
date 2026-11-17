@@ -6,6 +6,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { Resend } from "resend";
+import { operatorSecrets } from "./config.js";
 
 /**
  * A returning buyer, proving the mailbox the credits belong to.
@@ -66,7 +67,9 @@ function digestOf(email: string, code: string): Buffer {
  * The key sessions are signed with.
  *
  * `SA_BUYER_SECRET` when the operator set one, otherwise a digest of the
- * operator token — a deployment that already has a secret should not need a
+ * operator token — `SA_API_TOKEN`, or the first entry of `SA_API_TOKENS` on a
+ * deployment that keeps its tokens only there. A deployment that already has a
+ * secret should not need a
  * second one to turn this on. With neither, the key is generated per boot: the
  * feature still works, and every token dies with the process, which is safer
  * than a constant compiled into the image.
@@ -78,7 +81,7 @@ function signingKey(): Buffer {
   if (configured && configured.length >= 16) {
     return Buffer.from(configured, "utf8");
   }
-  const operator = process.env.SA_API_TOKEN?.trim();
+  const operator = operatorSecrets()[0];
   if (operator) {
     return createHash("sha256").update(`buyer-access|${operator}`).digest();
   }

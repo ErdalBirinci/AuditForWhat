@@ -161,20 +161,6 @@ export const config = {
 
   server: {
     apiToken: (process.env.SA_API_TOKEN ?? "").trim(),
-    /**
-     * Further operator tokens this deployment accepts, comma- or
-     * whitespace-separated.
-     *
-     * One deployment can serve more than one operator passphrase: each derives
-     * its own token, because the derivation is seeded with the passphrase, and
-     * a second operator with the second passphrase would otherwise be locked
-     * out of every API route. The tokens are stored as hashes of nothing — they
-     * are compared by digest — and neither side keeps the passphrase itself.
-     */
-    apiTokensExtra: (process.env.SA_API_TOKENS ?? "")
-      .split(/[\s,]+/)
-      .map((s) => s.trim())
-      .filter(Boolean),
     allowedOrigins: (
       process.env.ALLOWED_ORIGINS ??
       "http://127.0.0.1:5180,http://localhost:5180"
@@ -264,3 +250,24 @@ export const config = {
 } as const;
 
 export type AppConfig = typeof config;
+/**
+ * The operator tokens this deployment configures, in the order they are
+ * trusted: `SA_API_TOKEN` first, then anything in `SA_API_TOKENS`.
+ *
+ * Read from the environment on each call rather than snapshotted into `config`,
+ * because three consumers need the same answer and only one of them is the API
+ * gate. The buyer-session key and the share-link key derive their material from
+ * the *first* token in the list, and a deployment that configures only
+ * `SA_API_TOKENS` must not fall through to a per-boot key on either of them —
+ * which is what reading `SA_API_TOKEN` alone did, silently, until the next
+ * restart took every session and every share link with it.
+ */
+export function operatorSecrets(): string[] {
+  const primary = (process.env.SA_API_TOKEN ?? "").trim();
+  const listed = (process.env.SA_API_TOKENS ?? "")
+    .split(",")
+    .flatMap((part) => part.split(/\s+/))
+    .map((token) => token.trim())
+    .filter(Boolean);
+  return primary ? [primary, ...listed] : listed;
+}

@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import { config } from "./config.js";
+import { config, operatorSecrets } from "./config.js";
 
 /**
  * Who may use this API.
@@ -88,22 +88,13 @@ function digest(value: string): Buffer {
 }
 
 /**
- * Every token this deployment accepts.
- *
- * `SA_API_TOKEN` is the first and the only one most deployments have;
- * `SA_API_TOKENS` adds more, which is what lets two operator passphrases drive
- * the same engine. Each derived token is admitted on the same footing: the
- * question this answers is whether the caller is an operator, not which one.
+ * Every token this deployment accepts, from `operatorSecrets()`: the configured
+ * `SA_API_TOKEN` first and `SA_API_TOKENS` after it. Each derived token is
+ * admitted on the same footing — the question is whether the caller is an
+ * operator, not which one.
  */
-function acceptedTokens(): string[] {
-  const primary = config.server.apiToken;
-  return primary
-    ? [primary, ...config.server.apiTokensExtra]
-    : config.server.apiTokensExtra;
-}
-
 export function tokenConfigured(): boolean {
-  return acceptedTokens().length > 0;
+  return operatorSecrets().length > 0;
 }
 
 /**
@@ -113,7 +104,7 @@ export function tokenConfigured(): boolean {
  * not depend on which token matched — or on whether one did.
  */
 export function authorized(header: string | string[] | undefined): boolean {
-  const accepted = acceptedTokens();
+  const accepted = operatorSecrets();
   if (accepted.length === 0) return true;
   const raw = (Array.isArray(header) ? header[0] : header)?.trim() ?? "";
   const presented = /^bearer\s+/i.test(raw)

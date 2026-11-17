@@ -4,6 +4,7 @@ import {
   randomBytes,
   timingSafeEqual,
 } from "node:crypto";
+import { operatorSecrets } from "./config.js";
 
 /**
  * A share link names one dossier, and nothing else.
@@ -37,17 +38,17 @@ const LEGACY =
  * Derived from a secret the deployment already holds, with a per-boot fallback
  * for the local single-user case. Two consequences, both stated rather than
  * discovered later: rotating `OPERATOR_HMAC_KEY` or `SA_API_TOKEN` retires
- * every share link minted under the old value, and an instance with neither
- * variable set drops its links when it restarts. Both are safer outcomes than
+ * every share link minted under the old value, and an instance with none of
+ * them set drops its links when it restarts. The operator token comes from
+ * `operatorSecrets()`, so a deployment that configures only `SA_API_TOKENS` is
+ * covered as well. Both are safer outcomes than
  * a signing key that outlives the secret it was derived from.
  */
 const bootSecret = randomBytes(32);
 
 function signingKey(): Buffer {
   const material =
-    process.env.OPERATOR_HMAC_KEY?.trim() ||
-    process.env.SA_API_TOKEN?.trim() ||
-    "";
+    process.env.OPERATOR_HMAC_KEY?.trim() || operatorSecrets()[0] || "";
   if (material) {
     return createHash("sha256")
       .update(`report-key|${material}`, "utf8")
