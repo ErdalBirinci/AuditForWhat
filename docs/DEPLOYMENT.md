@@ -500,13 +500,27 @@ cover the account, the region, or a volume that has to be built again from
 nothing. So a second copy is kept somewhere else, by the route the engine already
 has for it, and the copy is **verified before it is called good**.
 
-### The daily copy
+### The copy the engine takes itself
 
-`.github/workflows/engine-backup.yml` runs at 03:10 UTC and on demand. It derives
-the operator token from `MPR_PASSPHRASE` (no second copy of the secret to
-rotate), calls `engine:backup`, and uploads the file and its `.sha256` as an
-artifact kept for 30 days. The run goes red when any record fails verification,
-which is the only moment a broken backup is still cheap to fix.
+The engine writes its own copy into `DATA_DIR/backups`: every
+`BACKUP_INTERVAL_HOURS` (default 24, `0` disables the timer), the first one
+`BACKUP_FIRST_DELAY_MINUTES` after boot (default 5, so a restart loop cannot
+fill the volume with copies of a store nothing changed). The newest
+`BACKUP_KEEP` copies (default 7) are kept, each with its `.sha256` sidecar, and
+every copy is verified before the log line calls it good.
+
+It used to be a scheduled GitHub Actions job. That job stopped starting entirely
+when the account's billing lapsed, which is the failure this move is about: a
+backup whose schedule lives in a second service stops without anybody touching
+the engine. `engine-backup.yml` remains only for taking a copy from a host that
+does not hold the store — it is no longer the schedule.
+
+Take one now, without waiting for the timer:
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $SA_API_TOKEN" \
+  https://<domain>/api/backup        # 503 when persistence is off
+```
 
 By hand, from the repository root:
 
@@ -516,22 +530,29 @@ npm run engine:backup -- --verify backups/…json          # check an old file
 ```
 
 `backups/` is gitignored: those files are customer dossiers with their exhibits.
-Artifacts are private to the repository, are not a long-term archive, and
-downloading one to a disk you control is the step that makes it one.
+Copying one to a disk you control is the step that makes it an archive.
 
 **What "verified" means here.** Every record's hash chain is recomputed from
 genesis, the root is compared with the last chain value, and the HMAC is checked
 under the operator key when the key id matches — the same three checks the
 importer applies. Every capture's bytes are hashed and compared with both the
-digest in the file and the digest the sealed record names. A record sealed under
-a key this host does not hold is reported as _not checkable_, not as verified.
+digest in the file and the digest the sealed record names. The copy is taken
+inside the engine, which holds `OPERATOR_HMAC_KEY`, so the signatures are
+checked rather than reported as _not checkable_.
 
-The daily job deliberately has no operator key — a signing key in the
-repository's secrets is a key anyone who can change the repository can use — so
-there it verifies the chain and the captures and reports every signature as not
-checkable. When the question is whether the signature still verifies, run the
-same command on a host that holds `OPERATOR_HMAC_KEY`, which is what the local
-run above does.
+**A restore is proved by restoring.** `server/backupRestore.test.ts` seals two
+records with the real ledger, imports them through `/api/audits/import`, takes a
+copy with the same function the timer calls, wipes the store, imports the file
+back, and asserts that the chain, root and HMAC still verify. It also flips one
+character of a copy's root and requires the import to refuse it without touching
+the store. `npm test` runs both.
+
+**What this is not.** An off-site copy. A file beside the store shares the
+volume's fate — one device, one region, deleted with the app — so it covers a
+bad delete, a bad import and a corrupted record, and it does not cover losing
+the volume. An off-site copy needs a destination the operator owns (an object
+bucket and its credentials); until one is configured, downloading `backups/` to
+a machine you control is the off-site step.
 
 **What it does not mean.** The ledger stores each entry's digest, not the data
 the digest was computed from, so `verifyChain` can prove the digest sequence is

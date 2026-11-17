@@ -75,6 +75,7 @@ import {
   sha256,
 } from "./engine/ledger.js";
 import { capturesOf } from "../src/shared/captures.js";
+import { writeBackup } from "./backupSchedule.js";
 import {
   checkRestoredCapture,
   checkRestoredRecord,
@@ -1545,6 +1546,25 @@ export function buildApp(): express.Express {
       }
     }
     res.end(`],"count":${written},"captureCount":${capturesWritten}}`);
+  });
+
+  /**
+   * Take the store's own copy now.
+   *
+   * The timer in `backupSchedule` calls the same function; this route exists so
+   * an operator can take one before a migration, and so a deployment can prove
+   * the schedule works without waiting a day for it. The copy is verified before
+   * it is reported as good, and the problems are in the reply.
+   */
+  app.post("/api/backup", writeLimiter, async (_req, res) => {
+    try {
+      const result = await writeBackup();
+      res.json(result);
+    } catch (error) {
+      res.status(503).json({
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   });
 
   /**

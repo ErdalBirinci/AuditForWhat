@@ -1,0 +1,262 @@
+/**
+ * The store's own copy, taken by the engine on a timer.
+ *
+ * The copy used to be taken by a GitHub Actions job that fetched it over the
+ * API. That job never ran once the account's billing lapsed, and a backup whose
+ * schedule depends on a second service is a backup that stops without anyone
+ * touching it. The engine already holds the store and the operator key, so it
+ * takes the copy itself: same export document the `/api/audits/export` route
+ * streams, same verifier, written to `DATA_DIR/backups` on the volume it is
+ * reading from.
+ *
+ * What this is not: an off-site copy. A file beside the store shares the
+ * volume's fate, and the volume is one device in one region. It does cover the
+ * failures that actually happen day to day — a delete, a bad import, a
+ * corrupted record — and it restores in one command. An off-site copy needs a
+ * destination the operator owns, which is a credential this repository must not
+ * invent.
+ *
+ * Every copy is verified before it is called good: each record's chain is
+ * recomputed from genesis, its root compared with the last chain value, its
+ * HMAC checked against this host's operator key, and each capture's bytes
+ * hashed against the digest its record names. A copy that fails any of that is
+ * still kept — it is what the engine had — and the problems are reported, so a
+ * store that has already gone wrong is loud instead of discovered later.
+ */
+import {
+  createReadStream,
+  mkdirSync,
+  readdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { capturesOf } from "../src/shared/captures.js";
+import { config } from "./config.js";
+import { operatorKeyId, operatorKeyMaterial, sha256 } from "./engine/ledger.js";
+import {
+  checkRestoredCapture,
+  checkRestoredRecord,
+  streamExportRecords,
+} from "./importExport.js";
+import {
+  getAudit,
+  listAudits,
+  persistenceEnabled,
+  readScreenshot,
+} from "./store.js";
+import type { AuditResult } from "./types.js";
+
+export interface BackupResult {
+  file: string;
+  digest: string;
+  bytes: number;
+  records: number;
+  captures: number;
+  /** Records whose chain, root and HMAC all checked out. */
+  verified: number;
+  /** Why a record or capture was refused, first ten each. */
+  problems: string[];
+}
+
+/** How many copies to keep. A week of dailies is the point of the schedule. */
+const KEEP = Number.parseInt(process.env.BACKUP_KEEP ?? "7", 10) || 7;
+
+export function backupsDir(): string {
+  return join(config.dataDir, "backups");
+}
+
+/**
+ * The document `/api/audits/export` would stream, built in memory.
+ *
+ * It is built from the same three reads the route uses — the summary list, each
+ * record, each capture's bytes — because a scheduled copy that exported
+ * something the download does not would be a second definition of the store's
+ * contents, and the two would drift.
+ */
+function exportDocument(): {
+  body: Buffer;
+  records: number;
+  captures: number;
+} {
+  const parts: string[] = [
+    `{"version":2,"exportedAt":${JSON.stringify(new Date().toISOString())},` +
+      `"engine":${JSON.stringify(config.version)},"records":[`,
+  ];
+  const held: { id: string; record: AuditResult }[] = [];
+  for (const summary of listAudits()) {
+    const record = getAudit(summary.id);
+    if (!record) continue;
+    parts.push(`${held.length === 0 ? "" : ","}${JSON.stringify(record)}`);
+    held.push({ id: record.id, record });
+  }
+
+  parts.push(`],"captures":[`);
+  const filed = new Set<string>();
+  let captures = 0;
+  for (const { id, record } of held) {
+    for (const page of record.crawl?.pages ?? []) {
+      for (const capture of capturesOf(page)) {
+        const key = `${id}/${capture.file}`;
+        if (filed.has(key)) continue;
+        filed.add(key);
+        const bytes = readScreenshot(id, capture.file);
+        if (!bytes) continue;
+        parts.push(
+          `${captures === 0 ? "" : ","}{"audit":${JSON.stringify(id)},` +
+            `"file":${JSON.stringify(capture.file)},"sha256":"${sha256(bytes)}",` +
+            `"data":"${bytes.toString("base64")}"}`,
+        );
+        captures += 1;
+      }
+    }
+  }
+  parts.push(`],"count":${held.length},"captureCount":${captures}}`);
+  return {
+    body: Buffer.from(parts.join(""), "utf8"),
+    records: held.length,
+    captures,
+  };
+}
+
+/** Re-read a copy of the file with the verifier the importer uses. */
+async function verify(file: string): Promise<{
+  verified: number;
+  problems: string[];
+}> {
+  const records = new Map<string, AuditResult>();
+  const problems: string[] = [];
+  const keyMaterial = operatorKeyMaterial();
+  const keyId = operatorKeyId();
+  let verified = 0;
+
+  await streamExportRecords(
+    createReadStream(file),
+    (value) => {
+      const record = value as AuditResult;
+      if (typeof record?.id === "string") records.set(record.id, record);
+      const check = checkRestoredRecord(value, keyMaterial, keyId);
+      if (!check.ok) {
+        if (problems.length < 10) problems.push(`${check.id}: ${check.reason}`);
+        return;
+      }
+      if (check.signature === "verified") verified += 1;
+      else if (problems.length < 10)
+        problems.push(`${check.id}: signature ${check.signature}`);
+    },
+    {
+      onCapture: (entry) => {
+        const audit = (entry as { audit?: unknown })?.audit;
+        const check = checkRestoredCapture(
+          entry,
+          typeof audit === "string" ? records.get(audit) : undefined,
+        );
+        if (!check.ok && problems.length < 10)
+          problems.push(`${check.audit}/${check.file}: ${check.reason}`);
+      },
+    },
+  );
+  return { verified, problems };
+}
+
+/** Keep the newest copies, and nothing else in that directory. */
+function prune(dir: string, keep = KEEP): void {
+  const copies = readdirSync(dir)
+    .filter((name) => /^todiste-store-.*\.json$/.test(name))
+    .sort()
+    .reverse();
+  for (const stale of copies.slice(Math.max(1, keep))) {
+    for (const suffix of ["", ".sha256"]) {
+      try {
+        unlinkSync(join(dir, stale + suffix));
+      } catch {
+        // A copy that is already gone is the outcome wanted here.
+      }
+    }
+  }
+}
+
+/**
+ * Take one copy and verify it.
+ *
+ * Throws when persistence is off: an in-memory store has nothing to copy, and a
+ * green result for an empty file would be worse than an error.
+ */
+export async function writeBackup(): Promise<BackupResult> {
+  if (!persistenceEnabled()) {
+    throw new Error(
+      "This engine keeps no store on disk (persistence is off), so there is nothing to back up.",
+    );
+  }
+
+  const { body, records, captures } = exportDocument();
+  const dir = backupsDir();
+  mkdirSync(dir, { recursive: true });
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const file = join(dir, `todiste-store-${stamp}.json`);
+  writeFileSync(file, body);
+  const digest = sha256(body);
+  writeFileSync(`${file}.sha256`, `${digest}  ${file.split(/[\\/]/).pop()}\n`);
+
+  const { verified, problems } = await verify(file);
+  prune(dir);
+
+  return {
+    file,
+    digest,
+    bytes: body.length,
+    records,
+    captures,
+    verified,
+    problems,
+  };
+}
+
+/**
+ * Start the timer, and return a function that stops it.
+ *
+ * `BACKUP_INTERVAL_HOURS=0` disables it; the first copy runs a few minutes after
+ * boot rather than immediately, so a restart loop does not fill the volume with
+ * copies of a store that has not changed.
+ */
+export function startBackupSchedule(): (() => void) | null {
+  if (!persistenceEnabled()) return null;
+  const hours = Number.parseFloat(process.env.BACKUP_INTERVAL_HOURS ?? "24");
+  if (!Number.isFinite(hours) || hours <= 0) return null;
+
+  const firstDelayMinutes = Number.parseFloat(
+    process.env.BACKUP_FIRST_DELAY_MINUTES ?? "5",
+  );
+  const firstDelay =
+    (Number.isFinite(firstDelayMinutes) && firstDelayMinutes >= 0
+      ? firstDelayMinutes
+      : 5) * 60_000;
+
+  const run = () => {
+    void writeBackup()
+      .then((result) => {
+        console.log(
+          `[backup] ${result.file} — ${result.records} record(s), ${result.captures} capture(s), ` +
+            `${result.verified} verified, ${result.bytes} bytes` +
+            (result.problems.length > 0
+              ? `, problems: ${result.problems.join("; ")}`
+              : ""),
+        );
+      })
+      .catch((error: unknown) => {
+        console.error(
+          `[backup] failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+  };
+
+  const first = setTimeout(run, firstDelay);
+  first.unref();
+  const timer = setInterval(run, hours * 3_600_000);
+  timer.unref();
+  return () => {
+    clearTimeout(first);
+    clearInterval(timer);
+  };
+}
