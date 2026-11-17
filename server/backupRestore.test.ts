@@ -37,7 +37,7 @@ process.env.OPERATOR_HMAC_KEY = KEY;
 process.env.SA_API_TOKEN = "restore-drill-token";
 
 const { serve } = await import("./testkit");
-const { prune, writeBackup } = await import("./backupSchedule.js");
+const { copyDue, prune, writeBackup } = await import("./backupSchedule.js");
 const { clearAudits, getAudit, listAudits } = await import("./store.js");
 const { checkRestoredRecord } = await import("./importExport.js");
 const { EvidenceLedger, operatorKeyId, operatorKeyMaterial } =
@@ -174,6 +174,28 @@ describe("restoring a scheduled backup", () => {
       "todiste-store-2026-11-04T00-00-00.json",
     ]);
   });
+  it("takes the boot copy only when the newest is older than the interval", () => {
+    const dir = join(ROOT, "due-drill");
+    const day = 24 * 3_600_000;
+
+    // No directory at all: a host that has never copied owes one.
+    assert.equal(copyDue(dir, day), true);
+
+    mkdirSync(dir, { recursive: true });
+    assert.equal(copyDue(dir, day), true, "an empty directory owed no copy");
+
+    const copy = join(dir, "todiste-store-2026-11-17T00-00-00.json");
+    writeFileSync(copy, "{}");
+    assert.equal(
+      copyDue(dir, day),
+      false,
+      "a fresh copy did not stop a second one",
+    );
+    // The file is brand new, so only a clock past the interval makes it due.
+    assert.equal(copyDue(dir, 1000, Date.now() + 5_000), true);
+    assert.equal(copyDue(dir, day, Date.now() + 5_000), false);
+  });
+
   it("refuses a copy whose root no longer matches its chain", async () => {
     const { base, close } = await serve();
     try {

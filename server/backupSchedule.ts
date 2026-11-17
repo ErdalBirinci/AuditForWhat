@@ -149,6 +149,38 @@ function writeExportDocument(file: string): {
   };
 }
 
+/**
+ * Is a copy owed right now?
+ *
+ * Because a timer alone is not enough on a host that restarts. This machine was
+ * stopped every five minutes by the platform's trial limit, and a deploy or a
+ * crash restarts an ordinary one; an in-process 24-hour timer never fires on a
+ * process that does not live 24 hours. So the check runs shortly after boot and
+ * decides from the copies already on disk: nothing to copy until the newest one
+ * is older than the interval. A machine that restarts hourly still takes one
+ * copy a day, and a restart loop takes none.
+ */
+export function copyDue(
+  dir: string,
+  intervalMs: number,
+  now = Date.now(),
+): boolean {
+  let newest = 0;
+  try {
+    for (const name of readdirSync(dir)) {
+      if (!name.startsWith("todiste-store-") || !name.endsWith(".json"))
+        continue;
+      const at = statSync(join(dir, name)).mtimeMs;
+      if (at > newest) newest = at;
+    }
+  } catch {
+    // No directory yet: nothing has ever been copied here.
+    return true;
+  }
+  if (newest === 0) return true;
+  return now - newest >= intervalMs;
+}
+
 /** Re-read a copy of the file with the verifier the importer uses. */
 async function verify(file: string): Promise<{
   verified: number;
@@ -260,9 +292,9 @@ export async function writeBackup(): Promise<BackupResult> {
 /**
  * Start the timer, and return a function that stops it.
  *
- * `BACKUP_INTERVAL_HOURS=0` disables it; the first copy runs a few minutes after
- * boot rather than immediately, so a restart loop does not fill the volume with
- * copies of a store that has not changed.
+ * `BACKUP_INTERVAL_HOURS=0` disables it. After boot the check waits a minute and
+ * then takes a copy only if the newest one is older than the interval: a host
+ * that restarts still gets its copy, and a restart loop gets none.
  */
 export function startBackupSchedule(): (() => void) | null {
   if (!persistenceEnabled()) return null;
@@ -270,12 +302,12 @@ export function startBackupSchedule(): (() => void) | null {
   if (!Number.isFinite(hours) || hours <= 0) return null;
 
   const firstDelayMinutes = Number.parseFloat(
-    process.env.BACKUP_FIRST_DELAY_MINUTES ?? "5",
+    process.env.BACKUP_FIRST_DELAY_MINUTES ?? "1",
   );
   const firstDelay =
     (Number.isFinite(firstDelayMinutes) && firstDelayMinutes >= 0
       ? firstDelayMinutes
-      : 5) * 60_000;
+      : 1) * 60_000;
 
   const run = () => {
     void writeBackup()
@@ -295,7 +327,12 @@ export function startBackupSchedule(): (() => void) | null {
       });
   };
 
-  const first = setTimeout(run, firstDelay);
+  // On boot, not on a stopwatch: take a copy only if the newest one on disk is
+  // older than the interval, so restarts neither starve the schedule nor pile
+  // copies up.
+  const first = setTimeout(() => {
+    if (copyDue(backupsDir(), hours * 3_600_000)) run();
+  }, firstDelay);
   first.unref();
   const timer = setInterval(run, hours * 3_600_000);
   timer.unref();
