@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -28,7 +35,7 @@ process.env.OPERATOR_HMAC_KEY = KEY;
 process.env.SA_API_TOKEN = "restore-drill-token";
 
 const { serve } = await import("./testkit");
-const { writeBackup } = await import("./backupSchedule.js");
+const { prune, writeBackup } = await import("./backupSchedule.js");
 const { clearAudits, getAudit, listAudits } = await import("./store.js");
 const { checkRestoredRecord } = await import("./importExport.js");
 const { EvidenceLedger, operatorKeyId, operatorKeyMaterial } =
@@ -141,6 +148,24 @@ describe("restoring a scheduled backup", () => {
     }
   });
 
+  it("keeps the newest copies that fit in the byte budget", () => {
+    const dir = join(ROOT, "prune-drill");
+    mkdirSync(dir, { recursive: true });
+    for (const day of ["01", "02", "03", "04"]) {
+      writeFileSync(
+        join(dir, `todiste-store-2026-11-${day}T00-00-00.json`),
+        Buffer.alloc(100),
+      );
+    }
+
+    prune(dir, 7, 250);
+
+    // Two 100-byte copies fit 250 bytes; the newest is kept regardless.
+    assert.deepEqual(readdirSync(dir).sort(), [
+      "todiste-store-2026-11-03T00-00-00.json",
+      "todiste-store-2026-11-04T00-00-00.json",
+    ]);
+  });
   it("refuses a copy whose root no longer matches its chain", async () => {
     const { base, close } = await serve();
     try {

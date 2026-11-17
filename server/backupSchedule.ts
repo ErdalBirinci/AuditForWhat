@@ -27,6 +27,7 @@ import {
   createReadStream,
   mkdirSync,
   readdirSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -61,6 +62,19 @@ export interface BackupResult {
 
 /** How many copies to keep. A week of dailies is the point of the schedule. */
 const KEEP = Number.parseInt(process.env.BACKUP_KEEP ?? "7", 10) || 7;
+
+/**
+ * How many bytes of copies to keep, newest first.
+ *
+ * A copy is not the size of the store: captures are base64 in the export, so a
+ * 61 MB store wrote a 214 MB file. Seven of those on a 3 GB volume would leave
+ * nothing for the store to grow into, and a backup schedule that fills the disk
+ * is an outage the backup itself causes. One copy is always kept; this budget
+ * is what a second and later one has to fit inside.
+ */
+const MAX_BYTES =
+  Number.parseInt(process.env.BACKUP_MAX_BYTES ?? "1000000000", 10) ||
+  1_000_000_000;
 
 export function backupsDir(): string {
   return join(config.dataDir, "backups");
@@ -159,23 +173,43 @@ async function verify(file: string): Promise<{
   return { verified, problems };
 }
 
-/** Keep the newest copies, and nothing else in that directory. */
-function prune(dir: string, keep = KEEP): void {
+/**
+ * Keep the newest copies that fit, and delete the rest.
+ *
+ * Exported because this arithmetic is the difference between a schedule and a
+ * full disk, and it is worth a test that does not need a store to run.
+ */
+export function prune(
+  dir: string,
+  keep = KEEP,
+  maxBytes = MAX_BYTES,
+): string[] {
   const copies = readdirSync(dir)
-    .filter((name) => /^todiste-store-.*\.json$/.test(name))
+    .filter((name) => /^todiste-store-.*.json$/.test(name))
     .sort()
     .reverse();
-  for (const stale of copies.slice(Math.max(1, keep))) {
+  const removed: string[] = [];
+  let bytes = 0;
+  copies.forEach((name, index) => {
+    const size = statSync(join(dir, name)).size;
+    // The newest copy is kept whatever it weighs: a schedule that keeps
+    // nothing is not a backup, and one oversized copy still restores.
+    const fits = index === 0 || bytes + size <= maxBytes;
+    if (index < Math.max(1, keep) && fits) {
+      bytes += size;
+      return;
+    }
     for (const suffix of ["", ".sha256"]) {
       try {
-        unlinkSync(join(dir, stale + suffix));
+        unlinkSync(join(dir, name + suffix));
       } catch {
         // A copy that is already gone is the outcome wanted here.
       }
     }
-  }
+    removed.push(name);
+  });
+  return removed;
 }
-
 /**
  * Take one copy and verify it.
  *

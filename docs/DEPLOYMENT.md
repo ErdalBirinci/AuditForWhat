@@ -507,7 +507,10 @@ The engine writes its own copy into `DATA_DIR/backups`: every
 `BACKUP_FIRST_DELAY_MINUTES` after boot (default 5, so a restart loop cannot
 fill the volume with copies of a store nothing changed). The newest
 `BACKUP_KEEP` copies (default 7) are kept, each with its `.sha256` sidecar, and
-every copy is verified before the log line calls it good.
+every copy is verified before the log line calls it good. Copies are not the size
+of the store — captures are base64 in the export, so a 61 MB store wrote a
+214 MB file — so `BACKUP_MAX_BYTES` (default 1 GB) caps the total and the newest
+copy is always kept.
 
 It used to be a scheduled GitHub Actions job. That job stopped starting entirely
 when the account's billing lapsed, which is the failure this move is about: a
