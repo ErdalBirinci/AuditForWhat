@@ -167,6 +167,20 @@
   }
 }
 
+/* On the narrowest screens the bar stacks three rows and is taller than the
+   desktop margin was written for. An anchor that lands under a sticky bar
+   starts its section in the one place the reader cannot see, so the margin
+   follows the bar's own height there. */
+@media (max-width: 430px) {
+  /* Element plus class: the base rules for these sections sit further down the
+     file, and an equal-specificity override above them would lose. */
+  section.pl-section,
+  section.pl-film-section,
+  section.pl-check-section {
+    scroll-margin-top: 132px;
+  }
+}
+
 .pl-nav-tools {
   display: flex;
   align-items: center;
