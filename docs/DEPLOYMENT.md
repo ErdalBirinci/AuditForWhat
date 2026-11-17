@@ -310,7 +310,7 @@ third passphrase is a third entry rather than a migration. Without it the
 second passphrase still opens the console, which then asks for the operator
 token in place — no reload, no second visit to the gate.
 
-**Removing a passphrase again.** Two places hold it, and both have to go — the
+**Removing a passphrase.** Two places hold it, and both have to go — the
 gate admits a verifier, the engine admits the token that verifier's passphrase
 derives. Revoke the engine token first: it is the credential that drives the
 crawler, and the passphrase on its own then opens the console and stops at the
@@ -338,9 +338,9 @@ token behind for anyone who already had it.
    from `src/lib/mpr.ts`. Nothing else in the file changes: `ITERATIONS` and the
    operator-token salt stay as they are.
 
-2. Run `npm test` — `GATE_KEYS` keeps its own invariants (unique salts, unique
-   verifiers, 16 and 32 bytes) and the passphrases themselves are nowhere in the
-   repository — then publish. The passphrase now fails at the gate.
+2. Run `npm test` (it asserts the `GATE_KEYS` invariants — unique salts and
+   verifiers, 16 and 32 bytes), then publish. The passphrase now fails at the
+   gate.
 
 3. Drop its token from the engine. `flyctl secrets set` replaces the whole
    value, so name every token that stays:
@@ -351,10 +351,9 @@ token behind for anyone who already had it.
    flyctl secrets unset SA_API_TOKENS -a codeforwhat-engine
    ```
 
-   `SA_API_TOKEN` is never part of this and is not touched. Deleting the
-   workflow that deploys the engine is not needed either: `engine-deploy.yml`
-   runs `flyctl deploy` and nothing else, so a deploy neither sets nor unsets a
-   secret (`scripts/engine-deploy-workflow.test.ts` asserts that).
+   `SA_API_TOKEN` is never part of this and is not touched, and a deploy cannot
+   undo the removal: `engine-deploy.yml` only runs `flyctl deploy` and never
+   touches secrets (`scripts/engine-deploy-workflow.test.ts`).
 
 4. Prove it, with the removed token and with one that stays:
 
@@ -370,9 +369,6 @@ token behind for anyone who already had it.
    Then open `/MPR/` and try the removed passphrase: it is refused at the gate,
    as `That passphrase is not the one for this console.`
 
-Only removing the `GATE_KEYS` entry leaves the token usable by anyone holding
-it; only removing the engine token leaves the passphrase opening a console that
-cannot reach the API. Remove both, in the order above.
 **If it needs real access control.** Put it behind something that can say no:
 the engine serves its own UI and already requires `SA_API_TOKEN`, or a
 Cloudflare Access policy in front of a Pages/Worker deployment. A static bundle

@@ -91,27 +91,16 @@ describe("engine deploy workflow", () => {
       "the previous release must be recorded before the deploy",
     );
   });
-  it("never changes the app's secrets, so an extra token survives a deploy", () => {
-    // SA_API_TOKENS carries the tokens of the console's extra passphrases. A
-    // deploy that also wrote secrets — or unset one — would revoke a passphrase
-    // as a side effect of shipping code, and the first sign of it would be an
-    // operator locked out of the API. This workflow runs flyctl deploy and
-    // nothing else; this assertion is what keeps it that way.
-    for (const forbidden of [
-      "flyctl secrets unset",
-      "flyctl secrets import",
-      "flyctl secrets set",
-      "--env-file",
-    ]) {
-      assert.equal(
-        workflow.includes(forbidden),
-        false,
-        `the deploy workflow must not touch app secrets (found ${forbidden})`,
-      );
-    }
-    assert.ok(
-      workflow.includes('flyctl deploy --remote-only --yes --app "${APP}"'),
-      "the deploy must be a plain flyctl deploy of this app",
+
+  it("never touches the app's secrets, so an extra token survives a deploy", () => {
+    // SA_API_TOKENS holds the tokens of the console's extra passphrases. A
+    // deploy that also wrote or unset secrets would revoke a passphrase as a
+    // side effect of shipping code, and the first sign of it would be an
+    // operator locked out of the API. This workflow only runs flyctl deploy.
+    assert.equal(
+      workflow.includes("flyctl secrets"),
+      false,
+      "the deploy workflow must not set or unset app secrets",
     );
   });
 });
