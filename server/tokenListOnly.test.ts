@@ -27,6 +27,7 @@ const { serve } = await import("./testkit");
 const { createHash, createHmac } = await import("node:crypto");
 const { readSession } = await import("./buyerAccess.js");
 const { readReportKey } = await import("./reportKey.js");
+const { applyOrderState } = await import("./orderState.js");
 
 /** The key each module derives from a token, mirrored so the test can sign. */
 const keyFor = (prefix: string, token: string) =>
@@ -56,6 +57,47 @@ describe("tokens only in SA_API_TOKENS", () => {
     assert.equal(authorized(undefined), false);
   });
 
+  it("forwards an order to the engine with the list's token", async () => {
+    const { createServer } = await import("node:http");
+    const seen: { authorization?: string; body: string }[] = [];
+    const server = createServer((request, response) => {
+      let body = "";
+      request.on("data", (chunk) => (body += chunk));
+      request.on("end", () => {
+        seen.push({ authorization: request.headers.authorization, body });
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end("{}");
+      });
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    // The forward path only runs where the process keeps no state, which is
+    // what the top of this file configures.
+    process.env.SA_ENGINE_ORIGIN = `http://127.0.0.1:${port}`;
+    try {
+      const outcome = await applyOrderState({
+        kind: "subscription",
+        id: "sub_1",
+        site: "example.com",
+        status: "active",
+      });
+      assert.deepEqual(outcome, {
+        via: "engine",
+        permanent: false,
+        error: null,
+      });
+      const [first] = seen;
+      assert.ok(first, "the engine endpoint was not called");
+      assert.equal(first.authorization, "Bearer alpha-operator-token");
+      assert.equal(JSON.parse(first.body).id, "sub_1");
+    } finally {
+      delete process.env.SA_ENGINE_ORIGIN;
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
   it("guards the real route table with the list", async () => {
     const { base, close } = await serve();
     try {

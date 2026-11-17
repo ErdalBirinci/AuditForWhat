@@ -1,3 +1,4 @@
+import { operatorSecrets } from "./config.js";
 import { purchaseCredits } from "./credits.js";
 import { createSchedule, listSchedules, updateSchedule } from "./schedules.js";
 import { recordOrderedLanguage } from "./orderLanguages.js";
@@ -266,13 +267,16 @@ export async function applyOrderState(
   const origin = (process.env.SA_ENGINE_ORIGIN ?? "")
     .trim()
     .replace(/\/+$/, "");
-  const token = (process.env.SA_API_TOKEN ?? "").trim();
+  // Same list the gate uses: a host that configures its tokens only in
+  // SA_API_TOKENS still has to be able to forward an order, or a paid plan
+  // arrives on a machine that cannot tell the engine about it.
+  const token = operatorSecrets()[0] ?? "";
   const label =
     state.kind === "subscription" ? state.id : `order ${state.sessionId}`;
 
   if (!origin || !token) {
     const error =
-      `this host keeps no state between requests and SA_ENGINE_ORIGIN/SA_API_TOKEN are unset, ` +
+      `this host keeps no state between requests and SA_ENGINE_ORIGIN or an operator token (SA_API_TOKEN or SA_API_TOKENS) is unset, ` +
       `so the engine will not learn about ${label}`;
     console.error(`[order] ${error}`);
     return { via: null, permanent: true, error };
