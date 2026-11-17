@@ -161,6 +161,20 @@ export const config = {
 
   server: {
     apiToken: (process.env.SA_API_TOKEN ?? "").trim(),
+    /**
+     * Further operator tokens this deployment accepts, comma- or
+     * whitespace-separated.
+     *
+     * One deployment can serve more than one operator passphrase: each derives
+     * its own token, because the derivation is seeded with the passphrase, and
+     * a second operator with the second passphrase would otherwise be locked
+     * out of every API route. The tokens are stored as hashes of nothing — they
+     * are compared by digest — and neither side keeps the passphrase itself.
+     */
+    apiTokensExtra: (process.env.SA_API_TOKENS ?? "")
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean),
     allowedOrigins: (
       process.env.ALLOWED_ORIGINS ??
       "http://127.0.0.1:5180,http://localhost:5180"

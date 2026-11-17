@@ -269,6 +269,7 @@ it instead of against Pages. On the engine, three variables make the door open:
 
 ```bash
 SA_API_TOKEN=<32 random bytes>      # required as soon as HOST is not loopback
+SA_API_TOKENS=<more tokens>         # optional: one per extra console passphrase
 OPERATOR_HMAC_KEY=<fixed value>     # or every restart re-seals under a new key
 ALLOWED_ORIGINS=https://erdalbirinci.github.io
 ```
@@ -292,9 +293,22 @@ keep `ITERATIONS` in step with whatever the snippet printed, run `npm test`
 (it pins the derivation against node's own `pbkdf2Sync`), and publish. An
 entry replaces the passphrase it is paired with; a new entry adds one — the
 gate admits every verifier in the list, and an unlocked tab stays unlocked
-until it is closed. The engine credential is derived from whichever
-passphrase was typed, so an engine configured with `npm run token:derive`
-against the other one will ask for its token once.
+until it is closed.
+
+**Two passphrases, one engine.** The engine credential is derived from
+whichever passphrase was typed, so a second passphrase produces a second
+token. For both to drive the engine, add that token to `SA_API_TOKENS` next
+to the first one:
+
+```bash
+MPR_PASSPHRASE='the second passphrase' npm run token:derive
+fly secrets set SA_API_TOKENS=<printed value> -a codeforwhat-engine
+```
+
+`SA_API_TOKEN` goes on working untouched, and `SA_API_TOKENS` is a list, so a
+third passphrase is a third entry rather than a migration. Without it the
+second passphrase still opens the console, which then asks for the operator
+token in place — no reload, no second visit to the gate.
 
 **If it needs real access control.** Put it behind something that can say no:
 the engine serves its own UI and already requires `SA_API_TOKEN`, or a
@@ -386,7 +400,7 @@ commands are the whole of it, from the repository root:
 # SA_API_TOKEN, OPERATOR_HMAC_KEY and ALLOWED_ORIGINS, imported from stdin so
 # they never reach a command line or a shell history:
 printf 'SA_API_TOKEN=%s\nOPERATOR_HMAC_KEY=%s\nALLOWED_ORIGINS=https://erdalbirinci.github.io\n' "$TOKEN" "$KEY" \
-  | ./.tools/flyctl.exe secrets import -a codeforwhat-engine
+  | ././.tools/flyctl.exe secrets import -a codeforwhat-engine
 ./.tools/flyctl.exe deploy --remote-only -a codeforwhat-engine
 ```
 

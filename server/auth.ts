@@ -87,20 +87,45 @@ function digest(value: string): Buffer {
   return createHash("sha256").update(value, "utf8").digest();
 }
 
-export function tokenConfigured(): boolean {
-  return config.server.apiToken.length > 0;
+/**
+ * Every token this deployment accepts.
+ *
+ * `SA_API_TOKEN` is the first and the only one most deployments have;
+ * `SA_API_TOKENS` adds more, which is what lets two operator passphrases drive
+ * the same engine. Each derived token is admitted on the same footing: the
+ * question this answers is whether the caller is an operator, not which one.
+ */
+function acceptedTokens(): string[] {
+  const primary = config.server.apiToken;
+  return primary
+    ? [primary, ...config.server.apiTokensExtra]
+    : config.server.apiTokensExtra;
 }
 
-/** True when `header` carries the configured token, or when none is set. */
+export function tokenConfigured(): boolean {
+  return acceptedTokens().length > 0;
+}
+
+/**
+ * True when `header` carries one of the accepted tokens, or when none is set.
+ *
+ * Every candidate is compared, without an early exit, so the response time does
+ * not depend on which token matched — or on whether one did.
+ */
 export function authorized(header: string | string[] | undefined): boolean {
-  const expected = config.server.apiToken;
-  if (!expected) return true;
+  const accepted = acceptedTokens();
+  if (accepted.length === 0) return true;
   const raw = (Array.isArray(header) ? header[0] : header)?.trim() ?? "";
   const presented = /^bearer\s+/i.test(raw)
     ? raw.replace(/^bearer\s+/i, "")
     : "";
   if (!presented) return false;
-  return timingSafeEqual(digest(presented), digest(expected));
+  const presentedDigest = digest(presented);
+  let matched = false;
+  for (const token of accepted) {
+    if (timingSafeEqual(presentedDigest, digest(token))) matched = true;
+  }
+  return matched;
 }
 
 export function isOpenPath(path: string): boolean {
@@ -196,7 +221,7 @@ export function requireOperator(
   res.setHeader("WWW-Authenticate", 'Bearer realm="todiste"');
   res.status(401).json({
     error:
-      "This audit service requires an operator token. Send it as `Authorization: Bearer <token>`; the token is SA_API_TOKEN on the server.",
+      "This audit service requires an operator token. Send it as `Authorization: Bearer <token>`; the token is SA_API_TOKEN on the server, or one of the tokens in SA_API_TOKENS.",
     code: "unauthorized",
   });
 }
