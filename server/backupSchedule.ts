@@ -23,7 +23,9 @@
  * still kept — it is what the engine had — and the problems are reported, so a
  * store that has already gone wrong is loud instead of discovered later.
  */
+import { createHash } from "node:crypto";
 import {
+  appendFileSync,
   createReadStream,
   mkdirSync,
   readdirSync,
@@ -81,31 +83,43 @@ export function backupsDir(): string {
 }
 
 /**
- * The document `/api/audits/export` would stream, built in memory.
+ * Write the document `/api/audits/export` would stream, a piece at a time.
  *
- * It is built from the same three reads the route uses — the summary list, each
- * record, each capture's bytes — because a scheduled copy that exported
+ * The pieces come from the same three reads the route uses — the summary list,
+ * each record, each capture's bytes — because a scheduled copy that exported
  * something the download does not would be a second definition of the store's
  * contents, and the two would drift.
+ *
+ * It is written straight to disk rather than assembled: the first real copy was
+ * 214 MB from a 61 MB store, and holding that as a buffer plus a string array
+ * meant roughly twice the file in memory on a 2 GB machine. A backup that the
+ * store's own growth turns into an out-of-memory kill is not a backup.
  */
-function exportDocument(): {
-  body: Buffer;
+function writeExportDocument(file: string): {
+  digest: string;
+  bytes: number;
   records: number;
   captures: number;
 } {
-  const parts: string[] = [
+  const hash = createHash("sha256");
+  const emit = (chunk: string) => {
+    hash.update(chunk);
+    appendFileSync(file, chunk);
+  };
+
+  emit(
     `{"version":2,"exportedAt":${JSON.stringify(new Date().toISOString())},` +
       `"engine":${JSON.stringify(config.version)},"records":[`,
-  ];
+  );
   const held: { id: string; record: AuditResult }[] = [];
   for (const summary of listAudits()) {
     const record = getAudit(summary.id);
     if (!record) continue;
-    parts.push(`${held.length === 0 ? "" : ","}${JSON.stringify(record)}`);
+    emit(`${held.length === 0 ? "" : ","}${JSON.stringify(record)}`);
     held.push({ id: record.id, record });
   }
 
-  parts.push(`],"captures":[`);
+  emit(`],"captures":[`);
   const filed = new Set<string>();
   let captures = 0;
   for (const { id, record } of held) {
@@ -116,7 +130,7 @@ function exportDocument(): {
         filed.add(key);
         const bytes = readScreenshot(id, capture.file);
         if (!bytes) continue;
-        parts.push(
+        emit(
           `${captures === 0 ? "" : ","}{"audit":${JSON.stringify(id)},` +
             `"file":${JSON.stringify(capture.file)},"sha256":"${sha256(bytes)}",` +
             `"data":"${bytes.toString("base64")}"}`,
@@ -125,9 +139,11 @@ function exportDocument(): {
       }
     }
   }
-  parts.push(`],"count":${held.length},"captureCount":${captures}}`);
+  emit(`],"count":${held.length},"captureCount":${captures}}`);
+
   return {
-    body: Buffer.from(parts.join(""), "utf8"),
+    digest: hash.digest("hex"),
+    bytes: statSync(file).size,
     records: held.length,
     captures,
   };
@@ -185,7 +201,7 @@ export function prune(
   maxBytes = MAX_BYTES,
 ): string[] {
   const copies = readdirSync(dir)
-    .filter((name) => /^todiste-store-.*.json$/.test(name))
+    .filter((name) => /^todiste-store-.*\.json$/.test(name))
     .sort()
     .reverse();
   const removed: string[] = [];
@@ -210,6 +226,7 @@ export function prune(
   });
   return removed;
 }
+
 /**
  * Take one copy and verify it.
  *
@@ -223,28 +240,21 @@ export async function writeBackup(): Promise<BackupResult> {
     );
   }
 
-  const { body, records, captures } = exportDocument();
   const dir = backupsDir();
   mkdirSync(dir, { recursive: true });
 
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const file = join(dir, `todiste-store-${stamp}.json`);
-  writeFileSync(file, body);
-  const digest = sha256(body);
+  // The file is truncated before the first append, so a failed run leaves an
+  // obviously partial copy rather than a mixture of two.
+  writeFileSync(file, "");
+  const { digest, bytes, records, captures } = writeExportDocument(file);
   writeFileSync(`${file}.sha256`, `${digest}  ${file.split(/[\\/]/).pop()}\n`);
 
   const { verified, problems } = await verify(file);
   prune(dir);
 
-  return {
-    file,
-    digest,
-    bytes: body.length,
-    records,
-    captures,
-    verified,
-    problems,
-  };
+  return { file, digest, bytes, records, captures, verified, problems };
 }
 
 /**

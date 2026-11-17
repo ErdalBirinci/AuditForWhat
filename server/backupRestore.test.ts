@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -116,6 +118,12 @@ describe("restoring a scheduled backup", () => {
       assert.equal(backup.records, 2);
       assert.equal(backup.verified, 2);
       assert.deepEqual(backup.problems, []);
+      // The digest the copy reports has to be the digest of the bytes on disk.
+      const onDisk = createHash("sha256")
+        .update(readFileSync(backup.file))
+        .digest("hex");
+      assert.equal(backup.digest, onDisk);
+      assert.equal(backup.bytes, statSync(backup.file).size);
       const sidecar = readFileSync(`${backup.file}.sha256`, "utf8");
       assert.ok(
         sidecar.startsWith(backup.digest),
