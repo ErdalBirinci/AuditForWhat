@@ -3630,11 +3630,11 @@ export function Landing() {
           Todiste<span aria-hidden="true">*</span>
         </a>
 
-        {/* The section links are the page's own table of contents. On a phone
-              they would be a second navigation competing with the one button
-              that matters, so they are desktop only; every section is still
-              reachable by scrolling and by the order anchor below. */}
-        <nav className="pl-nav-links" aria-label={t("landing.nav.how")}>
+        {/* The section links are the page's table of contents, and a phone needs
+              them as much as a desktop does: below the desktop breakpoint the
+              bar wraps and they take a row of their own rather than vanishing.
+              The name says what the list is, not what its first item is. */}
+        <nav className="pl-nav-links" aria-label={t("rail.contents")}>
           <a href="#how">{t("landing.nav.how")}</a>
           <a href="#instruments">{t("landing.nav.instruments")}</a>
           <a href="#evidence">{t("landing.nav.evidence")}</a>

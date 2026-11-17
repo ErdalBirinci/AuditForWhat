@@ -122,14 +122,10 @@
 }
 
 .pl-nav-links {
-  display: none;
+  display: flex;
+  justify-content: center;
   gap: 26px;
   font-size: 13.5px;
-}
-@media (min-width: 900px) {
-  .pl-nav-links {
-    display: flex;
-  }
 }
 .pl-nav-links a {
   color: var(--pl-muted-stage);
@@ -138,6 +134,37 @@
 }
 .pl-nav-links a:hover {
   color: var(--pl-on-stage);
+}
+
+/* The section links are the page's table of contents, and a phone needs them as
+   much as a desktop does. Below the desktop breakpoint the bar wraps instead of
+   dropping them: the links take a row of their own, centred, with a target tall
+   enough to tap. Every section therefore has a visible route as well as the
+   scroll route, down to the narrowest screen the page supports. */
+@media (max-width: 899px) {
+  .pl-nav {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .pl-nav-links {
+    gap: 14px;
+    font-size: 12.5px;
+  }
+  .pl-nav-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 4px 2px;
+  }
+}
+
+/* Between the small-phone layout and the desktop one the wordmark and the
+   pickers still share the first row, so the links own the second one whole. */
+@media (min-width: 431px) and (max-width: 620px) {
+  .pl-nav-links {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
 }
 
 .pl-nav-tools {
