@@ -17,6 +17,15 @@ functions. The engine is server-side, so no bundle could carry it — and
 source maps, TypeScript, `.env` files, anything under `server/`, or a
 secret-shaped string. [Deployment](docs/DEPLOYMENT.md).
 
+**The system, documented.** The code is only half of it: what runs where, what
+each phase records, how the seal is checked, which workflow proves which thing
+and what to do when one of them is red are in [docs/](docs/README.md). Start
+with the [index](docs/README.md); [architecture](docs/ARCHITECTURE.md),
+[the engine](docs/ENGINE.md), [the API](docs/API.md),
+[configuration](docs/CONFIGURATION.md), [workflows](docs/WORKFLOWS.md),
+[testing](docs/TESTING.md), [operations](docs/OPERATIONS.md) and
+[security](docs/SECURITY.md) follow it.
+
 ```bash
 cp .env.example .env      # optional; all defaults work
 npm install
@@ -73,7 +82,7 @@ server/
 src/
   App.tsx                   audit lifecycle, live state
   components/               HUD, report, findings, evidence, remediation
-  i18n.ts                   EN / TR / DE / FR
+  i18n.ts                   the strings every screen asks for
   lib/pdf.ts                jsPDF dossier export
 ```
 
@@ -194,8 +203,8 @@ loopback-bound process behind `cloudflared tunnel` is on the public internet
 while looking perfectly local from the inside. Both refusals are the design: a
 warning would be scrolled off the top of the log.
 
-Five routes stay open because their whole purpose is to be opened by somebody
-who is not the operator: the customer checking a dossier (`/api/verify/:id`),
+Routes stay open when their whole purpose is to be opened by somebody who is
+not the operator: the customer checking a dossier (`/api/verify/:id`),
 the person handed a share link, the dossier download (a form POST into a hidden
 frame — a form cannot set an Authorization header, and the endpoint only
 reflects bytes back to the caller), and the classification tables under
@@ -203,6 +212,14 @@ reflects bytes back to the caller), and the classification tables under
 cannot fetch is a table they cannot reconcile against their own CMP, so those
 are served as JSON and as CSV, without a token, and without reading a single
 audit.
+
+The sales page's own calls are open for the same reason — they are addressed
+to a customer, not an operator: the free precheck and its report, the two
+counters, the two order endpoints (guarded by Stripe's signature over the raw
+body), and the buyer's credit routes (guarded by the six-digit code mailed to
+their address, which is what proves the mailbox). The list itself is
+`OPEN_PATHS` and `OPEN_PREFIXES` in `server/auth.ts`; [docs/API.md](docs/API.md)
+is the map of every route.
 
 Two further routes are additive and worth knowing about: `/api/audits/:id/changes` returns the difference between this audit and the previous one of the same target, and `/api/audits/:id/accessibility/{vpat,statement}` returns the two accessibility documents generated from the record — a VPAT-format conformance table over WCAG 2.2 A/AA and a publishable accessibility statement. Both are operator routes, because both read a customer's audit.
 
