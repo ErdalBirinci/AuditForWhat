@@ -15,10 +15,12 @@ import { Ring, SplitBar, TONE_FILL } from "./charts";
  * So the answer comes first — where the service is hosted, how many instruments
  * bind it, how many are cross-references, what is still open inside the binding
  * set — drawn as a composition and a verdict mix, with the instruments
- * themselves as a row of chips. The prose is not deleted: it is kept whole in a
- * disclosure at the end, split back into its parts, because a reader who is
- * arguing with the conclusion needs the engine's own words rather than this
- * panel's paraphrase.
+ * themselves as a row of chips. Below it each instrument gets one line: its
+ * trigger, with the repeated "reported as a cross-reference" tails trimmed off.
+ * The engine's exact wording is still on the page, in its own disclosure, one
+ * click further away: a reader arguing with the conclusion needs the engine's
+ * words rather than this panel's paraphrase, but nobody needs 6,000 characters
+ * of them to find out whether the DSA applies.
  */
 export function JurisdictionBlock({
   result,
@@ -51,6 +53,13 @@ export function JurisdictionBlock({
   const declared = territoriality.declaredRegion
     ? t(`region.${territoriality.declaredRegion}`)
     : null;
+
+  // The presumption, said once and with the roll-call of names dropped: those
+  // names are the report's cross-reference list, and the count is the point.
+  const presumed = t("jurisdiction.presumed")
+    .replace("{country}", hosted)
+    .replace("{excluded}", String(cross.length))
+    .replace("{n}", String(result.frameworks.length));
 
   const tiles = [
     {
@@ -111,10 +120,9 @@ export function JurisdictionBlock({
           tone="neutral"
           valueText={`${share}%`}
           label={t("jurisdiction.share")}
-          caption={t("jurisdiction.shareCaption").replace(
-            "{n}",
-            String(result.frameworks.length),
-          )}
+          caption={t("jurisdiction.shareCaption")
+            .replace("{binding}", String(binding.length))
+            .replace("{n}", String(result.frameworks.length))}
         />
 
         <div className="min-w-0">
@@ -184,8 +192,53 @@ export function JurisdictionBlock({
               <span className="text-ink-3 transition-transform group-open:rotate-90">
                 ▸
               </span>
-              {t("jurisdiction.full")}
+              {t("jurisdiction.triggers")}
               <span className="text-[12px] font-normal text-ink-3">
+                {t("jurisdiction.triggersCount").replace(
+                  "{n}",
+                  String(reading.reasons.length),
+                )}
+              </span>
+            </span>
+          </summary>
+          <div className="space-y-5 border-t border-line-soft px-4 py-4">
+            <div>
+              <p className="label">{t("jurisdiction.presumedLabel")}</p>
+              <p className="mt-1 max-w-[76ch] text-[13px] leading-relaxed text-ink-2">
+                {presumed}
+              </p>
+              {reading.trigger && (
+                <p className="mt-2 max-w-[76ch] text-[13px] leading-relaxed text-ink-2">
+                  {reading.trigger}
+                </p>
+              )}
+            </div>
+
+            {reading.reasons.length > 0 && (
+              <ul className="grid gap-x-8 gap-y-3.5 sm:grid-cols-2">
+                {reading.reasons.map((reason) => (
+                  <li key={reason.name} className="min-w-0">
+                    <p className="text-[12.5px] font-medium">{reason.name}</p>
+                    <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-2">
+                      {reason.gist}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
+      ) : null}
+
+      {reasoning ? (
+        <details className="group rounded-[var(--r-control)] border border-line-soft">
+          <summary className="cursor-pointer list-none px-4 py-3 text-[13px] text-ink-2 marker:hidden">
+            <span className="inline-flex items-center gap-2">
+              <span className="text-ink-3 transition-transform group-open:rotate-90">
+                ▸
+              </span>
+              {t("jurisdiction.exact")}
+              <span className="text-[12px] text-ink-3">
                 {t("jurisdiction.paragraphs").replace(
                   "{n}",
                   String(reading.paragraphs),
@@ -193,30 +246,9 @@ export function JurisdictionBlock({
               </span>
             </span>
           </summary>
-          <div className="space-y-4 border-t border-line-soft px-4 py-4">
-            {reading.presumption && (
-              <p className="max-w-[78ch] text-[13px] leading-[1.75] text-ink-2">
-                {reading.presumption}
-              </p>
-            )}
-            {reading.trigger && (
-              <p className="max-w-[78ch] text-[13px] leading-[1.75] text-ink-2">
-                {reading.trigger}
-              </p>
-            )}
-            {reading.reasons.length > 0 ? (
-              <ul className="divide-y divide-line-soft rounded-[var(--r-control)] border border-line-soft">
-                {reading.reasons.map((reason) => (
-                  <li key={reason.name} className="px-4 py-3">
-                    <p className="text-[13px] font-medium">{reason.name}</p>
-                    <p className="mt-0.5 max-w-[78ch] text-[12.5px] leading-relaxed text-ink-2">
-                      {reason.text}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
+          <p className="max-w-[80ch] whitespace-pre-line border-t border-line-soft px-4 py-4 text-[12.5px] leading-[1.8] text-ink-3">
+            {reasoning}
+          </p>
         </details>
       ) : null}
     </div>

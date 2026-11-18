@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
-import { readJurisdiction } from "./jurisdiction.js";
+import { gistOf, readJurisdiction } from "./jurisdiction.js";
 
 const sample = JSON.parse(
   readFileSync(new URL("../sample/audit.json", import.meta.url), "utf8"),
@@ -30,6 +30,18 @@ describe("readJurisdiction", () => {
       );
     }
     assert.ok(reading.reasons.every((reason) => reason.text.length > 0));
+    assert.ok(reading.reasons.every((reason) => reason.gist.length > 0));
+
+    // The gist keeps the trigger and drops the tail that repeats the verdict.
+    const pipeda = reading.reasons.find((reason) => reason.name === "PIPEDA");
+    assert.ok(pipeda);
+    assert.ok(pipeda.gist.length < pipeda.text.length);
+    assert.ok(!/cross-reference/i.test(pipeda.gist));
+    const eprivacy = reading.reasons.find((r) => r.name === "ePrivacy");
+    assert.ok(eprivacy);
+    assert.ok(!/best-practice/i.test(eprivacy.gist));
+    // The CCPA mention inside the trigger stays in the trigger, not a block.
+    assert.match(reading.trigger, /CCPA turns on the business/);
     // Every block's reason belongs to it and nothing is dropped on the floor.
     assert.ok(reading.reasons.length >= 20);
     assert.equal(reading.paragraphs, reading.reasons.length + 2);
@@ -50,5 +62,23 @@ describe("readJurisdiction", () => {
     const reading = readJurisdiction("   ");
     assert.equal(reading.presumption, "");
     assert.equal(reading.paragraphs, 0);
+  });
+});
+
+describe("gistOf", () => {
+  it("stops before a citation and before the restatement", () => {
+    assert.equal(
+      gistOf(
+        "Ley 25.326 is territorial to processing in Argentine territory. Without Argentine signals on this evidence it is reported as a cross-reference, not as binding law.",
+      ),
+      "Ley 25.326 is territorial to processing in Argentine territory.",
+    );
+  });
+
+  it("keeps a second sentence that carries something new", () => {
+    assert.equal(
+      gistOf("First fact. Second fact. Third fact that is dropped."),
+      "First fact. Second fact.",
+    );
   });
 });

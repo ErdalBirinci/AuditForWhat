@@ -1000,14 +1000,19 @@ const en: Dict = {
     "attention or non-conforming, of {n} in the binding set",
   "jurisdiction.share": "Binding share",
   "jurisdiction.shareCaption":
-    "of the {n} instruments assessed bind this service",
+    "{binding} of the {n} instruments assessed bind this service.",
+  "jurisdiction.presumed":
+    "{country} hosting places {excluded} of the {n} assessed instruments outside the binding set, unless an instrument's own territorial trigger is met.",
+  "jurisdiction.presumedLabel": "What hosting presumed",
+  "jurisdiction.triggers": "Where each instrument's trigger lies",
+  "jurisdiction.triggersCount": "({n} instruments)",
   "jurisdiction.mix": "How the binding set is doing",
   "jurisdiction.mixNote":
     "Findings across the {n} instruments that bind this service. {open} of them need attention or do not conform.",
   "jurisdiction.declared":
     "Reported against the declared jurisdiction: {region}.",
   "jurisdiction.bindingList": "Instruments inside the circle",
-  "jurisdiction.full": "The engine's full reasoning",
+  "jurisdiction.exact": "The engine's exact wording",
   "jurisdiction.paragraphs": "({n} paragraphs)",
   "engine.priority": "Priority actions",
   "engine.residual": "Residual risk",

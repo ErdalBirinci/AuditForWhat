@@ -18,6 +18,8 @@ export interface JurisdictionReason {
   name: string;
   /** Why it is, or is not, binding on this service. */
   text: string;
+  /** The same reason, cut down to the sentences that say something new. */
+  gist: string;
 }
 
 export interface JurisdictionReading {
@@ -42,6 +44,41 @@ const TRIGGER_MARKER =
  * spells ePrivacy and eIDAS the way their own instruments do.
  */
 const BLOCK = /(?:^|(?<=[.!?])\s)([A-Za-z][A-Za-z0-9§().'’&/\- ]{0,40}?):\s+/g;
+
+/**
+ * Sentences that only restate the conclusion the panel already draws.
+ *
+ * The engine closes most blocks the same way — "reported as a cross-reference,
+ * not as binding law", "excluded from the binding set", "assessed as a
+ * reference framework only" — because it is writing a record, not a screen.
+ * Twenty of those in a row bury the one sentence that differs between them:
+ * the trigger. The panel leads with the trigger and keeps every word of the
+ * reason in `text`.
+ */
+const RESTATEMENT =
+  /cross-reference|excluded from the binding set|reference framework|best-practice baseline|baseline only|voluntary conformance|benchmark rather than|readiness|not as binding law|applied as a/i;
+
+/**
+ * The first two sentences of a reason that are not restatements.
+ *
+ * The split is deliberately narrow: a full stop followed by a capital after a
+ * lower-case letter, a digit or a closing parenthesis. That leaves "Art. 3(2)",
+ * "s.3", "§ 1798.140(d)" and "Ley 25.326" intact, which is where a naive
+ * sentence splitter would cut a citation in half.
+ */
+export function gistOf(text: string): string {
+  const sentences = text.split(/(?<=[a-z0-9)\]]\.)\s+(?=[A-Z])/);
+  const kept: string[] = [];
+  for (const sentence of sentences) {
+    if (kept.length === 0) {
+      kept.push(sentence);
+      continue;
+    }
+    if (kept.length >= 2 || RESTATEMENT.test(sentence)) break;
+    kept.push(sentence);
+  }
+  return kept.join(" ").trim();
+}
 
 export function readJurisdiction(text: string): JurisdictionReading {
   const whole = text.trim();
@@ -86,9 +123,11 @@ export function readJurisdiction(text: string): JurisdictionReading {
   const reasons = blocks.map((match, index) => {
     const from = match.index ?? 0;
     const to = later[index]?.index ?? rest.length;
+    const reason = rest.slice(from + match[0].length, to).trim();
     return {
       name: (match[1] ?? "").trim(),
-      text: rest.slice(from + match[0].length, to).trim(),
+      text: reason,
+      gist: gistOf(reason),
     };
   });
 
