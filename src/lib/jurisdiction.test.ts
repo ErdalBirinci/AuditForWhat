@@ -58,6 +58,52 @@ describe("readJurisdiction", () => {
     assert.deepEqual(reading.reasons, []);
   });
 
+  it("never empties a line or cuts one mid-sentence", () => {
+    const reading = readJurisdiction(
+      sample.engine.intelligence.jurisdictionReasoning,
+    );
+    for (const reason of reading.reasons) {
+      assert.ok(reason.gist.length > 0, `${reason.name} lost its gist`);
+      assert.ok(
+        reason.text.startsWith(reason.gist),
+        `${reason.name} gist is not its own opening`,
+      );
+      assert.match(
+        reason.gist,
+        /[.!?)]$/,
+        `${reason.name} gist ends mid-sentence`,
+      );
+      assert.equal(
+        reason.gist.split("(").length,
+        reason.gist.split(")").length,
+        `${reason.name} gist has an unclosed parenthesis`,
+      );
+    }
+  });
+
+  // Verbatim from the saved records in the workspace (audit-final.json), where
+  // the reporting tail follows a sentence that ends in an all-caps word.
+  it("reads the UK OSA and CN Advertising blocks as the report shows them", () => {
+    const reading = readJurisdiction(
+      "United States hosting produced a presumption that UK GDPR sits outside the binding set. " +
+        "That presumption is a starting point, not a conclusion: the instruments carry their own territorial triggers - CCPA turns on the business's revenue. " +
+        "UK OSA: The Act reaches services with a significant number of UK users, or which are capable of being used in the UK. Without a UK user base on this evidence it is reported as a cross-reference, not as binding law. " +
+        "CN Advertising: The Advertising Law is territorial to the PRC. Without a PRC establishment on this evidence it is reported as a cross-reference, not as binding law.",
+    );
+    const [osa, cn] = reading.reasons;
+    assert.ok(osa && cn);
+    assert.deepEqual(
+      reading.reasons.map((reason) => reason.name),
+      ["UK OSA", "CN Advertising"],
+    );
+    assert.equal(
+      osa.gist,
+      "The Act reaches services with a significant number of UK users, or which are capable of being used in the UK.",
+    );
+    assert.equal(cn.gist, "The Advertising Law is territorial to the PRC.");
+    assert.match(reading.trigger, /CCPA turns on the business/);
+  });
+
   it("says nothing about an empty reading", () => {
     const reading = readJurisdiction("   ");
     assert.equal(reading.presumption, "");
@@ -79,6 +125,41 @@ describe("gistOf", () => {
     assert.equal(
       gistOf("First fact. Second fact. Third fact that is dropped."),
       "First fact. Second fact.",
+    );
+  });
+
+  it("ends the gist at a restatement even after an all-caps sentence end", () => {
+    assert.equal(
+      gistOf(
+        "The Act reaches services capable of being used in the UK. Without a UK user base on this evidence it is reported as a cross-reference, not as binding law.",
+      ),
+      "The Act reaches services capable of being used in the UK.",
+    );
+  });
+
+  it("drops a tail that says only where the finding is reported", () => {
+    assert.equal(
+      gistOf(
+        "§ 5 DDG reaches services offered to German recipients. Hosted elsewhere with a non-German domain, it is reported as a reference obligation for any German-facing activity.",
+      ),
+      "§ 5 DDG reaches services offered to German recipients.",
+    );
+    assert.equal(
+      gistOf(
+        "APAC data protection statutes are territorial to each jurisdiction. Outside the region on this evidence, the regional baseline is reported for cross-border planning only.",
+      ),
+      "APAC data protection statutes are territorial to each jurisdiction.",
+    );
+  });
+
+  it("does not cut a sentence at an abbreviation", () => {
+    assert.equal(
+      gistOf("Filing is due under Art. The register is public."),
+      "Filing is due under Art. The register is public.",
+    );
+    assert.equal(
+      gistOf("Personal data means data as defined, e.g. The name of a person."),
+      "Personal data means data as defined, e.g. The name of a person.",
     );
   });
 });

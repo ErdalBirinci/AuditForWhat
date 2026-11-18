@@ -49,27 +49,59 @@ const BLOCK = /(?:^|(?<=[.!?])\s)([A-Za-z][A-Za-z0-9§().'’&/\- ]{0,40}?):\s+/
  * Sentences that only restate the conclusion the panel already draws.
  *
  * The engine closes most blocks the same way — "reported as a cross-reference,
- * not as binding law", "excluded from the binding set", "assessed as a
- * reference framework only" — because it is writing a record, not a screen.
- * Twenty of those in a row bury the one sentence that differs between them:
- * the trigger. The panel leads with the trigger and keeps every word of the
- * reason in `text`.
+ * not as binding law", "reported as a reference obligation", "the regional
+ * baseline is reported for cross-border planning only" — because it is
+ * writing a record, not a screen. Twenty of those in a row bury the one
+ * sentence that differs between them: the trigger. The panel leads with the
+ * trigger and keeps every word of the reason in `text`.
+ *
+ * Only sentences after the first are tested, so a block whose *opening*
+ * sentence is the restatement is never emptied.
  */
 const RESTATEMENT =
-  /cross-reference|excluded from the binding set|reference framework|best-practice baseline|baseline only|voluntary conformance|benchmark rather than|readiness|not as binding law|applied as a/i;
+  /cross-reference|reported (?:as|for)|excluded from the binding set|reference (?:framework|obligation)|best-practice baseline|baseline (?:only|is reported)|voluntary conformance|benchmark rather than|not as binding law|applied as a|readiness/i;
+
+/**
+ * A full stop that does not end the sentence.
+ *
+ * A sentence boundary is a full stop followed by a capital, which is safe for
+ * citations — "Art. 3(2)", "§ 1798.140(d)" and "Ley 25.326" all continue with
+ * a digit, not a capital. The exception is a short token that ends in a full
+ * stop of its own: "Art. New York…" or "e.g. The…" would otherwise be cut in
+ * half. All-caps sentence ends ("…used in the UK. Without…") are real ends and
+ * are deliberately not listed here.
+ */
+const ABBREVIATION =
+  /\b(?:Art|Arts|No|Nos|Sec|ss|s|para|paras|ch|pp|Vol|Inc|Ltd|Co|Corp|cf|e\.g|i\.e|vs|U\.S|U\.K|[A-Z])\.$/;
+
+/** Candidate boundaries: the whitespace after a final mark and before a capital. */
+const BOUNDARY = /(?<=[.!?])\s+(?=[A-Z])/g;
+
+function sentences(text: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (const match of text.matchAll(BOUNDARY)) {
+    const at = match.index ?? 0;
+    const before = text.slice(start, at);
+    if (ABBREVIATION.test(before)) continue;
+    parts.push(before);
+    start = at + match[0].length;
+  }
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
 
 /**
  * The first two sentences of a reason that are not restatements.
  *
- * The split is deliberately narrow: a full stop followed by a capital after a
- * lower-case letter, a digit or a closing parenthesis. That leaves "Art. 3(2)",
- * "s.3", "§ 1798.140(d)" and "Ley 25.326" intact, which is where a naive
- * sentence splitter would cut a citation in half.
+ * Two, not one: a block sometimes spends its second sentence naming the
+ * threshold that would change the answer ("PIPEDA's reach is conduct-based…
+ * The auditor notes that…") and that is worth keeping. Two, not three: past
+ * that the block is describing how the finding will be reported.
  */
 export function gistOf(text: string): string {
-  const sentences = text.split(/(?<=[a-z0-9)\]]\.)\s+(?=[A-Z])/);
   const kept: string[] = [];
-  for (const sentence of sentences) {
+  for (const sentence of sentences(text)) {
     if (kept.length === 0) {
       kept.push(sentence);
       continue;
