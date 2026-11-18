@@ -83,7 +83,9 @@ export function JurisdictionBlock({
     {
       label: t("jurisdiction.open"),
       value: `${open}`,
-      note: t("jurisdiction.openNote").replace("{n}", String(findings.length)),
+      note: t("jurisdiction.openNote")
+        .replace("{n}", String(findings.length))
+        .replace("{m}", String(binding.length)),
     },
   ];
 

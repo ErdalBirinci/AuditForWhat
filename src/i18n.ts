@@ -996,8 +996,7 @@ const en: Dict = {
   "jurisdiction.ofAssessed": "of {n} assessed",
   "jurisdiction.excludedNote": "outside the circle, with reasons",
   "jurisdiction.open": "Open controls",
-  "jurisdiction.openNote":
-    "attention or non-conforming, of {n} in the binding set",
+  "jurisdiction.openNote": "of {n} findings across the {m} binding instruments",
   "jurisdiction.share": "Binding share",
   "jurisdiction.shareCaption":
     "{binding} of the {n} instruments assessed bind this service.",
