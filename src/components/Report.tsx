@@ -38,6 +38,7 @@ import { endpoint, knownRuntime, probeRuntime } from "../api";
 import { authorizationHeader } from "../lib/token";
 import { compareAudits } from "../lib/compare";
 import { readAnnexForExport } from "../lib/annexFor";
+import { gistOf } from "../lib/jurisdiction";
 import { diffObservations } from "../shared/drift";
 import { AccessibilityDocs } from "./AccessibilityDocs";
 import { ObservationDrift } from "./Drift";
@@ -227,16 +228,55 @@ function FrameworkTile({
 
       {excluded.length > 0 && (
         <div className="mt-5">
-          <p className="label mb-2">{t("territoriality.excluded")}</p>
+          <p className="label mb-1">{t("territoriality.excluded")}</p>
+          <p className="mb-2 text-[12px] leading-relaxed text-ink-3">
+            {t("territoriality.excludedNote")}
+          </p>
           <ul className="divide-y divide-line-soft rounded-[var(--r-control)] border border-line-soft">
-            {excluded.map((framework) => (
-              <li key={framework.id} className="px-4 py-3">
-                <p className="text-[13px] font-medium">{framework.name}</p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-2">
-                  {framework.applicability}
-                </p>
-              </li>
-            ))}
+            {excluded.map((framework) => {
+              /* The same split the jurisdiction panel makes: the trigger is
+                 the line, the rest of the engine's reason is behind the row.
+                 Sixty full paragraphs were the wall this list used to be. */
+              const gist = gistOf(framework.applicability);
+              const full = framework.applicability.trim();
+              const hasMore = gist !== full;
+              return (
+                <li key={framework.id}>
+                  {hasMore ? (
+                    <details className="group">
+                      <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-3 marker:hidden">
+                        <span
+                          className="mt-[3px] text-[11px] text-ink-3 transition-transform group-open:rotate-90"
+                          aria-hidden
+                        >
+                          ▸
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[13px] font-medium">
+                            {framework.name}
+                          </span>
+                          <span className="mt-0.5 block text-[12.5px] leading-relaxed text-ink-2">
+                            {gist}
+                          </span>
+                        </span>
+                      </summary>
+                      <p className="px-4 pb-3 pl-[34px] text-[12.5px] leading-relaxed text-ink-3">
+                        {full}
+                      </p>
+                    </details>
+                  ) : (
+                    <div className="px-4 py-3">
+                      <p className="text-[13px] font-medium">
+                        {framework.name}
+                      </p>
+                      <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-2">
+                        {full}
+                      </p>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

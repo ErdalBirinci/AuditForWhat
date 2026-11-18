@@ -567,6 +567,8 @@ const en: Dict = {
     "The operator declared {region} as the jurisdiction to report against. The binding set follows that declaration; the hosting location ({hosting}) is recorded as a fact about infrastructure, not as the establishment.",
   "territoriality.binding": "Treated as binding",
   "territoriality.excluded": "Excluded, with reasons",
+  "territoriality.excludedNote":
+    "One line per instrument, its own trigger. Open a row for the engine's full reason.",
   "territoriality.principle": "Principle applied",
   "territoriality.note":
     "An instrument is treated as binding where the service is established in, or subject to the jurisdiction of, the enacting authority. Instruments outside that circle are reported as cross-references, each with the note on its own extraterritorial trigger - because excluding a framework nobody tested is itself a defect in the audit.",
