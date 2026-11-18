@@ -20,6 +20,7 @@ import {
   type Locale,
 } from "../i18n";
 import { changeBullets, changeRows } from "./compare";
+import { gistOf } from "./jurisdiction";
 import { endpoint, probeRuntime, type DeletionEntry } from "../api";
 import { authorizationHeader } from "./token";
 import { dossierFilename } from "../shared/dossierName";
@@ -27,6 +28,35 @@ import { verifyPageBase, verifyPageUrl } from "./verifyLink";
 import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
 
 const PAGE = { width: 595.28, height: 841.89 }; // A4 at 72dpi
+/**
+ * The one line the dossier prints for an instrument outside the circle.
+ *
+ * The engine's reason for each instrument runs to 150-400 characters, and
+ * most of them close with the same sentence: "reported as a cross-reference,
+ * not as binding law". Sixty of those on one page is the wall the screen
+ * stopped opening with, and paper has no disclosure to fold them behind - so
+ * the body prints the trigger and the untrimmed reasons are printed once, in
+ * the annex.
+ */
+export function instrumentLine(
+  id: string,
+  reason: string,
+  name?: string,
+): string {
+  const short =
+    FRAMEWORK_SHORT[id as keyof typeof FRAMEWORK_SHORT] ?? name ?? id;
+  return `${short} - ${gistOf(reason)}`;
+}
+
+/** The annex's rows: the instrument, and the engine's own untrimmed reason. */
+export function reasoningAnnex(
+  excluded: { id: string; name: string; reason: string }[],
+): { name: string; text: string }[] {
+  return excluded.map((item) => ({
+    name: FRAMEWORK_SHORT[item.id as keyof typeof FRAMEWORK_SHORT] ?? item.name,
+    text: item.reason,
+  }));
+}
 export const MARGIN = 48;
 const BOTTOM = 48;
 
@@ -1446,8 +1476,17 @@ async function buildDossier(
     w.y += 4;
     w.label(t("territoriality.excluded"));
     for (const item of result.territoriality.excluded) {
-      w.bullet(`${FRAMEWORK_SHORT[item.id]} - ${item.reason}`, 9.5);
+      w.bullet(instrumentLine(item.id, item.reason, item.name), 9.5);
     }
+    w.y += 2;
+    w.body(
+      t("pdf.reasoningShort").replace(
+        "{n}",
+        String(result.territoriality.excluded.length),
+      ),
+      8.5,
+      [110, 110, 116],
+    );
   }
 
   /*
@@ -3073,6 +3112,35 @@ async function buildDossier(
     ],
   ]);
 
+  /*
+   * Annex: the engine's untrimmed reasoning.
+   *
+   * The section above prints one line per instrument because the engine's own
+   * prose repeats the same sentence for most of them. The screen keeps that
+   * prose behind a disclosure; the dossier keeps it here, after the method,
+   * where a reader arguing with a conclusion can find every sentence the
+   * engine wrote about every instrument - verbatim, and not in place of the
+   * answer.
+   */
+  const annexRows = reasoningAnnex(result.territoriality.excluded);
+  if (annexRows.length) {
+    w.ruleHeading(t("pdf.reasoningAnnex"));
+    mark(t("pdf.reasoningAnnex"));
+    w.body(
+      t("pdf.reasoningAnnexNote").replace("{n}", String(annexRows.length)),
+      9,
+      [70, 70, 74],
+    );
+    for (const row of annexRows) {
+      w.pageBreakIfNeeded(26);
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(...INK);
+      doc.text(row.name, MARGIN, w.y);
+      w.y += 11;
+      w.body(row.text, 8.5, [90, 90, 96]);
+    }
+  }
   /*
    * The two reserved pages, painted now that the body knows where it landed.
    *

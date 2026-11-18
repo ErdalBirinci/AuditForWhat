@@ -86,6 +86,11 @@ const en: Dict = {
   "pdf.preparedBy": "Prepared by {provider}",
   "pdf.footer.brand": "{brand} - {id} - page {page} of {pages}",
   "pdf.findings": "findings",
+  "pdf.reasoningShort":
+    "One line per instrument, its own trigger. The engine's full reason for each of the {n} is printed in the annex.",
+  "pdf.reasoningAnnex": "Annex: the engine's full reasoning",
+  "pdf.reasoningAnnexNote":
+    "Each instrument outside the binding circle, in the engine's own words: untrimmed and unedited.",
   "pdf.blocking": "Blocking findings",
   "pdf.noBlocking":
     "No failing control was detected within the binding frameworks on the evidence collected.",

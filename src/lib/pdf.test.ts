@@ -6,6 +6,8 @@ import {
   columnAnchor,
   coverageOf,
   dossierAttachment,
+  instrumentLine,
+  reasoningAnnex,
   isAbort,
   kvColumns,
   measureRow,
@@ -1169,5 +1171,37 @@ describe("dossier copy", () => {
         );
       }
     }
+  });
+});
+
+/**
+ * Jurisdiction reasoning, split the way the screen splits it.
+ *
+ * The dossier prints one line per instrument and keeps the engine's
+ * untrimmed reason in an annex. Both halves are pure functions, so they can
+ * be asserted here: the embedded subset fonts turn printed words into glyph
+ * codes, and a byte search of the PDF would pass on a document that printed
+ * nothing at all.
+ */
+describe("jurisdiction reasoning on paper", () => {
+  const reason =
+    "The Advertising Law is territorial to the PRC. Without a PRC establishment on this evidence it is reported as a cross-reference, not as binding law.";
+
+  it("prints the trigger, not the closing restatement", () => {
+    assert.equal(
+      instrumentLine("not-a-framework", reason, "PRC Advertising Law"),
+      "PRC Advertising Law - The Advertising Law is territorial to the PRC.",
+    );
+  });
+
+  it("prefers the short name the rest of the report uses", () => {
+    assert.match(instrumentLine("gdpr", reason), /^GDPR - /);
+  });
+
+  it("keeps the full reason verbatim for the annex", () => {
+    const rows = reasoningAnnex([
+      { id: "not-a-framework", name: "PRC Advertising Law", reason },
+    ]);
+    assert.deepEqual(rows, [{ name: "PRC Advertising Law", text: reason }]);
   });
 });
