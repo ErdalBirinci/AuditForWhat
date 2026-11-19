@@ -76,6 +76,11 @@ export default defineConfig({
         // answering HTTP 404 and redirecting in JavaScript is a page that
         // works in a browser and is broken in every link checker and preview.
         verify: fileURLToPath(new URL("./verify/index.html", import.meta.url)),
+        // The same question answered without the engine: a reader who holds the
+        // dossier JSON verifies the chain, the record digest and the seal in
+        // their own browser. Declared here so the page is in the build and on
+        // the public mirror rather than only in a branch.
+        offline: fileURLToPath(new URL("./offline/index.html", import.meta.url)),
         // The register an independent auditor reads first: one table of every
         // instrument this site is in the reach of, and the page that answers it.
         compliance: fileURLToPath(

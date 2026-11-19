@@ -113,14 +113,34 @@ tests: `scripts/engine-restore.test.ts`, `scripts/engine-rollback.test.ts`,
 - Stripe keys: `sk_test_…` until the store is live; the webhook secret belongs to
   the endpoint, not the account.
 
+## Verifying a dossier without the engine
+
+`/verify/` asks the running engine. A reader who holds the JSON and no engine —
+a client whose deployment was retired, a reviewer who will not fetch a page from
+the party being audited — uses `/offline/`: it recomputes the chain, the record
+digest and the HMAC in their own browser, uploads nothing, and reports the HMAC
+as "not checked" when no key is supplied rather than as valid.
+
+`npm run verify -- dossier.json --key ./data/operator.key` is the same check
+from a terminal. When `TSA_URL` produced an RFC 3161 token, the token's
+messageImprint is checked against the root locally; the authority's own
+signature over the token is checked with `openssl ts -verify` and the record
+states which half ran.
+
 ## Deletion and data subject requests
 
 `DELETE /api/audits/:id` removes one audit, its captures and the decisions about
 it, and writes to the deletion trail (`GET /api/audits/deleted`). `DELETE
 /api/audits` forgets every audit, capture, share link, schedule and collected
-address. Both are operator routes and both are the console's own buttons; there
-is no filesystem-only path required, and no restore of a deleted record other
+address. Both are operator routes and both are the console's own buttons; there is no filesystem-only path required, and no restore of a deleted record other
 than from a backup taken before it.
+
+`SA_RETENTION_DAYS` is the policy that runs without anybody asking: on boot and
+after every save, records finished longer ago than the window are removed with
+their captures, and `/api/health` reports the count. Zero keeps a record until
+`SA_MAX_AUDITS` evicts it. Set it to the period the operator's own notice
+promises — a compliance product that keeps evidence indefinitely is arguing
+against itself.
 
 ## Triage: a red check means one specific thing
 

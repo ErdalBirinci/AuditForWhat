@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   prominenceParity,
+  viewportAsymmetry,
   type ConsentControlMeasure,
+  type MobileConsentProbe,
 } from "./consentProbe.js";
 
 /*
@@ -92,6 +94,113 @@ describe("prominenceParity", () => {
     assert.equal(
       prominenceParity(control({ width: 0, height: 0 }), control()),
       "unequal",
+    );
+  });
+});
+
+/*
+ * The phone-width comparison.
+ *
+ * These are the cases the pass exists for, and each one has to be told apart
+ * from "we did not look": a report that treats a layout it never measured as a
+ * layout that matched is the overstatement the second viewport was added to
+ * prevent.
+ */
+function phone(
+  overrides: Partial<MobileConsentProbe> = {},
+): MobileConsentProbe {
+  return {
+    width: 375,
+    height: 812,
+    measured: true,
+    bannerVisible: true,
+    accept: control(),
+    reject: control({ label: "Reject all" }),
+    parity: "equal",
+    reason: null,
+    ...overrides,
+  };
+}
+
+describe("viewportAsymmetry", () => {
+  const desktopEqual = {
+    accept: control(),
+    reject: control({ label: "Reject all" }),
+    parity: "equal" as const,
+  };
+
+  it("calls a decline control that is absent on the phone layout missing", () => {
+    assert.equal(
+      viewportAsymmetry(
+        desktopEqual,
+        phone({ reject: null, parity: "unequal" }),
+      ),
+      "reject-missing",
+    );
+  });
+
+  it("calls a banner that is not painted at all hidden", () => {
+    assert.equal(
+      viewportAsymmetry(
+        desktopEqual,
+        phone({ bannerVisible: false, accept: null, reject: null }),
+        true,
+      ),
+      "hidden",
+    );
+  });
+
+  it("does not call a site hidden when it showed no banner on either layout", () => {
+    assert.equal(
+      viewportAsymmetry(
+        desktopEqual,
+        phone({ bannerVisible: false, accept: null, reject: null }),
+        false,
+      ),
+      "unknown",
+    );
+    assert.equal(
+      viewportAsymmetry(
+        desktopEqual,
+        phone({ bannerVisible: false, accept: null, reject: null }),
+      ),
+      "unknown",
+    );
+  });
+
+  it("calls a hierarchy that only appears on the phone a difference", () => {
+    assert.equal(
+      viewportAsymmetry(
+        desktopEqual,
+        phone({
+          accept: control({ width: 300, height: 52 }),
+          reject: control({ label: "Reject all", width: 90, height: 22 }),
+          parity: "unequal",
+        }),
+      ),
+      "more-unequal",
+    );
+  });
+
+  it("does not report the desktop's own bias twice", () => {
+    assert.equal(
+      viewportAsymmetry(
+        { ...desktopEqual, parity: "unequal" },
+        phone({ parity: "unequal" }),
+      ),
+      "none",
+    );
+  });
+
+  it("answers unknown when the phone pass did not measure anything", () => {
+    assert.equal(viewportAsymmetry(desktopEqual, null), "unknown");
+    assert.equal(
+      viewportAsymmetry(desktopEqual, phone({ measured: false })),
+      "unknown",
+    );
+    assert.equal(
+      viewportAsymmetry(desktopEqual, phone({ bannerVisible: null })),
+      "unknown",
     );
   });
 });

@@ -267,6 +267,28 @@ export interface ConsentProbeResult {
   withdrawal?: WithdrawalProbeResult | null;
   /** The category-off-and-save pass. Null when it could not be run. */
   granular?: GranularProbeResult | null;
+  /**
+   * The same banner, measured at phone width.
+   *
+   * Null when the pass did not run at all (no first pass to follow, or no
+   * browser); `measured: false` when it ran and the page could not be read. An
+   * absent field on a stored record means the engine that wrote it did not look
+   * at a second viewport, which is "not measured" and never "identical".
+   */
+  mobile?: MobileConsentProbe | null;
+}
+
+/** What the banner looks like at phone width, without clicking anything. */
+export interface MobileConsentProbe {
+  width: number;
+  height: number;
+  measured: boolean;
+  /** Whether an accept control was painted inside the phone viewport. */
+  bannerVisible: boolean | null;
+  accept: ConsentControlMeasure | null;
+  reject: ConsentControlMeasure | null;
+  parity: ConsentProminence["parity"];
+  reason: string | null;
 }
 
 export interface GpcProbeResult {
@@ -650,6 +672,103 @@ async function waitForConsentControl(
  * handed out as a `CaptureShot` rather than as bare bytes so the time, the
  * viewport and the digest travel with them to where the evidence is filed.
  */
+/**
+ * What the phone-width pass found, compared with the desktop pass.
+ *
+ * A separate function because it is the part that can be tested without a
+ * browser: the probe measures two sets of boxes, and whether the difference
+ * between them is a finding is arithmetic over those boxes. The return value
+ * names the asymmetry rather than describing it, so the caller writes the
+ * sentence and the test asserts the classification.
+ *
+ * `unknown` is the honest answer whenever either side did not measure. A
+ * desktop-only reading cannot be compared to an absent one, and reporting that
+ * as "none" would turn an unasked question into a pass.
+ */
+export function viewportAsymmetry(
+  desktop: ConsentProminence | null | undefined,
+  mobile: MobileConsentProbe | null | undefined,
+  desktopBannerVisible: boolean | null | undefined = null,
+): "hidden" | "reject-missing" | "more-unequal" | "none" | "unknown" {
+  if (!mobile) return "unknown";
+  if (!mobile.measured || mobile.bannerVisible === null) return "unknown";
+  if (mobile.bannerVisible === false) {
+    // "Hidden on the phone" is a claim about a difference, and a site that
+    // painted no banner at either width has not hidden anything. Without a
+    // desktop reading of the banner itself the honest answer is `unknown`.
+    return desktopBannerVisible === true ? "hidden" : "unknown";
+  }
+  if (!desktop) return "unknown";
+  if (mobile.accept && !mobile.reject) return "reject-missing";
+  if (!mobile.accept || !mobile.reject) return "unknown";
+  if (desktop.parity === "equal" && mobile.parity === "unequal")
+    return "more-unequal";
+  return "none";
+}
+
+/**
+ * The banner as a phone shows it: one fresh load, two boxes, no clicks.
+ *
+ * Deliberately read-only. The click passes already answer what happens when a
+ * control is pressed; this pass answers a different question — whether the
+ * control is on the screen at all — and pressing something here would mutate
+ * the state it is supposed to describe.
+ */
+async function probeMobileConsent(
+  url: string,
+  cookies: string[] | undefined,
+): Promise<MobileConsentProbe> {
+  const width = config.crawl.mobileViewportWidth;
+  const height = config.crawl.mobileViewportHeight;
+  const blank = (
+    reason: string | null,
+    measured = false,
+  ): MobileConsentProbe => ({
+    width,
+    height,
+    measured,
+    bannerVisible: null,
+    accept: null,
+    reject: null,
+    parity: "unknown",
+    reason,
+  });
+
+  if (!browserEnabled()) return blank("no browser is installed on this host");
+
+  return withIsolatedPage(
+    async (tab) => {
+      tab.setDefaultTimeout(config.crawl.browserTimeoutMs);
+      await tab
+        .goto(url, {
+          waitUntil: "domcontentloaded",
+          timeout: config.crawl.browserTimeoutMs,
+        })
+        .catch(() => null);
+      const html = await tab.content().catch(() => "");
+      if (html.length === 0)
+        return blank("the page produced no document at the phone viewport");
+
+      await settle(tab);
+      // Same wait as the desktop pass, so a banner that paints late is measured
+      // rather than declared absent at the first second.
+      const bannerVisible = await waitForConsentControl(tab, ACCEPT_LABEL);
+      const measured = await measureProminence(tab);
+      return {
+        width,
+        height,
+        measured: true,
+        bannerVisible,
+        accept: measured.accept,
+        reject: measured.reject,
+        parity: prominenceParity(measured.accept, measured.reject),
+        reason: null,
+      };
+    },
+    { cookies, url, viewport: { width, height } },
+  );
+}
+
 export async function probeConsent(
   url: string,
   opts: {
@@ -1184,7 +1303,29 @@ export async function probeConsent(
       }));
     }
 
-    return { ...first, reject, gpc, granular };
+    /*
+     * The phone-width pass, last and read-only.
+     *
+     * It loads the page fresh at 375px, measures the two controls and does not
+     * click: the first pass already established what the interface does when
+     * pressed, and this one answers a layout question about the same banner. A
+     * failure here must not cost the passes that did run, so it resolves to
+     * "not measured" with its reason rather than throwing.
+     */
+    const mobile = first.ran
+      ? await probeMobileConsent(url, opts.cookies).catch((err) => ({
+          width: config.crawl.mobileViewportWidth,
+          height: config.crawl.mobileViewportHeight,
+          measured: false,
+          bannerVisible: null,
+          accept: null,
+          reject: null,
+          parity: "unknown" as const,
+          reason: err instanceof Error ? err.message : String(err),
+        }))
+      : null;
+
+    return { ...first, reject, gpc, granular, mobile };
   } catch (err) {
     // A probe that half-ran is the same as one that did not. Saying so plainly
     // beats a report that quietly assumes a clean result.

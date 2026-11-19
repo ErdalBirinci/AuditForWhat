@@ -10,6 +10,7 @@ import type { Observer } from "./http.js";
 import { inspectTarget, peerVerdict, privateTargetsAllowed } from "./target.js";
 import { launchArgs } from "./browserFlags.js";
 import { browserEnv } from "./browserEnv.js";
+import { auditCredentials } from "./auditCredentials.js";
 
 export interface BrowserPageResult {
   ok: boolean;
@@ -529,7 +530,10 @@ async function renderLocked(
       await devtools.send("Network.enable").catch(() => undefined);
     }
 
-    await tab.setExtraHTTPHeaders(config.crawl.extraHeaders);
+    await tab.setExtraHTTPHeaders({
+      ...config.crawl.extraHeaders,
+      ...(auditCredentials()?.headers ?? {}),
+    });
 
     // The de-headed identity of this browser, or the operator's explicit
     // override — see applyRealUserAgent for why the HeadlessChrome token has
@@ -550,6 +554,7 @@ async function renderLocked(
     for (const param of [
       ...cookieParams(opts.cookies ?? [], url),
       ...cookieParams(config.crawl.extraCookies, url),
+      ...cookieParams(auditCredentials()?.cookies ?? [], url),
     ]) {
       seeded.set(param.name, param);
     }
@@ -787,12 +792,28 @@ async function renderLocked(
  */
 export async function withIsolatedPage<T>(
   fn: (tab: Page) => Promise<T>,
-  opts: { cookies?: string[]; url?: string } = {},
+  opts: {
+    cookies?: string[];
+    url?: string;
+    /**
+     * The window the page is measured in.
+     *
+     * A consent interface is a layout, and a layout can be different on a
+     * phone: a decline control that sits beside the accept control at 1440px
+     * can be pushed off screen, collapsed, or hidden outright at 375px. Without
+     * this the probe answers the desktop question and the report generalises it
+     * to every visitor.
+     */
+    viewport?: { width: number; height: number };
+  } = {},
 ): Promise<T> {
   const instance = await browser();
   const context = await instance.createBrowserContext();
   const page = await context.newPage();
   try {
+    if (opts.viewport) {
+      await page.setViewport(opts.viewport).catch(() => undefined);
+    }
     // Edge clearance only, and only when the caller passes it: a context with
     // no clearance measures the challenge page instead of the site, which is
     // what happened to the consent probe on every gated host. The cookies are

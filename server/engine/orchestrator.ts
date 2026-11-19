@@ -36,6 +36,7 @@ import { buildTrackerInventory, parseSetCookie } from "./trackers.js";
 import { buildCoverage } from "./coverage.js";
 import { analyseConsent } from "./consent.js";
 import { probeConsent, type ConsentProbeResult } from "./consentProbe.js";
+import { anchorRoot } from "./timestamp.js";
 import { probeServiceSurface, type ServiceSurface } from "./serviceSurface.js";
 import { browserEnabled } from "../util/browser.js";
 import { analyseAccessibility } from "./a11y.js";
@@ -125,6 +126,22 @@ export interface AuditOptions {
   region?: Region | null;
   /** Who the accessibility documents are filed by; the engine default when absent. */
   provider?: ProviderIdentity | null;
+  /**
+   * The client a read-only token will be able to open this record with.
+   *
+   * An operator assignment, not a token: the audit runs under the operator's
+   * authority and the client only gains a read path to the result.
+   */
+  clientId?: string | null;
+  /**
+   * Pages to re-read instead of discovering them.
+   *
+   * A re-check reads the pages its predecessor read, so the second record is
+   * comparable to the first and costs a handful of requests rather than a full
+   * crawl. Everything else — scoring, sealing, captures — is the same run, so
+   * the two records can be diffed by control id.
+   */
+  seeds?: string[] | null;
   emit: (event: AuditEvent) => void;
   signal?: AbortSignal;
 }
@@ -385,9 +402,16 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     "Policy recorded; the landing page is always inspected.",
   );
 
+  const seeded = options.seeds?.filter(Boolean) ?? [];
   const crawlOutcome = await crawl(target.toString(), {
-    maxPages: config.crawl.maxPages,
-    sitemapPages: config.crawl.sitemapPages,
+    // A re-check spends its budget on the pages that produced the evidence and
+    // does not let the sitemap spend it again: the extra pages would only make
+    // the two records harder to compare.
+    maxPages: seeded.length
+      ? Math.min(config.crawl.maxPages, seeded.length + 1)
+      : config.crawl.maxPages,
+    sitemapPages: seeded.length ? 0 : config.crawl.sitemapPages,
+    seedUrls: seeded,
     maxDepth: config.crawl.maxDepth,
     concurrency: config.crawl.concurrency,
     timeoutMs: config.crawl.timeoutMs,
@@ -1149,6 +1173,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     target: options.url,
     canonicalUrl: landing.url,
     operator: options.operator ?? null,
+    ...(options.clientId ? { clientId: options.clientId } : {}),
     sector: options.sector ?? null,
     ...(sectorReview ? { sectorReview } : {}),
     provider: options.provider ?? null,
@@ -1229,6 +1254,23 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   result.seal = ledger.seal({
     recordDigest: EvidenceLedger.recordDigestOf({ ...result, seal: undefined }),
   });
+
+  /*
+   * The trusted time, when one is configured.
+   *
+   * Attached after the record digest is computed, and that is deliberate: the
+   * digest hashes the record with its `seal` field removed, so an anchor cannot
+   * change what the HMAC covers. Nothing is added to the ledger here either —
+   * the chain is already sealed, and appending to it would leave a root that no
+   * longer matches the signature.
+   *
+   * A failure is recorded, never thrown: a TSA that is down costs the anchor,
+   * not the audit.
+   */
+  if (config.ledger.tsaUrl) {
+    const trustedTimestamp = await anchorRoot(result.seal.root);
+    result.seal = { ...result.seal, trustedTimestamp };
+  }
 
   log(
     "info",

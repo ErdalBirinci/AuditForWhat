@@ -33,6 +33,11 @@ import {
   type T,
 } from "../i18n";
 import type { ReportLanguage } from "../shared/reportLanguage";
+import {
+  DOSSIER_LANGUAGES,
+  dossierLanguageLabel,
+  type DossierLanguage,
+} from "../lib/dossierLanguage";
 import type { SaveOutcome } from "../lib/pdf";
 import { endpoint, knownRuntime, probeRuntime } from "../api";
 import { authorizationHeader } from "../lib/token";
@@ -505,9 +510,20 @@ export function Report({
      they open asks the same question again, because the next record is
      somebody else's order. */
   const [printInConsoleLanguage, setPrintInConsoleLanguage] = useState(false);
+  /**
+   * An explicit choice of dossier language for this copy.
+   *
+   * Separate from the order: an operator printing a copy for a German lawyer,
+   * or a Turkish client whose order was placed in English, should not have to
+   * edit the order to get the cover and headings in the right language. Null
+   * means "follow the order, then the console", which is the old behaviour.
+   */
+  const [dossierLanguage, setDossierLanguage] =
+    useState<DossierLanguage | null>(null);
   /** The language every export and delivery below is built in. */
   const printLocale: Locale =
     orderedIn && !printInConsoleLanguage ? orderedIn.language : locale;
+  const printLanguage = dossierLanguage ?? printLocale;
 
   /**
    * Mail the dossier the operator has just been looking at.
@@ -532,7 +548,7 @@ export function Report({
       const annex = await annexFor();
       const attachment = await dossierAttachment(
         result,
-        printLocale,
+        printLanguage,
         restoreRefusals,
         baseline ?? null,
         await storeBenchmark(),
@@ -843,6 +859,31 @@ export function Report({
         </Notice>
       )}
 
+      <label className="mb-2 flex items-center gap-2 text-[12.5px] text-ink-2">
+        {t("action.dossierLanguage")}
+        <select
+          className="field !w-auto !py-1.5 !text-[12.5px]"
+          value={dossierLanguage ?? ""}
+          onChange={(event) =>
+            setDossierLanguage(
+              (event.target.value || null) as DossierLanguage | null,
+            )
+          }
+        >
+          <option value="">
+            {t("action.dossierLanguageAuto").replace(
+              "{language}",
+              dossierLanguageLabel(printLocale as DossierLanguage),
+            )}
+          </option>
+          {DOSSIER_LANGUAGES.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.native}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -858,7 +899,7 @@ export function Report({
               .then(([{ exportDossier }, benchmark, annex]) =>
                 exportDossier(
                   result,
-                  printLocale,
+                  printLanguage,
                   restoreRefusals,
                   baseline ?? null,
                   benchmark,

@@ -33,11 +33,17 @@ and the **scripts** under `scripts/` that an operator runs by hand.
 | `SA_PERSIST_DIR` | `<DATA_DIR>/audits` | Overrides the audit directory specifically |
 | `SA_MAX_AUDITS` | `500` | Finished audits kept before the oldest is dropped |
 | `SA_CACHE_AUDITS` | `8` | Full records held in memory; the rest are read on demand |
+| `SA_RETENTION_DAYS` | `0` (keep) | Drop records finished longer ago than this, on boot and after each save. The count is reported by `/api/health` |
+| `SA_CLIENT_TOKENS` | empty | Read-only client tokens as `token:clientId`, comma-separated. Each may read only the audits assigned to its client id |
+| `DIGEST_EMAIL_TO` | empty | Weekly summary address. Needs `RESEND_API_KEY`; empty disables it |
+| `DIGEST_INTERVAL_HOURS` | `168` | How often the digest is sent, and the window it covers |
 | `SA_TRIAGE_DIR` | beside the store | Operator decisions |
 | `SA_DELETIONS_FILE` | beside the store | The deletion trail |
 | `SA_RESTORE_NOTES_DIR` | beside the store | Notes attached to a restored record |
 | `SA_ORDER_LANGUAGES_FILE` | beside the store | The language a paid order asked for |
 | `OPERATOR_HMAC_KEY` | generated into `<DATA_DIR>/operator.key` | The key the evidence seal is computed under. Set it in the environment to keep signatures verifiable across rebuilds |
+| `TSA_URL` | empty | An RFC 3161 authority to timestamp the seal root. Empty means no outbound call; the record then says no anchor was requested |
+| `TSA_TIMEOUT_MS` | `5000` | How long the timestamp request may take before the audit records an unavailable anchor and finishes |
 
 ## Crawl and capture
 
@@ -50,6 +56,7 @@ and the **scripts** under `scripts/` that an operator runs by hand.
 | `CRAWL_BROWSER` | `1` | Use a browser already on the host as the transport |
 | `BROWSER_PATH` | discovered | Explicit Chrome/Edge/Chromium binary |
 | `BROWSER_TIMEOUT_MS` | `25000` | How long a challenge may take |
+| `BROWSER_MOBILE_WIDTH` · `BROWSER_MOBILE_HEIGHT` | `375` · `812` | The second viewport the consent probe measures the banner in; a decline control that exists only on the desktop layout is a finding |
 | `SA_BROWSER_NO_SANDBOX` | `0` (`1` on Fly) | Disable Chromium's sandbox where the host cannot provide it |
 | `REQUEST_USER_AGENT` | browser-shaped | Agent used when a site refuses the first request |
 | `CRAWL_EXTRA_HEADERS` | empty | `Header: value` pairs for an authorised audit of a protected target |

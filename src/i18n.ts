@@ -43,6 +43,8 @@ const en: Dict = {
   "action.running": "Auditing",
   "action.newAudit": "New audit",
   "action.cancel": "Stop",
+  "action.dossierLanguage": "Dossier language",
+  "action.dossierLanguageAuto": "Follow the order ({language})",
   "action.exportPdf": "Export dossier (PDF)",
   "order.language.title": "Ordered in {language}",
   "order.language.body":
@@ -666,6 +668,8 @@ const en: Dict = {
   "verify.rootPlaceholder": "a1b2c3d4e5f6a7b8…",
   "verify.rootHint":
     "The root printed beside the manual annex. The first characters are enough; the page compares them with the one this record holds.",
+  "verify.offline":
+    "No engine reachable? Verify the dossier file in this browser — the chain, the record digest and the seal, with nothing uploaded.",
   "verify.rootMatches":
     "Matches — the root on the paper is this record's annex",
   "verify.rootDiffers":

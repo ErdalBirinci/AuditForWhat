@@ -346,6 +346,20 @@ export interface CrawlOptions {
   /** How many pages the sitemap may seed; defaults to the whole budget. */
   sitemapPages?: number;
   /**
+   * Pages to read instead of discovering them.
+   *
+   * A re-check exists to answer "did these controls move", and the pages that
+   * carry the evidence are the ones the previous audit read. Seeding them
+   * directly keeps the second run to the same handful of pages instead of
+   * crawling the site again, and it keeps the two records comparable: a page
+   * the first audit never read cannot be a regression in the second.
+   *
+   * Same-origin only, resolved through the crawl's own normalizer, and still
+   * subject to the page budget, robots and the template ceiling — the seeds are
+   * a hint, not a bypass.
+   */
+  seedUrls?: string[];
+  /**
    * Cookies to carry into every page request.
    *
    * The fix for a specific, reproducible failure: a target that gatekeeps its
@@ -443,6 +457,7 @@ export async function crawl(
     { url: start.toString(), depth: 0 },
   ];
   templateCounts.set(templateKey(start.pathname), 1);
+
   const artifacts: PageArtifact[] = [];
   const records: CrawlPage[] = [];
   let requested = 0;
@@ -493,6 +508,27 @@ export async function crawl(
       return null;
     }
   };
+
+  /*
+   * A re-check's evidence pages, queued before discovery so the budget is spent
+   * on what the previous audit actually read. `normalize` refuses another
+   * origin, so a hand-edited seed cannot turn the audit into a crawl of
+   * somebody else's site, and the template ceiling still applies below.
+   */
+  if (opts.seedUrls?.length) {
+    const budget = Math.max(0, opts.maxPages - 1);
+    let seeded = 0;
+    const queued = new Set(queue.map((item) => item.url));
+    for (const candidate of opts.seedUrls) {
+      if (seeded >= budget) break;
+      const url = normalize(candidate);
+      if (!url || url === start.toString() || queued.has(url)) continue;
+      queued.add(url);
+      discoveredUrls.add(url);
+      queue.push({ url, depth: 1 });
+      seeded += 1;
+    }
+  }
 
   /*
    * Sitemap seeding.

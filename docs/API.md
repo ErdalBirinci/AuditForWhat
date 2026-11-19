@@ -55,6 +55,8 @@ auditor serves `src/sample/`.
 | `GET` | `/api/audits/:id/screenshots/:file` | operator | One capture, as evidence |
 | `GET` | `/api/audits/:id/changes` | operator | What moved since the previous audit of the same target |
 | `GET` | `/api/audits/:id/accessibility/:doc` | operator | `vpat` or `statement`, HTML by default, `?format=md` for markdown |
+| `POST` | `/api/audits/:id/recheck` | operator | Re-read the pages this record was built from and report what moved, control by control |
+| `GET` | `/api/audits/:id/bundle` | operator | One ZIP: the record, its captures, and a manifest carrying each member's SHA-256 |
 
 ### `POST /api/audits`
 
@@ -64,9 +66,19 @@ auditor serves `src/sample/`.
   "operator": "Acme GmbH",       // optional, free text, 120 chars
   "provider": { "name": "…", "contactEmail": "…", "address": "…" },  // optional, files the accessibility docs
   "region": "DE",                // optional; "auto" or absent means decide from the crawl
-  "sector": "ecommerce"          // optional; adds the sector's disclosure questions
+  "sector": "ecommerce",         // optional; adds the sector's disclosure questions
+  "client": "acme",              // optional; lets that client token read the result
+  "credentials": {               // optional; a staging site or a captured session
+    "headers": { "Authorization": "Basic …" },
+    "cookies": ["session=…"]
+  }
 }
 ```
+
+`credentials` are per audit, held in an async context for the run and never
+written to the record, the ledger or a log. The parser refuses `Host` and the
+connection-level headers, because those change how a request is routed rather
+than who is asking; `Authorization` is allowed on purpose.
 
 Validation failures are `400 { "error": "…" }` and name the field. A refused
 target (loopback, RFC 1918, link-local, CGNAT, metadata) is a `400` before any
@@ -113,6 +125,24 @@ open on a `fetch` reader rather than `EventSource`, because the request needs an
 
 Share links expire (`SHARE_TTL_DAYS`, default 90). The token is the secret; it
 addresses one dossier and nothing else.
+
+## Client access
+
+A second, narrower credential for the client whose site was audited. Each token
+in `SA_CLIENT_TOKENS` is `token:clientId`, and it can read only the records the
+operator assigned that id to (`"client": "acme"` on the audit, or inherited on
+a re-check). Every handler derives the id from the token and filters by it; an
+id in the path is never trusted.
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/client/audits` | client token | The summaries assigned to this client |
+| `GET` | `/api/client/audits/:id` | client token | One record, if it belongs to this client; 404 otherwise |
+| `GET` | `/api/client/audits/:id/dossier` | client token | The same record as a downloadable JSON |
+
+These paths are outside the operator middleware because their caller has no
+operator token; the client check is in the handler, and every response is
+`cache-control: no-store`.
 
 ## Schedules
 

@@ -4,6 +4,7 @@ import { Buffer } from "node:buffer";
 import { config } from "../config.js";
 import { browserEnabled, renderPage } from "./browser.js";
 import { inspectTarget } from "./target.js";
+import { auditCredentials } from "./auditCredentials.js";
 
 /** A single outbound HTTP observation, also used for the diagnostic timeline. */
 export interface FetchObservation {
@@ -489,6 +490,7 @@ export async function request(
     "cache-control": "no-cache",
     pragma: "no-cache",
     ...config.crawl.extraHeaders,
+    ...(auditCredentials()?.headers ?? {}),
     ...(opts.headers ?? {}),
   };
 
@@ -501,11 +503,15 @@ export async function request(
   // moment the identity changes.
   const honest: Record<string, string> = {
     ...config.crawl.extraHeaders,
+    ...(auditCredentials()?.headers ?? {}),
     ...(opts.headers ?? {}),
     "user-agent": opts.userAgent ?? "Todiste/1.0 (compliance-audit)",
     accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
   };
-  const operatorCookies = config.crawl.extraCookies;
+  const operatorCookies = [
+    ...config.crawl.extraCookies,
+    ...(auditCredentials()?.cookies ?? []),
+  ];
 
   /** Parse `Set-Cookie` into name=value pairs a subsequent request can send. */
   const collectCookies = (headerValue: string | undefined): string[] => {

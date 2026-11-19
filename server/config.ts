@@ -113,6 +113,17 @@ export const config = {
     browserTimeoutMs: envInt("BROWSER_TIMEOUT_MS", 25_000),
     viewportWidth: envInt("BROWSER_VIEWPORT_WIDTH", 1440),
     viewportHeight: envInt("BROWSER_VIEWPORT_HEIGHT", 900),
+    /**
+     * The second viewport the consent probe measures the banner in.
+     *
+     * A consent interface is a layout, and a layout is not the same on a phone:
+     * a decline control can be pushed below the fold or hidden at phone width
+     * while the desktop reading calls the two controls equal. 375x812 is the
+     * common small-phone viewport, and it is a measurement of the site rather
+     * than a device the operator claims to support.
+     */
+    mobileViewportWidth: envInt("BROWSER_MOBILE_WIDTH", 375),
+    mobileViewportHeight: envInt("BROWSER_MOBILE_HEIGHT", 812),
   },
 
   /**
@@ -211,11 +222,21 @@ export const config = {
     maxQueued: envInt("AUDIT_MAX_QUEUED", 25),
   },
 
-  /** How many finished audits are kept before the oldest is dropped. */
+  /**
+   * How long a finished audit is kept, and how many.
+   *
+   * The count ceiling alone is a memory bound, not a retention policy: a quiet
+   * store keeps a three-year-old record forever, and the product sells
+   * compliance to controllers whose own notices must state a storage limit. A
+   * non-zero `SA_RETENTION_DAYS` drops records older than that on boot, on save
+   * and on the health probe, and the drop is counted in `/api/health` so an
+   * operator can see the policy acting. Zero keeps today's behaviour.
+   */
   store: {
     maxAudits: envInt("SA_MAX_AUDITS", 500),
     /** Full audits held in memory for repeated reads; the rest are on disk. */
     cacheSize: envInt("SA_CACHE_AUDITS", 8),
+    retentionDays: envInt("SA_RETENTION_DAYS", 0),
   },
 
   /**
@@ -246,6 +267,17 @@ export const config = {
   ledger: {
     operatorKey: process.env.OPERATOR_HMAC_KEY ?? "",
     keyFile: path.join(dataDir, "operator.key"),
+    /**
+     * An RFC 3161 authority, when the operator wants the seal bound to a clock
+     * they do not own.
+     *
+     * The HMAC proves the record has not changed; it cannot prove when it was
+     * signed. Empty keeps the audit entirely local — no outbound call, nothing
+     * to configure — and the record then says no anchor was requested rather
+     * than pretending the seal has one.
+     */
+    tsaUrl: (process.env.TSA_URL ?? "").trim(),
+    tsaTimeoutMs: envInt("TSA_TIMEOUT_MS", 5000),
   },
 } as const;
 
@@ -262,6 +294,30 @@ export type AppConfig = typeof config;
  * which is what reading `SA_API_TOKEN` alone did, silently, until the next
  * restart took every session and every share link with it.
  */
+/**
+ * Read-only client tokens, each naming the client it may read.
+ *
+ * An agency running audits for several clients needs a way to hand one of them
+ * their own records without handing them the operator token, which can crawl,
+ * delete and mail. The shape is `token:clientId`, comma-separated; a pair with
+ * no id is dropped rather than admitted as "every client", because a typo must
+ * not widen access.
+ */
+export function clientTokens(): { token: string; clientId: string }[] {
+  return (process.env.SA_CLIENT_TOKENS ?? "")
+    .split(",")
+    .map((pair) => pair.trim())
+    .filter(Boolean)
+    .flatMap((pair) => {
+      const index = pair.lastIndexOf(":");
+      if (index <= 0) return [];
+      const token = pair.slice(0, index).trim();
+      const clientId = pair.slice(index + 1).trim();
+      if (!token || !/^[A-Za-z0-9_-]{1,64}$/.test(clientId)) return [];
+      return [{ token, clientId }];
+    });
+}
+
 export function operatorSecrets(): string[] {
   const primary = (process.env.SA_API_TOKEN ?? "").trim();
   const listed = (process.env.SA_API_TOKENS ?? "")

@@ -743,6 +743,40 @@ export interface ConsentObservation {
       reason: string | null;
     } | null;
     /**
+     * The same banner measured at phone width, when the second pass ran.
+     *
+     * Optional and nullable: absent on records written before the pass existed,
+     * null when there was no first pass to follow it. `measured: false` is a
+     * pass that ran and could not read the page, which is not a layout that was
+     * found equal.
+     */
+    mobile?: {
+      width: number;
+      height: number;
+      measured: boolean;
+      bannerVisible: boolean | null;
+      accept: {
+        label: string;
+        width: number;
+        height: number;
+        fontSize: number;
+        fontWeight: number;
+        colour: string;
+        background: string;
+      } | null;
+      reject: {
+        label: string;
+        width: number;
+        height: number;
+        fontSize: number;
+        fontWeight: number;
+        colour: string;
+        background: string;
+      } | null;
+      parity: "equal" | "unequal" | "unknown";
+      reason: string | null;
+    } | null;
+    /**
      * How the accept and decline controls were painted, when the probe measured
      * them. Optional: absent on observations written before the measurement.
      */
@@ -1056,6 +1090,25 @@ export interface Seal {
    */
   migratedAt?: string;
   previousSignature?: string;
+  /**
+   * An RFC 3161 anchor for the root, when `TSA_URL` is configured.
+   *
+   * `state: "stamped"` and `imprintMatches: true` means the token's
+   * messageImprint is this root, checked locally. The authority's own signature
+   * over the token is not validated here — the raw token is stored so a reader
+   * can check it with `openssl ts -verify` — and the record says which half was
+   * checked rather than letting "stamped" imply both.
+   */
+  trustedTimestamp?: {
+    state: "stamped" | "rejected" | "unavailable";
+    authority: string | null;
+    genTime: string | null;
+    imprint: string;
+    imprintMatches: boolean;
+    token: string | null;
+    reason: string | null;
+    verification: string;
+  };
 }
 
 export interface Scorecard {
@@ -1397,6 +1450,15 @@ export interface AuditResult {
   target: string;
   canonicalUrl: string;
   operator: string | null;
+  /**
+   * The client a read-only token owns this record for.
+   *
+   * Absent on records written before client tokens existed and on records the
+   * operator did not assign, which are visible to the operator alone. It is
+   * part of the sealed record: reassigning a dossier to another client changes
+   * the record digest and fails verification, as it should.
+   */
+  clientId?: string;
   /**
    * The sector the operator said the business is in, when they said one.
    * Optional because every record written before the question existed carries

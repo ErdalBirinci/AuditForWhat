@@ -5,6 +5,7 @@ import type {
   AuditResult,
   PageCapture,
   RestoreRefusal,
+  Severity,
 } from "../types";
 import {
   capturesOf,
@@ -12,13 +13,12 @@ import {
   captureRedactionLine,
   captureUnseenLine,
 } from "../shared/captures";
+import { FRAMEWORK_SHORT, type Locale } from "../i18n";
 import {
-  FRAMEWORK_SHORT,
-  severityLabel,
-  translate,
-  verdictLabel,
-  type Locale,
-} from "../i18n";
+  dossierText,
+  normalizeDossierLanguage,
+  type DossierLanguage,
+} from "./dossierLanguage";
 import { changeBullets, changeRows } from "./compare";
 import { gistOf } from "./jurisdiction";
 import { endpoint, probeRuntime, type DeletionEntry } from "../api";
@@ -329,7 +329,7 @@ class Writer {
   y = MARGIN;
   constructor(
     private doc: Doc,
-    private locale: Locale = "en",
+    private language: DossierLanguage = "en",
   ) {}
 
   get limit() {
@@ -386,7 +386,7 @@ class Writer {
     this.doc.setFont("Lato", "bold");
     this.doc.setFontSize(8);
     this.doc.setTextColor(120, 120, 126);
-    this.doc.text(text.toLocaleUpperCase(this.locale), MARGIN, this.y);
+    this.doc.text(text.toLocaleUpperCase(this.language), MARGIN, this.y);
     this.y += 12;
   }
 
@@ -631,7 +631,7 @@ class Writer {
       doc.setFont("Lato", "bold");
       doc.setFontSize(8);
       doc.setTextColor(...LABEL);
-      doc.text(text.toLocaleUpperCase(this.locale), MARGIN, this.y);
+      doc.text(text.toLocaleUpperCase(this.language), MARGIN, this.y);
       this.y += 14;
     };
 
@@ -642,7 +642,7 @@ class Writer {
       columns.forEach((column, index) => {
         const anchor = columnAnchor(columns, index);
         doc.text(
-          column.label.toLocaleUpperCase(this.locale),
+          column.label.toLocaleUpperCase(this.language),
           anchor.x,
           this.y,
           { align: anchor.align },
@@ -664,14 +664,18 @@ class Writer {
     const open = (continuation: boolean) => {
       if (title) {
         const label = continuation
-          ? title + " " + translate(this.locale, "pdf.continued")
+          ? title + " " + dossierText(this.language, "pdf.continued")
           : title;
         drawTitle(label);
       } else if (continuation) {
         doc.setFont("Lato", "normal");
         doc.setFontSize(7);
         doc.setTextColor(...LABEL);
-        doc.text(translate(this.locale, "pdf.tableContinued"), MARGIN, this.y);
+        doc.text(
+          dossierText(this.language, "pdf.tableContinued"),
+          MARGIN,
+          this.y,
+        );
         this.y += 12;
       }
       head();
@@ -1030,14 +1034,17 @@ async function buildDossier(
   doc.addFont("Lato-Bold.ttf", "Lato", "bold");
   doc.setFont("Lato", "normal");
 
-  const LOCALES: readonly string[] = ["en"];
-  // An unknown label (an old link, a hand-edited query) falls back to English
-  // rather than producing a file whose every lookup is `undefined`.
-  const locale: Locale = LOCALES.includes(localeLabel)
-    ? (localeLabel as Locale)
-    : "en";
-  const t = (key: string) => translate(locale, key);
-  const w = new Writer(doc, locale);
+  // The dossier's own language. `translate` falls back to English for a key
+  // this edition has not translated, and the findings themselves stay in
+  // English because they quote the instruments verbatim.
+  const language = normalizeDossierLanguage(localeLabel);
+  const locale: Locale = "en";
+  const t = (key: string) => dossierText(language, key);
+  const vLabel = (verdict: AuditResult["scorecard"]["verdict"]): string =>
+    dossierText(language, `verdict.${verdict}`);
+  const sLabel = (severity: Severity): string =>
+    dossierText(language, `severity.${severity}`);
+  const w = new Writer(doc, language);
 
   // Cover: the letterhead the screen report opens with, so the paper answers
   // the same question first — whose site is this — before it answers what
@@ -1101,13 +1108,13 @@ async function buildDossier(
   // letterhead carries.
   const right = PAGE.width - MARGIN;
   const meta: [string, string][] = [
-    [t("masthead.auditId").toLocaleUpperCase(locale), result.id],
+    [t("masthead.auditId").toLocaleUpperCase(language), result.id],
     [
-      t("masthead.finished").toLocaleUpperCase(locale),
-      new Date(result.finishedAt).toLocaleString(locale),
+      t("masthead.finished").toLocaleUpperCase(language),
+      new Date(result.finishedAt).toLocaleString(language),
     ],
     [
-      t("masthead.duration").toLocaleUpperCase(locale),
+      t("masthead.duration").toLocaleUpperCase(language),
       `${(result.durationMs / 1000).toFixed(1)} s`,
     ],
   ];
@@ -1141,10 +1148,9 @@ async function buildDossier(
   doc.setFontSize(7.5);
   doc.setTextColor(...LABEL);
   doc.text(t("score.outOf"), ringCx, ringCy + 17, { align: "center" });
-  const verdictText = verdictLabel(
-    locale,
-    result.scorecard.verdict,
-  ).toLocaleUpperCase(locale);
+  const verdictText = vLabel(result.scorecard.verdict).toLocaleUpperCase(
+    language,
+  );
   doc.setFont("Lato", "bold");
   doc.setFontSize(8);
   const verdictChipWidth = doc.getTextWidth(verdictText) + 16;
@@ -1274,18 +1280,9 @@ async function buildDossier(
   );
   w.y += 17;
   const legend: [RGB, string][] = [
-    [
-      VERDICT_FILL.pass,
-      `${verdictCounts.pass} ${verdictLabel(locale, "pass")}`,
-    ],
-    [
-      VERDICT_FILL.warn,
-      `${verdictCounts.warn} ${verdictLabel(locale, "warn")}`,
-    ],
-    [
-      VERDICT_FILL.fail,
-      `${verdictCounts.fail} ${verdictLabel(locale, "fail")}`,
-    ],
+    [VERDICT_FILL.pass, `${verdictCounts.pass} ${vLabel("pass")}`],
+    [VERDICT_FILL.warn, `${verdictCounts.warn} ${vLabel("warn")}`],
+    [VERDICT_FILL.fail, `${verdictCounts.fail} ${vLabel("fail")}`],
     [VERDICT_FILL.neutral, `${manualCount} ${t("findings.manual")}`],
   ];
   doc.setFont("Lato", "normal");
@@ -1313,7 +1310,7 @@ async function buildDossier(
   const severityRows = (
     ["critical", "high", "medium", "low", "info"] as const
   ).map((severity) => ({
-    label: severityLabel(locale, severity),
+    label: sLabel(severity),
     value: open.filter((f) => f.severity === severity).length,
     colour: SEVERITY_FILL[severity],
   }));
@@ -1352,7 +1349,7 @@ async function buildDossier(
   w.kv([
     [
       t("pdf.conducted"),
-      `${new Date(result.startedAt).toLocaleString(locale)} - ${new Date(result.finishedAt).toLocaleString(locale)}`,
+      `${new Date(result.startedAt).toLocaleString(language)} - ${new Date(result.finishedAt).toLocaleString(language)}`,
     ],
     [
       t("pdf.hosting"),
@@ -1447,7 +1444,7 @@ async function buildDossier(
     w.ruleHeading(t("compare.title"));
     mark(t("compare.title"));
     w.body(
-      `${t("compare.baseline")}: ${new Date(baseline.finishedAt).toLocaleString(locale)} · ${baseline.canonicalUrl}`,
+      `${t("compare.baseline")}: ${new Date(baseline.finishedAt).toLocaleString(language)} · ${baseline.canonicalUrl}`,
       9,
       [70, 70, 74],
     );
@@ -1584,7 +1581,7 @@ async function buildDossier(
       const chipWidth = w.chip(
         MARGIN,
         w.y - 4,
-        severityLabel(locale, finding.severity).toLocaleUpperCase(locale),
+        sLabel(finding.severity).toLocaleUpperCase(language),
         finding.severity === "medium" ? tone("warn") : tone("fail"),
         finding.severity === "medium"
           ? VERDICT_TINT.warn
@@ -1854,10 +1851,7 @@ async function buildDossier(
       }
       const citedIds = cites
         .slice(0, 4)
-        .map(
-          (finding) =>
-            `${finding.id} (${severityLabel(locale, finding.severity)})`,
-        );
+        .map((finding) => `${finding.id} (${sLabel(finding.severity)})`);
       captureLine(
         cites.length
           ? `${t("pdf.captureCites")}: ${citedIds.join(", ")}${
@@ -1947,8 +1941,8 @@ async function buildDossier(
     doc.setFontSize(8.5);
     doc.setTextColor(...INK_2);
     doc.text(
-      `${composition.pass} ${verdictLabel(locale, "pass")} - ${composition.warn} ${verdictLabel(locale, "warn")} - ` +
-        `${composition.fail} ${verdictLabel(locale, "fail")} - ${composition.manual} ${t("findings.manual")}`,
+      `${composition.pass} ${vLabel("pass")} - ${composition.warn} ${vLabel("warn")} - ` +
+        `${composition.fail} ${vLabel("fail")} - ${composition.manual} ${t("findings.manual")}`,
       MARGIN,
       w.y,
     );
@@ -1970,7 +1964,7 @@ async function buildDossier(
       doc.setFontSize(8.5);
       doc.setTextColor(120, 120, 126);
       doc.text(
-        `${finding.id} | ${finding.article} | ${severityLabel(locale, finding.severity)}`,
+        `${finding.id} | ${finding.article} | ${sLabel(finding.severity)}`,
         MARGIN,
         w.y,
       );
@@ -1978,11 +1972,7 @@ async function buildDossier(
       doc.setFont("Lato", "bold");
       doc.setFontSize(10);
       doc.setTextColor(...tone(finding.verdict));
-      doc.text(
-        `${verdictLabel(locale, finding.verdict)} - ${finding.title}`,
-        MARGIN,
-        w.y,
-      );
+      doc.text(`${vLabel(finding.verdict)} - ${finding.title}`, MARGIN, w.y);
       w.y += 13;
       if (finding.verdict !== "pass") {
         w.body(finding.detail, 9);
@@ -2689,7 +2679,7 @@ async function buildDossier(
     ],
     [
       t("evidence.sealedAt"),
-      new Date(result.seal.sealedAt).toLocaleString(locale),
+      new Date(result.seal.sealedAt).toLocaleString(language),
     ],
   ]);
   w.body(result.seal.verificationInstructions, 9);
@@ -2717,7 +2707,7 @@ async function buildDossier(
     );
     for (const refusal of refusals) {
       w.bullet(
-        `${new Date(refusal.at).toLocaleString(locale)} · ${refusal.file} — ${refusal.reason}`,
+        `${new Date(refusal.at).toLocaleString(language)} · ${refusal.file} — ${refusal.reason}`,
         9,
       );
     }
@@ -2750,9 +2740,9 @@ async function buildDossier(
     );
     for (const entry of priorDeletions) {
       w.bullet(
-        `${t("deleted.taken")}: ${new Date(entry.finishedAt).toLocaleString(locale)} · ` +
+        `${t("deleted.taken")}: ${new Date(entry.finishedAt).toLocaleString(language)} · ` +
           `${t("deleted.score")}: ${entry.score} · ` +
-          `${t("deleted.when")}: ${new Date(entry.deletedAt).toLocaleString(locale)}`,
+          `${t("deleted.when")}: ${new Date(entry.deletedAt).toLocaleString(language)}`,
         9,
       );
     }
@@ -2839,7 +2829,7 @@ async function buildDossier(
       doc.setFont("Lato", "bold");
       doc.setFontSize(7.5);
       doc.setTextColor(...LABEL);
-      doc.text(cell.label.toLocaleUpperCase(locale), x, pairTop);
+      doc.text(cell.label.toLocaleUpperCase(language), x, pairTop);
       doc.setFont("Lato", "bold");
       doc.setFontSize(24);
       doc.setTextColor(...INK);
@@ -2875,7 +2865,7 @@ async function buildDossier(
               t("attestation.pdfSeal"),
               seal.root.slice(0, 16) +
                 "… · " +
-                new Date(seal.sealedAt).toLocaleDateString(locale),
+                new Date(seal.sealedAt).toLocaleDateString(language),
             ],
           ]
         : [[t("attestation.pdfUnsigned"), counts]],
@@ -2951,12 +2941,9 @@ async function buildDossier(
       doc.setFont("Lato", "bold");
       doc.setFontSize(8);
       doc.setTextColor(...INK_2);
-      doc.text(
-        verdictLabel(locale, entry.result),
-        PAGE.width - MARGIN,
-        baseline,
-        { align: "right" },
-      );
+      doc.text(vLabel(entry.result), PAGE.width - MARGIN, baseline, {
+        align: "right",
+      });
       detail(t("attestation.method") + ": " + entry.method);
       detail(t("attestation.sample") + ": " + entry.sample, [48, 48, 52]);
       detail(
@@ -2964,7 +2951,7 @@ async function buildDossier(
           ": " +
           entry.attestedBy +
           " · " +
-          new Date(entry.attestedAt).toLocaleDateString(locale),
+          new Date(entry.attestedAt).toLocaleDateString(language),
       );
       if (entry.note) {
         detail(t("attestation.noteField") + ": " + entry.note, [90, 90, 95]);
@@ -2989,7 +2976,7 @@ async function buildDossier(
               " · " +
               item.sha256.slice(0, 12) +
               "… · " +
-              item.bytes.toLocaleString(locale) +
+              item.bytes.toLocaleString(language) +
               " bytes",
             [140, 140, 146],
           );
@@ -3023,7 +3010,7 @@ async function buildDossier(
     doc.setFontSize(7.5);
     doc.setTextColor(...LABEL);
     doc.text(
-      t("dossier.qrCaption").toLocaleUpperCase(locale),
+      t("dossier.qrCaption").toLocaleUpperCase(language),
       MARGIN,
       verifyTop + qrSize + 16,
     );
@@ -3033,7 +3020,7 @@ async function buildDossier(
   doc.setFontSize(7);
   doc.setTextColor(...LABEL);
   doc.text(
-    t("dossier.verifyLink").toLocaleUpperCase(locale),
+    t("dossier.verifyLink").toLocaleUpperCase(language),
     verifyX,
     verifyTop + 12,
   );
@@ -3054,7 +3041,11 @@ async function buildDossier(
   doc.setFont("Lato", "bold");
   doc.setFontSize(7);
   doc.setTextColor(...LABEL);
-  doc.text(t("dossier.verifyId").toLocaleUpperCase(locale), verifyX, idLabelY);
+  doc.text(
+    t("dossier.verifyId").toLocaleUpperCase(language),
+    verifyX,
+    idLabelY,
+  );
   doc.setFont("Lato", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(...INK);
@@ -3108,7 +3099,7 @@ async function buildDossier(
     [t("dossier.methodRoot"), result.seal.root],
     [
       t("pdf.conducted"),
-      `${new Date(result.startedAt).toLocaleString(locale)} - ${new Date(result.finishedAt).toLocaleString(locale)}`,
+      `${new Date(result.startedAt).toLocaleString(language)} - ${new Date(result.finishedAt).toLocaleString(language)}`,
     ],
   ]);
 
@@ -3185,7 +3176,7 @@ async function buildDossier(
     doc.setFont("Lato", "bold");
     doc.setFontSize(6.8);
     doc.setTextColor(...LABEL);
-    doc.text(text.toLocaleUpperCase(locale), MARGIN, sy);
+    doc.text(text.toLocaleUpperCase(language), MARGIN, sy);
     sy += 13;
   };
 
@@ -3215,10 +3206,9 @@ async function buildDossier(
   doc.setFontSize(9);
   doc.setTextColor(...FAINT);
   doc.text("/ 100", MARGIN + scoreWidth + 6, sy + 10);
-  const summaryChip = verdictLabel(
-    locale,
-    result.scorecard.verdict,
-  ).toLocaleUpperCase(locale);
+  const summaryChip = vLabel(result.scorecard.verdict).toLocaleUpperCase(
+    language,
+  );
   doc.setFont("Lato", "bold");
   doc.setFontSize(8);
   const summaryChipWidth = doc.getTextWidth(summaryChip) + 16;
@@ -3257,7 +3247,7 @@ async function buildDossier(
     t("dossier.summaryLead")
       .replace("{host}", host)
       .replace("{score}", String(result.scorecard.overall))
-      .replace("{verdict}", verdictLabel(locale, result.scorecard.verdict))
+      .replace("{verdict}", vLabel(result.scorecard.verdict))
       .replace("{open}", String(open.length))
       .replace("{total}", String(allFindings.length))
       .replace("{blocking}", String(blocking.length))
@@ -3422,7 +3412,7 @@ async function buildDossier(
   doc.setFont("Lato", "bold");
   doc.setFontSize(6.8);
   doc.setTextColor(...LABEL);
-  doc.text(t("dossier.readingKey").toLocaleUpperCase(locale), MARGIN, cy);
+  doc.text(t("dossier.readingKey").toLocaleUpperCase(language), MARGIN, cy);
   cy += 14;
   const keyRows: [RGB, string][] = [
     [VERDICT_FILL.pass, t("dossier.keyPass")],
@@ -3450,7 +3440,7 @@ async function buildDossier(
 
   doc.setProperties({
     title: `${host} - ${t("pdf.letterhead")}`,
-    subject: `${result.id} - ${t("dossier.summary")}: ${result.scorecard.overall}/100 (${verdictLabel(locale, result.scorecard.verdict)})`,
+    subject: `${result.id} - ${t("dossier.summary")}: ${result.scorecard.overall}/100 (${vLabel(result.scorecard.verdict)})`,
     author: result.provider?.name?.trim() || "Todiste",
     keywords: [
       result.canonicalUrl,
@@ -3483,6 +3473,32 @@ async function buildDossier(
 
   // Not `doc.save()`: see downloadBlob for why the library's own save path
   // silently loses the user gesture and never delivers the file.
+  /*
+   * The language of this edition, stated on its own page.
+   *
+   * A partly translated legal document that does not say so is worse than an
+   * untranslated one: the reader assumes the quotations were translated too.
+   * The note is printed only when the edition is not English, and it says which
+   * parts are German or Turkish and which are the source language.
+   */
+  if (language !== "en") {
+    doc.addPage();
+    w.y = MARGIN;
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(13);
+    doc.setTextColor(...INK);
+    doc.text(dossierText(language, "dossier.languageNoteTitle"), MARGIN, w.y);
+    w.y += 22;
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...INK_2);
+    const note = doc.splitTextToSize(
+      dossierText(language, "dossier.languageNote"),
+      PAGE.width - MARGIN * 2,
+    ) as string[];
+    doc.text(note, MARGIN, w.y);
+  }
+
   return {
     blob: doc.output("blob") as Blob,
     filename: dossierFilename(result.target, result.finishedAt),

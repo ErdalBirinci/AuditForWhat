@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, type VerifyAuditResponse } from "../api";
 import type { T } from "../i18n";
 import { printedRootMatches } from "../lib/annexRoot";
+import { verifyPageBase } from "../lib/verifyLink";
 import { KeyValue, Notice, StatusChip } from "./ui";
 
 /**
@@ -57,6 +58,14 @@ export function VerifyView({ t }: { t: T }) {
         <h1 className="hero-title">{t("verify.title")}</h1>
         <p className="mx-auto mt-4 max-w-[58ch] text-[15.5px] leading-relaxed text-ink-2">
           {t("verify.body")}
+        </p>
+        <p className="mx-auto mt-3 max-w-[58ch] text-[13px] leading-relaxed">
+          <a
+            className="underline decoration-line underline-offset-4 hover:text-ink"
+            href={`${verifyPageBase()}offline/`}
+          >
+            {t("verify.offline")}
+          </a>
         </p>
         <form onSubmit={submit} className="mx-auto mt-6 max-w-[560px]">
           <label htmlFor="verify-id" className="label mb-1.5 block">

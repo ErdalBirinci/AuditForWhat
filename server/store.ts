@@ -55,6 +55,20 @@ const directory =
   process.env.SA_PERSIST_DIR ?? join(process.cwd(), "data", "audits");
 const maxAudits = Math.max(1, config.store.maxAudits);
 const cacheLimit = persisted ? Math.max(1, config.store.cacheSize) : maxAudits;
+/**
+ * How long a record may stay, independent of how many there are.
+ *
+ * `SA_MAX_AUDITS` is a memory ceiling: an idle store keeps its oldest record
+ * forever, which is the wrong default for evidence about somebody else's
+ * website. A non-zero day count drops anything finished before the cutoff, so
+ * the operator can say "ninety days" and mean it. Zero is the old behaviour and
+ * the default, because deleting evidence is never something to opt out of by
+ * accident.
+ */
+const retentionDays = Math.max(0, config.store.retentionDays);
+const RETENTION_MS = retentionDays * 86_400_000;
+/** How many records this process has dropped under the age policy. */
+let prunedByAge = 0;
 
 /** Audit ids are generated here, but a caller-supplied value could reach a
  *  file path. Only this shape is ever used to build one. */
@@ -69,6 +83,8 @@ export interface AuditSummary {
   id: string;
   target: string;
   canonicalUrl: string;
+  /** The client a read-only token may open this record for, when assigned. */
+  clientId?: string;
   finishedAt: string;
   durationMs: number;
   score: number;
@@ -110,6 +126,7 @@ function summaryOf(result: AuditResult): AuditSummary {
     id: result.id,
     target: result.target,
     canonicalUrl: result.canonicalUrl,
+    ...(result.clientId ? { clientId: result.clientId } : {}),
     finishedAt: result.finishedAt,
     durationMs: result.durationMs,
     score: result.scorecard.overall,
@@ -127,6 +144,7 @@ function isSummary(value: unknown): value is AuditSummary {
     typeof row.id === "string" &&
     SAFE_ID.test(row.id) &&
     typeof row.target === "string" &&
+    (row.clientId === undefined || typeof row.clientId === "string") &&
     typeof row.finishedAt === "string" &&
     typeof row.score === "number"
   );
@@ -189,9 +207,54 @@ function loadPersisted(): void {
   summaries.clear();
   for (const summary of ordered) summaries.set(summary.id, summary);
   evict();
+  pruneExpired();
+}
+
+/** Remove one record's files and captures, keeping the deletion off the
+ *  summaries list — the caller has already decided it is gone. */
+function dropFiles(id: string): void {
+  if (!persisted || !SAFE_ID.test(id)) return;
+  for (const file of [auditFile(id), summaryFile(id)]) {
+    try {
+      rmSync(file);
+    } catch {
+      /* already gone */
+    }
+  }
+  try {
+    rmSync(join(screenshotRoot(), id), { recursive: true, force: true });
+  } catch {
+    /* a capture directory that will not go must not keep the record */
+  }
+}
+
+/**
+ * Drop every record finished before the retention cutoff.
+ *
+ * Run on boot and after every save rather than on a timer: this process has no
+ * scheduler of its own for the store, and a policy that only acts when somebody
+ * restarts is a policy an idle deployment never applies. The count is kept so
+ * `/api/health` can say the policy is doing something instead of asking an
+ * operator to trust it.
+ */
+export function pruneExpired(now = Date.now()): number {
+  if (!retentionDays) return 0;
+  const cutoff = now - RETENTION_MS;
+  let dropped = 0;
+  for (const [id, summary] of summaries) {
+    const finished = Date.parse(summary.finishedAt);
+    if (!Number.isFinite(finished) || finished >= cutoff) continue;
+    summaries.delete(id);
+    resident.delete(id);
+    dropFiles(id);
+    dropped += 1;
+  }
+  prunedByAge += dropped;
+  return dropped;
 }
 
 function evict(): void {
+  pruneExpired();
   while (summaries.size > maxAudits) {
     const oldest = summaries.keys().next().value;
     if (oldest === undefined) break;
@@ -225,6 +288,23 @@ function remember(result: AuditResult): void {
 
 export function saveAudit(result: AuditResult): void {
   const summary = summaryOf(result);
+  /*
+   * A record that is already outside the retention window is not brought back
+   * by being saved.
+   *
+   * The prune runs below, before the files are written, so an expired record
+   * used to be dropped from the list and then have its JSON written to disk a
+   * few lines later — gone from the console, present on the volume, and no
+   * longer covered by the policy that was supposed to delete it. Refusing the
+   * write is the only order that leaves nothing behind.
+   */
+  if (
+    retentionDays > 0 &&
+    Date.parse(result.finishedAt) < Date.now() - RETENTION_MS
+  ) {
+    prunedByAge += 1;
+    return;
+  }
   summaries.delete(result.id);
   summaries.set(result.id, summary);
   remember(result);
@@ -421,17 +501,33 @@ export function listAudits(): AuditSummary[] {
     .map((summary) => ({ ...summary }));
 }
 
+/**
+ * The records one client token may read.
+ *
+ * Filtered by the assignment written into the record, never by a value the
+ * caller supplied: a client id in a URL is a claim, and this is the answer to
+ * "what is mine". A record with no assignment belongs to the operator alone.
+ */
+export function listAuditsFor(clientId: string): AuditSummary[] {
+  if (!clientId) return [];
+  return listAudits().filter((summary) => summary.clientId === clientId);
+}
+
 /** How much this process is holding, for `/api/health`. */
 export function storeStats(): {
   audits: number;
   resident: number;
   maxAudits: number;
   persisted: boolean;
+  retentionDays: number;
+  prunedByAge: number;
 } {
   return {
     audits: summaries.size,
     resident: resident.size,
     maxAudits,
     persisted,
+    retentionDays,
+    prunedByAge,
   };
 }

@@ -1,6 +1,6 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Resend } from "resend";
@@ -13,6 +13,7 @@ import { dossierFilename } from "../src/shared/dossierName.js";
 import { config, ROOT } from "./config.js";
 import { findBrowser } from "./util/browser.js";
 import { requireOperator, tokenConfigured } from "./auth.js";
+import { clientIdFor } from "./clientAccess.js";
 import { driftBetween, notifyDrift, previousAudit } from "./alerts.js";
 import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
 import { parseProvider } from "./provider.js";
@@ -66,7 +67,13 @@ import {
 } from "../src/shared/shareTtl.js";
 import { auditQueue } from "./queue.js";
 import { BlockedTargetError, inspectTarget } from "./util/target.js";
+import {
+  parseCredentials,
+  withAuditCredentials,
+} from "./util/auditCredentials.js";
 import { runAudit } from "./engine/orchestrator.js";
+import { compareFindings } from "./engine/recheck.js";
+import { createZip, type ZipEntry } from "./util/zip.js";
 import { RULES_VERSION } from "./engine/rule-version.js";
 import {
   EvidenceLedger,
@@ -101,6 +108,7 @@ import {
   deleteAudit,
   getAudit,
   listAudits,
+  listAuditsFor,
   persistenceEnabled,
   readScreenshot,
   restoreScreenshot,
@@ -734,6 +742,44 @@ export function buildApp(): express.Express {
      */
     const sector = isSector(req.body?.sector) ? req.body.sector : null;
 
+    /*
+     * Per-audit credentials for a staging site, a password-protected preview or
+     * a login session captured from the operator's own browser.
+     *
+     * Never stored: they travel in an async context to the transport and are
+     * gone when the run ends. The parser refuses the headers that change how a
+     * request is routed rather than who is asking, and the target guard has
+     * already run before any of this reaches a socket.
+     */
+    const parsedCredentials = parseCredentials(req.body?.credentials);
+    if (parsedCredentials.error) {
+      res.status(400).json({ error: parsedCredentials.error });
+      return;
+    }
+    const credentials = parsedCredentials.credentials;
+
+    /*
+     * Whose read path this record belongs on.
+     *
+     * An operator assignment: the audit still runs under the operator token,
+     * and the id only decides which client token can open the finished record.
+     * A malformed value is refused rather than dropped, because a typo that
+     * silently unfiled the dossier would be found by the client who cannot see
+     * it, not by the person who typed it.
+     */
+    const assignedClient =
+      typeof req.body?.client === "string" &&
+      /^[A-Za-z0-9_-]{1,64}$/.test(req.body.client.trim())
+        ? req.body.client.trim()
+        : null;
+    if (req.body?.client !== undefined && !assignedClient) {
+      res.status(400).json({
+        error:
+          "`client` must be 1-64 characters of letters, digits, hyphens or underscores.",
+      });
+      return;
+    }
+
     /**
      * Before any stream is opened: is this address something an audit may
      * read, and is there a slot to run it in?
@@ -803,25 +849,28 @@ export function buildApp(): express.Express {
        * caller that disconnects while waiting is pulled out of the line by the
        * abort signal instead of starting minutes later into a closed socket.
        */
-      const result = await auditQueue.run(async (ticket) => {
-        if (ticket.waited) {
-          write({
-            type: "log",
-            level: "info",
-            message: `Queued behind ${ticket.position} audit(s); ${auditQueue.snapshot.running} running, ${auditQueue.snapshot.queued} waiting.`,
-            at: new Date().toISOString(),
+      const result = await withAuditCredentials(credentials, () =>
+        auditQueue.run(async (ticket) => {
+          if (ticket.waited) {
+            write({
+              type: "log",
+              level: "info",
+              message: `Queued behind ${ticket.position} audit(s); ${auditQueue.snapshot.running} running, ${auditQueue.snapshot.queued} waiting.`,
+              at: new Date().toISOString(),
+            });
+          }
+          return runAudit({
+            region,
+            sector,
+            url: target,
+            operator,
+            provider,
+            clientId: assignedClient,
+            emit: write,
+            signal: controller.signal,
           });
-        }
-        return runAudit({
-          region,
-          sector,
-          url: target,
-          operator,
-          provider,
-          emit: write,
-          signal: controller.signal,
-        });
-      }, controller.signal);
+        }, controller.signal),
+      );
       // Read the predecessor before the new record joins the store: after the
       // save, "the audit before this one" would have to exclude itself by id,
       // which works today and breaks the day two audits share an id.
@@ -2032,6 +2081,265 @@ export function buildApp(): express.Express {
       changes,
       regressions: worse,
     });
+  });
+
+  /**
+   * Re-read the pages a record was built from and report what moved.
+   *
+   * A full audit answers "is this site compliant"; this answers "did the fix
+   * land", against the same controls and only the pages that carried their
+   * evidence. It is still a real audit — new record, new chain, new seal, saved
+   * to the same store — because a re-check whose second reading is not itself
+   * evidence would be an opinion about a fix rather than a measurement of it.
+   */
+  app.post("/api/audits/:id/recheck", auditLimiter, async (req, res) => {
+    const prior = getAudit(String(req.params.id ?? ""));
+    if (!prior) {
+      res.status(404).json({ error: "That audit is not in this process." });
+      return;
+    }
+
+    const requested = Array.isArray(req.body?.paths)
+      ? (req.body.paths as unknown[])
+          .filter((path): path is string => typeof path === "string")
+          .map((path) => path.trim())
+          .filter(Boolean)
+          .slice(0, 12)
+      : [];
+    if (req.body?.paths !== undefined && requested.length === 0) {
+      res.status(400).json({ error: "`paths` must be a list of URLs." });
+      return;
+    }
+
+    const seeds = [
+      ...new Set(
+        requested.length
+          ? requested
+          : (prior.crawl?.pages ?? []).map((page) => page.url),
+      ),
+    ].slice(0, 12);
+    const target = prior.canonicalUrl || prior.target;
+    const reachable = await inspectTarget(target);
+    if (!reachable.allowed) {
+      res.status(400).json({
+        error: new BlockedTargetError(
+          reachable.reason ?? "the target is not a public address",
+        ).message,
+        code: "private-target",
+      });
+      return;
+    }
+    if (!auditQueue.hasRoom()) {
+      res.status(429).json({
+        error:
+          "Every audit slot is busy and the queue is full. Try again once a running audit finishes.",
+        code: "queue-full",
+        queue: auditQueue.snapshot,
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    try {
+      const result = await auditQueue.run(
+        () =>
+          runAudit({
+            url: target,
+            operator: prior.operator ?? null,
+            provider: prior.provider ?? null,
+            clientId: prior.clientId ?? null,
+            region: prior.territoriality?.declaredRegion ?? null,
+            sector: prior.sector ?? null,
+            seeds,
+            // A re-check is read from the response, not watched: there is no
+            // stream to carry phase events, and dropping them keeps the run
+            // from buffering events nobody reads.
+            emit: () => undefined,
+            signal: controller.signal,
+          }),
+        controller.signal,
+      );
+      saveAudit(result);
+      const comparison = compareFindings(
+        prior.frameworks.flatMap((framework) => framework.findings),
+        result.frameworks.flatMap((framework) => framework.findings),
+      );
+      res.json({
+        previous: {
+          id: prior.id,
+          finishedAt: prior.finishedAt,
+          score: prior.scorecard.overall,
+          verdict: prior.scorecard.verdict,
+        },
+        audit: {
+          id: result.id,
+          finishedAt: result.finishedAt,
+          score: result.scorecard.overall,
+          verdict: result.scorecard.verdict,
+        },
+        pages: seeds,
+        comparison,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: `The re-check could not complete: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      });
+    }
+  });
+
+  /*
+   * The read-only client surface.
+   *
+   * A client token names exactly one client id, and every handler filters by
+   * that id rather than by anything in the path. A dossier that belongs to
+   * another client answers 404, not 403: whether an id exists is not a fact to
+   * hand a stranger, and the two answers would let one client enumerate
+   * another's records.
+   */
+  app.get("/api/client/audits", (req, res) => {
+    const clientId = clientIdFor(req);
+    if (!clientId) {
+      res.status(401).json({
+        error:
+          "This route requires a client token. Send it as `Authorization: Bearer <token>`; tokens are configured in SA_CLIENT_TOKENS on the engine.",
+        code: "unauthorized",
+      });
+      return;
+    }
+    res.setHeader("cache-control", "no-store");
+    res.json({ clientId, audits: listAuditsFor(clientId) });
+  });
+
+  const clientAudit = (
+    req: Request,
+    res: Response,
+  ): {
+    clientId: string;
+    audit: NonNullable<ReturnType<typeof getAudit>>;
+  } | null => {
+    const clientId = clientIdFor(req);
+    if (!clientId) {
+      res.status(401).json({
+        error:
+          "This route requires a client token. Send it as `Authorization: Bearer <token>`.",
+        code: "unauthorized",
+      });
+      return null;
+    }
+    const audit = getAudit(String(req.params.id ?? ""));
+    if (!audit || audit.clientId !== clientId) {
+      res.status(404).json({ error: "That audit is not in this process." });
+      return null;
+    }
+    return { clientId, audit };
+  };
+
+  app.get("/api/client/audits/:id", (req, res) => {
+    const found = clientAudit(req, res);
+    if (!found) return;
+    res.setHeader("cache-control", "no-store");
+    res.json(found.audit);
+  });
+
+  app.get("/api/client/audits/:id/dossier", (req, res) => {
+    const found = clientAudit(req, res);
+    if (!found) return;
+    res.setHeader("cache-control", "no-store");
+    res.setHeader(
+      "content-disposition",
+      `attachment; filename="${dossierFilename(found.audit.target, found.audit.finishedAt)}"`,
+    );
+    res.json(found.audit);
+  });
+
+  /**
+   * One archive: the record, its captures, and a manifest that hashes them.
+   *
+   * The three exports and the capture folder are the same evidence in four
+   * places, and a client forwarding them one at a time is how a dossier arrives
+   * incomplete. The manifest is what makes the archive checkable after the
+   * fact: every member but the manifest itself is named with its SHA-256 and
+   * size, so a missing or altered capture is visible without trusting the
+   * archive.
+   *
+   * The manifest is not sealed. Sealing it would change the record it
+   * describes, and the record's own seal already covers everything the archive
+   * carries — the hashes are a convenience, not a second authority.
+   */
+  app.get("/api/audits/:id/bundle", (req, res) => {
+    const audit = getAudit(String(req.params.id ?? ""));
+    if (!audit) {
+      res.status(404).json({ error: "That audit is not in this process." });
+      return;
+    }
+
+    const sha256 = (bytes: Buffer): string =>
+      createHash("sha256").update(bytes).digest("hex");
+    const files: ZipEntry[] = [];
+    const members: { name: string; sha256: string; bytes: number }[] = [];
+    const add = (name: string, data: Buffer): void => {
+      files.push({ name, data });
+      members.push({ name, sha256: sha256(data), bytes: data.length });
+    };
+
+    add("dossier.json", Buffer.from(JSON.stringify(audit), "utf8"));
+    for (const page of audit.crawl.pages) {
+      for (const capture of capturesOf(page)) {
+        const bytes = readScreenshot(audit.id, capture.file);
+        // A capture the record lists but this host no longer holds is left out
+        // and stays listed in the record: the archive says what it contains,
+        // and the dossier says what the audit saw.
+        if (bytes) add(`captures/${capture.file}`, bytes);
+      }
+    }
+
+    const manifest = {
+      auditId: audit.id,
+      target: audit.target,
+      finishedAt: audit.finishedAt,
+      generatedAt: new Date().toISOString(),
+      seal: {
+        root: audit.seal.root,
+        keyId: audit.seal.keyId,
+        ledgerVersion: audit.seal.ledgerVersion ?? null,
+        entries: audit.ledger.length,
+      },
+      members,
+    };
+    files.push({
+      name: "manifest.json",
+      data: JSON.stringify(manifest, null, 2),
+    });
+    files.push({
+      name: "README.txt",
+      data: [
+        "Todiste evidence bundle",
+        "",
+        "dossier.json  the sealed record: ledger, seal and findings.",
+        "captures/     the rendered pages the record refers to.",
+        "manifest.json SHA-256 and size of every member above.",
+        "",
+        "Check the record without this engine:",
+        "  npm run verify -- dossier.json --key ./data/operator.key",
+        "or drop dossier.json on the dossier verification page",
+        "(/offline/ on the public site) — no upload, no server.",
+        "",
+        "The manifest's hashes are a convenience, not a signature.",
+        "The seal over the record is the signature.",
+      ].join("\n"),
+    });
+
+    const zip = createZip(files);
+    const stem = dossierFilename(audit.target, audit.finishedAt).replace(
+      /\.[a-z0-9]+$/i,
+      "",
+    );
+    res.setHeader("content-type", "application/zip");
+    res.setHeader("content-disposition", `attachment; filename="${stem}.zip"`);
+    res.setHeader("cache-control", "no-store");
+    res.send(zip);
   });
 
   /**

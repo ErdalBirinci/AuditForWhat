@@ -9,6 +9,7 @@ import { getAudit, listAudits, saveAudit } from "./store.js";
 import { regressionSignals } from "./regression.js";
 import { notifyDrift } from "./alerts.js";
 import { readTriage } from "./triage.js";
+import { buildDigest } from "./digest.js";
 import type { AuditResult } from "./types.js";
 
 /**
@@ -295,7 +296,65 @@ export function startScheduler(tickMs = 60_000): () => void {
   const timer = setInterval(tick, tickMs);
   timer.unref?.();
   tick();
-  return () => clearInterval(timer);
+
+  /*
+   * The weekly digest runs on its own clock.
+   *
+   * Deliberately not on start-up: a restart is a deploy, not a week, and a
+   * mailbox that receives a digest every time the machine is recycled is a
+   * mailbox that filters it. The first one arrives one interval after boot.
+   */
+  const hours = Math.max(
+    1,
+    Number.parseInt(process.env.DIGEST_INTERVAL_HOURS ?? "", 10) || 168,
+  );
+  const digestTimer = setInterval(() => {
+    void sendWeeklyDigest(hours).catch((error: unknown) => {
+      console.error("[scheduler] weekly digest failed:", error);
+    });
+  }, hours * 3_600_000);
+  digestTimer.unref?.();
+
+  return () => {
+    clearInterval(timer);
+    clearInterval(digestTimer);
+  };
+}
+
+/**
+ * Mail the operator one summary of the window.
+ *
+ * Off unless `DIGEST_EMAIL_TO` and a mail key are both set: an operator who did
+ * not ask for a weekly mail should not get one, and a mail key alone is used by
+ * the order and regression paths. A send that fails is logged, never retried in
+ * a loop — the records are on disk and the next interval will carry them.
+ */
+async function sendWeeklyDigest(windowHours: number): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const to = (process.env.DIGEST_EMAIL_TO ?? "").trim();
+  if (!apiKey || !to) return;
+
+  const digest = buildDigest(
+    listAudits(),
+    listSchedules(),
+    new Date(),
+    Math.max(1, Math.round(windowHours / 24)),
+  );
+  if (!digest) return;
+
+  const outcome = await new Resend(apiKey).emails.send({
+    from: process.env.ORDER_FROM?.trim() || "onboarding@resend.dev",
+    to,
+    subject: digest.subject,
+    text: digest.text,
+  });
+  if (outcome.error) {
+    console.error("[scheduler] weekly digest rejected", outcome.error);
+    return;
+  }
+  console.log(
+    `[scheduler] weekly digest sent: ${digest.audits} audit(s), average ${digest.average}/100`,
+  );
 }
 
 /**

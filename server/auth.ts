@@ -75,6 +75,14 @@ const OPEN_PATHS = new Set([
  *  not the operator: the customer checking a dossier, and the person a share
  *  link was handed to. Their secret is the id or the token itself. */
 const OPEN_PREFIXES = [
+  /*
+   * The read-only client surface. Open to the operator middleware because the
+   * caller is a client with a scoped token and no operator token; each handler
+   * checks that token itself and filters by the client id it names. A path
+   * that answered 401 to every client would make the token unusable, and a
+   * path admitted without that check would be the whole store.
+   */
+  /^\/api\/client\//,
   /^\/api\/share\//,
   /^\/api\/verify\//,
   // The classification tables. They describe vendors, not customers: the same

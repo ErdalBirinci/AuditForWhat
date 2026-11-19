@@ -7,7 +7,7 @@ import {
   identifyVendor,
   isConsentManagerCookie,
 } from "./trackers.js";
-import type { ConsentProbeResult } from "./consentProbe.js";
+import { viewportAsymmetry, type ConsentProbeResult } from "./consentProbe.js";
 import { readMarkupCategoryLabels } from "./cookieTable.js";
 
 const CMP_SIGNATURES: { id: RegExp; name: string }[] = [
@@ -377,6 +377,44 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
     );
   }
 
+  /*
+   * The same banner at phone width.
+   *
+   * A hierarchy can be a media query: the accept control stays a full-width
+   * button while the decline control is moved below the fold, collapsed into a
+   * link, or hidden outright. The desktop reading cannot see that, and a report
+   * that measured one viewport and spoke for every visitor would be overstating
+   * its coverage in exactly the direction the operator is least likely to
+   * check.
+   */
+  const mobile = input.probe?.mobile ?? null;
+  const asymmetry = viewportAsymmetry(
+    input.probe?.prominence,
+    mobile,
+    input.probe?.bannerVisibleBefore,
+  );
+  if (asymmetry === "hidden") {
+    suspiciousPatterns.push(
+      `Measured at ${mobile?.width}x${mobile?.height}px, the page painted no consent control inside the phone viewport at all, while the desktop pass found one. A refusal route that is not on the screen a phone shows is not as easy as the acceptance, and the parity Art. 7(3) GDPR and the EDPB Guidelines 05/2020 require is a property of every layout the site serves.`,
+    );
+  } else if (asymmetry === "reject-missing") {
+    suspiciousPatterns.push(
+      `Measured at ${mobile?.width}x${mobile?.height}px, the banner painted an accept control (${mobile?.accept?.width}x${mobile?.accept?.height}px) and no decline control with area on screen, although the desktop layout offered both. The choice a visitor is given depends on the device they use, which is the visual-interference pattern the EDPB describes in the layout most visitors actually see.`,
+    );
+  } else if (asymmetry === "more-unequal") {
+    suspiciousPatterns.push(
+      `At ${mobile?.width}x${mobile?.height}px the accept control is ${mobile?.accept?.width}x${mobile?.accept?.height}px at ${mobile?.accept?.fontSize}px type and the decline control ${mobile?.reject?.width}x${mobile?.reject?.height}px at ${mobile?.reject?.fontSize}px: equal on the desktop layout, a hierarchy on the phone one. The measurement is per viewport, so the difference is recorded rather than averaged away.`,
+    );
+  } else if (asymmetry === "none") {
+    suspiciousPatterns.push(
+      `Measured again at ${mobile?.width}x${mobile?.height}px, the banner painted both controls with the same relationship it showed on the desktop (${mobile?.parity}). The layout does not change the choice a phone visitor is offered.`,
+    );
+  } else if (mobile && !mobile.measured && mobile.reason) {
+    suspiciousPatterns.push(
+      `The phone-width pass could not measure this page (${mobile.reason}), so the banner's layout at ${mobile.width}x${mobile.height}px is unverified rather than found equal.`,
+    );
+  }
+
   /* The granular pass: a category switched off, saved, reloaded, and counted. */
   const granular = input.probe?.granular ?? null;
   if (granular && granular.switchedOff.length > 0) {
@@ -440,6 +478,10 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
   // costs what an ignored refusal costs: Art. 7(3) makes the two equal.
   if (withdrawal?.reopened && withdrawal.firedAfterWithdrawal.length > 0)
     score -= 20;
+  // A control that exists on one layout and not the other is the same harm as
+  // a control that was never offered, to the visitors on that layout.
+  if (asymmetry === "hidden" || asymmetry === "reject-missing") score -= 15;
+  else if (asymmetry === "more-unequal") score -= 10;
 
   const gpcSupported =
     GPC.test(fullText) ||
@@ -515,6 +557,7 @@ export function analyseConsent(input: ConsentInput): ConsentObservation {
           prominence: input.probe.prominence ?? null,
           withdrawal: input.probe.withdrawal ?? null,
           granular: input.probe.granular ?? null,
+          mobile: input.probe.mobile ?? null,
         }
       : undefined,
     score: Math.max(0, Math.min(100, score)),

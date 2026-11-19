@@ -114,6 +114,7 @@ const recordMatches =
     ? EvidenceLedger.recordDigestOf(audit) === audit.seal.recordDigest
     : null;
 
+const stamp = audit.seal.trustedTimestamp;
 const lines = [
   `Target            ${audit.target}`,
   `Finished          ${audit.finishedAt}`,
@@ -126,6 +127,13 @@ const lines = [
       : recordMatches
         ? "yes"
         : "NO — a field was edited after sealing"
+  }`,
+  `Trusted time      ${
+    !stamp
+      ? "not anchored — no RFC 3161 token on this seal"
+      : stamp.state === "stamped" && stamp.imprintMatches
+        ? `${stamp.genTime ?? "time not read"} by ${stamp.authority ?? "an unrecorded authority"} — token binds this root; check its signature with: openssl ts -verify -in token.der -CAfile tsa-chain.pem`
+        : `NOT ESTABLISHED — ${stamp.reason ?? stamp.state}`
   }`,
 ];
 
