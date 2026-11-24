@@ -84,10 +84,19 @@ export function Hud({
 
   const overall = useMemo(() => {
     if (!phases.length) return 0;
-    const done = phases.filter((p) => p.status === "done").length;
+    // The engine announces a phase when it starts, so `phases` only ever holds
+    // the ones already reached. Dividing by that count made the meter jump to
+    // 95% while six of the twelve phases were still queued — the screen read as
+    // finished for the minute of work that remained. The denominator is the
+    // full list above, and a failure or a skip is a phase that is over.
+    const settled = phases.filter(
+      (p) =>
+        p.status === "done" || p.status === "skipped" || p.status === "failed",
+    ).length;
     const running = phases.find((p) => p.status === "running");
-    return Math.round(
-      ((done + (running?.progress ?? 0)) / phases.length) * 100,
+    return Math.min(
+      100,
+      Math.round(((settled + (running?.progress ?? 0)) / PHASES.length) * 100),
     );
   }, [phases]);
 

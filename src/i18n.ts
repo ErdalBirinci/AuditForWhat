@@ -262,6 +262,7 @@ const en: Dict = {
   "phase.scripts": "Script and tracker tracing",
   "phase.consent": "Consent and form validation",
   "phase.accessibility": "WCAG 2.1 AA markers",
+  "phase.services": "Service surface",
   "phase.inspection": "Deep inspection",
   "phase.regulatory": "Regulatory mapping",
   "phase.intelligence": "Intelligence layer",

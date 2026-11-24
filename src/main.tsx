@@ -63,19 +63,18 @@ const isPublic =
   /(^|\/)share\//.test(window.location.pathname) ||
   /(^|\/)verify\/?$/.test(window.location.pathname);
 
-/* The demo is the frozen record and only that, even when this build also knows
-   where the operator's engine lives: a visitor opening the demo is reading a
-   sample dossier, and the alternative is a token prompt on a sales page. The
+/* A built demo is the frozen record and only that, even when this build also
+   knows where the operator's engine lives: a visitor opening the demo is reading
+   a sample dossier, and the alternative is a token prompt on a sales page. The
    console below is the opposite case — it exists to reach that engine.
 
-   Development is the third case. The origin in dev *is* the console (see
-   `isDemo` above), so freezing it would pin the one surface that has an engine
-   on the desk to the sample — the console would open, probe nothing, and say no
-   audit service was attached while `npm run dev:server` was running beside it.
-   `?audit=` keeps the exemption too: a real record id is what a developer opens
-   the console to look at. */
-const isDevOrigin = import.meta.env.DEV && window.location.pathname === "/";
-if (isDemo && !isConsole && !isDevOrigin) freezeRuntime();
+   Development is the third case, and none of it freezes. The auditor is what is
+   being worked on, and it is reached at both `/` and its real address, `/demo/`.
+   Freezing only the root left the screen a developer actually opens — the one
+   the router names — pinned to the sample, saying no audit service was attached
+   while `npm run dev:server` was running beside it. A production build still
+   freezes; only the dev server is exempt. */
+if (isDemo && !isConsole && !import.meta.env.DEV) freezeRuntime();
 
 /* In development every page arrives through `index.html`, whose <title> is the
    sales one — the tab would keep a price in it while the product is on screen.
