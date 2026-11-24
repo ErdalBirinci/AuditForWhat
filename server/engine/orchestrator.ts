@@ -142,6 +142,15 @@ export interface AuditOptions {
    * the two records can be diffed by control id.
    */
   seeds?: string[] | null;
+  /**
+   * A page budget smaller than the deployment's, for the public demo.
+   *
+   * The audit that runs from `/demo/` is anonymous and unpaying, so it reads
+   * the landing page and the documents it links to rather than the fifteen a
+   * paid audit is allowed — and it never spends a slice of that budget on a
+   * sitemap, which on a large site could name a thousand URLs.
+   */
+  maxPages?: number | null;
   emit: (event: AuditEvent) => void;
   signal?: AbortSignal;
 }
@@ -409,8 +418,14 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // the two records harder to compare.
     maxPages: seeded.length
       ? Math.min(config.crawl.maxPages, seeded.length + 1)
-      : config.crawl.maxPages,
-    sitemapPages: seeded.length ? 0 : config.crawl.sitemapPages,
+      : (options.maxPages ?? config.crawl.maxPages),
+    /* A run given an explicit budget is the public demo: it reads what the
+       landing page links to and does not spend the same budget again on a
+       sitemap. */
+    sitemapPages:
+      seeded.length || options.maxPages !== undefined
+        ? 0
+        : config.crawl.sitemapPages,
     seedUrls: seeded,
     maxDepth: config.crawl.maxDepth,
     concurrency: config.crawl.concurrency,

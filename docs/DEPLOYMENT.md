@@ -184,8 +184,8 @@ nothing stops the publish rather than shipping it.
 
 ```
 index.html           the sales page
-demo/index.html      the auditor shell, static: it probes /api/health, finds no
-                     service, and serves the recorded example.com dossier
+demo/index.html      the auditor shell: frozen for reads, and able to start a
+                     bounded audit on the engine's open /api/demo/audits route
 MPR/index.html       the operator console: the same auditor behind a passphrase
 404.html             the fallback the two read-only routes (share, verify) need
 assets/*             hashed JS, CSS and fonts
@@ -199,11 +199,20 @@ the guard enforces each of those by name.
 
 ## What the demo does and does not do
 
-`/demo/` is the real auditor bundle with a frozen record, and it is public on
-purpose: it is how a buyer sees what they get. It does not crawl, because a
-static host runs no process, and it says so on the start screen rather than
-failing with a network error. It carries no credential and reaches no endpoint
-other than its own origin, which serves no `/api` at all.
+`/demo/` is the real auditor bundle, and it is public on purpose: it is how a
+buyer sees what they get. It does crawl, on the engine's one open route —
+`POST /api/demo/audits` — which runs the same orchestrator as a paid audit with
+a page budget of `DEMO_AUDIT_MAX_PAGES` (three by default), no sitemap, no
+operator field and no change notification, behind `RATE_LIMIT_DEMO_AUDITS` per
+caller per ten minutes. The screen says that before the form: a visitor is told
+the run is real and small.
+
+The route is open because a demo is not a token prompt. What the visitor cannot
+do is read the store: the record is saved like any other, but every read stays
+behind the operator token, so the stream they watched is the copy they get and
+its id never appears in their URL. A build made with no `VITE_API_BASE` and no
+readable pointer has no engine to ask, and falls back to the frozen sample in
+`src/sample/` with the old notice.
 
 If the demo should ever stop being public, remove `demo/index.html` from the
 build inputs in `vite.config.ts`; the guard will then require only the sales

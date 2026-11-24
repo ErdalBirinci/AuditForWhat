@@ -29,6 +29,11 @@ COPY MPR ./MPR
 # is needed here.
 COPY legal ./legal
 COPY verify ./verify
+# The offline verifier's shell. It is a Vite entry (`vite.config.ts` names
+# `offline/index.html`), so an image that does not carry the directory fails at
+# `npm run build` with UNRESOLVED_ENTRY — a deploy that never reaches the host,
+# reported as a build failure rather than as a missing page.
+COPY offline ./offline
 # The documents an auditor reads before asking a question. Each is a Vite
 # input, so an image that does not carry it fails the build on a missing
 # entry rather than shipping a site without its notices.

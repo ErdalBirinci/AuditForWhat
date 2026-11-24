@@ -51,6 +51,15 @@ const OPEN_PATHS = new Set([
      guarded the same way: a rate limit, the target check, and nothing stored
      but the address the caller chose to send. */
   "/api/precheck/report",
+  /* The public demo's own audit route.
+
+     The demo screen is not a token prompt and cannot become one: the visitor
+     is being shown what the product does. So it gets exactly one open route,
+     and everything that route may do is bounded on the route itself — three
+     pages, no sitemap, a queue slot, and a per-caller ceiling — rather than by
+     a credential the visitor does not have. Reads stay behind the operator
+     token, so nothing on this route can list the store back. */
+  "/api/demo/audits",
   "/api/stats/distribution",
   /* The sales page's case cards. Counts and outcomes, no target and no id: the
      same bytes for every reader, and the page that makes the claim has to be

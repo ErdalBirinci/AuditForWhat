@@ -190,6 +190,7 @@ The sales page is static, so the calls a static page cannot make live here or in
 | --- | --- | --- | --- |
 | `POST` | `/api/precheck` | open | The free one-page check |
 | `POST` | `/api/precheck/report` | open | That check as a PDF |
+| `POST` | `/api/demo/audits` | open | The public demo's audit: the real pipeline, `DEMO_AUDIT_MAX_PAGES` pages, per-caller ceiling |
 | `GET` | `/api/stats/distribution` | open | Score distribution for the landing page |
 | `GET` | `/api/stats/cases` | open | Anonymised case cards |
 | `POST` | `/api/funnel` | open | The page's own counters, no identifier |

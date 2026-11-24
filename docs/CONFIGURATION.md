@@ -50,6 +50,7 @@ and the **scripts** under `scripts/` that an operator runs by hand.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `CRAWL_MAX_PAGES` | `25` | Pages the crawl may read |
+| `DEMO_AUDIT_MAX_PAGES` | `3` | Pages the public demo's audit may read |
 | `CRAWL_MAX_DEPTH` | `3` | Link depth from the landing page |
 | `CRAWL_TIMEOUT_MS` | `12000` | Per-request timeout |
 | `CRAWL_CONCURRENCY` | `3` | Parallel requests |
@@ -83,6 +84,7 @@ and the **scripts** under `scripts/` that an operator runs by hand.
 | `RATE_LIMIT_WRITES` | `60` | Store-mutating routes |
 | `RATE_LIMIT_REPORT_READS` | `60` | Share links and integrity checks |
 | `RATE_LIMIT_PRECHECK` | `6` | The free check |
+| `RATE_LIMIT_DEMO_AUDITS` | `3` | `POST /api/demo/audits`, per caller per ten minutes |
 | `RATE_LIMIT_CHECKOUT` | `8` | Checkout |
 | `RATE_LIMIT_FUNNEL` | `120` | The landing page's counters |
 

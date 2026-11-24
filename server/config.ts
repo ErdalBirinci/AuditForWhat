@@ -60,6 +60,17 @@ export const config = {
      */
     maxPages: envInt("CRAWL_MAX_PAGES", 15),
     /**
+     * The page budget for the public demo's anonymous scan.
+     *
+     * A visitor who opens `/demo/` is shown a real audit, so the run has to be
+     * real — but it is also unauthenticated and unpaying, and every page costs
+     * this host a request to a stranger's server. Three pages is the landing
+     * page plus the two documents a notice links to, which is where the
+     * findings that matter live, and it keeps one demo behind a fifth of a
+     * paid audit's budget. The sitemap is not read on this path at all.
+     */
+    demoMaxPages: envInt("DEMO_AUDIT_MAX_PAGES", 3),
+    /**
      * How many of those pages may come from the sitemap.
      *
      * A sitemap declares the whole public surface, and a shop with a thousand
@@ -191,6 +202,10 @@ export const config = {
       writes: envInt("RATE_LIMIT_WRITES", 60),
       /** The anonymous free check: one outbound fetch per call. */
       precheck: envInt("RATE_LIMIT_PRECHECK", 6),
+      /** The public demo's audits: a crawl, not a fetch. The window is ten
+       *  minutes (set where the limiter is built), because one audit is dozens
+       *  of requests and three of them is a curious visitor, not a farm. */
+      demoAudits: envInt("RATE_LIMIT_DEMO_AUDITS", 3),
       /** Public report reads: a share link or an integrity lookup. Generous for
        *  a reader reopening a dossier, tight enough that walking an identifier
        *  one digit at a time is not a strategy. */

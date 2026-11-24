@@ -481,6 +481,16 @@ export function buildApp(): express.Express {
     name: "precheck",
     max: config.server.rateLimit.precheck,
   });
+  /* The public demo's scan: the one open route that runs a crawl. A paid audit
+     is bounded by the operator token; this one has nothing in front of it, so
+     the ceiling is per caller and over a longer window than the free check —
+     one audit is dozens of requests, and three of them in ten minutes is a
+     visitor being curious rather than a crawl farm. */
+  const demoAuditLimiter = createRateLimiter({
+    name: "demo-audits",
+    max: config.server.rateLimit.demoAudits,
+    windowMs: 10 * 60_000,
+  });
   /* Checkout is open by necessity — a customer has no token — so the only
      thing between this process and a Stripe session farm is this ceiling. */
   const checkoutLimiter = createRateLimiter({
@@ -971,6 +981,127 @@ export function buildApp(): express.Express {
         error:
           error instanceof Error ? error.message : "The site did not answer.",
       });
+    }
+  });
+
+  /**
+   * The public demo's audit: the product's real pipeline, unauthenticated.
+   *
+   * The published `/demo/` is the sales surface, and it used to answer a
+   * visitor who typed a target with "this deployment is a preview with no audit
+   * service attached" — a demo that demonstrated the sample and nothing else.
+   * This is what changes that, and it changes it narrowly: one target, a page
+   * budget of `DEMO_AUDIT_MAX_PAGES` (three by default), no sitemap, no
+   * operator field, no change notification, and a per-caller ceiling. The rest
+   * is the same orchestrator that runs a paid audit, so what a visitor watches
+   * is what a customer buys rather than a second, prettier code path.
+   *
+   * The record is saved like any other — the dossier handed to the visitor has
+   * to be a real one — but reads stay behind the operator token, so a visitor
+   * cannot list the store back. The stream they watched is the copy they get.
+   */
+  app.post("/api/demo/audits", demoAuditLimiter, async (req, res) => {
+    const target = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+    if (!target) {
+      res.status(400).json({ error: "A target URL is required." });
+      return;
+    }
+    if (target.length > MAX_URL_LENGTH) {
+      res.status(400).json({ error: "The target URL is too long." });
+      return;
+    }
+    // The same shape check the operator's route makes, for the same reason: a
+    // readable refusal now instead of a DNS error three phases later.
+    if (
+      !/^[a-z0-9][a-z0-9.-]*(:\d+)?([/?#].*)?$/i.test(target) &&
+      !/^https?:\/\//i.test(target)
+    ) {
+      res
+        .status(400)
+        .json({ error: `"${target}" is not a valid host or URL.` });
+      return;
+    }
+    const url = /^https?:\/\//i.test(target) ? target : `https://${target}`;
+    const reachable = await inspectTarget(url);
+    if (!reachable.allowed) {
+      res.status(400).json({
+        error: new BlockedTargetError(
+          reachable.reason ?? "the target is not a public address",
+        ).message,
+        code: "private-target",
+      });
+      return;
+    }
+    if (!auditQueue.hasRoom()) {
+      res.status(429).json({
+        error:
+          "Every audit slot is busy and the queue is full. Try again once a running audit finishes.",
+        code: "queue-full",
+        queue: auditQueue.snapshot,
+      });
+      return;
+    }
+
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+
+    const write = (event: AuditEvent) => {
+      if (res.writableEnded) return;
+      res.write(`data: ${JSON.stringify(event)}\n\n`);
+    };
+    const keepAlive = setInterval(() => {
+      if (!res.writableEnded) res.write(`: keep-alive\n\n`);
+    }, 12_000);
+    const controller = new AbortController();
+    res.on("close", () => {
+      clearInterval(keepAlive);
+      if (!res.writableEnded) controller.abort();
+    });
+
+    try {
+      const result = await auditQueue.run(async (ticket) => {
+        if (ticket.waited) {
+          write({
+            type: "log",
+            level: "info",
+            message: `Queued behind ${ticket.position} audit(s); ${auditQueue.snapshot.running} running, ${auditQueue.snapshot.queued} waiting.`,
+            at: new Date().toISOString(),
+          });
+        }
+        return runAudit({
+          url,
+          operator: null,
+          provider: null,
+          region: null,
+          sector: null,
+          maxPages: config.crawl.demoMaxPages,
+          emit: write,
+          signal: controller.signal,
+        });
+      }, controller.signal);
+      saveAudit(result);
+      clearInterval(keepAlive);
+      res.end();
+    } catch (err) {
+      clearInterval(keepAlive);
+      if (!res.writableEnded) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (
+          message !== "invalid-url" &&
+          message !== "no-response" &&
+          message !== "private-target"
+        ) {
+          write({
+            type: "failed",
+            message: `The audit engine stopped: ${message}`,
+          });
+        }
+        res.end();
+      }
     }
   });
 

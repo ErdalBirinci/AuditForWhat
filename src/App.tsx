@@ -11,6 +11,7 @@ import { resolvePublicRoute } from "./lib/publicRoute";
 import {
   api,
   ApiError,
+  demoCanScan,
   probeRuntime,
   summary,
   type AuditRecord,
@@ -127,6 +128,12 @@ export function App() {
    * copy's state and hands the reader the sample instead of a dead box.
    */
   const [runtime, setRuntime] = useState<Runtime | null>(null);
+
+  /* The form is drawn where an audit can actually run: a server behind this
+     page, or — on the published preview — the engine's open, bounded demo
+     route. On a static host with no engine configured neither is true, and the
+     notice below is the whole answer rather than a box that refuses. */
+  const canScan = runtime === "live" || demoCanScan();
 
   useEffect(() => {
     let cancelled = false;
@@ -266,7 +273,10 @@ export function App() {
             } else if (event.type === "done") {
               setResult(event.result);
               setStage("done");
-              markAudit(event.result.id);
+              /* The demo's own record is not readable back: the store stays
+                 behind the operator token, so its id in the URL would mint a
+                 link that opens the sample record instead of this one. */
+              if (!demoCanScan()) markAudit(event.result.id);
               refreshHistory();
               window.setTimeout(
                 () =>
@@ -591,7 +601,7 @@ export function App() {
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <AlertCircle size={14} aria-hidden />
                     <span>
-                      {t("static.notice")}{" "}
+                      {demoCanScan() ? t("demo.notice") : t("static.notice")}{" "}
                       <a className="link" href={`?audit=${summary.id}`}>
                         {t("static.open")}
                       </a>
@@ -607,7 +617,7 @@ export function App() {
                 everyone and pulling it away once the probe returns "static" —
                 would advertise a control on the public copy that was never going
                 to work. The notice above still explains what that copy is. */}
-            {runtime === "live" && (
+            {canScan && (
               <form onSubmit={start} className="panel mt-8 p-5 text-left">
                 {/* Asked before the target, because it changes what the audit
                     is: an operator auditing a client's site needs the report

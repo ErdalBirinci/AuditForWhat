@@ -313,6 +313,44 @@ export function isFrozen(): boolean {
 }
 
 /**
+ * Whether this page may start a real audit although nothing is behind it.
+ *
+ * The published demo is frozen for everything that reads the store — history,
+ * exports, a share link — because a static host has none of those. It is not
+ * frozen out of the one thing a visitor came for: the engine offers a single
+ * open route that runs a bounded audit (`/api/demo/audits`, three pages, a
+ * per-caller ceiling), and this is the question the screen asks before it
+ * draws a form.
+ *
+ * False without an engine address: a build made with no `VITE_API_BASE` and no
+ * pointer has nowhere to send the request, and a form that cannot work is the
+ * failure this whole branch exists to avoid.
+ */
+export function demoCanScan(): boolean {
+  return frozen && Boolean(BAKED_ORIGIN || POINTER);
+}
+
+/**
+ * Where an audit stream is requested.
+ *
+ * A console with a server asks that server, as it always has. The frozen demo
+ * asks the engine's open route — the only audit an unauthenticated page may
+ * start — and has to adopt the engine's current address first, because the
+ * pointer may have moved since this bundle was built. When neither a baked
+ * origin nor a readable pointer exists there is nowhere to scan, and the
+ * caller is told exactly that rather than being sent at the Pages host.
+ */
+async function auditEndpoint(): Promise<string> {
+  if (!frozen) {
+    if ((await probeRuntime()) === "static") throw new ApiError("static");
+    return endpoint("/api/audits");
+  }
+  await adoptEngineAddress();
+  if (!engineOrigin) throw new ApiError("static");
+  return `${engineOrigin}/api/demo/audits`;
+}
+
+/**
  * Where the API lives, when it is not this origin.
  *
  * The page is served by a static host and the engine is a container on another
@@ -809,11 +847,11 @@ export const api = {
       locale: Locale;
     },
   ): Promise<void> {
-    if ((await probeRuntime()) === "static") throw new ApiError("static");
+    const scanUrl = await auditEndpoint();
 
     let response: Response;
     try {
-      response = await fetch(endpoint("/api/audits"), {
+      response = await fetch(scanUrl, {
         method: "POST",
         headers: {
           "content-type": "application/json",

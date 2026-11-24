@@ -1036,6 +1036,8 @@ const en: Dict = {
   "static.notice":
     "This deployment is a preview with no audit service attached, so a new target cannot be crawled.",
   "static.open": "Open the sample audit",
+  "demo.notice":
+    "This is a live preview: the address you enter is really crawled by the engine behind this page, on a small budget (up to 3 pages) and a limited number of runs per visitor. The result is shown here and is not kept for you to reopen.",
   "empty.title": "No audit yet",
   "empty.body":
     "Enter a public target above. The audit issues a bounded number of requests, respects robots.txt beyond the landing page, and sends no payload: no form is submitted and nothing is typed. Pages a plain fetch is refused are re-read in a local browser, the way a visitor's own browser would read them.",
