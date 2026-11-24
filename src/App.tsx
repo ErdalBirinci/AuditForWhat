@@ -294,10 +294,12 @@ export function App() {
         },
       );
       // The stream ended without a `done` frame, which means the server
-      // stopped before the audit completed.
+      // stopped before the audit completed. That is not a network failure —
+      // the connection worked well enough to carry the phases — so it is
+      // reported as an unfinished audit, which is what it is.
       setStage((current) => {
         if (current === "scanning") {
-          setError((e) => e ?? t("error.network"));
+          setError((e) => e ?? t("error.incomplete"));
           return "idle";
         }
         return current;

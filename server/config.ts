@@ -135,6 +135,19 @@ export const config = {
      */
     mobileViewportWidth: envInt("BROWSER_MOBILE_WIDTH", 375),
     mobileViewportHeight: envInt("BROWSER_MOBILE_HEIGHT", 812),
+    /**
+     * How long each browser-bound measurement may take before the audit gives up
+     * on it.
+     *
+     * Every protocol call already has its own timeout, but they are sequential:
+     * a host whose renderer stops answering spends all of them in a row, and the
+     * audit then sits silent for minutes — long enough for the proxy in front of
+     * the engine to close the stream, which the browser reports as "network
+     * error". The ceiling belongs on the phase, not on the call inside it. What
+     * could not be measured is reported as not measured, never as a pass.
+     */
+    consentProbeTimeoutMs: envInt("CONSENT_PROBE_TIMEOUT_MS", 90_000),
+    accessibilityScanTimeoutMs: envInt("A11Y_SCAN_TIMEOUT_MS", 45_000),
   },
 
   /**
@@ -235,6 +248,15 @@ export const config = {
   queue: {
     concurrency: envInt("AUDIT_CONCURRENCY", 2),
     maxQueued: envInt("AUDIT_MAX_QUEUED", 25),
+    /**
+     * The wall-clock ceiling of one audit stream, whatever it is doing.
+     *
+     * A last resort, not a target: the phases are bounded individually, and this
+     * is what guarantees a caller always receives a verdict rather than a closed
+     * connection. Five minutes is longer than any crawl this engine allows and
+     * shorter than the proxy in front of it will wait.
+     */
+    streamDeadlineMs: envInt("AUDIT_STREAM_DEADLINE_MS", 300_000),
   },
 
   /**

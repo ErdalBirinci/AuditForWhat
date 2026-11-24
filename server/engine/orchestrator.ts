@@ -175,6 +175,51 @@ function describeSurface(s: ServiceSurface): string {
   return parts.join(", ");
 }
 
+/**
+ * Run a browser-bound step with a wall-clock ceiling.
+ *
+ * A container's Chromium can stop answering — a crashed renderer, a page that
+ * holds the main thread, a protocol call that never resolves — and every call
+ * inside a measurement carries its own timeout, which a doomed phase then
+ * spends one after another. That is what happened to glia.com: the audit went
+ * silent after the scripts phase, the proxy in front of the engine closed the
+ * stream, and the screen could only say "network error". The ceiling belongs on
+ * the measurement.
+ *
+ * Null means the measurement did not happen, and the phase says so. It is never
+ * read as a clean result, and a failure inside the step is an absence too
+ * rather than an audit that dies at minute four.
+ */
+export async function bounded<T>(
+  work: Promise<T>,
+  ms: number,
+  label: string,
+  log: (level: "info" | "warn" | "error", message: string) => void,
+): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const settled = work.catch((error: unknown) => {
+    log(
+      "warn",
+      `${label} failed (${error instanceof Error ? error.message : String(error)}); the report says it was not measured.`,
+    );
+    return null;
+  });
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      log(
+        "warn",
+        `${label} did not finish within ${Math.max(1, Math.round(ms / 1000))}s and was skipped; the report says it was not measured.`,
+      );
+      resolve(null);
+    }, ms);
+  });
+  try {
+    return await Promise.race([settled, deadline]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const { emit, signal } = options;
   const startedAt = new Date();
@@ -708,16 +753,21 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // whose banner it was never allowed to see — edge clearance is session
     // machinery, never a consent choice, so carrying it changes what the
     // probe measures, not what decision the visitor has made.
-    consentProbe = await probeConsent(entry.url, {
-      cookies: [...entry.cookies, ...originSessionPairs(entry.url)],
-      onCapture: (shot, state) =>
-        attachCapture(
-          entry.url,
-          state === "before" ? "consent" : "consent-reject",
-          shot,
-        ),
-    });
-    ledger.add("consent-probe", entry.url, consentProbe);
+    consentProbe = await bounded(
+      probeConsent(entry.url, {
+        cookies: [...entry.cookies, ...originSessionPairs(entry.url)],
+        onCapture: (shot, state) =>
+          attachCapture(
+            entry.url,
+            state === "before" ? "consent" : "consent-reject",
+            shot,
+          ),
+      }),
+      config.crawl.consentProbeTimeoutMs,
+      "The consent probe",
+      log,
+    );
+    if (consentProbe) ledger.add("consent-probe", entry.url, consentProbe);
   }
   const consent = analyseConsent({
     pages,
@@ -730,8 +780,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   finishPhase(
     "consent",
     consent.bannerDetected
-      ? `${consent.bannerLibrary ?? "Custom"} consent interface, score ${consent.score}/100`
-      : "No consent interface detected",
+      ? `${consent.bannerLibrary ?? "Custom"} consent interface, score ${consent.score}/100${consentProbe ? "" : "; behaviour not measured"}`
+      : consentProbe
+        ? "No consent interface detected"
+        : "Consent behaviour not measured: the probe did not finish",
   );
 
   // --------------------------------------------------------- accessibility
@@ -744,9 +796,14 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   let axeScan: AxeScanResult | null = null;
   if (browserEnabled()) {
     progress("accessibility", 0.4, "Running automated WCAG 2.2 AA checks");
-    axeScan = await scanAccessibility(landing.url, {
-      onCapture: (shot) => attachCapture(landing.url, "a11y", shot),
-    });
+    axeScan = await bounded(
+      scanAccessibility(landing.url, {
+        onCapture: (shot) => attachCapture(landing.url, "a11y", shot),
+      }),
+      config.crawl.accessibilityScanTimeoutMs,
+      "The accessibility scan",
+      log,
+    );
   }
   const accessibility = analyseAccessibility(pages, axeScan);
   ledger.add("accessibility", landing.url, accessibility.markers);

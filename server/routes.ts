@@ -839,6 +839,21 @@ export function buildApp(): express.Express {
     }, 12_000);
 
     const controller = new AbortController();
+    /* The guarantee that the caller never watches a dead stream.
+
+       The phases carry their own ceilings, and this is the last resort above
+       them: whatever the audit is waiting on, the caller gets a verdict and a
+       reason instead of a connection the proxy closed, which a browser can only
+       report as "network error". */
+    const streamDeadline = setTimeout(() => {
+      write({
+        type: "failed",
+        message: `The audit did not finish within ${Math.round(config.queue.streamDeadlineMs / 1_000)} seconds. The engine stopped waiting for it, so nothing was assessed — this is not a clean result.`,
+      });
+      controller.abort();
+      clearInterval(keepAlive);
+      if (!res.writableEnded) res.end();
+    }, config.queue.streamDeadlineMs);
     // `res`, not `req`. The request stream emits 'close' as soon as the body
     // has been consumed, which happens immediately for a small POST - wiring
     // the abort to it kills every audit after its first phase. `res` emits
@@ -846,6 +861,7 @@ export function buildApp(): express.Express {
     // and writableEnded distinguishes the two.
     res.on("close", () => {
       clearInterval(keepAlive);
+      clearTimeout(streamDeadline);
       if (!res.writableEnded) controller.abort();
     });
 
@@ -906,9 +922,11 @@ export function buildApp(): express.Express {
         });
       }
       clearInterval(keepAlive);
+      clearTimeout(streamDeadline);
       res.end();
     } catch (err) {
       clearInterval(keepAlive);
+      clearTimeout(streamDeadline);
       if (!res.writableEnded) {
         const message = err instanceof Error ? err.message : String(err);
         if (
@@ -1057,8 +1075,24 @@ export function buildApp(): express.Express {
       if (!res.writableEnded) res.write(`: keep-alive\n\n`);
     }, 12_000);
     const controller = new AbortController();
+    /* The guarantee that the caller never watches a dead stream.
+
+       The phases carry their own ceilings, and this is the last resort above
+       them: whatever the audit is waiting on, the caller gets a verdict and a
+       reason instead of a connection the proxy closed, which a browser can only
+       report as "network error". */
+    const streamDeadline = setTimeout(() => {
+      write({
+        type: "failed",
+        message: `The audit did not finish within ${Math.round(config.queue.streamDeadlineMs / 1_000)} seconds. The engine stopped waiting for it, so nothing was assessed — this is not a clean result.`,
+      });
+      controller.abort();
+      clearInterval(keepAlive);
+      if (!res.writableEnded) res.end();
+    }, config.queue.streamDeadlineMs);
     res.on("close", () => {
       clearInterval(keepAlive);
+      clearTimeout(streamDeadline);
       if (!res.writableEnded) controller.abort();
     });
 
@@ -1085,9 +1119,11 @@ export function buildApp(): express.Express {
       }, controller.signal);
       saveAudit(result);
       clearInterval(keepAlive);
+      clearTimeout(streamDeadline);
       res.end();
     } catch (err) {
       clearInterval(keepAlive);
+      clearTimeout(streamDeadline);
       if (!res.writableEnded) {
         const message = err instanceof Error ? err.message : String(err);
         if (

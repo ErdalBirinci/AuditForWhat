@@ -1031,6 +1031,8 @@ const en: Dict = {
   "error.invalid": "Enter a host or an https:// address.",
   "error.network":
     "The audit service did not answer. Check that it is running on port 5181.",
+  "error.incomplete":
+    "The audit did not finish: the engine closed the connection before the report was ready, so nothing here was assessed. Run it again.",
   "error.static":
     "This copy has no audit service behind it, so an audit cannot be started here.",
   "static.notice":
