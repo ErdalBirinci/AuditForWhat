@@ -122,9 +122,18 @@ export function encodeTimeStampRequest(rootHex: string, nonce = 1): Buffer {
   if (digest.length !== 32) {
     throw new Error("A timestamp request needs a 32-byte SHA-256 digest.");
   }
+  /* AlgorithmIdentifier with explicit NULL parameters. DER allows the
+     parameters to be absent, and several authorities accept that — freetsa
+     answers "the data submitted has the wrong format" to it. OpenSSL's own
+     `openssl ts -query` writes the NULL, so the wire format every TSA is
+     tested against carries it, and this one does too. */
+  const algorithm = tlv(
+    0x30,
+    Buffer.concat([SHA256_OID, Buffer.from([0x05, 0x00])]),
+  );
   const messageImprint = tlv(
     0x30,
-    Buffer.concat([SHA256_OID, tlv(0x04, digest)]),
+    Buffer.concat([algorithm, tlv(0x04, digest)]),
   );
   return tlv(
     0x30,
@@ -240,11 +249,22 @@ export function parseTimeStampResponse(
       entry.tag === 0x06 &&
       der.subarray(entry.valueStart, entry.valueEnd).equals(SHA256_OID_VALUE)
     ) {
-      const next = entries[i + 1];
-      if (next && next.tag === 0x04 && next.length === 32) {
-        imprints.push(
-          der.subarray(next.valueStart, next.valueEnd).toString("hex"),
-        );
+      /* The digest is the next 32-byte OCTET STRING after the algorithm, not
+         necessarily the very next TLV: a real AlgorithmIdentifier carries NULL
+         parameters (05 00), and every TSA tested writes them. Looking only at
+         `entries[i + 1]` read the NULL, found no digest, and reported a token
+         that had just been granted as if it bound a different root. */
+      for (let j = i + 1; j < Math.min(entries.length, i + 3); j += 1) {
+        const candidate = entries[j] as Tlv;
+        if (candidate.tag === 0x05) continue;
+        if (candidate.tag === 0x04 && candidate.length === 32) {
+          imprints.push(
+            der
+              .subarray(candidate.valueStart, candidate.valueEnd)
+              .toString("hex"),
+          );
+        }
+        break;
       }
     }
   }

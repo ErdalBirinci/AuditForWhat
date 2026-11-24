@@ -43,7 +43,10 @@ function responseFor(
     0x30,
     Buffer.concat([
       integer(1),
-      SHA256_OID,
+      // A real TSTInfo wraps the OID in an AlgorithmIdentifier with NULL
+      // parameters; the fixture carries them so the parser is exercised on
+      // the shape a TSA actually sends rather than a friendlier one.
+      tlv(0x30, Buffer.concat([SHA256_OID, Buffer.from([0x05, 0x00])])),
       tlv(0x04, digest),
       tlv(0x18, Buffer.from(at, "ascii")),
     ]),

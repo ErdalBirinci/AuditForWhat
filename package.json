@@ -25,7 +25,7 @@
     "engine:restore": "node --env-file-if-exists=.env --import tsx scripts/engine-restore.ts",
     "engine:rollback": "node --import tsx scripts/engine-rollback.ts",
     "engine:live": "node scripts/engine-live.mjs",
-    "verify": "node --import tsx scripts/verify-seal.ts",
+    "verify": "node --env-file-if-exists=.env --import tsx scripts/verify-seal.ts",
     "verify:live": "node --import tsx scripts/verify-live.ts",
     "alert:live": "node --import tsx scripts/live-alert.ts",
     "audit:attest": "node --import tsx scripts/attest-standing.ts",
