@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AuditResult } from "../types";
 import type { Locale, T } from "../i18n";
-import { endpoint } from "../api";
+import { endpoint, isFrozen } from "../api";
 import { authorizationHeader } from "../lib/token";
 import {
   capturesOf,
@@ -65,6 +65,22 @@ export function EvidenceCaptures({
     const files = result.crawl.pages.flatMap((page) =>
       capturesOf(page).map((capture) => capture.file),
     );
+
+    /*
+     * The public demo has no store to read captures from.
+     *
+     * Its record comes from the demo route's stream, and the capture route is
+     * behind the operator token — so fetching each picture produced a 401 in the
+     * console and a section that reads as a broken report rather than as a
+     * boundary the visitor was told about. Skipped outright: what the demo
+     * cannot show is absent, not failed.
+     */
+    if (isFrozen()) {
+      setFailed(new Set(files));
+      return () => {
+        cancelled = true;
+      };
+    }
 
     void (async () => {
       for (const file of files) {
