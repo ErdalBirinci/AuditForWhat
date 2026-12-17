@@ -491,10 +491,12 @@ async function renderLocked(
   // Checked when the queued render's turn arrives, so pages waiting behind a
   // refused render cannot each start their own full attempt after the crawl's
   // browser budget is spent.
+  if (opts.signal?.aborted) return null;
   if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt)
     return null;
   const started = performance.now();
   let tab: Awaited<ReturnType<Browser["newPage"]>> | null = null;
+  let closeOnAbort: (() => void) | null = null;
 
   // Up front as well as on landing: a refused target should not cost a browser
   // launch, and this is the cheapest place to say why.
@@ -519,6 +521,16 @@ async function renderLocked(
   try {
     const instance = await browser();
     tab = await instance.newPage();
+    // A cancelled audit must not wait for goto() or a challenge poll to time
+    // out: closing the tab rejects the pending protocol calls at once.
+    closeOnAbort = () => {
+      void tab?.close().catch(() => undefined);
+    };
+    opts.signal?.addEventListener("abort", closeOnAbort, { once: true });
+    if (opts.signal?.aborted) {
+      closeOnAbort();
+      return null;
+    }
 
     // A second devtools session, for one event. It enables no interception and
     // changes nothing about how the page loads — the note on the landing check
@@ -780,6 +792,7 @@ async function renderLocked(
     });
     return null;
   } finally {
+    if (closeOnAbort) opts.signal?.removeEventListener("abort", closeOnAbort);
     await tab?.close().catch(() => undefined);
   }
 }

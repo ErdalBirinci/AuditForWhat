@@ -103,8 +103,40 @@ export function openPhases(phases: PhaseRecord[]): PhaseId[] {
     .map((phase) => phase.id);
 }
 
+function abortError(): Error {
+  const error = new Error("cancelled");
+  error.name = "AbortError";
+  return error;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw abortError();
+}
+
+/**
+ * A phase controller that follows both the run's signal and its own deadline.
+ * Without the link, a Stop press would only be noticed at the next phase
+ * boundary, after the browser-bound phase had spent its full budget.
+ */
+function linkedController(signal?: AbortSignal): {
+  controller: AbortController;
+  dispose: () => void;
+} {
+  const controller = new AbortController();
+  if (!signal) return { controller, dispose: () => undefined };
+  const onAbort = () => controller.abort();
+  if (signal.aborted) controller.abort();
+  else signal.addEventListener("abort", onAbort, { once: true });
+  return {
+    controller,
+    dispose: () => signal.removeEventListener("abort", onAbort),
+  };
+}
+
 export interface AuditOptions {
   url: string;
+  /** Pre-minted id so a route can register a run for cancellation at once. */
+  auditId?: string;
   operator?: string | null;
   /**
    * The sector the operator said the business is in, when they said one.
@@ -232,15 +264,15 @@ export async function bounded<T>(
 
 export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const { emit, signal } = options;
+  throwIfAborted(signal);
   const startedAt = new Date();
   const t0 = performance.now();
-  // Minted here rather than where the result is assembled, because a rendered
-  // page is written to disk as evidence while the crawl is still running and
-  // has to know which audit it is evidence for.
-  const auditId = `audit_${crypto.randomUUID()}`;
+  // Routes pre-mint the id so they can register the run for cancellation
+  // before a queue slot opens; other callers get one minted here.
+  const auditId = options.auditId ?? `audit_${crypto.randomUUID()}`;
   // Early id so a client whose stream detaches can fetch the finished record
   // instead of being thrown back to the form.
-  emit({ type: "started", auditId });
+  if (!options.auditId) emit({ type: "started", auditId });
   const ledger = new EvidenceLedger();
   const timeline: TimelineEntry[] = [];
   let seq = 0;
@@ -374,6 +406,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   seedOriginSession(target.toString(), config.crawl.extraCookies);
 
   const infra = await resolveInfrastructure(target.hostname);
+  throwIfAborted(signal);
   progress(
     "resolve",
     0.8,
@@ -490,10 +523,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     timeoutMs: config.crawl.timeoutMs,
     auditId,
     observer,
+    signal,
     onProgress: (done, total, url) =>
       progress("crawl", 0.1 + (done / Math.max(1, total)) * 0.8, url),
     onLog: (level, message) => log(level, message),
   });
+  throwIfAborted(signal);
 
   const pages = crawlOutcome.pages;
   const landing = pages[0];
@@ -609,6 +644,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       return { status: res.status, body: res.body, ok: res.ok };
     },
   );
+  throwIfAborted(signal);
   securityHeaders.score = Math.min(
     100,
     securityHeaders.score + (securityHeaders.securityTxt.valid ? 8 : 0),
@@ -689,6 +725,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       });
     }
   }
+
+  throwIfAborted(signal);
 
   // ---------------------------------------------------------------- scripts
   startPhase("scripts");
@@ -773,23 +811,28 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // whose banner it was never allowed to see — edge clearance is session
     // machinery, never a consent choice, so carrying it changes what the
     // probe measures, not what decision the visitor has made.
-    const consentController = new AbortController();
-    consentProbe = await bounded(
-      probeConsent(entry.url, {
-        cookies: [...entry.cookies, ...originSessionPairs(entry.url)],
-        signal: consentController.signal,
-        onCapture: (shot, state) =>
-          attachCapture(
-            entry.url,
-            state === "before" ? "consent" : "consent-reject",
-            shot,
-          ),
-      }),
-      config.crawl.consentProbeTimeoutMs,
-      "The consent probe",
-      log,
-      () => consentController.abort(),
-    );
+    const consentPhase = linkedController(signal);
+    try {
+      consentProbe = await bounded(
+        probeConsent(entry.url, {
+          cookies: [...entry.cookies, ...originSessionPairs(entry.url)],
+          signal: consentPhase.controller.signal,
+          onCapture: (shot, state) =>
+            attachCapture(
+              entry.url,
+              state === "before" ? "consent" : "consent-reject",
+              shot,
+            ),
+        }),
+        config.crawl.consentProbeTimeoutMs,
+        "The consent probe",
+        log,
+        () => consentPhase.controller.abort(),
+      );
+    } finally {
+      consentPhase.dispose();
+    }
+    throwIfAborted(signal);
     if (consentProbe) ledger.add("consent-probe", entry.url, consentProbe);
   }
   const consent = consentProbe
@@ -813,17 +856,22 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   let axeScan: AxeScanResult | null = null;
   if (browserEnabled()) {
     progress("accessibility", 0.4, "Running automated WCAG 2.2 AA checks");
-    const axeController = new AbortController();
-    axeScan = await bounded(
-      scanAccessibility(landing.url, {
-        onCapture: (shot) => attachCapture(landing.url, "a11y", shot),
-        signal: axeController.signal,
-      }),
-      config.crawl.accessibilityScanTimeoutMs,
-      "The accessibility scan",
-      log,
-      () => axeController.abort(),
-    );
+    const axePhase = linkedController(signal);
+    try {
+      axeScan = await bounded(
+        scanAccessibility(landing.url, {
+          onCapture: (shot) => attachCapture(landing.url, "a11y", shot),
+          signal: axePhase.controller.signal,
+        }),
+        config.crawl.accessibilityScanTimeoutMs,
+        "The accessibility scan",
+        log,
+        () => axePhase.controller.abort(),
+      );
+    } finally {
+      axePhase.dispose();
+    }
+    throwIfAborted(signal);
   }
   const accessibility = analyseAccessibility(pages, axeScan);
   ledger.add("accessibility", landing.url, accessibility.markers);
@@ -849,6 +897,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // with its own error handling, which is still evidence.
   startPhase("services");
   const surface = await probeServiceSurface(origin, { observer, signal });
+  throwIfAborted(signal);
   ledger.add("service-surface", origin, {
     reachable: surface.reachableCount,
     oidc: surface.oidc
@@ -885,6 +934,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     consent,
     frameOptionsPresent: securityHeaders.xFrameOptions.present,
   });
+  throwIfAborted(signal);
   ledger.add("deep-inspection", target.hostname, {
     claims: deepInspection.claims.map((claim) => ({
       id: claim.id,

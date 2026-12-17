@@ -653,6 +653,22 @@ export const api = {
     return json<AuditRecord>(`/api/demo/audits/${encodeURIComponent(id)}`);
   },
 
+  /** Stop a running operator audit on the engine, not only in this tab. */
+  cancelAudit: (id: string) =>
+    serverOnly<{ cancelled: boolean }>(
+      `/api/audits/${encodeURIComponent(id)}/cancel`,
+      { method: "POST" },
+    ),
+
+  /** Stop a running demo audit on the engine, not only in this tab. */
+  cancelDemoAudit: async (id: string): Promise<{ cancelled: boolean }> => {
+    await adoptEngineAddress();
+    return json<{ cancelled: boolean }>(
+      `/api/demo/audits/${encodeURIComponent(id)}/cancel`,
+      { method: "POST" },
+    );
+  },
+
   /**
    * The store's median and buckets.
    *

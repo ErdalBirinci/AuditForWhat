@@ -626,7 +626,11 @@ export async function crawl(
     );
   }
 
-  while (queue.length && artifacts.length < opts.maxPages) {
+  while (
+    !opts.signal?.aborted &&
+    queue.length &&
+    artifacts.length < opts.maxPages
+  ) {
     /*
      * Legal priority, applied to the queue before each batch is drawn.
      *
@@ -654,6 +658,7 @@ export async function crawl(
     if (!batch.length) break;
 
     const fetched = await mapLimit(batch, opts.concurrency, async (item) => {
+      if (opts.signal?.aborted) return null;
       if (item.depth > 0) {
         const blockedBy = isDisallowed(new URL(item.url).pathname, robots);
         if (blockedBy) {
@@ -863,6 +868,7 @@ export async function crawl(
         screenshot,
       } satisfies PageArtifact;
     });
+    if (opts.signal?.aborted) break;
 
     for (const artifact of fetched) {
       if (!artifact) continue;

@@ -301,6 +301,7 @@ export function App() {
     setStage("scanning");
     const finishAudit = (audit: AuditRecord) => {
       finished = true;
+      auditIdRef.current = null;
       setResult(audit);
       setStage("done");
       /* The demo's own record is not readable back: the store stays behind
@@ -438,6 +439,16 @@ export function App() {
   };
 
   const cancel = () => {
+    const id = auditIdRef.current;
+    if (id) {
+      // Stop is cancellation, not just leaving: tell the engine to abort the
+      // run, then detach this screen from it.
+      const request = demoCanScan()
+        ? api.cancelDemoAudit(id)
+        : api.cancelAudit(id);
+      request.catch(() => undefined);
+    }
+    auditIdRef.current = null;
     abortRef.current?.abort();
     setRecovering(false);
     setStage("idle");

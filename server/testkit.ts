@@ -1,4 +1,4 @@
-import { buildApp } from "./routes";
+import { buildApp, type AppDeps } from "./routes";
 
 /**
  * Boot the real route table against an ephemeral port and return a fetch bound
@@ -9,11 +9,11 @@ import { buildApp } from "./routes";
  * its own — it has nothing to assert, and a passing file with no tests is the
  * kind of thing this repository would flag in someone else's.
  */
-export async function serve(): Promise<{
+export async function serve(deps?: AppDeps): Promise<{
   base: string;
   close: () => Promise<void>;
 }> {
-  const app = buildApp();
+  const app = buildApp(deps);
   const server = await new Promise<import("node:http").Server>((resolve) => {
     const s = app.listen(0, "127.0.0.1", () => resolve(s));
   });

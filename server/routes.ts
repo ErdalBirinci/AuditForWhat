@@ -382,7 +382,13 @@ export function parseRequestedRegion(value: unknown): {
   return { region: value };
 }
 
-export function buildApp(): express.Express {
+export interface AppDeps {
+  /** Test seam: the real orchestrator in production, a controllable run in tests. */
+  runAudit?: typeof runAudit;
+}
+
+export function buildApp(deps: AppDeps = {}): express.Express {
+  const runAuditFor = deps.runAudit ?? runAudit;
   const app = express();
   app.disable("x-powered-by");
 
@@ -496,6 +502,9 @@ export function buildApp(): express.Express {
      Nothing else is readable without the operator token. */
   const demoResultIds = new Map<string, number>();
   const DEMO_RESULT_TTL_MS = 30 * 60_000;
+  /** Running streams by pre-minted id, so Stop cancels the server-side work. */
+  const activeOperatorAudits = new Map<string, AbortController>();
+  const activeDemoAudits = new Map<string, AbortController>();
   /* Checkout is open by necessity — a customer has no token — so the only
      thing between this process and a Stripe session farm is this ceiling. */
   const checkoutLimiter = createRateLimiter({
@@ -833,33 +842,30 @@ export function buildApp(): express.Express {
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders?.();
 
+    const controller = new AbortController();
+    const auditId = `audit_${randomUUID()}`;
+    activeOperatorAudits.set(auditId, controller);
     const write = (event: AuditEvent) => {
       if (res.writableEnded) return;
       res.write(`data: ${JSON.stringify(event)}\n\n`);
     };
+    // Sent before the queue is joined, so Stop can cancel a queued or running
+    // audit from its very first moment.
+    write({ type: "started", auditId });
 
     // Keep the connection visibly alive during the longer phases.
     const keepAlive = setInterval(() => {
       if (!res.writableEnded) res.write(`: keep-alive\n\n`);
     }, 12_000);
 
-    const controller = new AbortController();
-    /* The guarantee that the caller never watches a dead stream.
-
-       The phases carry their own ceilings, and this is the last resort above
-       them: whatever the audit is waiting on, the caller gets a verdict and a
-       reason instead of a connection the proxy closed, which a browser can only
-       report as "network error". */
+    /* The stream is a delivery channel, not the audit. At the ceiling the
+       caller is detached; the audit keeps running and the client polls for the
+       finished record by id. Stop is the explicit cancellation path. */
     const streamDeadline = setTimeout(() => {
-      // The stream is a delivery channel, not the audit. Detach the caller at
-      // the ceiling; the audit keeps running, is saved when it finishes, and
-      // the client polls for the finished record by id.
       clearInterval(keepAlive);
       if (!res.writableEnded) res.end();
     }, config.queue.streamDeadlineMs);
-    // `res`, not `req`. Cleanup only: a dropped connection ends the stream,
-    // never the audit behind it, so the finished record is still saved and
-    // can be fetched by id when the client reconnects or polls.
+    // A dropped connection ends the stream, never the audit behind it.
     res.on("close", () => {
       clearInterval(keepAlive);
       clearTimeout(streamDeadline);
@@ -885,7 +891,8 @@ export function buildApp(): express.Express {
               at: new Date().toISOString(),
             });
           }
-          return runAudit({
+          return runAuditFor({
+            auditId,
             region,
             sector,
             url: target,
@@ -897,6 +904,13 @@ export function buildApp(): express.Express {
           });
         }, controller.signal),
       );
+      // A cancelled run is not a result: no record is saved for a Stop.
+      if (controller.signal.aborted) {
+        clearInterval(keepAlive);
+        clearTimeout(streamDeadline);
+        if (!res.writableEnded) res.end();
+        return;
+      }
       // Read the predecessor before the new record joins the store: after the
       // save, "the audit before this one" would have to exclude itself by id,
       // which works today and breaks the day two audits share an id.
@@ -927,9 +941,13 @@ export function buildApp(): express.Express {
     } catch (err) {
       clearInterval(keepAlive);
       clearTimeout(streamDeadline);
+      const cancelled =
+        controller.signal.aborted ||
+        (err instanceof Error && err.name === "AbortError");
       if (!res.writableEnded) {
         const message = err instanceof Error ? err.message : String(err);
         if (
+          !cancelled &&
           message !== "invalid-url" &&
           message !== "no-response" &&
           message !== "private-target"
@@ -941,7 +959,25 @@ export function buildApp(): express.Express {
         }
         res.end();
       }
+    } finally {
+      activeOperatorAudits.delete(auditId);
     }
+  });
+
+  /**
+   * Stop a running operator audit. The token guards the route and the audit id
+   * names the one run to abort; the route ends without saving a record.
+   */
+  app.post("/api/audits/:id/cancel", writeLimiter, (req, res) => {
+    const id = req.params.id ?? "";
+    const controller = activeOperatorAudits.get(id);
+    if (!controller) {
+      res.status(404).json({ error: "No running audit with that id." });
+      return;
+    }
+    controller.abort();
+    activeOperatorAudits.delete(id);
+    res.json({ cancelled: true });
   });
 
   /**
@@ -1000,6 +1036,22 @@ export function buildApp(): express.Express {
           error instanceof Error ? error.message : "The site did not answer.",
       });
     }
+  });
+
+  /**
+   * Stop a running demo audit. The random id from the `started` frame is the
+   * capability, and the work stops on the server instead of only on screen.
+   */
+  app.post("/api/demo/audits/:id/cancel", reportReadLimiter, (req, res) => {
+    const id = req.params.id ?? "";
+    const controller = activeDemoAudits.get(id);
+    if (!controller) {
+      res.status(404).json({ error: "That demo audit is not running." });
+      return;
+    }
+    controller.abort();
+    activeDemoAudits.delete(id);
+    res.json({ cancelled: true });
   });
 
   /**
@@ -1088,24 +1140,21 @@ export function buildApp(): express.Express {
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders?.();
 
+    const controller = new AbortController();
+    const auditId = `audit_${randomUUID()}`;
+    activeDemoAudits.set(auditId, controller);
     const write = (event: AuditEvent) => {
       if (res.writableEnded) return;
       res.write(`data: ${JSON.stringify(event)}\n\n`);
     };
+    write({ type: "started", auditId });
     const keepAlive = setInterval(() => {
       if (!res.writableEnded) res.write(`: keep-alive\n\n`);
     }, 12_000);
-    const controller = new AbortController();
-    /* The guarantee that the caller never watches a dead stream.
-
-       The phases carry their own ceilings, and this is the last resort above
-       them: whatever the audit is waiting on, the caller gets a verdict and a
-       reason instead of a connection the proxy closed, which a browser can only
-       report as "network error". */
+    /* The stream is a delivery channel, not the audit. At the ceiling the
+       caller is detached; the audit keeps running and the client polls for the
+       finished record by id. Stop is the explicit cancellation path. */
     const streamDeadline = setTimeout(() => {
-      // The stream is a delivery channel, not the audit. Detach the caller at
-      // the ceiling; the audit keeps running, is saved when it finishes, and
-      // the client polls for the finished record by id.
       clearInterval(keepAlive);
       if (!res.writableEnded) res.end();
     }, config.queue.streamDeadlineMs);
@@ -1124,7 +1173,8 @@ export function buildApp(): express.Express {
             at: new Date().toISOString(),
           });
         }
-        return runAudit({
+        return runAuditFor({
+          auditId,
           url,
           operator: null,
           provider: null,
@@ -1135,6 +1185,13 @@ export function buildApp(): express.Express {
           signal: controller.signal,
         });
       }, controller.signal);
+      // A cancelled run is not a result: no record is saved for a Stop.
+      if (controller.signal.aborted) {
+        clearInterval(keepAlive);
+        clearTimeout(streamDeadline);
+        if (!res.writableEnded) res.end();
+        return;
+      }
       saveAudit(result);
       demoResultIds.set(result.id, Date.now());
       clearInterval(keepAlive);
@@ -1143,9 +1200,13 @@ export function buildApp(): express.Express {
     } catch (err) {
       clearInterval(keepAlive);
       clearTimeout(streamDeadline);
+      const cancelled =
+        controller.signal.aborted ||
+        (err instanceof Error && err.name === "AbortError");
       if (!res.writableEnded) {
         const message = err instanceof Error ? err.message : String(err);
         if (
+          !cancelled &&
           message !== "invalid-url" &&
           message !== "no-response" &&
           message !== "private-target"
@@ -1157,6 +1218,8 @@ export function buildApp(): express.Express {
         }
         res.end();
       }
+    } finally {
+      activeDemoAudits.delete(auditId);
     }
   });
 
@@ -2329,7 +2392,7 @@ export function buildApp(): express.Express {
     try {
       const result = await auditQueue.run(
         () =>
-          runAudit({
+          runAuditFor({
             url: target,
             operator: prior.operator ?? null,
             provider: prior.provider ?? null,
