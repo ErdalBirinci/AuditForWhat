@@ -37,8 +37,13 @@ import type { TriageCounts, TriageEntry, TriageState } from "./types.js";
  */
 
 const persisted = process.env.SA_PERSIST !== "0";
+/* The data volume holds the audit store on a deployed container (`DATA_DIR`
+   and `SA_PERSIST_DIR` are /data and /data/audits there). Decisions belong on
+   that same writable volume, not under the image's /app directory, which the
+   unprivileged process cannot create. */
 const directory =
-  process.env.SA_TRIAGE_DIR ?? join(process.cwd(), "data", "triage");
+  process.env.SA_TRIAGE_DIR ??
+  join(process.env.DATA_DIR ?? join(process.cwd(), "data"), "triage");
 
 /** The same shape the store accepts for an audit id, because the id becomes a
  *  file name. Control ids are dotted and prefixed, so they are allowed those
