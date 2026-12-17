@@ -7,22 +7,22 @@
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://erdalbirinci.github.io/codeforwhat/</loc>
+    <loc>https://erdalbirinci.github.io/AuditForWhat/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://erdalbirinci.github.io/codeforwhat/legal/</loc>
+    <loc>https://erdalbirinci.github.io/AuditForWhat/legal/</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://erdalbirinci.github.io/codeforwhat/demo/</loc>
+    <loc>https://erdalbirinci.github.io/AuditForWhat/demo/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://erdalbirinci.github.io/codeforwhat/compliance/</loc>
+    <loc>https://erdalbirinci.github.io/AuditForWhat/compliance/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>

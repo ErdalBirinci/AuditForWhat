@@ -108,8 +108,8 @@ Needs, once:
 | --- | --- | --- |
 | `SITE_DEPLOY_KEY` | secret | SSH key registered as a write deploy key on the public repo (preferred: scoped to one repository) |
 | `SITE_PUBLISH_TOKEN` | secret | Alternative: a fine-grained PAT with `Contents: write` on the public repo |
-| `SITE_REPO` | variable | The public repository, e.g. `ErdalBirinci/codeforwhat` |
-| `SITE_BASE_PATH` | variable | Where the site is mounted: `/codeforwhat/` for a project page, `/` for a user page |
+| `SITE_REPO` | variable | The public repository, e.g. `ErdalBirinci/AuditForWhat` |
+| `SITE_BASE_PATH` | variable | Where the site is mounted: `/AuditForWhat/` for a project page, `/` for a user page |
 | `MPR_PASSPHRASE` | secret | Opens the console for the smoke steps |
 | `ORDER_API_ORIGIN` | variable | The deployed order endpoints' origin, baked as `VITE_API_BASE` |
 | `ENGINE_POINTER` | variable | The pointer document holding the engine's current origin |

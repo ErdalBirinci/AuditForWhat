@@ -49,7 +49,7 @@ import { EvidenceLedger } from "../server/engine/ledger.js";
 import { dossierAttachment } from "../src/lib/pdf.js";
 
 /** The published site: real pages, real crawl, and our own target. */
-export const DEFAULT_TARGET = "https://erdalbirinci.github.io/codeforwhat/";
+export const DEFAULT_TARGET = "https://erdalbirinci.github.io/AuditForWhat/";
 export const DEFAULT_ENGINE = "https://codeforwhat-engine.fly.dev";
 
 /**

@@ -18,8 +18,8 @@ name: Publish the public site
 #                              deploy key with write access (preferred)
 #   secret SITE_PUBLISH_TOKEN  alternatively, a fine-grained PAT with
 #                              Contents: write on the public repo only
-#   variable SITE_REPO         the public repository, e.g. ErdalBirinci/codeforwhat
-#   variable SITE_BASE_PATH    the path the site is mounted at: "/codeforwhat/"
+#   variable SITE_REPO         the public repository, e.g. ErdalBirinci/AuditForWhat
+#   variable SITE_BASE_PATH    the path the site is mounted at: "/AuditForWhat/"
 #                              for a project page, "/" for a user page
 #   secret MPR_PASSPHRASE      the operator console's passphrase. Used only by
 #                              the smoke steps, to open the screen behind the
@@ -68,7 +68,7 @@ jobs:
 
       - name: Build the public bundle
         env:
-          # The site is a project page, mounted at /codeforwhat/ rather than at
+          # The site is a project page, mounted at /AuditForWhat/ rather than at
           # the domain root, so this has to carry the repository name. A user
           # page ("<owner>.github.io") sets it back to "/" — this variable is
           # the only thing that changes between the two.
@@ -117,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${SITE_REPO}" ]; then
-            echo "::error::SITE_REPO is not set. Add the public repository as a repository variable, e.g. ErdalBirinci/codeforwhat."
+            echo "::error::SITE_REPO is not set. Add the public repository as a repository variable, e.g. ErdalBirinci/AuditForWhat."
             exit 1
           fi
 

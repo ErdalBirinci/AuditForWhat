@@ -35,7 +35,8 @@ import { pathToFileURL } from "node:url";
 import { RULES_VERSION } from "../server/engine/rule-version.js";
 
 /** The published site, including the path it is mounted at. */
-export const DEFAULT_SITE_ORIGIN = "https://erdalbirinci.github.io/codeforwhat";
+export const DEFAULT_SITE_ORIGIN =
+  "https://erdalbirinci.github.io/AuditForWhat";
 
 /**
  * The engine the console calls. A cutover to a domain of the operator's own

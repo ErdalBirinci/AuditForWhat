@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "target": "https://erdalbirinci.github.io/codeforwhat/",
+  "target": "https://erdalbirinci.github.io/AuditForWhat/",
   "declaredBy": "Erdal Birinci",
   "rule": "Each entry closes one control the crawl cannot decide. A result is either pass, warn, fail, or na. `na` means the duty does not reach this service, and the method has to name the screening that showed it. `warn` means the duty applies but only part of it is evidenced by what this repository and the published pages contain. Nothing here is written into the sealed record: the engine files these as a separate annex with its own chain, and the dossier prints the measured score and the attested score side by side.",
   "entries": [

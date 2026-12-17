@@ -45,7 +45,7 @@ primary_region = "fra"
   # Where Stripe sends the customer back to. Not a secret, and not derivable
   # from the request: Stripe returns to an absolute URL and this site lives
   # under a project path. The checkout handler refuses rather than guessing.
-  SITE_BASE = "https://erdalbirinci.github.io/codeforwhat"
+  SITE_BASE = "https://erdalbirinci.github.io/AuditForWhat"
 
 [mounts]
   source = "auditor_data"

@@ -8,42 +8,42 @@ import { resolvePublicRoute } from "./publicRoute.js";
  * is a dead link with a working page behind it.
  */
 describe("a public route", () => {
-  const base = "/codeforwhat/";
+  const base = "/AuditForWhat/";
 
   it("strips the site's base path", () => {
     assert.equal(
-      resolvePublicRoute("/codeforwhat/verify", "", base).path,
+      resolvePublicRoute("/AuditForWhat/verify", "", base).path,
       "/verify",
     );
   });
 
   it("accepts the trailing slash the footer links to", () => {
     assert.equal(
-      resolvePublicRoute("/codeforwhat/verify/", "", base).path,
+      resolvePublicRoute("/AuditForWhat/verify/", "", base).path,
       "/verify",
     );
   });
 
   it("resolves a path handed back by the 404 fallback", () => {
     const route = resolvePublicRoute(
-      "/codeforwhat/demo/",
-      "?p=%2Fcodeforwhat%2Fverify%2F",
+      "/AuditForWhat/demo/",
+      "?p=%2FAuditForWhat%2Fverify%2F",
       base,
     );
     assert.equal(route.path, "/verify");
-    assert.equal(route.restored, "/codeforwhat/verify/");
+    assert.equal(route.restored, "/AuditForWhat/verify/");
   });
 
   it("keeps a share token intact", () => {
     assert.equal(
-      resolvePublicRoute("/codeforwhat/share/abc123", "", base).path,
+      resolvePublicRoute("/AuditForWhat/share/abc123", "", base).path,
       "/share/abc123",
     );
   });
 
   it("leaves every other path alone, so the auditor still opens", () => {
     assert.equal(
-      resolvePublicRoute("/codeforwhat/demo/", "", base).path,
+      resolvePublicRoute("/AuditForWhat/demo/", "", base).path,
       "/demo",
     );
     assert.equal(resolvePublicRoute("/", "", "/").path, "/");

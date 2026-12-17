@@ -19,21 +19,21 @@ finishes — which is exactly why `verify-live.yml` compares the rule stamp.
 ## Publishing the site
 
 Canonical: dispatch **Publish the public site**. It builds with
-`SITE_BASE_PATH` (`/codeforwhat/`), `ORDER_API_ORIGIN` and `ENGINE_POINTER`,
+`SITE_BASE_PATH` (`/AuditForWhat/`), `ORDER_API_ORIGIN` and `ENGINE_POINTER`,
 refuses a bundle that is not static, smokes it in a browser, pushes `dist/` to
 the public repository and smokes the live result.
 
 Locally, the same build:
 
 ```bash
-VITE_BASE=/codeforwhat/ npm run build:site     # build + the public-bundle guard
+VITE_BASE=/AuditForWhat/ npm run build:site     # build + the public-bundle guard
 node scripts/smoke-site.mjs dist
 ```
 
 then copy `dist/` into the public repository working copy and push it there.
 
 **Windows/Git Bash note.** MSYS rewrites a leading-slash argument into a
-Windows path, so `VITE_BASE=/codeforwhat/` becomes `C:/Program Files/Git/…` and
+Windows path, so `VITE_BASE=/AuditForWhat/` becomes `C:/Program Files/Git/…` and
 every asset 404s while the page itself loads. Export the exclusions first:
 
 ```bash
@@ -43,7 +43,7 @@ export MSYS2_ARG_CONV_EXCL='*' MSYS2_ENV_CONV_EXCL='VITE_BASE' MSYS_NO_PATHCONV=
 Verify the publish by asking for the bundle name, not by opening the page:
 
 ```bash
-curl -s https://erdalbirinci.github.io/codeforwhat/ | grep -o 'assets/main-[^"]*\.js'
+curl -s https://erdalbirinci.github.io/AuditForWhat/ | grep -o 'assets/main-[^"]*\.js'
 ```
 
 If that file answers 200 and contains the change you shipped, the publish took.

@@ -121,6 +121,9 @@ describe("pdfProblems", () => {
 
 describe("the target", () => {
   it("is the published site, so the audit sees real pages", () => {
-    assert.equal(DEFAULT_TARGET, "https://erdalbirinci.github.io/codeforwhat/");
+    assert.equal(
+      DEFAULT_TARGET,
+      "https://erdalbirinci.github.io/AuditForWhat/",
+    );
   });
 });

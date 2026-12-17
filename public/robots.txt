@@ -3,6 +3,6 @@
 # still reads — two statements of the same intent, because they fail separately:
 # a meta tag is per page and this file is per origin.
 User-agent: *
-Disallow: /codeforwhat/MPR/
+Disallow: /AuditForWhat/MPR/
 
-Sitemap: https://erdalbirinci.github.io/codeforwhat/sitemap.xml
+Sitemap: https://erdalbirinci.github.io/AuditForWhat/sitemap.xml

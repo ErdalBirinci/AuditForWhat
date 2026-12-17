@@ -59,7 +59,7 @@ export default defineConfig({
      * them downloads the application once.
      *
      * `MPR` is capitalised because the path is: Pages serves files, not routes,
-     * and `/codeforwhat/MPR/` and `/codeforwhat/mpr/` are different directories
+     * and `/AuditForWhat/MPR/` and `/AuditForWhat/mpr/` are different directories
      * to it.
      */
     rollupOptions: {

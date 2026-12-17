@@ -6,7 +6,7 @@ them is the point of this document.
 |             | Public                                                                                                              | Private                                                                                   |
 | ----------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | **What**    | The marketing page, and the recorded demo at `/demo/`                                                               | The audit API, its rule tables, the audit store, the evidence ledger, the order functions |
-| **Where**   | GitHub Pages (`https://erdalbirinci.github.io/codeforwhat/`), from a public repository that holds build output only | A container you control (`deploy/engine/docker-compose.yml`), or any host that runs Node  |
+| **Where**   | GitHub Pages (`https://erdalbirinci.github.io/AuditForWhat/`), from a public repository that holds build output only | A container you control (`deploy/engine/docker-compose.yml`), or any host that runs Node  |
 | **Source**  | Nothing. The public repository receives `dist/` and never a file from `src/` or `server/`                           | This repository, private                                                                  |
 | **Secrets** | None. The publish credential (`SITE_DEPLOY_KEY`) lives in Actions, `SA_API_TOKEN` on the server                     | `SA_API_TOKEN`, `OPERATOR_HMAC_KEY`, `RESEND_API_KEY`, the order keys                     |
 
@@ -79,13 +79,13 @@ the same either way.
 1. **Create the public site repository** (once):
 
    ```bash
-   gh repo create ErdalBirinci/codeforwhat --public \
+   gh repo create ErdalBirinci/AuditForWhat --public \
      --description "Codeforwhat — website compliance audit"
    ```
 
-   `codeforwhat` is a _project_ page: it is served from
-   `https://erdalbirinci.github.io/codeforwhat/`, one level below the domain
-   root, so the publish step also needs `SITE_BASE_PATH=/codeforwhat/` (step 3).
+   `AuditForWhat` is a _project_ page: it is served from
+   `https://erdalbirinci.github.io/AuditForWhat/`, one level below the domain
+   root, so the publish step also needs `SITE_BASE_PATH=/AuditForWhat/` (step 3).
    A repository named `<owner>.github.io` is a _user_ page instead — served
    from `https://<owner>.github.io/` with `SITE_BASE_PATH=/` — and nothing else
    differs between the two.
@@ -94,13 +94,13 @@ the same either way.
    `/`:
 
    ```bash
-   gh api -X POST repos/ErdalBirinci/codeforwhat/pages \
+   gh api -X POST repos/ErdalBirinci/AuditForWhat/pages \
      -f 'source[branch]=main' -f 'source[path]=/'
    ```
 
-   The path here is `/` even though the site is served under `/codeforwhat/`:
+   The path here is `/` even though the site is served under `/AuditForWhat/`:
    the repository holds the bundle at its root, and the prefix comes from the
-   repository's own name. Pointing this at `/codeforwhat/` would publish
+   repository's own name. Pointing this at `/AuditForWhat/` would publish
    nothing — Pages would look for a directory inside the repository that does
    not exist.
 
@@ -110,30 +110,30 @@ the same either way.
    is deleting one key on one page.
 
    ```bash
-   ssh-keygen -t ed25519 -C "codeforwhat site publisher" \
+   ssh-keygen -t ed25519 -C "AuditForWhat site publisher" \
      -f /tmp/site_deploy -N ""
    gh repo deploy-key add /tmp/site_deploy.pub \
-     --repo ErdalBirinci/codeforwhat --allow-write --title "site publisher"
+     --repo ErdalBirinci/AuditForWhat --allow-write --title "site publisher"
    gh secret set SITE_DEPLOY_KEY --repo ErdalBirinci/Codeforwhat-Audit \
      < /tmp/site_deploy
    rm -f /tmp/site_deploy /tmp/site_deploy.pub
 
    gh variable set SITE_REPO --repo ErdalBirinci/Codeforwhat-Audit \
-     --body ErdalBirinci/codeforwhat
+     --body ErdalBirinci/AuditForWhat
    gh variable set SITE_BASE_PATH --repo ErdalBirinci/Codeforwhat-Audit \
-     --body /codeforwhat/
+     --body /AuditForWhat/
    # optional: where api/checkout is deployed
    gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/Codeforwhat-Audit \
      --body https://<order-api-host>
    ```
 
    `SITE_BASE_PATH` becomes `VITE_BASE` at build time, so the bundle requests
-   `/codeforwhat/assets/...`. It has to match the repository name, or every
+   `/AuditForWhat/assets/...`. It has to match the repository name, or every
    asset 404s with a page that looks like a blank screen.
 
    The order API needs the same fact in a different form: its `SITE_BASE` is
    the absolute site URL _including the path_ —
-   `https://erdalbirinci.github.io/codeforwhat` — because Stripe returns the
+   `https://erdalbirinci.github.io/AuditForWhat` — because Stripe returns the
    customer there after paying and the Origin header carries no path. Origin,
    without the path, is what `ALLOWED_ORIGINS` names.
 
@@ -221,7 +221,7 @@ page and will publish a smaller bundle.
 ## The operator console at `/MPR/`
 
 The console is the auditor behind a passphrase, served one directory over at
-`https://erdalbirinci.github.io/codeforwhat/MPR/`. Nothing on the sales page
+`https://erdalbirinci.github.io/AuditForWhat/MPR/`. Nothing on the sales page
 links to it, its shell carries `noindex, nofollow, noarchive` and
 `no-referrer`, and there is no sitemap to list it. Reaching it means typing the
 path.
@@ -284,7 +284,7 @@ ALLOWED_ORIGINS=https://erdalbirinci.github.io
 ```
 
 `ALLOWED_ORIGINS` takes the origin only — scheme and host, never the
-`/codeforwhat` path — because that is all a browser sends. The console then asks
+`/AuditForWhat` path — because that is all a browser sends. The console then asks
 for `SA_API_TOKEN` once and keeps it in this browser; with no engine reachable it
 does not ask, because there would be nobody to check it against, and the screen
 says so instead of offering a form that cannot work.
@@ -396,8 +396,8 @@ HTTP API from it.
 
 ```bash
 sudo mkdir -p /srv && cd /srv
-git clone https://github.com/ErdalBirinci/Codeforwhat-Audit.git codeforwhat
-cd codeforwhat/deploy/engine
+git clone https://github.com/ErdalBirinci/Codeforwhat-Audit.git auditforwhat
+cd auditforwhat/deploy/engine
 cp .env.example .env
 $EDITOR .env          # ENGINE_DOMAIN, SA_API_TOKEN, OPERATOR_HMAC_KEY
 ```

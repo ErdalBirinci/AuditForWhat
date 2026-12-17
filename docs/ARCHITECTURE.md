@@ -154,7 +154,7 @@ page), `demo/` (auditor), `MPR/` (console), `legal/`, `verify/`, `compliance/`,
 `privacy/`, `accessibility/`, `cookies/`. Pages has no SPA fallback, so each
 address needs a real file.
 
-`VITE_BASE` sets the mount path (`/codeforwhat/` for the project page, `/` for
+`VITE_BASE` sets the mount path (`/AuditForWhat/` for the project page, `/` for
 a user page or a container). `VITE_API_BASE` bakes the engine origin;
 `VITE_ENGINE_POINTER` names a small public document with the *current* origin so
 a tunnel that changed hostname does not require a republish. Source maps are

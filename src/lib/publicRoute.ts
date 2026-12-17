@@ -5,7 +5,7 @@
  * and on a static host neither has a file, so they arrive either directly as a
  * pathname or through the 404 fallback with the path in `?p=`. Both spellings
  * have to resolve to the same route, and so does every reasonable spelling of
- * the route itself: `/verify`, `/verify/` and `/codeforwhat/verify/` all mean
+ * the route itself: `/verify`, `/verify/` and `/AuditForWhat/verify/` all mean
  * the same page, and only the last one is what the footer actually links to.
  *
  * This lives apart from `App` because the rule is a promise to the outside

@@ -20,9 +20,9 @@ import { nonEssentialRequests } from "./consentProbe.js";
 describe("nonEssentialRequests", () => {
   it("does not read a build hash as an advertising request", () => {
     const own = [
-      "https://erdalbirinci.github.io/codeforwhat/assets/sectors-Dacad9V5.js",
-      "https://erdalbirinci.github.io/codeforwhat/assets/index-Dad9V5x.js",
-      "https://erdalbirinci.github.io/codeforwhat/assets/Landing-Dtrack9.js",
+      "https://erdalbirinci.github.io/AuditForWhat/assets/sectors-Dacad9V5.js",
+      "https://erdalbirinci.github.io/AuditForWhat/assets/index-Dad9V5x.js",
+      "https://erdalbirinci.github.io/AuditForWhat/assets/Landing-Dtrack9.js",
     ];
     assert.deepEqual(
       nonEssentialRequests(own),

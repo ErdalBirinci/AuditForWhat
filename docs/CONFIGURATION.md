@@ -121,7 +121,7 @@ service block, since `/api/verify` mails the code.
 
 | Variable | Default | Read by | Meaning |
 | --- | --- | --- | --- |
-| `VITE_BASE` | `/` | Vite | Mount path the bundle is served from (`/codeforwhat/` on the project page) |
+| `VITE_BASE` | `/` | Vite | Mount path the bundle is served from (`/AuditForWhat/` on the project page) |
 | `VITE_API_BASE` | empty (same origin) | Vite | The engine origin the page calls, including the health probe |
 | `VITE_ENGINE_POINTER` | empty | Vite | Public document holding the engine's *current* origin; preferred over the baked one when present |
 | `BUILD_SOURCEMAPS` | unset | Vite | `1` emits source maps — an opt-in, because `dist/` is published |
