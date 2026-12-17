@@ -249,7 +249,6 @@ interface ShareRow {
 }
 
 const shares = new Map<string, ShareRow>();
-const SAFE_SHARE = /^[A-Za-z0-9_-]{1,80}$/;
 
 function hashSharePassword(password: string): SharePassword {
   const salt = randomBytes(16).toString("hex");
@@ -311,7 +310,7 @@ function loadShares(): void {
       ];
       if (
         typeof token === "string" &&
-        SAFE_SHARE.test(token) &&
+        (readReportKey(token) !== null || isLegacyShareToken(token)) &&
         row &&
         typeof row.auditId === "string" &&
         typeof row.createdAt === "string"

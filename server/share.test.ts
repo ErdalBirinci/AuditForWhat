@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { pathToFileURL } from "node:url";
 import type { AuditResult } from "./types.js";
 
 /*
@@ -16,6 +18,7 @@ import type { AuditResult } from "./types.js";
 const root = mkdtempSync(join(tmpdir(), "sa-share-"));
 process.env.SA_PERSIST = "1";
 process.env.SA_PERSIST_DIR = join(root, "audits");
+process.env.OPERATOR_HMAC_KEY = "share-restart-test-key";
 process.env.SA_TRIAGE_DIR = join(root, "triage");
 process.env.SA_RESTORE_NOTES_DIR = join(root, "restore-notes");
 process.env.SA_DELETIONS_FILE = join(root, "deletions.jsonl");
@@ -115,6 +118,51 @@ describe("a shared dossier", () => {
     } finally {
       await close();
     }
+  });
+});
+
+describe("a share link after a restart", () => {
+  it("loads a signed link from the persisted share list", async () => {
+    const { base, close } = await serve();
+    let token = "";
+    try {
+      saveAudit(record("audit_restart_1"));
+      token = await createShare(base, "audit_restart_1");
+      assert.match(token, /^share_v1_.+\..+$/);
+    } finally {
+      await close();
+    }
+    const routes = pathToFileURL(
+      join(process.cwd(), "server", "routes.ts"),
+    ).href;
+    const script = `
+      const { buildApp } = await import(${JSON.stringify(routes)});
+      const server = buildApp().listen(0, "127.0.0.1", async () => {
+        const address = server.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+        const response = await fetch(
+          "http://127.0.0.1:" + port + "/api/share/" + encodeURIComponent(process.env.TEST_SHARE_TOKEN),
+        );
+        process.stdout.write(String(response.status));
+        server.close(() => process.exit(0));
+      });
+    `;
+    const restarted = spawnSync(
+      process.execPath,
+      ["--import", "tsx", "--input-type=module", "-e", script],
+      {
+        cwd: process.cwd(),
+        env: { ...process.env, TEST_SHARE_TOKEN: token },
+        encoding: "utf8",
+        timeout: 30_000,
+      },
+    );
+    assert.equal(restarted.status, 0, restarted.stderr);
+    assert.equal(
+      restarted.stdout.trim(),
+      "200",
+      "a signed share link was dropped when the server restarted",
+    );
   });
 });
 
