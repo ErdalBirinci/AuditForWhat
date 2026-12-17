@@ -1,4 +1,0 @@
-{
-  "type": "shared",
-  "composeFile": "deploy/cloady/compose.yaml"
-}
