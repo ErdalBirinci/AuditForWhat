@@ -130,7 +130,7 @@ export const config = {
      * silent for minutes. Once the budget is spent, remaining pages stay on the
      * fetch path and are reported as not retrieved.
      */
-    browserBudgetMs: envInt("CRAWL_BROWSER_BUDGET_MS", 60_000),
+    browserBudgetMs: envInt("CRAWL_BROWSER_BUDGET_MS", 45_000),
     viewportWidth: envInt("BROWSER_VIEWPORT_WIDTH", 1440),
     viewportHeight: envInt("BROWSER_VIEWPORT_HEIGHT", 900),
     /**
@@ -156,7 +156,7 @@ export const config = {
      * could not be measured is reported as not measured, never as a pass.
      */
     consentProbeTimeoutMs: envInt("CONSENT_PROBE_TIMEOUT_MS", 45_000),
-    accessibilityScanTimeoutMs: envInt("A11Y_SCAN_TIMEOUT_MS", 75_000),
+    accessibilityScanTimeoutMs: envInt("A11Y_SCAN_TIMEOUT_MS", 55_000),
   },
 
   /**

@@ -692,7 +692,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     for (const candidate of candidates.slice(0, 3)) {
       if (legalPages.length >= 2) break;
       const res = await request(candidate, {
-        timeoutMs: config.crawl.timeoutMs,
+        timeoutMs: Math.min(config.crawl.timeoutMs, 5_000),
         userAgent: config.crawl.userAgent,
         observer,
         signal,

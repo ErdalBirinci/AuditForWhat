@@ -635,10 +635,10 @@ async function renderLocked(
           (await tab
             .goto(url, {
               waitUntil: "domcontentloaded",
-              timeout: config.crawl.browserTimeoutMs,
+              timeout: Math.min(config.crawl.browserTimeoutMs, 8_000),
             })
             .catch(() => null)) ?? response;
-        const budget2 = Date.now() + 5_000;
+        const budget2 = Date.now() + 3_000;
         while (Date.now() < budget2 && !controller.signal.aborted) {
           await new Promise((resolve) => setTimeout(resolve, 1000));
           if (!(await stillChallenged())) {
@@ -779,6 +779,7 @@ async function renderLocked(
     return result;
   } catch (err) {
     const ms = Math.round(performance.now() - started);
+    if (!opts.signal?.aborted) refusedInARow++;
     const message = err instanceof Error ? err.message : String(err);
     opts.observer?.({
       url,

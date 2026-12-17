@@ -2,7 +2,11 @@ import dns from "node:dns/promises";
 import net from "node:net";
 import { Buffer } from "node:buffer";
 import { config } from "../config.js";
-import { browserEnabled, renderPage } from "./browser.js";
+import {
+  browserEnabled,
+  browserIsBeingRefused,
+  renderPage,
+} from "./browser.js";
 import { inspectTarget } from "./target.js";
 import { auditCredentials } from "./auditCredentials.js";
 
@@ -289,12 +293,29 @@ const originIdentities = new Map<string, string>();
  */
 const originEscalation = new Map<string, "honest-ua" | "browser">();
 
+/**
+ * After the browser transport fails on an origin, further requests to that
+ * origin skip the browser rung for a while. Otherwise every refused URL on a
+ * site behind a managed challenge queues its own full navigation timeout in
+ * turn, and a handful of 404 probes can add minutes to one audit.
+ */
+const originBrowserBlockedUntil = new Map<string, number>();
+const BROWSER_RETRY_COOLDOWN_MS = 5 * 60_000;
+
 function originKey(url: string): string {
   try {
     return new URL(url).origin;
   } catch {
     return "";
   }
+}
+
+function browserBlockedForOrigin(url: string): boolean {
+  const key = originKey(url);
+  const until = originBrowserBlockedUntil.get(key) ?? 0;
+  if (until > Date.now()) return true;
+  if (until) originBrowserBlockedUntil.delete(key);
+  return false;
 }
 
 /**
@@ -801,7 +822,14 @@ export async function request(
     // straight to that 404 without any challenge to clear, and the section
     // then recorded the stale 403 the fetch rungs had collected for a path
     // the audit had in fact reached.
-    if (!rendered || !(rendered.ok || rendered.challengeCleared)) return null;
+    if (!rendered || !(rendered.ok || rendered.challengeCleared)) {
+      originBrowserBlockedUntil.set(
+        originKey(url),
+        Date.now() + BROWSER_RETRY_COOLDOWN_MS,
+      );
+      return null;
+    }
+    originBrowserBlockedUntil.delete(originKey(url));
 
     const html = rendered.html;
     const browserFinal = rendered.finalUrl || url;
@@ -860,6 +888,8 @@ export async function request(
   if (
     escalation === "browser" &&
     browserEnabled() &&
+    !browserBlockedForOrigin(url) &&
+    !browserIsBeingRefused() &&
     (!opts.method || opts.method === "GET") &&
     !opts.signal?.aborted
   ) {
@@ -940,6 +970,8 @@ export async function request(
     if (
       browserEnabled() &&
       escalation !== "browser" &&
+      !browserBlockedForOrigin(url) &&
+      !browserIsBeingRefused() &&
       !result.ok &&
       !opts.signal?.aborted
     ) {

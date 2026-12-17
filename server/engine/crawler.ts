@@ -762,7 +762,7 @@ export async function crawl(
           !opts.signal?.aborted &&
           !browserHasCleared() &&
           !browserIsBeingRefused() &&
-          browserBudgetLeft() > 20_000
+          browserBudgetLeft() > 25_000
         ) {
           onLog(
             "info",
