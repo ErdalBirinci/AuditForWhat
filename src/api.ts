@@ -580,7 +580,11 @@ async function serve<T>(
   return live();
 }
 
-async function json<T>(path: string, init?: RequestInit): Promise<T> {
+async function json<T>(
+  path: string,
+  init?: RequestInit,
+  options?: { silentUnauthorized?: boolean },
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(endpoint(path), {
@@ -595,8 +599,10 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (response.status === 401) {
     // The prompt is what can fix this, so it is told rather than left to
-    // discover the failure on the next click.
-    announceUnauthorized();
+    // discover the failure on the next click. A public demo call opts out:
+    // an older engine that does not know the route answers 401, and that
+    // must not turn the demo into an operator login box.
+    if (!options?.silentUnauthorized) announceUnauthorized();
     throw new ApiError("unauthorized", 401);
   }
   if (!response.ok) {
@@ -708,7 +714,9 @@ export const api = {
   /** How many demo runs this visitor has left in the current window. */
   demoQuota: async (): Promise<DemoQuota> => {
     await adoptEngineAddress();
-    return json<DemoQuota>("/api/demo/quota");
+    return json<DemoQuota>("/api/demo/quota", undefined, {
+      silentUnauthorized: true,
+    });
   },
 
   /** Re-read the pages of a finished audit and report which controls moved. */
