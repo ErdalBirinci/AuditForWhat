@@ -122,6 +122,15 @@ export const config = {
      */
     browser: envBool("CRAWL_BROWSER", true),
     browserTimeoutMs: envInt("BROWSER_TIMEOUT_MS", 25_000),
+    /**
+     * Wall-clock ceiling on browser renders across one crawl.
+     *
+     * A target that refuses the browser transport on every page would otherwise
+     * spend a full render (and a profile reset) per page and keep the crawl
+     * silent for minutes. Once the budget is spent, remaining pages stay on the
+     * fetch path and are reported as not retrieved.
+     */
+    browserBudgetMs: envInt("CRAWL_BROWSER_BUDGET_MS", 60_000),
     viewportWidth: envInt("BROWSER_VIEWPORT_WIDTH", 1440),
     viewportHeight: envInt("BROWSER_VIEWPORT_HEIGHT", 900),
     /**
@@ -146,8 +155,8 @@ export const config = {
      * error". The ceiling belongs on the phase, not on the call inside it. What
      * could not be measured is reported as not measured, never as a pass.
      */
-    consentProbeTimeoutMs: envInt("CONSENT_PROBE_TIMEOUT_MS", 90_000),
-    accessibilityScanTimeoutMs: envInt("A11Y_SCAN_TIMEOUT_MS", 45_000),
+    consentProbeTimeoutMs: envInt("CONSENT_PROBE_TIMEOUT_MS", 45_000),
+    accessibilityScanTimeoutMs: envInt("A11Y_SCAN_TIMEOUT_MS", 40_000),
   },
 
   /**

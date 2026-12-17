@@ -54,11 +54,11 @@ const OPEN_PATHS = new Set([
   /* The public demo's own audit route.
 
      The demo screen is not a token prompt and cannot become one: the visitor
-     is being shown what the product does. So it gets exactly one open route,
-     and everything that route may do is bounded on the route itself — three
-     pages, no sitemap, a queue slot, and a per-caller ceiling — rather than by
-     a credential the visitor does not have. Reads stay behind the operator
-     token, so nothing on this route can list the store back. */
+     is being shown what the product does. So it gets one open start route and
+     one lookup by the unguessable id of a just-finished demo run, so a client
+     whose stream detached can still receive its own result. Everything else
+     stays behind the operator token and nothing on this route can list the
+     store back. */
   "/api/demo/audits",
   "/api/stats/distribution",
   /* The sales page's case cards. Counts and outcomes, no target and no id: the
@@ -98,6 +98,9 @@ const OPEN_PREFIXES = [
   // bytes for every caller, and the reason to publish them is that a client
   // wants to diff them against their own allowlist without holding a token.
   /^\/api\/knowledge(\/|$)/,
+  // A finished demo audit, addressed only by the random id minted for that
+  // run (kept for 30 minutes in memory, rate-limited like other report reads).
+  /^\/api\/demo\/audits\//,
 ];
 
 function digest(value: string): Buffer {

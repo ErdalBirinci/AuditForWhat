@@ -1649,6 +1649,7 @@ export interface Schedule {
 
 /** Server-sent event envelope pushed to the HUD while an audit runs. */
 export type AuditEvent =
+  | { type: "started"; auditId: string }
   | { type: "phase"; phase: PhaseRecord }
   | { type: "timeline"; entry: TimelineEntry }
   | { type: "page"; page: CrawlPage }

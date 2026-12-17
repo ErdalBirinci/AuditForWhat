@@ -491,6 +491,11 @@ export function buildApp(): express.Express {
     max: config.server.rateLimit.demoAudits,
     windowMs: 10 * 60_000,
   });
+  /* Finished demo records, kept in memory for a short window so a visitor whose
+     stream detached can collect the result by the unguessable id of that run.
+     Nothing else is readable without the operator token. */
+  const demoResultIds = new Map<string, number>();
+  const DEMO_RESULT_TTL_MS = 30 * 60_000;
   /* Checkout is open by necessity — a customer has no token — so the only
      thing between this process and a Stripe session farm is this ceiling. */
   const checkoutLimiter = createRateLimiter({
@@ -846,23 +851,18 @@ export function buildApp(): express.Express {
        reason instead of a connection the proxy closed, which a browser can only
        report as "network error". */
     const streamDeadline = setTimeout(() => {
-      write({
-        type: "failed",
-        message: `The audit did not finish within ${Math.round(config.queue.streamDeadlineMs / 1_000)} seconds. The engine stopped waiting for it, so nothing was assessed — this is not a clean result.`,
-      });
-      controller.abort();
+      // The stream is a delivery channel, not the audit. Detach the caller at
+      // the ceiling; the audit keeps running, is saved when it finishes, and
+      // the client polls for the finished record by id.
       clearInterval(keepAlive);
       if (!res.writableEnded) res.end();
     }, config.queue.streamDeadlineMs);
-    // `res`, not `req`. The request stream emits 'close' as soon as the body
-    // has been consumed, which happens immediately for a small POST - wiring
-    // the abort to it kills every audit after its first phase. `res` emits
-    // 'close' when the response finishes or the client actually disconnects,
-    // and writableEnded distinguishes the two.
+    // `res`, not `req`. Cleanup only: a dropped connection ends the stream,
+    // never the audit behind it, so the finished record is still saved and
+    // can be fetched by id when the client reconnects or polls.
     res.on("close", () => {
       clearInterval(keepAlive);
       clearTimeout(streamDeadline);
-      if (!res.writableEnded) controller.abort();
     });
 
     try {
@@ -1003,6 +1003,27 @@ export function buildApp(): express.Express {
   });
 
   /**
+   * The finished record of a demo run just made, addressed by its random id.
+   * Open so a demo visitor whose stream detached can still receive the report;
+   * bounded by the in-memory id set, a 30-minute TTL and the report limiter.
+   */
+  app.get("/api/demo/audits/:id", reportReadLimiter, (req, res) => {
+    const id = req.params.id ?? "";
+    const issuedAt = demoResultIds.get(id);
+    if (!issuedAt || Date.now() - issuedAt > DEMO_RESULT_TTL_MS) {
+      res.status(404).json({ error: "That demo audit is not available." });
+      return;
+    }
+    const record = getAudit(id);
+    if (!record) {
+      res.status(404).json({ error: "That demo audit is not ready." });
+      return;
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.json(record);
+  });
+
+  /**
    * The public demo's audit: the product's real pipeline, unauthenticated.
    *
    * The published `/demo/` is the sales surface, and it used to answer a
@@ -1082,18 +1103,15 @@ export function buildApp(): express.Express {
        reason instead of a connection the proxy closed, which a browser can only
        report as "network error". */
     const streamDeadline = setTimeout(() => {
-      write({
-        type: "failed",
-        message: `The audit did not finish within ${Math.round(config.queue.streamDeadlineMs / 1_000)} seconds. The engine stopped waiting for it, so nothing was assessed — this is not a clean result.`,
-      });
-      controller.abort();
+      // The stream is a delivery channel, not the audit. Detach the caller at
+      // the ceiling; the audit keeps running, is saved when it finishes, and
+      // the client polls for the finished record by id.
       clearInterval(keepAlive);
       if (!res.writableEnded) res.end();
     }, config.queue.streamDeadlineMs);
     res.on("close", () => {
       clearInterval(keepAlive);
       clearTimeout(streamDeadline);
-      if (!res.writableEnded) controller.abort();
     });
 
     try {
@@ -1118,6 +1136,7 @@ export function buildApp(): express.Express {
         });
       }, controller.signal);
       saveAudit(result);
+      demoResultIds.set(result.id, Date.now());
       clearInterval(keepAlive);
       clearTimeout(streamDeadline);
       res.end();

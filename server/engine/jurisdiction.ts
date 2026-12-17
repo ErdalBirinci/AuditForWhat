@@ -444,21 +444,24 @@ export async function resolveInfrastructure(hostname: string): Promise<{
   };
   notes: string[];
 }> {
-  const dns = await resolveDns(hostname);
+  const dmarcName = `_dmarc.${hostname}`;
+  // Three independent DNS reads; parallel so one slow resolver does not stack
+  // its timeout onto the others.
+  const [dns, dmarcRecords, mtastsRecords] = await Promise.all([
+    resolveDns(hostname),
+    resolveTxt(dmarcName),
+    resolveTxt(`_mta-sts.${hostname}`),
+  ]);
   const notes: string[] = [];
   const primaryIp = dns.addresses[0] ?? null;
   const isPrivate = primaryIp ? isPrivateIp(primaryIp) : false;
 
   const txt = dns.txt;
   const spf = txt.find((t) => t.toLowerCase().startsWith("v=spf1")) ?? null;
-  const dmarcName = `_dmarc.${hostname}`;
-  const dmarcRecords = await resolveTxt(dmarcName);
   const dmarc =
     dmarcRecords.find((t) => t.toLowerCase().startsWith("v=dmarc1")) ?? null;
   const mtasts =
-    (await resolveTxt(`_mta-sts.${hostname}`)).find((t) =>
-      t.toLowerCase().startsWith("v=sts"),
-    ) ?? null;
+    mtastsRecords.find((t) => t.toLowerCase().startsWith("v=sts")) ?? null;
 
   const base = {
     addresses: dns.addresses,
@@ -509,21 +512,31 @@ export async function resolveInfrastructure(hostname: string): Promise<{
   }
 
   let geo: GeoProfile | null = null;
-  for (const provider of PROVIDERS) {
-    if (!config.geo.providers.includes(provider.name)) continue;
-    const res = await request(provider.url(primaryIp), {
-      timeoutMs: config.geo.timeoutMs,
-      maxBytes: 200_000,
-      headers: { accept: "application/json" },
-    });
-    if (!res.ok || !res.body) continue;
-    try {
-      const parsed = provider.parse(JSON.parse(res.body));
-      if (parsed && parsed.countryCode) {
-        geo = {
+  // Ask every enabled provider at once and keep the first non-empty answer in
+  // provider priority order. Sequential fallback paid the full timeout for
+  // each unreachable provider in turn.
+  const providerResults = await Promise.all(
+    PROVIDERS.filter((provider) =>
+      config.geo.providers.includes(provider.name),
+    ).map(async (provider) => {
+      try {
+        const res = await Promise.race([
+          request(provider.url(primaryIp), {
+            timeoutMs: config.geo.timeoutMs,
+            maxBytes: 200_000,
+            headers: { accept: "application/json" },
+          }),
+          new Promise<null>((resolve) =>
+            setTimeout(() => resolve(null), config.geo.timeoutMs + 500),
+          ),
+        ]);
+        if (!res || !res.ok || !res.body) return null;
+        const parsed = provider.parse(JSON.parse(res.body));
+        if (!parsed || !parsed.countryCode) return null;
+        return {
           ip: primaryIp,
           source: provider.name,
-          confidence: "high",
+          confidence: "high" as const,
           country: parsed.country ?? null,
           countryCode: parsed.countryCode ?? null,
           region: parsed.region ?? null,
@@ -532,12 +545,13 @@ export async function resolveInfrastructure(hostname: string): Promise<{
           organization: parsed.organization ?? null,
           isp: parsed.isp ?? null,
         };
-        break;
+      } catch {
+        // Unparseable response - treat as provider outage and try the rest.
+        return null;
       }
-    } catch {
-      // Unparseable response - treat as provider outage and continue the chain.
-    }
-  }
+    }),
+  );
+  geo = providerResults.find((result) => result !== null) ?? null;
 
   if (!geo) {
     const tld = hostname.split(".").pop()?.toLowerCase() ?? "";

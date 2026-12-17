@@ -38,6 +38,51 @@ import { SECTORS, isSector, sectorLabel, type Sector } from "./shared/sectors";
  *  what it is. */
 type Stage = "idle" | "scanning" | "done" | "restoring";
 
+/**
+ * Wait for an audit whose live stream ended before `done`.
+ *
+ * The server detaches streams at their ceiling and keeps the audit running, so
+ * a closed connection is not a failed audit. The id announced at the start of
+ * the run is polled until the saved record arrives (or the visitor cancels or
+ * the wait times out).
+ */
+async function awaitFinishedAudit(
+  id: string,
+  signal: AbortSignal,
+): Promise<AuditRecord | null> {
+  const deadline = Date.now() + 10 * 60_000;
+  let unreachable = 0;
+  while (!signal.aborted && Date.now() < deadline) {
+    try {
+      const audit = demoCanScan()
+        ? await api.getDemoAudit(id)
+        : await api.getAudit(id);
+      if (audit.id === id) return audit;
+    } catch (err) {
+      // A 404 means the engine is alive and the audit is not saved yet. Any
+      // other failure (engine restarting, network gone) is counted, so a dead
+      // connection reports itself in about a minute instead of polling silently.
+      if (err instanceof ApiError && err.status === 404) {
+        unreachable = 0;
+      } else if (++unreachable >= 20) {
+        return null;
+      }
+    }
+    await new Promise<void>((resolve) => {
+      const timer = window.setTimeout(resolve, 3000);
+      signal.addEventListener(
+        "abort",
+        () => {
+          window.clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  }
+  return null;
+}
+
 export function App() {
   const locale = "en" as const;
   const t: T = useCallback((key) => translate(locale, key), [locale]);
@@ -90,11 +135,13 @@ export function App() {
      print. A fresh run's result is the plain record and fits the same type. */
   const [result, setResult] = useState<AuditRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [recovering, setRecovering] = useState(false);
   const [startedAt, setStartedAt] = useState(0);
   const [history, setHistory] = useState<AuditSummary[]>([]);
   const [baseline, setBaseline] = useState<AuditResult | null>(null);
   const [series, setSeries] = useState<{ label: string; value: number }[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+  const auditIdRef = useRef<string | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   // Hoisted so the JSX below does not narrow `stage`. The explicit `boolean`
   // is load-bearing: an inferred boolean is treated as an alias for the
@@ -242,6 +289,9 @@ export function App() {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    let finished = false;
+    auditIdRef.current = null;
+    setRecovering(false);
     setError(null);
     setResult(null);
     setPhases([]);
@@ -249,6 +299,24 @@ export function App() {
     setLogs([]);
     setStartedAt(Date.now());
     setStage("scanning");
+    const finishAudit = (audit: AuditRecord) => {
+      finished = true;
+      setResult(audit);
+      setStage("done");
+      /* The demo's own record is not readable back: the store stays behind
+         the operator token, so its id in the URL would mint a link that
+         opens the sample record instead of this one. */
+      if (!demoCanScan()) markAudit(audit.id);
+      refreshHistory();
+      window.setTimeout(
+        () =>
+          resultRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          }),
+        80,
+      );
+    };
 
     try {
       const provider = providerName.trim()
@@ -267,7 +335,9 @@ export function App() {
           locale,
           signal: controller.signal,
           onEvent: (event: AuditEvent) => {
-            if (event.type === "phase") {
+            if (event.type === "started") {
+              auditIdRef.current = event.auditId;
+            } else if (event.type === "phase") {
               setPhases((current) => {
                 const next = current.filter((p) => p.id !== event.phase.id);
                 next.push(event.phase);
@@ -295,32 +365,33 @@ export function App() {
                 },
               ]);
             } else if (event.type === "done") {
-              setResult(event.result);
-              setStage("done");
-              /* The demo's own record is not readable back: the store stays
-                 behind the operator token, so its id in the URL would mint a
-                 link that opens the sample record instead of this one. */
-              if (!demoCanScan()) markAudit(event.result.id);
-              refreshHistory();
-              window.setTimeout(
-                () =>
-                  resultRef.current?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                  }),
-                80,
-              );
+              finishAudit(event.result);
             } else if (event.type === "failed") {
+              finished = true;
               setError(event.message);
               setStage("idle");
             }
           },
         },
       );
-      // The stream ended without a `done` frame, which means the server
-      // stopped before the audit completed. That is not a network failure —
-      // the connection worked well enough to carry the phases — so it is
-      // reported as an unfinished audit, which is what it is.
+      if (finished || controller.signal.aborted) return;
+      // The stream ended without a `done` frame: the server detached it at its
+      // ceiling, or the connection dropped. The audit keeps running and is
+      // saved, so stay on the analysis screen and collect the finished record.
+      const pendingId = auditIdRef.current;
+      if (pendingId) {
+        setRecovering(true);
+        const recovered = await awaitFinishedAudit(
+          pendingId,
+          controller.signal,
+        );
+        setRecovering(false);
+        if (controller.signal.aborted) return;
+        if (recovered) {
+          finishAudit(recovered);
+          return;
+        }
+      }
       setStage((current) => {
         if (current === "scanning") {
           setError((e) => e ?? t("error.incomplete"));
@@ -329,7 +400,24 @@ export function App() {
         return current;
       });
     } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") return;
+      if (
+        (err instanceof Error && err.name === "AbortError") ||
+        controller.signal.aborted
+      )
+        return;
+      if (!finished && auditIdRef.current) {
+        setRecovering(true);
+        const recovered = await awaitFinishedAudit(
+          auditIdRef.current,
+          controller.signal,
+        );
+        setRecovering(false);
+        if (controller.signal.aborted) return;
+        if (recovered) {
+          finishAudit(recovered);
+          return;
+        }
+      }
       // "static" is not a network condition. It names the absence of the
       // service this deployment was never given, and printing it verbatim
       // would show the operator the word "static" where a reason belongs —
@@ -351,6 +439,7 @@ export function App() {
 
   const cancel = () => {
     abortRef.current?.abort();
+    setRecovering(false);
     setStage("idle");
   };
 
@@ -868,6 +957,11 @@ export function App() {
 
         {stage === "scanning" && view === null && (
           <div className="mt-6">
+            {recovering && (
+              <div className="mb-3">
+                <Notice>{t("hud.recovering")}</Notice>
+              </div>
+            )}
             <Hud
               phases={phases}
               timeline={timeline}

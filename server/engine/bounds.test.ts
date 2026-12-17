@@ -42,6 +42,21 @@ describe("bounded", () => {
     assert.match(notes[0] ?? "", /not measured/i);
   });
 
+  it("tells the step to stop when its ceiling is reached", async () => {
+    let stopped = false;
+    const value = await bounded(
+      new Promise<never>(() => undefined),
+      30,
+      "The consent probe",
+      () => undefined,
+      () => {
+        stopped = true;
+      },
+    );
+    assert.equal(value, null);
+    assert.equal(stopped, true);
+  });
+
   it("turns a failed step into an absence instead of a dead audit", async () => {
     const notes: string[] = [];
     const value = await bounded(

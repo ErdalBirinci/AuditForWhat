@@ -1635,7 +1635,9 @@ const en: Dict = {
 
   "hud.remaining": "about {time} left",
   "hud.remainingSoon": "almost done",
-  "hud.keepOpen": "Keep this tab open: closing it stops the audit.",
+  "hud.keepOpen": "Keep this tab open to watch the audit finish.",
+  "hud.recovering":
+    "The live connection closed while the engine is still working. Stay here: the report will open as soon as the audit finishes.",
   "engine.checking": "Checking the audit engine…",
   "engine.online": "Audit engine is online",
   "engine.offline":

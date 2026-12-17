@@ -1105,6 +1105,33 @@ export interface DnsSummary {
 }
 
 /** Full DNS profile used by both the infrastructure resolver and NIS 2 checks. */
+/**
+ * A DNS query with a wall-clock ceiling.
+ *
+ * The Node resolver retries against the host's resolv.conf, which on a
+ * container with a slow or unreachable resolver can hold one query for tens of
+ * seconds. Every resolve field is optional, so a query past its ceiling is
+ * dropped as an error rather than allowed to hold the audit.
+ */
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`timed out after ${ms}ms`)),
+      ms,
+    );
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
+    );
+  });
+}
+
 export async function resolveDns(hostname: string): Promise<DnsSummary> {
   const summary: DnsSummary = {
     addresses: [],
@@ -1115,23 +1142,14 @@ export async function resolveDns(hostname: string): Promise<DnsSummary> {
     errors: [],
   };
 
-  try {
-    const records = await dns.lookup(hostname, { all: true, verbatim: true });
-    summary.addresses = records.map((r) => r.address);
-  } catch (err) {
-    summary.errors.push(
-      `A/AAAA: ${err instanceof Error ? err.message : String(err)}`,
-    );
-  }
-
-  const safe = async <T>(
-    fn: () => Promise<T>,
-    push: (v: T) => void,
+  const collect = async <T>(
+    work: Promise<T>,
     label: string,
+    assign: (value: T) => void,
   ) => {
     try {
-      const value = await fn();
-      if (value) push(value);
+      const value = await work;
+      if (value) assign(value);
     } catch (err) {
       summary.errors.push(
         `${label}: ${err instanceof Error ? err.message : String(err)}`,
@@ -1139,33 +1157,51 @@ export async function resolveDns(hostname: string): Promise<DnsSummary> {
     }
   };
 
-  await safe(
-    async () => await dns.resolveNs(hostname),
-    (v) => (summary.nameservers = v),
-    "NS",
-  );
-  await safe(
-    async () => (await dns.resolveMx(hostname)).map((r) => r.exchange),
-    (v) => (summary.mx = v),
-    "MX",
-  );
-  await safe(
-    async () => (await dns.resolveTxt(hostname)).map((r) => r.join("")),
-    (v) => (summary.txt = v),
-    "TXT",
-  );
-  await safe(
-    async () => (await dns.resolveCaa(hostname)).map((r) => `${r.issue ?? ""}`),
-    (v) => (summary.caa = v),
-    "CAA",
-  );
+  // The five queries are independent; run them together with per-query
+  // ceilings instead of paying each timeout in sequence.
+  await Promise.all([
+    collect(
+      withTimeout(
+        dns.lookup(hostname, { all: true, verbatim: true }),
+        3_000,
+      ).then((records) => records.map((r) => r.address)),
+      "A/AAAA",
+      (v) => (summary.addresses = v),
+    ),
+    collect(
+      withTimeout(dns.resolveNs(hostname), 2_500),
+      "NS",
+      (v) => (summary.nameservers = v),
+    ),
+    collect(
+      withTimeout(dns.resolveMx(hostname), 2_500).then((records) =>
+        records.map((r) => r.exchange),
+      ),
+      "MX",
+      (v) => (summary.mx = v),
+    ),
+    collect(
+      withTimeout(dns.resolveTxt(hostname), 2_500).then((records) =>
+        records.map((r) => r.join("")),
+      ),
+      "TXT",
+      (v) => (summary.txt = v),
+    ),
+    collect(
+      withTimeout(dns.resolveCaa(hostname), 2_500).then((records) =>
+        records.map((r) => `${r.issue ?? ""}`),
+      ),
+      "CAA",
+      (v) => (summary.caa = v),
+    ),
+  ]);
 
   return summary;
 }
 
 export async function reverseDns(ip: string): Promise<string | null> {
   try {
-    const host = await dns.reverse(ip);
+    const host = await withTimeout(dns.reverse(ip), 2_500);
     return host[0] ?? null;
   } catch {
     return null;
@@ -1173,7 +1209,9 @@ export async function reverseDns(ip: string): Promise<string | null> {
 }
 export async function resolveTxt(name: string): Promise<string[]> {
   try {
-    return (await dns.resolveTxt(name)).map((r) => r.join(""));
+    return (await withTimeout(dns.resolveTxt(name), 2_500)).map((r) =>
+      r.join(""),
+    );
   } catch {
     return [];
   }

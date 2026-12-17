@@ -86,7 +86,7 @@ export interface AxeScanResult {
  */
 export async function scanAccessibility(
   url: string,
-  opts: { onCapture?: (shot: CaptureShot) => void } = {},
+  opts: { onCapture?: (shot: CaptureShot) => void; signal?: AbortSignal } = {},
 ): Promise<AxeScanResult> {
   const empty = (): AxeScanResult => ({
     ran: false,
@@ -221,7 +221,7 @@ export async function scanAccessibility(
           evaluated: scanned.evaluated,
         };
       },
-      { url },
+      { url, signal: opts.signal },
     );
   } catch (err) {
     // A scan that half-ran is the same as one that did not. Saying so plainly

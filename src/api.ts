@@ -644,6 +644,16 @@ export const api = {
     ),
 
   /**
+   * The finished record of a live demo run. Used when the SSE stream detaches
+   * before `done`: the audit keeps running on the engine and this returns the
+   * saved record by the random id announced at the start of the run.
+   */
+  getDemoAudit: async (id: string): Promise<AuditRecord> => {
+    await adoptEngineAddress();
+    return json<AuditRecord>(`/api/demo/audits/${encodeURIComponent(id)}`);
+  },
+
+  /**
    * The store's median and buckets.
    *
    * Asked for at export time so the dossier can print where its score sits

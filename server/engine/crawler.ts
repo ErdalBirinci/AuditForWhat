@@ -467,6 +467,9 @@ export async function crawl(
   let browserRefused = false;
   /** Logs the circuit breaking once rather than once per skipped page. */
   let backoffAnnounced = false;
+  /** Wall-clock ceiling for browser transports in this crawl. */
+  const browserBudgetUntil = Date.now() + config.crawl.browserBudgetMs;
+  const browserBudgetLeft = () => browserBudgetUntil - Date.now();
 
   /**
    * Resolve a link the way a browser does: against the page that carried it.
@@ -722,7 +725,8 @@ export async function crawl(
         !res.clearedByBrowser &&
         browserEnabled() &&
         !opts.signal?.aborted &&
-        !browserIsBeingRefused()
+        !browserIsBeingRefused() &&
+        browserBudgetLeft() > 0
       ) {
         browserTried = true;
         // Once the edge has refused twice in a row it is rate limiting, not
@@ -738,6 +742,7 @@ export async function crawl(
           observer,
           signal: opts.signal,
           cookies: sessionCookies,
+          deadlineAt: browserBudgetUntil,
         });
 
         // If the challenge did not clear AND nothing has cleared yet, the
@@ -747,7 +752,13 @@ export async function crawl(
         // profile is working; a refusal on another host is that host's policy,
         // and throwing away the clearance the rest of the crawl depends on
         // would be trading a known-good state for nothing.
-        if (!rendered?.ok && !opts.signal?.aborted && !browserHasCleared()) {
+        if (
+          !rendered?.ok &&
+          !opts.signal?.aborted &&
+          !browserHasCleared() &&
+          !browserIsBeingRefused() &&
+          browserBudgetLeft() > 20_000
+        ) {
           onLog(
             "info",
             `Browser transport was itself challenged on ${item.url}; discarding the profile and retrying once.`,
@@ -757,6 +768,7 @@ export async function crawl(
             observer,
             signal: opts.signal,
             cookies: sessionCookies,
+            deadlineAt: browserBudgetUntil,
           });
         }
 

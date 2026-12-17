@@ -195,21 +195,31 @@ export async function bounded<T>(
   ms: number,
   label: string,
   log: (level: "info" | "warn" | "error", message: string) => void,
+  onTimeout?: () => void,
 ): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
   const settled = work.catch((error: unknown) => {
-    log(
-      "warn",
-      `${label} failed (${error instanceof Error ? error.message : String(error)}); the report says it was not measured.`,
-    );
+    if (!timedOut) {
+      log(
+        "warn",
+        `${label} failed (${error instanceof Error ? error.message : String(error)}); the report says it was not measured.`,
+      );
+    }
     return null;
   });
   const deadline = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
+      timedOut = true;
       log(
         "warn",
         `${label} did not finish within ${Math.max(1, Math.round(ms / 1000))}s and was skipped; the report says it was not measured.`,
       );
+      try {
+        onTimeout?.();
+      } catch {
+        /* cancellation is best-effort; the ceiling still holds */
+      }
       resolve(null);
     }, ms);
   });
@@ -228,6 +238,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // page is written to disk as evidence while the crawl is still running and
   // has to know which audit it is evidence for.
   const auditId = `audit_${crypto.randomUUID()}`;
+  // Early id so a client whose stream detaches can fetch the finished record
+  // instead of being thrown back to the form.
+  emit({ type: "started", auditId });
   const ledger = new EvidenceLedger();
   const timeline: TimelineEntry[] = [];
   let seq = 0;
@@ -726,8 +739,15 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // Gated on a banner being detected by the static read, and on a browser
   // existing, because neither a consent-free page nor a fetch-only run has
   // anything to press.
+  const consentInput = {
+    pages,
+    cookiesFromHeaders: allCookies,
+    resourcesByPage: pageResources,
+    ownHostnames,
+  };
+  const consentStatic = analyseConsent({ ...consentInput, probe: null });
   let consentProbe: ConsentProbeResult | null = null;
-  if (browserEnabled()) {
+  if (browserEnabled() && consentStatic.bannerDetected) {
     progress(
       "consent",
       0.7,
@@ -753,9 +773,11 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     // whose banner it was never allowed to see — edge clearance is session
     // machinery, never a consent choice, so carrying it changes what the
     // probe measures, not what decision the visitor has made.
+    const consentController = new AbortController();
     consentProbe = await bounded(
       probeConsent(entry.url, {
         cookies: [...entry.cookies, ...originSessionPairs(entry.url)],
+        signal: consentController.signal,
         onCapture: (shot, state) =>
           attachCapture(
             entry.url,
@@ -766,24 +788,19 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       config.crawl.consentProbeTimeoutMs,
       "The consent probe",
       log,
+      () => consentController.abort(),
     );
     if (consentProbe) ledger.add("consent-probe", entry.url, consentProbe);
   }
-  const consent = analyseConsent({
-    pages,
-    cookiesFromHeaders: allCookies,
-    resourcesByPage: pageResources,
-    ownHostnames,
-    probe: consentProbe,
-  });
+  const consent = consentProbe
+    ? analyseConsent({ ...consentInput, probe: consentProbe })
+    : consentStatic;
   ledger.add("consent", landing.url, consent);
   finishPhase(
     "consent",
     consent.bannerDetected
       ? `${consent.bannerLibrary ?? "Custom"} consent interface, score ${consent.score}/100${consentProbe ? "" : "; behaviour not measured"}`
-      : consentProbe
-        ? "No consent interface detected"
-        : "Consent behaviour not measured: the probe did not finish",
+      : "No consent interface detected",
   );
 
   // --------------------------------------------------------- accessibility
@@ -796,13 +813,16 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   let axeScan: AxeScanResult | null = null;
   if (browserEnabled()) {
     progress("accessibility", 0.4, "Running automated WCAG 2.2 AA checks");
+    const axeController = new AbortController();
     axeScan = await bounded(
       scanAccessibility(landing.url, {
         onCapture: (shot) => attachCapture(landing.url, "a11y", shot),
+        signal: axeController.signal,
       }),
       config.crawl.accessibilityScanTimeoutMs,
       "The accessibility scan",
       log,
+      () => axeController.abort(),
     );
   }
   const accessibility = analyseAccessibility(pages, axeScan);

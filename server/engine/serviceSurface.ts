@@ -247,20 +247,27 @@ export async function probeServiceSurface(
     const reachableCount = reachable.length;
 
     // ---------------------------------------------------------------- OIDC
+    // Ask all candidate discovery paths together; the first valid document in
+    // path order wins, and an unreachable candidate costs its timeout once
+    // rather than one after another.
+    const oidcDocs = await Promise.all(
+      OIDC_PATHS.map(async (path) => {
+        const res = await request(`${origin}${path}`, {
+          timeoutMs: 6000,
+          redirects: 0,
+          observer: ctx.observer,
+          signal: ctx.signal,
+        });
+        if (
+          res.status !== 200 ||
+          !/json/i.test(res.headers["content-type"] ?? "")
+        )
+          return null;
+        return parseOidc(res.body);
+      }),
+    );
     let oidc: OidcObservation | null = null;
-    for (const path of OIDC_PATHS) {
-      const res = await request(`${origin}${path}`, {
-        timeoutMs: 6000,
-        redirects: 0,
-        observer: ctx.observer,
-        signal: ctx.signal,
-      });
-      if (
-        res.status !== 200 ||
-        !/json/i.test(res.headers["content-type"] ?? "")
-      )
-        continue;
-      const doc = parseOidc(res.body);
+    for (const doc of oidcDocs) {
       if (doc) {
         oidc = doc;
         break;
@@ -338,19 +345,24 @@ export async function probeServiceSurface(
     }
 
     // ------------------------------------------------------ error leakage
-    const errorLeakage: { path: string; markers: string[] }[] = [];
-    for (const path of ERROR_PROBE_PATHS) {
-      const res = await request(`${origin}${path}`, {
-        timeoutMs: 6000,
-        redirects: 3,
-        observer: ctx.observer,
-        signal: ctx.signal,
-      });
-      const markers = LEAK_MARKERS.filter((m) => m.pattern.test(res.body)).map(
-        (m) => m.label,
-      );
-      if (markers.length) errorLeakage.push({ path, markers });
-    }
+    const errorLeakage = (
+      await Promise.all(
+        ERROR_PROBE_PATHS.map(async (path) => {
+          const res = await request(`${origin}${path}`, {
+            timeoutMs: 6000,
+            redirects: 3,
+            observer: ctx.observer,
+            signal: ctx.signal,
+          });
+          const markers = LEAK_MARKERS.filter((m) =>
+            m.pattern.test(res.body),
+          ).map((m) => m.label);
+          return markers.length ? { path, markers } : null;
+        }),
+      )
+    ).filter((entry): entry is { path: string; markers: string[] } =>
+      Boolean(entry),
+    );
 
     return {
       origin,

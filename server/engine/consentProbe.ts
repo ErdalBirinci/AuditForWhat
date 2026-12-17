@@ -717,6 +717,7 @@ export function viewportAsymmetry(
 async function probeMobileConsent(
   url: string,
   cookies: string[] | undefined,
+  signal?: AbortSignal,
 ): Promise<MobileConsentProbe> {
   const width = config.crawl.mobileViewportWidth;
   const height = config.crawl.mobileViewportHeight;
@@ -765,7 +766,7 @@ async function probeMobileConsent(
         reason: null,
       };
     },
-    { cookies, url, viewport: { width, height } },
+    { cookies, url, viewport: { width, height }, signal },
   );
 }
 
@@ -774,6 +775,7 @@ export async function probeConsent(
   opts: {
     cookies?: string[];
     onCapture?: (shot: CaptureShot, state: "before" | "after-reject") => void;
+    signal?: AbortSignal;
   } = {},
 ): Promise<ConsentProbeResult> {
   const empty = (): ConsentProbeResult => ({
@@ -997,7 +999,7 @@ export async function probeConsent(
       // The landing page's clearance, so a gated host is measured rather than
       // refused: without it the isolated context meets the challenge page and
       // the probe reports "no banner" for a site whose banner it never saw.
-      { cookies: opts.cookies, url },
+      { cookies: opts.cookies, url, signal: opts.signal },
     );
 
     /* The refusal pass. The acceptance above says nothing about what a
@@ -1121,7 +1123,7 @@ export async function probeConsent(
             reason: null,
           };
         },
-        { cookies: opts.cookies, url },
+        { cookies: opts.cookies, url, signal: opts.signal },
       ).catch((err: Error) => ({
         clicked: false,
         label: null,
@@ -1166,7 +1168,7 @@ export async function probeConsent(
             reason: null,
           };
         },
-        { cookies: opts.cookies, url },
+        { cookies: opts.cookies, url, signal: opts.signal },
       ).catch((err: Error) => ({
         requests: [],
         cookies: [],
@@ -1294,7 +1296,7 @@ export async function probeConsent(
             reason: null,
           };
         },
-        { cookies: opts.cookies, url },
+        { cookies: opts.cookies, url, signal: opts.signal },
       ).catch((err: Error) => ({
         switchedOff: [] as string[],
         saved: false,
@@ -1313,16 +1315,18 @@ export async function probeConsent(
      * "not measured" with its reason rather than throwing.
      */
     const mobile = first.ran
-      ? await probeMobileConsent(url, opts.cookies).catch((err) => ({
-          width: config.crawl.mobileViewportWidth,
-          height: config.crawl.mobileViewportHeight,
-          measured: false,
-          bannerVisible: null,
-          accept: null,
-          reject: null,
-          parity: "unknown" as const,
-          reason: err instanceof Error ? err.message : String(err),
-        }))
+      ? await probeMobileConsent(url, opts.cookies, opts.signal).catch(
+          (err) => ({
+            width: config.crawl.mobileViewportWidth,
+            height: config.crawl.mobileViewportHeight,
+            measured: false,
+            bannerVisible: null,
+            accept: null,
+            reject: null,
+            parity: "unknown" as const,
+            reason: err instanceof Error ? err.message : String(err),
+          }),
+        )
       : null;
 
     return { ...first, reject, gpc, granular, mobile };

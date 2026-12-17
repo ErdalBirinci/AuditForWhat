@@ -462,6 +462,8 @@ export async function renderPage(
     signal?: AbortSignal;
     userAgent?: string;
     cookies?: string[];
+    /** Wall-clock timestamp after which a queued render is skipped. */
+    deadlineAt?: number;
   } = {},
 ): Promise<BrowserPageResult | null> {
   if (!browserEnabled()) return null;
@@ -483,8 +485,14 @@ async function renderLocked(
     signal?: AbortSignal;
     userAgent?: string;
     cookies?: string[];
+    deadlineAt?: number;
   },
 ): Promise<BrowserPageResult | null> {
+  // Checked when the queued render's turn arrives, so pages waiting behind a
+  // refused render cannot each start their own full attempt after the crawl's
+  // browser budget is spent.
+  if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt)
+    return null;
   const started = performance.now();
   let tab: Awaited<ReturnType<Browser["newPage"]>> | null = null;
 
@@ -805,12 +813,36 @@ export async function withIsolatedPage<T>(
      * to every visitor.
      */
     viewport?: { width: number; height: number };
+    /**
+     * Cancels the measurement when its ceiling is reached. Closing the page
+     * makes every pending protocol call reject, so a renderer that stopped
+     * answering cannot keep holding CPU and delaying the next phase.
+     */
+    signal?: AbortSignal;
   } = {},
 ): Promise<T> {
+  const abortError = () => {
+    const error = new Error("aborted");
+    error.name = "AbortError";
+    return error;
+  };
+  if (opts.signal?.aborted) throw abortError();
   const instance = await browser();
+  if (opts.signal?.aborted) throw abortError();
   const context = await instance.createBrowserContext();
   const page = await context.newPage();
+  let closing: Promise<void> | null = null;
+  const close = (): Promise<void> =>
+    (closing ??= (async () => {
+      await page.close().catch(() => undefined);
+      await context.close().catch(() => undefined);
+    })());
+  const onAbort = () => {
+    void close();
+  };
+  opts.signal?.addEventListener("abort", onAbort, { once: true });
   try {
+    if (opts.signal?.aborted) throw abortError();
     if (opts.viewport) {
       await page.setViewport(opts.viewport).catch(() => undefined);
     }
@@ -827,10 +859,11 @@ export async function withIsolatedPage<T>(
     // Same identity as the crawl renders: an isolated tab that still carries
     // the HeadlessChrome token meets the gate the clearance cannot open.
     await applyRealUserAgent(page);
+    if (opts.signal?.aborted) throw abortError();
     return await fn(page);
   } finally {
-    await page.close().catch(() => undefined);
-    await context.close().catch(() => undefined);
+    opts.signal?.removeEventListener("abort", onAbort);
+    await close();
   }
 }
 
