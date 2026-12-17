@@ -57,7 +57,7 @@ tunnel lapses would be muted, so this half runs only when it is asked for.
 GitHub Pages will not publish from a private repository on the current plan:
 
 ```
-$ gh api -X POST repos/ERDAL/Codeforwhat-Audit/pages -f build_type=workflow
+$ gh api -X POST repos/ERDAL/AuditForWhat/pages -f build_type=workflow
 {"message":"Your current plan does not support GitHub Pages for this repository.","status":422}
 ```
 
@@ -114,16 +114,16 @@ the same either way.
      -f /tmp/site_deploy -N ""
    gh repo deploy-key add /tmp/site_deploy.pub \
      --repo ErdalBirinci/AuditForWhat --allow-write --title "site publisher"
-   gh secret set SITE_DEPLOY_KEY --repo ErdalBirinci/Codeforwhat-Audit \
+   gh secret set SITE_DEPLOY_KEY --repo ErdalBirinci/AuditForWhat \
      < /tmp/site_deploy
    rm -f /tmp/site_deploy /tmp/site_deploy.pub
 
-   gh variable set SITE_REPO --repo ErdalBirinci/Codeforwhat-Audit \
+   gh variable set SITE_REPO --repo ErdalBirinci/AuditForWhat \
      --body ErdalBirinci/AuditForWhat
-   gh variable set SITE_BASE_PATH --repo ErdalBirinci/Codeforwhat-Audit \
+   gh variable set SITE_BASE_PATH --repo ErdalBirinci/AuditForWhat \
      --body /AuditForWhat/
    # optional: where api/checkout is deployed
-   gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/Codeforwhat-Audit \
+   gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/AuditForWhat \
      --body https://<order-api-host>
    ```
 
@@ -268,7 +268,7 @@ separate process, so the build has to be told where to send its calls — this i
 the variable that decides whether the console can analyse anything at all:
 
 ```bash
-gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/Codeforwhat-Audit \
+gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/AuditForWhat \
   --body https://<engine-host>
 ```
 
@@ -396,7 +396,7 @@ HTTP API from it.
 
 ```bash
 sudo mkdir -p /srv && cd /srv
-git clone https://github.com/ErdalBirinci/Codeforwhat-Audit.git auditforwhat
+git clone https://github.com/ErdalBirinci/AuditForWhat.git auditforwhat
 cd auditforwhat/deploy/engine
 cp .env.example .env
 $EDITOR .env          # ENGINE_DOMAIN, SA_API_TOKEN, OPERATOR_HMAC_KEY
