@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -26,6 +26,10 @@ process.env.DATA_DIR = root;
 
 const { saveAudit, saveScreenshot } = await import("./store.js");
 const { serve } = await import("./testkit.js");
+const routesUrl = pathToFileURL(
+  join(process.cwd(), "server", "routes.ts"),
+).href;
+const storeUrl = pathToFileURL(join(process.cwd(), "server", "store.ts")).href;
 
 /** A 1×1 PNG. The bytes are asserted back, so they have to be a real image and
  *  not a marker: `/api/share/:token/captures/:file` streams the file it holds. */
@@ -39,6 +43,58 @@ const PNG = new Uint8Array([
 ]);
 
 /** Only the fields the store, the share route and the wipe actually read. */
+/** Boot the real route table in a fresh process, with its own data directory. */
+function serverScript(body: string): string {
+  return `
+    const { buildApp } = await import(${JSON.stringify(routesUrl)});
+    const server = buildApp().listen(0, "127.0.0.1", async () => {
+      try {
+        const address = server.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+        const base = "http://127.0.0.1:" + port;
+        ${body}
+      } catch (error) {
+        console.error(error);
+        server.close(() => process.exit(1));
+      }
+    });
+  `;
+}
+
+function spawnFresh(
+  script: string,
+  env: Record<string, string>,
+): { status: number | null; stdout: string; stderr: string } {
+  const result = spawnSync(
+    process.execPath,
+    ["--import", "tsx", "--input-type=module", "-e", script],
+    {
+      cwd: process.cwd(),
+      env: { ...process.env, ...env },
+      encoding: "utf8",
+      timeout: 30_000,
+    },
+  );
+  return {
+    status: result.status,
+    stdout: typeof result.stdout === "string" ? result.stdout : "",
+    stderr: typeof result.stderr === "string" ? result.stderr : "",
+  };
+}
+
+function isolatedEnv(root: string, extra: Record<string, string> = {}) {
+  return {
+    DATA_DIR: root,
+    SA_PERSIST: "1",
+    SA_PERSIST_DIR: join(root, "audits"),
+    SA_TRIAGE_DIR: join(root, "triage"),
+    SA_RESTORE_NOTES_DIR: join(root, "restore-notes"),
+    SA_DELETIONS_FILE: join(root, "deletions.jsonl"),
+    OPERATOR_HMAC_KEY: "share-restart-test-key",
+    ...extra,
+  };
+}
+
 function record(id: string): AuditResult {
   const at = new Date().toISOString();
   return {
@@ -132,36 +188,80 @@ describe("a share link after a restart", () => {
     } finally {
       await close();
     }
-    const routes = pathToFileURL(
-      join(process.cwd(), "server", "routes.ts"),
-    ).href;
-    const script = `
-      const { buildApp } = await import(${JSON.stringify(routes)});
-      const server = buildApp().listen(0, "127.0.0.1", async () => {
-        const address = server.address();
-        const port = typeof address === "object" && address ? address.port : 0;
+    const restarted = spawnFresh(
+      serverScript(`
         const response = await fetch(
-          "http://127.0.0.1:" + port + "/api/share/" + encodeURIComponent(process.env.TEST_SHARE_TOKEN),
+          base + "/api/share/" + encodeURIComponent(process.env.TEST_SHARE_TOKEN),
         );
         process.stdout.write(String(response.status));
         server.close(() => process.exit(0));
-      });
-    `;
-    const restarted = spawnSync(
-      process.execPath,
-      ["--import", "tsx", "--input-type=module", "-e", script],
-      {
-        cwd: process.cwd(),
-        env: { ...process.env, TEST_SHARE_TOKEN: token },
-        encoding: "utf8",
-        timeout: 30_000,
-      },
+      `),
+      { TEST_SHARE_TOKEN: token },
     );
     assert.equal(restarted.status, 0, restarted.stderr);
     assert.equal(
       restarted.stdout.trim(),
       "200",
       "a signed share link was dropped when the server restarted",
+    );
+  });
+});
+
+describe("share persistence trouble", () => {
+  it("logs a corrupt shares.json, reports it in health, and still starts", () => {
+    const corruptRoot = mkdtempSync(join(tmpdir(), "sa-share-corrupt-"));
+    writeFileSync(join(corruptRoot, "shares.json"), "{not json");
+    const result = spawnFresh(
+      serverScript(`
+        const health = await (await fetch(base + "/api/health")).json();
+        process.stdout.write(JSON.stringify(health.shares));
+        server.close(() => process.exit(0));
+      `),
+      isolatedEnv(corruptRoot),
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /\[shares\].*corrupt/i);
+    assert.deepEqual(JSON.parse(result.stdout.trim()), {
+      persisted: true,
+      loaded: 0,
+      error: "shares.json is corrupt",
+    });
+  });
+
+  it("reports a save failure and does not mint a link that cannot persist", () => {
+    const failRoot = mkdtempSync(join(tmpdir(), "sa-share-save-fail-"));
+    mkdirSync(join(failRoot, "shares.json"));
+    const failed = spawnFresh(
+      serverScript(`
+        const { saveAudit } = await import(${JSON.stringify(storeUrl)});
+        saveAudit(JSON.parse(process.env.TEST_RECORD));
+        const response = await fetch(base + "/api/audits/audit_save_fail_1/share", {
+          method: "POST",
+        });
+        const body = await response.json();
+        const health = await (await fetch(base + "/api/health")).json();
+        process.stdout.write(JSON.stringify({ status: response.status, body, shares: health.shares }));
+        server.close(() => process.exit(0));
+      `),
+      isolatedEnv(failRoot, {
+        TEST_RECORD: JSON.stringify(record("audit_save_fail_1")),
+      }),
+    );
+    assert.equal(failed.status, 0, failed.stderr);
+    assert.match(failed.stderr, /\[shares\] could not save/);
+    const outcome = JSON.parse(failed.stdout.trim()) as {
+      status: number;
+      body: { error?: string };
+      shares: { persisted: boolean; loaded: number; error: string | null };
+    };
+    assert.equal(outcome.status, 500);
+    assert.match(outcome.body.error ?? "", /could not be saved/);
+    assert.equal(outcome.shares.error, "shares.json could not be saved");
+    assert.equal(outcome.shares.loaded, 0);
+    assert.equal(
+      readFileSync(join(failRoot, "shares.json.tmp"), "utf8").startsWith("{"),
+      true,
+      "the failed write should have left its temp file for inspection",
     );
   });
 });

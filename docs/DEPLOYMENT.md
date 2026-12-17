@@ -180,6 +180,25 @@ repository with `dist/`. The step that fails, fails loudly: a missing token, a
 bundle that contains a map file, a missing `404.html`, or a page that renders
 nothing stops the publish rather than shipping it.
 
+## Deploying the engine through Cloady
+
+The live engine is built and deployed by Cloady, not by the Fly workflow. One
+command starts that deploy and runs the same share check afterwards: it mints a
+share link on the running engine, starts a production deploy, waits until the
+deploy reports `live`, and then runs `verify:live` with the token minted before
+the restart. A deploy that forgets saved share links, or a share store with a
+saved error, fails the command.
+
+```bash
+CLOADY_TOKEN_FILE=/path/to/cloady-token.txt npm run engine:deploy:cloady
+# or reuse a known link instead of minting one:
+CLOADY_TOKEN=... VERIFY_SHARE_TOKEN=share_v1_... npm run engine:deploy:cloady
+```
+
+`SA_API_TOKEN` comes from `.env` for minting the link. Set
+`VERIFY_ENGINE_ORIGIN` to override the default Cloady engine origin, and
+`VERIFY_SITE_ORIGIN` to override the published site checked by `verify:live`.
+
 ## What the public repository holds
 
 ```

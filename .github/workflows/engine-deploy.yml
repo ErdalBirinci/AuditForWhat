@@ -167,33 +167,6 @@ jobs:
           echo "rules=${rules}" >> "${GITHUB_OUTPUT}"
           echo "the release serving now stamps rules=${rules}"
 
-      - name: Deploy
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${FLY_API_TOKEN}" ]; then
-            echo "::error::FLY_API_TOKEN is not set. Add an app-scoped deploy token: flyctl tokens create deploy --app ${APP}"
-            exit 1
-          fi
-          flyctl version
-          # `--remote-only` for the reason the docs give: Fly's builder is where
-          # the Chromium layer is installed, and it keeps the image identical to
-          # the one a manual deploy produces.
-          # `tee` keeps the output for the alert a failure would send, and
-          # `pipefail` keeps the deploy's own status rather than `tee`'s.
-          flyctl deploy --remote-only --yes --app "${APP}" 2>&1 | tee "${RUNNER_TEMP}/engine.log"
-
-      - name: Ask the live engine what it is running
-        id: verify
-        # The step the whole workflow exists for. `verify:live` compares the
-        # host's rule stamp with the table in this commit and loads the public
-        # pages, so a deploy that did not take effect is a red run rather than a
-        # silent one.
-        run: |
-          set -o pipefail
-          npm run verify:live 2>&1 | tee -a "${RUNNER_TEMP}/engine.log"
-
       - name: Derive the operator token for the audit
         # Derived, not stored a second time: one passphrase already opens the
         # console and authenticates the API, and the weekly job derives the same
@@ -219,6 +192,60 @@ jobs:
           fi
           echo "::add-mask::${token}"
           echo "SA_API_TOKEN=${token}" >> "${GITHUB_ENV}"
+
+      - name: Mint a share link before the deploy
+        id: share
+        # A link minted now is the canary for the whole share store: after the
+        # deploy, `verify:live` must still open it. A deploy that restarts the
+        # process and forgets saved links now turns this job red and rolls back.
+        run: |
+          set -euo pipefail
+          audits="$(curl -fsS -m 20 -H "Authorization: Bearer ${SA_API_TOKEN}" "${ENGINE}/api/audits" || true)"
+          audit_id="$(printf '%s' "${audits}" | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{try{const rows=JSON.parse(s);process.stdout.write(String((Array.isArray(rows)&&rows[0]&&rows[0].id)||""))}catch{}})' || true)"
+          if [ -z "${audit_id}" ]; then
+            echo "::warning::No existing audit could be read before the deploy, so the share-link survival check is skipped for this run." | tee -a "${RUNNER_TEMP}/engine.log"
+            echo "token=" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          created="$(curl -fsS -m 20 -X POST -H "Authorization: Bearer ${SA_API_TOKEN}" -H "Content-Type: application/json" --data '{"ttlDays":7,"allowDownload":false,"watermark":"Deploy check"}' "${ENGINE}/api/audits/${audit_id}/share" || true)"
+          token="$(printf '%s' "${created}" | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(String(j.path||"").split("/").pop()||"")}catch{}})' || true)"
+          if [ -z "${token}" ]; then
+            echo "::error::Could not mint a share link before the deploy, so share persistence across the deploy cannot be checked." | tee -a "${RUNNER_TEMP}/engine.log"
+            exit 1
+          fi
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "${GITHUB_OUTPUT}"
+          echo "Minted a pre-deploy share link for ${audit_id}; the live check will reopen it after the deploy." | tee -a "${RUNNER_TEMP}/engine.log"
+
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FLY_API_TOKEN}" ]; then
+            echo "::error::FLY_API_TOKEN is not set. Add an app-scoped deploy token: flyctl tokens create deploy --app ${APP}"
+            exit 1
+          fi
+          flyctl version
+          # `--remote-only` for the reason the docs give: Fly's builder is where
+          # the Chromium layer is installed, and it keeps the image identical to
+          # the one a manual deploy produces.
+          # `tee` keeps the output for the alert a failure would send, and
+          # `pipefail` keeps the deploy's own status rather than `tee`'s.
+          flyctl deploy --remote-only --yes --app "${APP}" 2>&1 | tee "${RUNNER_TEMP}/engine.log"
+
+      - name: Ask the live engine what it is running
+        id: verify
+        # The step the whole workflow exists for. `verify:live` compares the
+        # host's rule stamp with the table in this commit and loads the public
+        # pages, so a deploy that did not take effect is a red run rather than a
+        # silent one. With the pre-deploy token it also reopens the old share
+        # link, so a restart that forgets saved links fails the deploy.
+        env:
+          VERIFY_SHARE_TOKEN: ${{ steps.share.outputs.token }}
+        run: |
+          set -o pipefail
+          npm run verify:live 2>&1 | tee -a "${RUNNER_TEMP}/engine.log"
 
       - name: Audit the live engine and verify its seal
         id: audit

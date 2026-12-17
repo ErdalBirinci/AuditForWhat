@@ -26,6 +26,11 @@
  *
  *   npm run verify:live
  *   VERIFY_ENGINE_ORIGIN=https://engine.example npm run verify:live
+ *   VERIFY_SHARE_TOKEN=share_v1_... npm run verify:live
+ *
+ * `VERIFY_SHARE_TOKEN` adds one check a deploy needs: a share link minted
+ * before the deploy must still open afterwards. The token is not printed, and
+ * the check is skipped only when the variable is empty.
  *
  * The two defaults below are the deployments this repository publishes to. A
  * copy hosted elsewhere overrides them with the environment rather than with an
@@ -148,6 +153,7 @@ export function healthProblems(
     ok?: unknown;
     rules?: unknown;
     auth?: { required?: unknown };
+    shares?: { persisted?: unknown; error?: unknown };
   };
   const problems: string[] = [];
 
@@ -169,6 +175,65 @@ export function healthProblems(
     );
   }
 
+  if (health.shares) {
+    if (health.shares.persisted === false) {
+      problems.push(
+        "does not persist share links: SA_PERSIST=0 turns durability off",
+      );
+    }
+    if (typeof health.shares.error === "string" && health.shares.error.trim()) {
+      problems.push(`share store: ${health.shares.error.trim()}`);
+    }
+  }
+
+  return problems;
+}
+
+/**
+ * Why an existing share link did not survive the deploy, or `[]`.
+ *
+ * `/meta` proves the token still resolves and has not expired. The report
+ * route proves the audit behind it is still served. Both are read without the
+ * operator token, the way the reader of the link does.
+ */
+export function shareLinkProblems(
+  metaStatus: number,
+  metaBody: string,
+  reportStatus: number,
+  reportBody: string,
+  nowMs = Date.now(),
+): string[] {
+  const problems: string[] = [];
+  if (metaStatus !== 200) {
+    problems.push(`/api/share/<token>/meta answered ${metaStatus}, not 200`);
+  } else {
+    try {
+      const meta = JSON.parse(metaBody) as { expiresAt?: unknown };
+      if (typeof meta.expiresAt !== "string") {
+        problems.push("/meta carries no expiresAt");
+      } else if (Date.parse(meta.expiresAt) <= nowMs) {
+        problems.push(
+          `the existing share link expired at ${meta.expiresAt}; it was not preserved`,
+        );
+      }
+    } catch {
+      problems.push("/meta answered 200 with something that is not JSON");
+    }
+  }
+  if (reportStatus !== 200) {
+    problems.push(`/api/share/<token> answered ${reportStatus}, not 200`);
+  } else {
+    try {
+      const report = JSON.parse(reportBody) as { id?: unknown };
+      if (typeof report.id !== "string" || !report.id) {
+        problems.push("/api/share/<token> answered no audit id");
+      }
+    } catch {
+      problems.push(
+        "/api/share/<token> answered 200 with something that is not JSON",
+      );
+    }
+  }
   return problems;
 }
 
@@ -177,6 +242,7 @@ const SITE_ORIGIN =
 const ENGINE_ORIGIN =
   (process.env.VERIFY_ENGINE_ORIGIN ?? "").trim() || DEFAULT_ENGINE_ORIGIN;
 const REQUIRE_TOKEN = (process.env.VERIFY_REQUIRE_TOKEN ?? "1") !== "0";
+const SHARE_TOKEN = (process.env.VERIFY_SHARE_TOKEN ?? "").trim();
 const ATTEMPTS = Number(process.env.VERIFY_ATTEMPTS ?? "4") || 4;
 const RETRY_MS = 5_000;
 const TIMEOUT_MS = 20_000;
@@ -268,10 +334,32 @@ async function main(): Promise<number> {
     },
   );
 
-  const failures = [...pageResults, engineResult].filter(
-    (passed) => !passed,
-  ).length;
-  const total = pageResults.length + 1;
+  let shareResult: boolean | null = null;
+  if (SHARE_TOKEN) {
+    shareResult = await retrying("existing share link", async () => {
+      const share = `${ENGINE_ORIGIN}/api/share/${encodeURIComponent(SHARE_TOKEN)}`;
+      const meta = await read(`${share}/meta`);
+      const report = await read(share);
+      return shareLinkProblems(
+        meta.status,
+        meta.body,
+        report.status,
+        report.body,
+      );
+    });
+  } else {
+    process.stdout.write(
+      "skip  existing share link check (VERIFY_SHARE_TOKEN is not set)\n",
+    );
+  }
+
+  const checked = [
+    ...pageResults,
+    engineResult,
+    ...(shareResult === null ? [] : [shareResult]),
+  ];
+  const failures = checked.filter((passed) => !passed).length;
+  const total = checked.length;
 
   process.stdout.write(
     `\n${total - failures}/${total} live check(s) passed.\n`,

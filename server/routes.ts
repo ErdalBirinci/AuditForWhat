@@ -7,7 +7,13 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Resend } from "resend";
 import {
@@ -249,6 +255,8 @@ interface ShareRow {
 }
 
 const shares = new Map<string, ShareRow>();
+/** Public-safe reason when the share list could not be loaded or saved. */
+let shareStoreError: string | null = null;
 
 function hashSharePassword(password: string): SharePassword {
   const salt = randomBytes(16).toString("hex");
@@ -278,68 +286,94 @@ function sharePasswordFrom(req: Request): string | undefined {
   return undefined;
 }
 
-function persistShares(): void {
-  if (process.env.SA_PERSIST === "0") return;
+function persistShares(): boolean {
+  if (process.env.SA_PERSIST === "0") return true;
   try {
+    mkdirSync(dirname(sharesFile), { recursive: true });
     const temp = `${sharesFile}.tmp`;
     writeFileSync(temp, JSON.stringify({ shares: [...shares] }, null, 2));
     renameSync(temp, sharesFile); // a half-written link list loads as none
-  } catch {
-    // Disk trouble must not take the API down with it.
+    shareStoreError = null;
+    return true;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    shareStoreError = "shares.json could not be saved";
+    console.error(`[shares] could not save ${sharesFile}: ${reason}`);
+    return false;
   }
 }
 
 function loadShares(): void {
   if (process.env.SA_PERSIST === "0") return;
+  let raw: string;
   try {
-    const parsed = JSON.parse(readFileSync(sharesFile, "utf8")) as {
-      shares?: unknown;
-    };
-    if (!Array.isArray(parsed.shares)) return;
-    for (const entry of parsed.shares) {
-      const [token, row] = entry as [
-        string,
-        {
-          auditId?: unknown;
-          createdAt?: unknown;
-          expiresAt?: unknown;
-          password?: unknown;
-          allowDownload?: unknown;
-          watermark?: unknown;
-        },
-      ];
-      if (
-        typeof token === "string" &&
-        (readReportKey(token) !== null || isLegacyShareToken(token)) &&
-        row &&
-        typeof row.auditId === "string" &&
-        typeof row.createdAt === "string"
-      ) {
-        const rawPassword = row.password as Record<string, unknown> | undefined;
-        const password =
-          rawPassword &&
-          typeof rawPassword.salt === "string" &&
-          typeof rawPassword.hash === "string"
-            ? { salt: rawPassword.salt, hash: rawPassword.hash }
-            : null;
-        shares.set(token, {
-          auditId: row.auditId,
-          createdAt: row.createdAt,
-          expiresAt:
-            typeof row.expiresAt === "string"
-              ? row.expiresAt
-              : shareExpiry(row.createdAt, shareLifetime),
-          password,
-          allowDownload: row.allowDownload !== false,
-          watermark:
-            typeof row.watermark === "string" && row.watermark.trim()
-              ? row.watermark.trim()
-              : null,
-        });
-      }
+    raw = readFileSync(sharesFile, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    const reason = error instanceof Error ? error.message : String(error);
+    shareStoreError = "shares.json could not be read";
+    console.error(`[shares] could not read ${sharesFile}: ${reason}`);
+    return;
+  }
+  let parsed: { shares?: unknown };
+  try {
+    parsed = JSON.parse(raw) as { shares?: unknown };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    shareStoreError = "shares.json is corrupt";
+    console.error(
+      `[shares] ${sharesFile} is corrupt; no share links were loaded: ${reason}`,
+    );
+    return;
+  }
+  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.shares)) {
+    shareStoreError = "shares.json has an invalid shape";
+    console.error(
+      `[shares] ${sharesFile} has an invalid shape; no share links were loaded`,
+    );
+    return;
+  }
+  for (const entry of parsed.shares) {
+    const [token, row] = entry as [
+      string,
+      {
+        auditId?: unknown;
+        createdAt?: unknown;
+        expiresAt?: unknown;
+        password?: unknown;
+        allowDownload?: unknown;
+        watermark?: unknown;
+      },
+    ];
+    if (
+      typeof token === "string" &&
+      (readReportKey(token) !== null || isLegacyShareToken(token)) &&
+      row &&
+      typeof row.auditId === "string" &&
+      typeof row.createdAt === "string"
+    ) {
+      const rawPassword = row.password as Record<string, unknown> | undefined;
+      const password =
+        rawPassword &&
+        typeof rawPassword.salt === "string" &&
+        typeof rawPassword.hash === "string"
+          ? { salt: rawPassword.salt, hash: rawPassword.hash }
+          : null;
+      shares.set(token, {
+        auditId: row.auditId,
+        createdAt: row.createdAt,
+        expiresAt:
+          typeof row.expiresAt === "string"
+            ? row.expiresAt
+            : shareExpiry(row.createdAt, shareLifetime),
+        password,
+        allowDownload: row.allowDownload !== false,
+        watermark:
+          typeof row.watermark === "string" && row.watermark.trim()
+            ? row.watermark.trim()
+            : null,
+      });
     }
-  } catch {
-    return; // nothing saved yet
   }
 }
 
@@ -708,6 +742,11 @@ export function buildApp(deps: AppDeps = {}): express.Express {
       auth: { required: tokenConfigured() },
       queue: auditQueue.snapshot,
       store: storeStats(),
+      shares: {
+        persisted: persistenceEnabled(),
+        loaded: shares.size,
+        error: shareStoreError,
+      },
       /* The credit ledger's size and how often its cap has had to delete a
          spend. A ledger at its ceiling is not broken, but it is the moment the
          history it holds stops being complete, and the operator should be able
@@ -3521,7 +3560,13 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         allowDownload,
         watermark,
       });
-      persistShares();
+      if (!persistShares()) {
+        shares.delete(token);
+        res.status(500).json({
+          error: "The share link could not be saved, so it was not created.",
+        });
+        return;
+      }
       /* The expiry is returned, not just stored: the console has to tell the
          reader when the link they are about to send stops working, and a number
          the client computes for itself is a second implementation of the rule. */
@@ -3549,15 +3594,17 @@ export function buildApp(deps: AppDeps = {}): express.Express {
           .json({ error: "That audit is not in this process's memory." });
         return;
       }
-      let revoked = 0;
-      for (const [token, row] of shares) {
-        if (row.auditId === audit.id) {
-          shares.delete(token);
-          revoked += 1;
-        }
+      const removed = [...shares].filter(([, row]) => row.auditId === audit.id);
+      for (const [token] of removed) shares.delete(token);
+      if (!persistShares()) {
+        for (const [token, row] of removed) shares.set(token, row);
+        res.status(500).json({
+          error:
+            "The share links could not be saved, so they were not revoked.",
+        });
+        return;
       }
-      persistShares();
-      res.json({ revoked });
+      res.json({ revoked: removed.length });
     },
   );
 

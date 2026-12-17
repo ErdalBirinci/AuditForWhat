@@ -83,6 +83,22 @@ describe("engine deploy workflow", () => {
     );
   });
 
+  it("mints a share link before the deploy and reopens it after", () => {
+    assert.match(workflow, /^\s+id: share$/m);
+    assert.ok(
+      at("      - name: Mint a share link before the deploy") <
+        at("      - name: Deploy\n"),
+      "the share link must exist before the deploy restarts the engine",
+    );
+    assert.ok(
+      at("      - name: Deploy\n") <
+        at("VERIFY_SHARE_TOKEN: ${{ steps.share.outputs.token }}"),
+      "the post-deploy live check must test the link minted before the deploy",
+    );
+    assert.match(workflow, /\/api\/audits\/\$\{audit_id\}\/share/);
+    assert.match(workflow, /::add-mask::\$\{token\}/);
+  });
+
   it("keeps the rollback target resolved before the deploy replaces it", () => {
     assert.match(workflow, /^\s+id: previous$/m);
     assert.ok(

@@ -118,10 +118,11 @@ Needs, once:
 
 Order matters and is the design: the same checks every pull request gets, then a
 queue check (a Fly volume is attached to one machine, so a rolling deploy kills
-an audit mid-crawl), then `flyctl deploy --remote-only`, then `verify:live`, then
-`audit:live`, then — if either live check is red — a rollback to the image that
-was serving before the job started. `scripts/engine-rollback.ts` makes the two
-decisions the rollback depends on and is tested.
+an audit mid-crawl), a share link minted before the restart and reopened by
+`verify:live` after it, then `flyctl deploy --remote-only`, then `verify:live`,
+then `audit:live`, then — if either live check is red — a rollback to the image
+that was serving before the job started. `scripts/engine-rollback.ts` makes the
+two decisions the rollback depends on and is tested.
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
@@ -145,12 +146,14 @@ how the red path is tested.
 Reads the public pages and `/api/health` and needs no secret. It proves the
 addresses answer with their own documents and that the engine reports the
 control-table hash this commit ships — the difference between "CI is green" and
-"the engine was deployed".
+"the engine was deployed". `VERIFY_SHARE_TOKEN` is optional: when set, the check
+also reopens that existing share link and fails if the link or its audit is gone.
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
 | `SITE_ORIGIN` | variable | The published site |
 | `ENGINE_ORIGIN` | variable | The engine's origin |
+| `VERIFY_SHARE_TOKEN` | environment | Optional share token reopened after a deploy |
 
 ## Back up the engine's store — `engine-backup.yml`
 

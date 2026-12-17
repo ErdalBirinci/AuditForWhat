@@ -6,6 +6,7 @@ import {
   healthProblems,
   pageProblem,
   pageUrl,
+  shareLinkProblems,
 } from "./verify-live.js";
 
 /**
@@ -116,6 +117,31 @@ describe("healthProblems", () => {
     );
   });
 
+  it("reports an unhealthy or disabled share store", () => {
+    const corrupt = healthProblems(
+      {
+        ...health,
+        shares: {
+          persisted: true,
+          loaded: 0,
+          error: "shares.json is corrupt",
+        },
+      },
+      "41d720b2e76a",
+      true,
+    );
+    assert.equal(corrupt.length, 1);
+    assert.match(corrupt[0] ?? "", /shares\.json is corrupt/);
+
+    const disabled = healthProblems(
+      { ...health, shares: { persisted: false, loaded: 0, error: null } },
+      "41d720b2e76a",
+      true,
+    );
+    assert.equal(disabled.length, 1);
+    assert.match(disabled[0] ?? "", /SA_PERSIST=0/);
+  });
+
   it("refuses anything that is not the health document", () => {
     assert.deepEqual(healthProblems("not json", "41d720b2e76a", true), [
       "did not answer a JSON document",
@@ -128,6 +154,34 @@ describe("healthProblems", () => {
       )[0] ?? "",
       /ok: true/,
     );
+  });
+});
+
+describe("shareLinkProblems", () => {
+  const now = Date.parse("2029-01-01T00:00:00.000Z");
+  const meta = JSON.stringify({ expiresAt: "2030-01-01T00:00:00.000Z" });
+  const report = JSON.stringify({ id: "audit_existing" });
+
+  it("passes an existing link that still opens after the deploy", () => {
+    assert.deepEqual(shareLinkProblems(200, meta, 200, report, now), []);
+  });
+
+  it("names a link that disappeared, expired, or lost its audit", () => {
+    const gone = shareLinkProblems(404, "{}", 404, "{}", now);
+    assert.match(gone.join("\n"), /meta answered 404/);
+    assert.match(gone.join("\n"), /\/api\/share\/<token> answered 404/);
+
+    const expired = shareLinkProblems(
+      200,
+      JSON.stringify({ expiresAt: "2020-01-01T00:00:00.000Z" }),
+      200,
+      report,
+      now,
+    );
+    assert.match(expired.join("\n"), /expired/);
+
+    const empty = shareLinkProblems(200, meta, 200, JSON.stringify({}), now);
+    assert.match(empty.join("\n"), /no audit id/);
   });
 });
 
