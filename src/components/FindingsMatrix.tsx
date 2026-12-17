@@ -55,7 +55,7 @@ export function FindingsMatrix({
   const peak = Math.max(1, ...rows.flatMap((row) => row.counts));
 
   return (
-    <div className="overflow-x-auto">
+    <div tabIndex={0} className="overflow-x-auto">
       <table className="w-full border-collapse text-[12.5px]">
         <caption className="sr-only">{t("matrix.caption")}</caption>
         <thead>

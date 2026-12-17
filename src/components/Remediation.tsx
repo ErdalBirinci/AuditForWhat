@@ -103,7 +103,6 @@ export function Remediation({
               type="button"
               role="tab"
               aria-selected={active === document.id}
-              aria-checked={active === document.id}
               onClick={() => setActive(document.id)}
             >
               {t(document.labelKey)}

@@ -473,6 +473,48 @@ export function knownRuntime(): Runtime | null {
   return runtime;
 }
 
+/** One uncached health check, with its round-trip time. */
+export interface EngineProbe {
+  ok: boolean;
+  latencyMs: number;
+}
+
+/**
+ * Ask the engine whether it is awake, now.
+ *
+ * `probeRuntime` caches its first answer for the life of the page, which is
+ * right for deciding what this build is but wrong for a sleep-prone engine on
+ * the free plan: a first hit can land while the container is still waking and
+ * would pin the screen to "offline" until a reload. This probe is deliberately
+ * uncached and bounded, so the start screen can report the engine's state and
+ * let the reader check again without reloading the page.
+ */
+export async function probeEngineNow(timeoutMs = 12_000): Promise<EngineProbe> {
+  await adoptEngineAddress();
+  const started = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(endpoint("/api/health"), {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    const latencyMs = Date.now() - started;
+    if (!response.ok) return { ok: false, latencyMs };
+    if (
+      !(response.headers.get("content-type") ?? "").includes("application/json")
+    ) {
+      return { ok: false, latencyMs };
+    }
+    const body = (await response.json()) as { ok?: boolean };
+    return { ok: body?.ok === true, latencyMs };
+  } catch {
+    return { ok: false, latencyMs: Date.now() - started };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Branch once per call instead of at each site, so a new endpoint cannot be
  * added against a static host without somebody remembering this rule.

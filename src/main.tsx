@@ -4,6 +4,14 @@ import { freezeRuntime } from "./api";
 import { isConsolePath } from "./lib/mpr";
 import { AdminGate } from "./components/AdminGate";
 import { TokenGate } from "./components/TokenGate";
+/* Both surfaces share one type pair. The sales page already imported these;
+   the auditor entry does too so the console and the dossier read in the same
+   Sora / Manrope voice instead of falling back to the host's system fonts. */
+import "@fontsource/manrope/latin-400.css";
+import "@fontsource/manrope/latin-600.css";
+import "@fontsource/manrope/latin-700.css";
+import "@fontsource/sora/latin-600.css";
+import "@fontsource/sora/latin-700.css";
 import "./index.css";
 
 const container = document.getElementById("root");

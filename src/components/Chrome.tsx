@@ -215,7 +215,7 @@ export function Sidebar({
         // then to whatever is left over, is what keeps the pane still.
         <nav
           aria-label={t("rail.contents")}
-          className="nav-scroll mt-4 max-h-[38vh] min-h-0 flex-1 overflow-y-auto px-3 lg:max-h-none lg:flex-none"
+          className="nav-scroll mt-4 hidden min-h-0 flex-1 overflow-y-auto px-3 lg:block lg:max-h-none lg:flex-none"
         >
           <SectionRail ready={open} />
         </nav>

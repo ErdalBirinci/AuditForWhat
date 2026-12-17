@@ -77,6 +77,8 @@ import {
   Waterfall,
 } from "./charts";
 import { Masthead } from "./Masthead";
+import { GlossaryTerm } from "./Glossary";
+import { IntegrityBadge } from "./IntegrityBadge";
 
 /**
  * Split an analysis paragraph into its conclusion and its support.
@@ -156,7 +158,9 @@ function FrameworkTile({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-[14px] font-semibold">
-                    {framework.short}
+                    <GlossaryTerm id={framework.id} t={t}>
+                      {framework.short}
+                    </GlossaryTerm>
                   </h3>
                   <p className="mt-0.5 text-[12px] text-ink-2">
                     {framework.citation}
@@ -791,8 +795,12 @@ export function Report({
 
   return (
     <div className="space-y-5">
+      <h1 className="sr-only">
+        {t("report.heading").replace("{target}", result.target)}
+      </h1>
       <Masthead result={result} locale={locale} t={t} />
       <VerdictHero result={result} locale={locale} t={t} />
+      <IntegrityBadge result={result} t={t} />
 
       {/* Score, then what it is made of, then the actions on it. */}
       <Overview result={result} t={t} />
@@ -1508,7 +1516,10 @@ export function Report({
             {t("trackers.empty")}
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+          <div
+            tabIndex={0}
+            className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft"
+          >
             <table className="w-full border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-line-soft bg-surface-2 text-left">
@@ -1592,7 +1603,7 @@ export function Report({
                 in place of a tick. The sentence is what makes the finding
                 arguable: a reader who thinks "recipients" is disclosed
                 somewhere can go and read the line the audit read. */}
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full border-collapse text-[13px]">
                 <caption className="sr-only">{t("notice.caption")}</caption>
                 <thead>
@@ -1662,7 +1673,10 @@ export function Report({
                 {t("inspection.noClaims")}
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+              <div
+                tabIndex={0}
+                className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft"
+              >
                 <table className="w-full border-collapse text-[13px]">
                   <thead>
                     <tr className="border-b border-line-soft bg-surface-2 text-left">
@@ -1745,7 +1759,10 @@ export function Report({
                     {t("inspection.cookieClean")}
                   </p>
                 ) : (
-                  <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+                  <div
+                    tabIndex={0}
+                    className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft"
+                  >
                     <table className="w-full border-collapse text-[13px]">
                       <thead>
                         <tr className="border-b border-line-soft bg-surface-2 text-left">
@@ -1863,7 +1880,10 @@ export function Report({
                       </p>
                     )}
                     {inspection.cookieTable.categories.issues.length > 0 ? (
-                      <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+                      <div
+                        tabIndex={0}
+                        className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft"
+                      >
                         <table className="w-full border-collapse text-[13px]">
                           <thead>
                             <tr className="border-b border-line-soft bg-surface-2 text-left">
@@ -2015,7 +2035,10 @@ export function Report({
                 {t("inspection.noForms")}
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft">
+              <div
+                tabIndex={0}
+                className="overflow-x-auto rounded-[var(--r-control)] border border-line-soft"
+              >
                 <table className="w-full border-collapse text-[13px]">
                   <thead>
                     <tr className="border-b border-line-soft bg-surface-2 text-left">
@@ -2677,7 +2700,7 @@ export function Report({
               <p className="mb-2.5 text-[12px] leading-relaxed text-ink-2">
                 {t("accessibility.pageBreakdownNote")}
               </p>
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full border-collapse text-[12.5px]">
                   <caption className="sr-only">
                     {t("accessibility.pageBreakdown")}

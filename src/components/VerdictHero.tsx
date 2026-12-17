@@ -3,6 +3,7 @@ import type { AuditResult } from "../types";
 import { FRAMEWORK_SHORT, verdictLabel, type Locale, type T } from "../i18n";
 import { Ring } from "./charts";
 import { Notice, VerdictBadge } from "./ui";
+import { GlossaryTerm } from "./Glossary";
 
 /**
  * The first thing a reader sees.
@@ -180,7 +181,9 @@ export function VerdictHero({
                 className="grid grid-cols-[minmax(0,72px)_1fr_34px] items-center gap-x-3 py-0.5"
               >
                 <span className="truncate text-[12.5px] text-ink-2">
-                  {instrument.name}
+                  <GlossaryTerm id={instrument.id} t={t}>
+                    {instrument.name}
+                  </GlossaryTerm>
                 </span>
                 {/* The score sits beside the bar as a number, so the bar's
                     hue is reinforcement and never the carrier of the value:

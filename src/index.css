@@ -354,10 +354,15 @@
     background: color-mix(in srgb, var(--color-accent) 22%, transparent);
   }
 
+  body {
+    font-family: var(--font-body);
+  }
+
   h1,
   h2,
   h3,
   h4 {
+    font-family: var(--font-display);
     letter-spacing: -0.014em;
     text-wrap: balance;
   }
@@ -2056,5 +2061,68 @@
   *::before,
   *::after {
     transition-duration: 1ms !important;
+  }
+}
+
+/* Narrow screens: the reading surface keeps its content but gives back some
+   of the horizontal room the wider padding takes. Tables already sit in their
+   own horizontal scrollers, so the page itself never scrolls sideways. */
+@media (max-width: 640px) {
+  .panel {
+    border-radius: var(--r-control);
+  }
+  .hero {
+    padding: 1rem !important;
+  }
+  .hero-title {
+    font-size: clamp(28px, 8vw, 40px);
+  }
+}
+
+/* Paper: the report is what a client prints and files. Chrome, the sidebar and
+   the controls leave the page; the panels lose their shadows and break between
+   sections rather than inside one. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  aside,
+  .no-print,
+  .scan-sweep,
+  .pulse-dot {
+    display: none !important;
+  }
+  .min-h-screen {
+    padding-left: 0 !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+  main {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .panel {
+    box-shadow: none !important;
+    border-color: #c8ced8 !important;
+    break-inside: avoid;
+  }
+  .rise {
+    animation: none !important;
+  }
+  .btn,
+  select,
+  input[type="checkbox"],
+  input[type="radio"] {
+    display: none !important;
+  }
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
   }
 }

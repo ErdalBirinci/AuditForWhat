@@ -851,7 +851,7 @@ const en: Dict = {
   "pricing.heading": "One credit, one audit",
   "pricing.body":
     "Every audit costs one credit. Buy a single credit, or five or ten at a lower price each, and spend them on the sites you want measured. Nothing renews.",
-  "pricing.vat": "VAT included",
+  "pricing.vat": "VAT included · Prices in euro (EUR)",
   "pricing.choose": "Choose",
   "pricing.chosen": "Chosen",
   "pricing.note":
@@ -1632,6 +1632,44 @@ const en: Dict = {
   "scope.status.in-force": "in force",
   "scope.status.pending": "pending",
   "scope.status.voluntary": "voluntary",
+
+  "hud.remaining": "about {time} left",
+  "hud.remainingSoon": "almost done",
+  "hud.keepOpen": "Keep this tab open: closing it stops the audit.",
+  "engine.checking": "Checking the audit engine…",
+  "engine.online": "Audit engine is online",
+  "engine.offline":
+    "The audit engine is not answering. On the free plan it can be asleep and take up to a minute to wake.",
+  "engine.retry": "Check again",
+  "evidence.summary": "Integrity",
+  "evidence.chainInto": "Evidence chain verified",
+  "evidence.sealRoot": "Seal root",
+  "evidence.openVerify": "Public verification page",
+  "evidence.checkingNow": "Verifying…",
+  "evidence.unavailable": "Verification unavailable",
+  "evidence.checkFailed":
+    "The engine could not verify this record now. The seal below is what the record carries.",
+  "glossary.aria": "What does {term} mean?",
+  "report.heading": "Compliance audit dossier for {target}",
+  "pair.title": "Compare two audits",
+  "pair.hint":
+    "Choose two audits to see what changed across the binding instruments.",
+  "pair.first": "Earlier audit",
+  "pair.second": "Later audit",
+  "pair.load": "Compare",
+  "pair.loading": "Loading…",
+  "pair.same": "Choose two different audits.",
+  "pair.failed": "The audits could not be loaded.",
+  "pair.score": "Score {before} → {after} ({delta})",
+  "pair.resolved": "Resolved",
+  "pair.introduced": "Introduced",
+  "pair.changed": "Changed",
+  "pair.persisting": "Still open",
+  "pair.added": "Added controls",
+  "pair.removed": "Removed controls",
+  "pair.none": "No change in this group.",
+  "pair.ruleDrift":
+    "The rule table changed between these audits ({before} → {after}); compare with care.",
 };
 
 /**

@@ -16,6 +16,7 @@ import { Delta, Sparkline } from "./charts";
 import { Empty, Section, VerdictBadge } from "./ui";
 import { DeletedRecords } from "./DeletedRecords";
 import { ClearStore } from "./ClearStore";
+import { CompareAudits } from "./CompareAudits";
 
 /**
  * The portfolio view: one row per target, newest movement first.
@@ -582,6 +583,10 @@ export function Trends({
           })}
         </ul>
       </Section>
+
+      {live && history.length >= 2 && (
+        <CompareAudits history={history} locale={locale} t={t} />
+      )}
 
       <DeletedRecords
         locale={locale}

@@ -3649,661 +3649,671 @@ export function Landing() {
         </div>
       </header>
 
-      <div className="pl-stage">
-        <section className="pl-hero">
-          <div>
-            <span className="pl-eyebrow">
-              <i aria-hidden="true" />
-              {PRICE}
-              <span aria-hidden="true">·</span>
-              {t("landing.proof.0.value")}
-            </span>
+      <main>
+        <div className="pl-stage">
+          <section className="pl-hero">
+            <div>
+              <span className="pl-eyebrow">
+                <i aria-hidden="true" />
+                {PRICE}
+                <span aria-hidden="true">·</span>
+                {t("landing.proof.0.value")}
+              </span>
 
-            <h1 className="pl-h1">{t("landing.hero.title")}</h1>
-            <p className="pl-lede">{t("landing.hero.lede")}</p>
+              <h1 className="pl-h1">{t("landing.hero.title")}</h1>
+              <p className="pl-lede">{t("landing.hero.lede")}</p>
 
-            {/* One call to action that costs nothing and one that shows the
+              {/* One call to action that costs nothing and one that shows the
                 product. The anchor walks the reader to the form rather than
                 charging them at the door. */}
-            <div className="pl-actions">
-              <a href="#order" className="pl-cta">
-                {t("landing.hero.cta")}
-                <ArrowRight size={17} aria-hidden="true" />
-              </a>
-              <a
-                href={DEMO_URL}
-                className="pl-ghost"
-                onClick={() => count("demo.click")}
-              >
-                {t("landing.live.demo")}
-              </a>
-            </div>
-            <p className="pl-fineprint">{t("landing.pay.note")}</p>
+              <div className="pl-actions">
+                <a href="#order" className="pl-cta">
+                  {t("landing.hero.cta")}
+                  <ArrowRight size={17} aria-hidden="true" />
+                </a>
+                <a
+                  href={DEMO_URL}
+                  className="pl-ghost"
+                  onClick={() => count("demo.click")}
+                >
+                  {t("landing.live.demo")}
+                </a>
+              </div>
+              <p className="pl-fineprint">{t("landing.pay.note")}</p>
 
-            {/* What the price buys, four confirmations deep, before the reader
+              {/* What the price buys, four confirmations deep, before the reader
                 has to scroll for any of it. */}
-            <ul className="pl-chips">
-              {CHIP_ICONS.map((ChipIcon, index) => (
-                <li key={index} className="pl-chip">
-                  <ChipIcon size={13} strokeWidth={1.7} aria-hidden="true" />
-                  {t(`landing.chip.${index}`).replace(
-                    "{count}",
-                    String(TOTAL_FRAMEWORKS),
-                  )}
-                </li>
-              ))}
-            </ul>
+              <ul className="pl-chips">
+                {CHIP_ICONS.map((ChipIcon, index) => (
+                  <li key={index} className="pl-chip">
+                    <ChipIcon size={13} strokeWidth={1.7} aria-hidden="true" />
+                    {t(`landing.chip.${index}`).replace(
+                      "{count}",
+                      String(TOTAL_FRAMEWORKS),
+                    )}
+                  </li>
+                ))}
+              </ul>
 
-            <ul className="pl-stats">
-              {proof.map((item) => (
-                <li key={item.label} className="pl-stat">
-                  <b>{item.value}</b>
-                  <span>{item.label}</span>
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: "block",
-                      width: 26,
-                      height: 2,
-                      marginTop: 10,
-                      borderRadius: 2,
-                      background: hueAt(item.hue).rail,
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
+              <ul className="pl-stats">
+                {proof.map((item) => (
+                  <li key={item.label} className="pl-stat">
+                    <b>{item.value}</b>
+                    <span>{item.label}</span>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        display: "block",
+                        width: 26,
+                        height: 2,
+                        marginTop: 10,
+                        borderRadius: 2,
+                        background: hueAt(item.hue).rail,
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
 
-          {/* A picture of the dossier the page is selling: the sheet in front,
+            {/* A picture of the dossier the page is selling: the sheet in front,
               the ledger pages behind it, the seal lifted off the surface. The
               numbers on it are the recorded example.com audit's, so the mock
               and the demo linked above are the same document. */}
-          <div className="pl-scene" ref={scene} aria-hidden="true">
-            <div className="pl-scene-inner">
-              <div className="pl-float">
-                <div className="pl-floor" />
+            <div className="pl-scene" ref={scene} aria-hidden="true">
+              <div className="pl-scene-inner">
+                <div className="pl-float">
+                  <div className="pl-floor" />
 
-                {[3, 2, 1].map((depth) => (
-                  <div
-                    key={depth}
-                    className="pl-plane"
-                    style={{ "--i": depth } as CSSProperties}
-                  />
-                ))}
+                  {[3, 2, 1].map((depth) => (
+                    <div
+                      key={depth}
+                      className="pl-plane"
+                      style={{ "--i": depth } as CSSProperties}
+                    />
+                  ))}
 
-                <article className="pl-dossier">
-                  <div className="pl-doc-head">
-                    <span>audit · example.com</span>
-                    <span>17 Oct 2026</span>
+                  <article className="pl-dossier">
+                    <div className="pl-doc-head">
+                      <span>audit · example.com</span>
+                      <span>17 Oct 2026</span>
+                    </div>
+
+                    <div className="pl-doc-score">
+                      <b>47</b>
+                      <small>/ 100</small>
+                    </div>
+                    <span className="pl-doc-verdict">{t("verdict.fail")}</span>
+
+                    <div className="pl-doc-rows">
+                      {DELIVER_ROWS.map((row) => (
+                        <div key={row.find} className="pl-doc-row">
+                          <i style={{ background: row.rail }} />
+                          <span>{t(`landing.deliver.find.${row.find}`)}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="pl-doc-foot">
+                      <span>9 entries · sealed</span>
+                      <span>b69f…3a</span>
+                    </div>
+
+                    <span className="pl-sheen" />
+                  </article>
+
+                  <div className="pl-hostchip">
+                    <b>DE</b>
+                    <span>AS24940 · HETZNER</span>
                   </div>
 
-                  <div className="pl-doc-score">
-                    <b>47</b>
-                    <small>/ 100</small>
+                  <div className="pl-seal">
+                    <ShieldCheck size={13} aria-hidden="true" />
+                    HMAC-SHA-256
                   </div>
-                  <span className="pl-doc-verdict">{t("verdict.fail")}</span>
-
-                  <div className="pl-doc-rows">
-                    {DELIVER_ROWS.map((row) => (
-                      <div key={row.find} className="pl-doc-row">
-                        <i style={{ background: row.rail }} />
-                        <span>{t(`landing.deliver.find.${row.find}`)}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="pl-doc-foot">
-                    <span>9 entries · sealed</span>
-                    <span>b69f…3a</span>
-                  </div>
-
-                  <span className="pl-sheen" />
-                </article>
-
-                <div className="pl-hostchip">
-                  <b>DE</b>
-                  <span>AS24940 · HETZNER</span>
-                </div>
-
-                <div className="pl-seal">
-                  <ShieldCheck size={13} aria-hidden="true" />
-                  HMAC-SHA-256
                 </div>
               </div>
             </div>
+          </section>
+
+          <div className="pl-codes" aria-hidden="true">
+            {FRAMEWORK_CODES.map((code) => (
+              <span key={code}>{code}</span>
+            ))}
           </div>
-        </section>
-
-        <div className="pl-codes" aria-hidden="true">
-          {FRAMEWORK_CODES.map((code) => (
-            <span key={code}>{code}</span>
-          ))}
         </div>
-      </div>
 
-      <main className="pl-main">
-        {/* A trailer before the diagram: the same audit told as a picture
+        <div className="pl-main">
+          {/* A trailer before the diagram: the same audit told as a picture
             rather than as a layout. It is drawn on a canvas, so it costs no
             bytes of its own and becomes still frames when motion is
             unwelcome — the sentence under it carries the claim either way. */}
-        <section
-          id="trailer"
-          aria-labelledby="trailer-heading"
-          className="pl-section pl-pixel-section"
-        >
-          <p className="pl-kicker">{t("landing.pixel.kicker")}</p>
-          <h2 id="trailer-heading" className="pl-h2">
-            {t("landing.pixel.heading")}
-          </h2>
-          <p className="pl-sub">{t("landing.pixel.body")}</p>
-          <PixelTrailer t={t} />
-        </section>
+          <section
+            id="trailer"
+            aria-labelledby="trailer-heading"
+            className="pl-section pl-pixel-section"
+          >
+            <p className="pl-kicker">{t("landing.pixel.kicker")}</p>
+            <h2 id="trailer-heading" className="pl-h2">
+              {t("landing.pixel.heading")}
+            </h2>
+            <p className="pl-sub">{t("landing.pixel.body")}</p>
+            <PixelTrailer t={t} />
+          </section>
 
-        {/* Before the money and before the method: the whole machine, played
+          {/* Before the money and before the method: the whole machine, played
             back in six scenes. A reader who has read the headline knows what
             the audit finds; this is the first place the page shows how. */}
-        <section
-          id="film"
-          aria-labelledby="film-heading"
-          className="pl-section pl-film-section"
-        >
-          <p className="pl-kicker">{t("landing.film.kicker")}</p>
-          <h2 id="film-heading" className="pl-h2">
-            {t("landing.film.heading")}
-          </h2>
-          <p className="pl-sub">{t("landing.film.body")}</p>
-          <SystemFilm t={t} />
-        </section>
+          <section
+            id="film"
+            aria-labelledby="film-heading"
+            className="pl-section pl-film-section"
+          >
+            <p className="pl-kicker">{t("landing.film.kicker")}</p>
+            <h2 id="film-heading" className="pl-h2">
+              {t("landing.film.heading")}
+            </h2>
+            <p className="pl-sub">{t("landing.film.body")}</p>
+            <SystemFilm t={t} />
+          </section>
 
-        <section
-          id="order"
-          aria-labelledby="order-heading"
-          className="pl-order"
-        >
-          <h2 id="order-heading" className="visually-hidden">
-            {t("landing.order.heading")}
-          </h2>
-          {ordered ? (
-            <Confirmation t={t} />
-          ) : (
-            <OrderForm t={t} plan={plan} locale={locale} onChoose={setPlan} />
-          )}
-          {/* Beside the form rather than below the whole page: a buyer who
+          <section
+            id="order"
+            aria-labelledby="order-heading"
+            className="pl-order"
+          >
+            <h2 id="order-heading" className="visually-hidden">
+              {t("landing.order.heading")}
+            </h2>
+            {ordered ? (
+              <Confirmation t={t} />
+            ) : (
+              <OrderForm t={t} plan={plan} locale={locale} onChoose={setPlan} />
+            )}
+            {/* Beside the form rather than below the whole page: a buyer who
               already has credits is the reader the pack above does not serve,
               and the two belong in one place. The credit panel and the
               dossier it pays for share this column, so the preview follows
               the panel instead of being pushed down by the taller form. */}
-          <div className="pl-order-side">
-            <CreditAccess t={t} />
-            <div className="pl-frame">
-              <ReportPreview t={t} />
+            <div className="pl-order-side">
+              <CreditAccess t={t} />
+              <div className="pl-frame">
+                <ReportPreview t={t} />
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* Before the money: the same engine, one request, three findings. The
+          {/* Before the money: the same engine, one request, three findings. The
             order form above is what a decided reader uses; this is for the one
             who is not decided yet, and it costs them nothing but a hostname. */}
-        <section
-          id="check"
-          aria-labelledby="check-heading"
-          className="pl-section pl-check-section"
-        >
-          <p className="pl-kicker">{t("precheck.kicker")}</p>
-          <h2 id="check-heading" className="pl-h2">
-            {t("precheck.heading")}
-          </h2>
-          <p className="pl-sub">{t("precheck.body")}</p>
-          <div className="pl-panel pl-check-panel">
-            <Precheck t={t} locale={locale} />
-          </div>
-          <ScoreStrip t={t} />
-        </section>
+          <section
+            id="check"
+            aria-labelledby="check-heading"
+            className="pl-section pl-check-section"
+          >
+            <p className="pl-kicker">{t("precheck.kicker")}</p>
+            <h2 id="check-heading" className="pl-h2">
+              {t("precheck.heading")}
+            </h2>
+            <p className="pl-sub">{t("precheck.body")}</p>
+            <div className="pl-panel pl-check-panel">
+              <Precheck t={t} locale={locale} />
+            </div>
+            <ScoreStrip t={t} />
+          </section>
 
-        <Pricing
-          t={t}
-          plan={plan}
-          onChoose={(next) => {
-            setPlan(next);
-            // The form is above the price list, so a choice that only changed
-            // a word out of sight would look like a button that did nothing.
-            document
-              .getElementById("order")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-        />
+          <Pricing
+            t={t}
+            plan={plan}
+            onChoose={(next) => {
+              setPlan(next);
+              // The form is above the price list, so a choice that only changed
+              // a word out of sight would look like a button that did nothing.
+              document
+                .getElementById("order")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
 
-        <CaseStudies t={t} />
+          <CaseStudies t={t} />
 
-        {/* Directly under the dossiers this engine produced for clients: the
+          {/* Directly under the dossiers this engine produced for clients: the
             same measurement, applied to sites the reader already visits. */}
-        <GlobalTop10 t={t} />
+          <GlobalTop10 t={t} />
 
-        <section
-          id="how"
-          aria-labelledby="steps-heading"
-          className="pl-section"
-        >
-          <p className="pl-kicker" aria-hidden="true">
-            01
-          </p>
-          <h2 id="steps-heading" className="pl-h2">
-            {t("landing.steps.heading")}
-          </h2>
+          <section
+            id="how"
+            aria-labelledby="steps-heading"
+            className="pl-section"
+          >
+            <p className="pl-kicker" aria-hidden="true">
+              01
+            </p>
+            <h2 id="steps-heading" className="pl-h2">
+              {t("landing.steps.heading")}
+            </h2>
 
-          <ol className="pl-steps">
-            {Array.from({ length: STEP_COUNT }, (_, index) => {
-              const stepHue = hueAt(index);
-              const StepIcon = STEP_ICONS[index] ?? CreditCard;
-              return (
-                <li key={index} className="pl-step">
-                  <span aria-hidden="true" className="pl-step-no">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="pl-step-icon"
-                    style={{ "--hue": stepHue.rail } as CSSProperties}
-                  >
-                    <StepIcon size={19} strokeWidth={1.8} />
-                  </span>
-                  <h3>{t(`landing.step.${index}.title`)}</h3>
-                  <p>{t(`landing.step.${index}.body`)}</p>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+            <ol className="pl-steps">
+              {Array.from({ length: STEP_COUNT }, (_, index) => {
+                const stepHue = hueAt(index);
+                const StepIcon = STEP_ICONS[index] ?? CreditCard;
+                return (
+                  <li key={index} className="pl-step">
+                    <span aria-hidden="true" className="pl-step-no">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="pl-step-icon"
+                      style={{ "--hue": stepHue.rail } as CSSProperties}
+                    >
+                      <StepIcon size={19} strokeWidth={1.8} />
+                    </span>
+                    <h3>{t(`landing.step.${index}.title`)}</h3>
+                    <p>{t(`landing.step.${index}.body`)}</p>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
 
-        {/* The inspection, drawn: headers as sent, page as seen, five
+          {/* The inspection, drawn: headers as sent, page as seen, five
             measurement points numbered to the legend below. The pipeline
             claims the site is examined; this is what examination means. */}
-        <section aria-labelledby="anat-heading" className="pl-section">
-          <p className="pl-kicker" aria-hidden="true">
-            02
-          </p>
-          <h2 id="anat-heading" className="pl-h2">
-            {t("landing.anat.heading")}
-          </h2>
-          <p className="pl-sub">{t("landing.anat.body")}</p>
-          <div className="pl-panel">
-            <InspectionPicture t={t} />
-          </div>
-        </section>
+          <section aria-labelledby="anat-heading" className="pl-section">
+            <p className="pl-kicker" aria-hidden="true">
+              02
+            </p>
+            <h2 id="anat-heading" className="pl-h2">
+              {t("landing.anat.heading")}
+            </h2>
+            <p className="pl-sub">{t("landing.anat.body")}</p>
+            <div className="pl-panel">
+              <InspectionPicture t={t} />
+            </div>
+          </section>
 
-        <BannerContrast t={t} />
+          <BannerContrast t={t} />
 
-        <section
-          id="instruments"
-          aria-labelledby="instruments-heading"
-          className="pl-section"
-        >
-          <p className="pl-kicker" aria-hidden="true">
-            03
-          </p>
-          <h2 id="instruments-heading" className="pl-h2">
-            {t("landing.examines.heading")}
-          </h2>
-          <p className="pl-sub">
-            {t("landing.examines.body").replace(
-              "{count}",
-              String(TOTAL_FRAMEWORKS),
-            )}
-          </p>
+          <section
+            id="instruments"
+            aria-labelledby="instruments-heading"
+            className="pl-section"
+          >
+            <p className="pl-kicker" aria-hidden="true">
+              03
+            </p>
+            <h2 id="instruments-heading" className="pl-h2">
+              {t("landing.examines.heading")}
+            </h2>
+            <p className="pl-sub">
+              {t("landing.examines.body").replace(
+                "{count}",
+                String(TOTAL_FRAMEWORKS),
+              )}
+            </p>
 
-          {/* The gating, drawn: target → resolved hosting → the instruments
+            {/* The gating, drawn: target → resolved hosting → the instruments
               that bind because of it, and the ones that do not bound in
               dashed, struck-through lines. aria-hidden because it is a picture
               of the sentence above it and a rehearsal of the register below. */}
-          <div className="landing-jur" aria-hidden="true">
-            <span className="landing-jur-target">
-              <Globe size={16} strokeWidth={1.8} />
-              example.com
-            </span>
-            <span className="landing-jur-wire" />
-            <div className="landing-jur-gates">
-              <span className="landing-jur-host">
-                <b>DE</b>
-                <small>AS24940 · HETZNER · EU</small>
+            <div className="landing-jur" aria-hidden="true">
+              <span className="landing-jur-target">
+                <Globe size={16} strokeWidth={1.8} />
+                example.com
               </span>
-              <span className="landing-jur-chips">
-                {JURIS_BINDING.map((codeIndex) => (
-                  <span
-                    key={codeIndex}
-                    className="landing-jur-chip"
-                    style={{ "--hue": hueAt(codeIndex).rail } as CSSProperties}
-                  >
-                    {FRAMEWORK_CODES[codeIndex] ?? ""}
-                  </span>
-                ))}
-                {JURIS_EXCLUDED.map((codeIndex) => (
-                  <span
-                    key={codeIndex}
-                    className="landing-jur-chip landing-jur-chip-off"
-                  >
-                    {FRAMEWORK_CODES[codeIndex] ?? ""}
-                  </span>
-                ))}
-              </span>
+              <span className="landing-jur-wire" />
+              <div className="landing-jur-gates">
+                <span className="landing-jur-host">
+                  <b>DE</b>
+                  <small>AS24940 · HETZNER · EU</small>
+                </span>
+                <span className="landing-jur-chips">
+                  {JURIS_BINDING.map((codeIndex) => (
+                    <span
+                      key={codeIndex}
+                      className="landing-jur-chip"
+                      style={
+                        { "--hue": hueAt(codeIndex).rail } as CSSProperties
+                      }
+                    >
+                      {FRAMEWORK_CODES[codeIndex] ?? ""}
+                    </span>
+                  ))}
+                  {JURIS_EXCLUDED.map((codeIndex) => (
+                    <span
+                      key={codeIndex}
+                      className="landing-jur-chip landing-jur-chip-off"
+                    >
+                      {FRAMEWORK_CODES[codeIndex] ?? ""}
+                    </span>
+                  ))}
+                </span>
+              </div>
             </div>
-          </div>
-          <p className="pl-sub" style={{ fontSize: 12.5 }}>
-            {t("landing.juris.foot")}{" "}
-            <code className="landing-jur-exclusion">
-              {t("landing.juris.exclusion")}
-            </code>
-          </p>
+            <p className="pl-sub" style={{ fontSize: 12.5 }}>
+              {t("landing.juris.foot")}{" "}
+              <code className="landing-jur-exclusion">
+                {t("landing.juris.exclusion")}
+              </code>
+            </p>
 
-          {/* Still a description list, restyled as a register: the short code
+            {/* Still a description list, restyled as a register: the short code
               carries the hue, and hairlines do the separating. The code is
               generated content — decorative only — so the term beside it is
               the single thing read aloud. */}
-          <div className="pl-panel">
-            <dl style={{ margin: 0, display: "grid", gap: 0 }}>
-              {Array.from({ length: FRAMEWORK_COUNT }, (_, index) => {
-                const frameworkHue = hueAt(index);
-                return (
-                  <div
-                    key={index}
-                    className="landing-reg-row"
-                    style={
-                      {
-                        "--code": `"${FRAMEWORK_CODES[index] ?? ""}"`,
-                        "--hue": frameworkHue.rail,
-                      } as CSSProperties
-                    }
-                  >
-                    <dt>{t(`landing.fw.${index}.name`)}</dt>
-                    <dd>{t(`landing.fw.${index}.note`)}</dd>
-                  </div>
-                );
-              })}
-            </dl>
-          </div>
-        </section>
+            <div className="pl-panel">
+              <dl style={{ margin: 0, display: "grid", gap: 0 }}>
+                {Array.from({ length: FRAMEWORK_COUNT }, (_, index) => {
+                  const frameworkHue = hueAt(index);
+                  return (
+                    <div
+                      key={index}
+                      className="landing-reg-row"
+                      style={
+                        {
+                          "--code": `"${FRAMEWORK_CODES[index] ?? ""}"`,
+                          "--hue": frameworkHue.rail,
+                        } as CSSProperties
+                      }
+                    >
+                      <dt>{t(`landing.fw.${index}.name`)}</dt>
+                      <dd>{t(`landing.fw.${index}.note`)}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </div>
+          </section>
 
-        {/* The register above lists the instruments; this is the same claim
+          {/* The register above lists the instruments; this is the same claim
             made personal — two signals in, the binding circle out, with the
             difference between a pre-assessment and a measurement stated next
             to the result rather than in a footnote. */}
-        <section aria-labelledby="tool-heading" className="pl-section">
-          <p className="pl-kicker" aria-hidden="true">
-            04
-          </p>
-          <h2 id="tool-heading" className="pl-h2">
-            {t("tool.title")}
-          </h2>
-          <p className="pl-sub">{t("tool.body")}</p>
-          <div className="pl-tool">
-            <BindingTool t={t} />
-          </div>
-        </section>
+          <section aria-labelledby="tool-heading" className="pl-section">
+            <p className="pl-kicker" aria-hidden="true">
+              04
+            </p>
+            <h2 id="tool-heading" className="pl-h2">
+              {t("tool.title")}
+            </h2>
+            <p className="pl-sub">{t("tool.body")}</p>
+            <div className="pl-tool">
+              <BindingTool t={t} />
+            </div>
+          </section>
 
-        {/* One row of the report, before the bundle: what a finding is, named
+          {/* One row of the report, before the bundle: what a finding is, named
             part by part, so the delivery section below has a unit the reader
             already knows. */}
-        <section aria-labelledby="finding-heading" className="pl-section">
-          <p className="pl-kicker" aria-hidden="true">
-            05
-          </p>
-          <h2 id="finding-heading" className="pl-h2">
-            {t("landing.finding.heading")}
-          </h2>
-          <p className="pl-sub">{t("landing.finding.body")}</p>
-          <div className="pl-panel">
-            <FindingCard t={t} />
-          </div>
-        </section>
+          <section aria-labelledby="finding-heading" className="pl-section">
+            <p className="pl-kicker" aria-hidden="true">
+              05
+            </p>
+            <h2 id="finding-heading" className="pl-h2">
+              {t("landing.finding.heading")}
+            </h2>
+            <p className="pl-sub">{t("landing.finding.body")}</p>
+            <div className="pl-panel">
+              <FindingCard t={t} />
+            </div>
+          </section>
 
-        {/* What arrives, drawn: the sheets are a picture of the dossier the
+          {/* What arrives, drawn: the sheets are a picture of the dossier the
             footer promises, and the five documents beside it are the same
             list the footer names. The verdict hues appear here — inside a
             miniature of the report — which is the one place on this page where
             they mean something rather than decorate. */}
-        <section
-          id="deliver"
-          aria-labelledby="deliver-heading"
-          className="pl-section pl-deliver"
-        >
-          <div className="pl-stack" aria-hidden="true">
-            <div className="pl-stack-inner">
-              <div className="pl-sheet pl-sheet-3" />
-              <div className="pl-sheet pl-sheet-2" />
-              <div className="pl-sheet pl-sheet-1">
-                <div
-                  className="pl-doc-head"
-                  style={{ color: "var(--color-ink-3)" }}
-                >
-                  <span>dossier · example.com</span>
-                  <span>{t("landing.deliver.badge")}</span>
-                </div>
-
-                <div className="pl-doc-score" style={{ marginTop: 16 }}>
-                  <svg
-                    viewBox="0 0 60 60"
-                    width="54"
-                    height="54"
-                    aria-hidden="true"
+          <section
+            id="deliver"
+            aria-labelledby="deliver-heading"
+            className="pl-section pl-deliver"
+          >
+            <div className="pl-stack" aria-hidden="true">
+              <div className="pl-stack-inner">
+                <div className="pl-sheet pl-sheet-3" />
+                <div className="pl-sheet pl-sheet-2" />
+                <div className="pl-sheet pl-sheet-1">
+                  <div
+                    className="pl-doc-head"
+                    style={{ color: "var(--color-ink-3)" }}
                   >
-                    <circle
-                      cx="30"
-                      cy="30"
-                      r="24"
-                      fill="none"
-                      stroke="var(--color-line-soft)"
-                      strokeWidth="7"
-                    />
-                    <circle
-                      cx="30"
-                      cy="30"
-                      r="24"
-                      fill="none"
-                      stroke="var(--color-vivid-red)"
-                      strokeWidth="7"
-                      strokeLinecap="round"
-                      strokeDasharray="72 151"
-                      transform="rotate(-90 30 30)"
-                    />
-                    <text
-                      x="30"
-                      y="31"
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fontSize="17"
-                      fontWeight="700"
-                      fill="var(--color-ink)"
+                    <span>dossier · example.com</span>
+                    <span>{t("landing.deliver.badge")}</span>
+                  </div>
+
+                  <div className="pl-doc-score" style={{ marginTop: 16 }}>
+                    <svg
+                      viewBox="0 0 60 60"
+                      width="54"
+                      height="54"
+                      aria-hidden="true"
                     >
-                      48
-                    </text>
-                  </svg>
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: "var(--color-ink)",
-                      }}
-                    >
-                      {t("landing.deliver.score").replace("{score}", "48")}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 10.5,
-                        color: "var(--color-ink-3)",
-                        marginTop: 2,
-                      }}
-                    >
-                      {t("landing.deliver.ledger")}
+                      <circle
+                        cx="30"
+                        cy="30"
+                        r="24"
+                        fill="none"
+                        stroke="var(--color-line-soft)"
+                        strokeWidth="7"
+                      />
+                      <circle
+                        cx="30"
+                        cy="30"
+                        r="24"
+                        fill="none"
+                        stroke="var(--color-vivid-red)"
+                        strokeWidth="7"
+                        strokeLinecap="round"
+                        strokeDasharray="72 151"
+                        transform="rotate(-90 30 30)"
+                      />
+                      <text
+                        x="30"
+                        y="31"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize="17"
+                        fontWeight="700"
+                        fill="var(--color-ink)"
+                      >
+                        48
+                      </text>
+                    </svg>
+                    <div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: "var(--color-ink)",
+                        }}
+                      >
+                        {t("landing.deliver.score").replace("{score}", "48")}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 10.5,
+                          color: "var(--color-ink-3)",
+                          marginTop: 2,
+                        }}
+                      >
+                        {t("landing.deliver.ledger")}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="pl-doc-rows" style={{ marginTop: 16 }}>
-                  {DELIVER_ROWS.map((row) => (
-                    <div
-                      key={row.find}
-                      className="pl-doc-row"
-                      style={{ color: "var(--color-ink-2)", fontSize: 11.5 }}
-                    >
-                      <i style={{ background: row.rail }} />
-                      <span>
-                        <b style={{ color: "var(--color-ink)" }}>
-                          {t(row.sev)}
-                        </b>
-                        {" — "}
-                        {t(`landing.deliver.find.${row.find}`)}
-                      </span>
-                    </div>
-                  ))}
+                  <div className="pl-doc-rows" style={{ marginTop: 16 }}>
+                    {DELIVER_ROWS.map((row) => (
+                      <div
+                        key={row.find}
+                        className="pl-doc-row"
+                        style={{ color: "var(--color-ink-2)", fontSize: 11.5 }}
+                      >
+                        <i style={{ background: row.rail }} />
+                        <span>
+                          <b style={{ color: "var(--color-ink)" }}>
+                            {t(row.sev)}
+                          </b>
+                          {" — "}
+                          {t(`landing.deliver.find.${row.find}`)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div>
-            <p className="pl-kicker">
-              <span aria-hidden="true">06 · </span>
-              {t("landing.deliver.kicker")}
-            </p>
-            <h2 id="deliver-heading" className="pl-h2">
-              {t("landing.deliver.heading")}
-            </h2>
-            <p className="pl-sub">{t("landing.deliver.body")}</p>
+            <div>
+              <p className="pl-kicker">
+                <span aria-hidden="true">06 · </span>
+                {t("landing.deliver.kicker")}
+              </p>
+              <h2 id="deliver-heading" className="pl-h2">
+                {t("landing.deliver.heading")}
+              </h2>
+              <p className="pl-sub">{t("landing.deliver.body")}</p>
 
-            <ul className="landing-doclist">
-              {Array.from({ length: DELIVER_DOCS }, (_, index) => (
-                <li key={index}>
-                  <FileText size={15} strokeWidth={1.8} aria-hidden="true" />
-                  {t(`landing.deliver.doc.${index}`)}
-                </li>
-              ))}
-            </ul>
+              <ul className="landing-doclist">
+                {Array.from({ length: DELIVER_DOCS }, (_, index) => (
+                  <li key={index}>
+                    <FileText size={15} strokeWidth={1.8} aria-hidden="true" />
+                    {t(`landing.deliver.doc.${index}`)}
+                  </li>
+                ))}
+              </ul>
 
-            <div className="landing-timeline" aria-hidden="true">
-              {[0, 1, 2, 3].map((index) => (
-                <Fragment key={index}>
-                  {index > 0 ? <span className="landing-timeline-seg" /> : null}
-                  <span className="landing-timeline-node">
-                    <span
-                      className={
-                        index === 1 || index === 2
-                          ? "landing-timeline-dot landing-timeline-dot-hollow"
-                          : "landing-timeline-dot"
-                      }
-                    />
-                    <span>{t(`landing.deliver.tl.${index}`)}</span>
-                  </span>
-                </Fragment>
-              ))}
+              <div className="landing-timeline" aria-hidden="true">
+                {[0, 1, 2, 3].map((index) => (
+                  <Fragment key={index}>
+                    {index > 0 ? (
+                      <span className="landing-timeline-seg" />
+                    ) : null}
+                    <span className="landing-timeline-node">
+                      <span
+                        className={
+                          index === 1 || index === 2
+                            ? "landing-timeline-dot landing-timeline-dot-hollow"
+                            : "landing-timeline-dot"
+                        }
+                      />
+                      <span>{t(`landing.deliver.tl.${index}`)}</span>
+                    </span>
+                  </Fragment>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* The dossier, photographed: three screens the engine produced for
+          {/* The dossier, photographed: three screens the engine produced for
             example.com — the verdict, the territoriality reasoning, the
             finding rows — because a page claiming what the report contains
             should show the report rather than describe it. */}
-        <section aria-labelledby="shots-heading" className="pl-section">
-          <p className="pl-kicker" aria-hidden="true">
-            07
-          </p>
-          <h2 id="shots-heading" className="pl-h2">
-            {t("landing.shots.heading")}
-          </h2>
-          <p className="pl-sub">{t("landing.shots.body")}</p>
+          <section aria-labelledby="shots-heading" className="pl-section">
+            <p className="pl-kicker" aria-hidden="true">
+              07
+            </p>
+            <h2 id="shots-heading" className="pl-h2">
+              {t("landing.shots.heading")}
+            </h2>
+            <p className="pl-sub">{t("landing.shots.body")}</p>
 
-          <div className="pl-shots">
-            {SHOTS.map((shot, index) => (
-              <figure key={shot.file} className="pl-shot">
-                <button
-                  type="button"
-                  onClick={() => setLightbox(index)}
-                  aria-label={t("landing.lightbox.expand")}
-                  title={t("landing.lightbox.expand")}
-                >
-                  <img
-                    src={`${BASE}shots/${shot.file}`}
-                    alt={t(shot.alt)}
-                    width={shot.width}
-                    height={shot.height}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </button>
-                <figcaption>{t(shot.caption)}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
+            <div className="pl-shots">
+              {SHOTS.map((shot, index) => (
+                <figure key={shot.file} className="pl-shot">
+                  <button
+                    type="button"
+                    onClick={() => setLightbox(index)}
+                    aria-label={t("landing.lightbox.expand")}
+                    title={t("landing.lightbox.expand")}
+                  >
+                    <img
+                      src={`${BASE}shots/${shot.file}`}
+                      alt={t(shot.alt)}
+                      width={shot.width}
+                      height={shot.height}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </button>
+                  <figcaption>{t(shot.caption)}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
 
-        {lightbox !== null && (
-          <Lightbox index={lightbox} onClose={() => setLightbox(null)} t={t} />
-        )}
+          {lightbox !== null && (
+            <Lightbox
+              index={lightbox}
+              onClose={() => setLightbox(null)}
+              t={t}
+            />
+          )}
 
-        {/* The trust claim, drawn: the chain the evidence section prints —
+          {/* The trust claim, drawn: the chain the evidence section prints —
             four links plus the ledger — then the one sentence that hands the
             verification to the reader. */}
-        <section
-          id="evidence"
-          aria-labelledby="chain-heading"
-          className="pl-section"
-        >
-          <p className="pl-kicker" aria-hidden="true">
-            08
-          </p>
-          <h2 id="chain-heading" className="pl-h2">
-            {t("landing.chain.heading")}
-          </h2>
-          <p className="pl-sub">{t("landing.chain.body")}</p>
-          <div className="pl-panel">
-            <SealChain t={t} />
-          </div>
-        </section>
+          <section
+            id="evidence"
+            aria-labelledby="chain-heading"
+            className="pl-section"
+          >
+            <p className="pl-kicker" aria-hidden="true">
+              08
+            </p>
+            <h2 id="chain-heading" className="pl-h2">
+              {t("landing.chain.heading")}
+            </h2>
+            <p className="pl-sub">{t("landing.chain.body")}</p>
+            <div className="pl-panel">
+              <SealChain t={t} />
+            </div>
+          </section>
 
-        {/* No amber, no rail: the caution is the copy's job. Colour on this
+          {/* No amber, no rail: the caution is the copy's job. Colour on this
             page is spent on verdicts inside the report and on the instrument
             codes above — a decorative warning hue would cheapen both. */}
-        <section aria-labelledby="limits-heading" className="pl-section">
-          <p className="pl-kicker" aria-hidden="true">
-            09
-          </p>
-          <h2 id="limits-heading" className="pl-h2">
-            {t("landing.limits.heading")}
-          </h2>
-          <p className="pl-sub">{t("landing.limits.body")}</p>
+          <section aria-labelledby="limits-heading" className="pl-section">
+            <p className="pl-kicker" aria-hidden="true">
+              09
+            </p>
+            <h2 id="limits-heading" className="pl-h2">
+              {t("landing.limits.heading")}
+            </h2>
+            <p className="pl-sub">{t("landing.limits.body")}</p>
 
-          <ul className="pl-limits">
-            {Array.from({ length: LIMIT_COUNT }, (_, index) => (
-              <li key={index}>{t(`landing.limit.${index}`)}</li>
-            ))}
-          </ul>
+            <ul className="pl-limits">
+              {Array.from({ length: LIMIT_COUNT }, (_, index) => (
+                <li key={index}>{t(`landing.limit.${index}`)}</li>
+              ))}
+            </ul>
 
-          <p
-            style={{
-              marginTop: INSET,
-              maxWidth: "66ch",
-              fontSize: BODY,
-              fontWeight: 600,
-              lineHeight: 1.5,
-            }}
-          >
-            {t("landing.limits.evidence")}
-          </p>
-          <p className="pl-sub">
-            {t("landing.limits.claim")}{" "}
-            <a
-              href={DEMO_URL}
-              style={{ color: "var(--color-accent-ink)" }}
-              onClick={() => count("demo.click")}
+            <p
+              style={{
+                marginTop: INSET,
+                maxWidth: "66ch",
+                fontSize: BODY,
+                fontWeight: 600,
+                lineHeight: 1.5,
+              }}
             >
-              {t("landing.limits.read")}
-            </a>
-            .
-          </p>
-        </section>
+              {t("landing.limits.evidence")}
+            </p>
+            <p className="pl-sub">
+              {t("landing.limits.claim")}{" "}
+              <a
+                href={DEMO_URL}
+                style={{ color: "var(--color-accent-ink)" }}
+                onClick={() => count("demo.click")}
+              >
+                {t("landing.limits.read")}
+              </a>
+              .
+            </p>
+          </section>
 
-        <Faq t={t} />
+          <Faq t={t} />
+        </div>
       </main>
 
       <footer className="pl-footer">

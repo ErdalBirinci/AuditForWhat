@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, History } from "lucide-react";
+import { AlertCircle, History, RefreshCw } from "lucide-react";
 import type {
   AuditEvent,
   AuditResult,
@@ -12,6 +12,7 @@ import {
   api,
   ApiError,
   demoCanScan,
+  probeEngineNow,
   probeRuntime,
   summary,
   type AuditRecord,
@@ -134,6 +135,29 @@ export function App() {
      route. On a static host with no engine configured neither is true, and the
      notice below is the whole answer rather than a box that refuses. */
   const canScan = runtime === "live" || demoCanScan();
+
+  /* The engine's own liveness, checked without the probe cache: on the free
+     plan the container sleeps when idle, so the first request can arrive while
+     it is still waking up and the start screen should say so and offer a retry
+     rather than look broken. */
+  const [engineProbe, setEngineProbe] = useState<{
+    state: "checking" | "online" | "offline";
+    latencyMs: number;
+  }>({ state: "checking", latencyMs: 0 });
+
+  const checkEngine = useCallback(() => {
+    setEngineProbe({ state: "checking", latencyMs: 0 });
+    void probeEngineNow().then((probe) =>
+      setEngineProbe({
+        state: probe.ok ? "online" : "offline",
+        latencyMs: probe.latencyMs,
+      }),
+    );
+  }, []);
+
+  useEffect(() => {
+    if (canScan) checkEngine();
+  }, [canScan, checkEngine]);
 
   useEffect(() => {
     let cancelled = false;
@@ -321,6 +345,7 @@ export function App() {
               : String(err);
       setError(message);
       setStage("idle");
+      if (err instanceof Error && err.message === "network") checkEngine();
     }
   };
 
@@ -610,6 +635,42 @@ export function App() {
                     </span>
                   </span>
                 </Notice>
+              </div>
+            )}
+
+            {canScan && (
+              <div
+                className="mx-auto mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[12.5px] text-ink-2"
+                role="status"
+                aria-live="polite"
+              >
+                <span
+                  className={`inline-block size-1.5 shrink-0 rounded-full ${
+                    engineProbe.state === "online"
+                      ? "bg-pass"
+                      : engineProbe.state === "offline"
+                        ? "bg-warn"
+                        : "bg-ink-3"
+                  }`}
+                  aria-hidden
+                />
+                <span>
+                  {engineProbe.state === "checking"
+                    ? t("engine.checking")
+                    : engineProbe.state === "online"
+                      ? `${t("engine.online")} · ${engineProbe.latencyMs} ms`
+                      : t("engine.offline")}
+                </span>
+                {engineProbe.state === "offline" && (
+                  <button
+                    type="button"
+                    className="btn btn-quiet !min-h-[30px] !px-2.5 text-[12.5px]"
+                    onClick={checkEngine}
+                  >
+                    <RefreshCw size={13} aria-hidden />
+                    {t("engine.retry")}
+                  </button>
+                )}
               </div>
             )}
 

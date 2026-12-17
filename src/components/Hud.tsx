@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, CircleStop, Globe, ServerCog } from "lucide-react";
+import { Activity, CircleStop, Globe, Info, ServerCog } from "lucide-react";
 import type { PhaseId, PhaseRecord, TimelineEntry } from "../types";
 import type { T } from "../i18n";
 import { Meter } from "./ui";
@@ -111,6 +111,21 @@ export function Hud({
 
   const lastLog = logs[logs.length - 1];
 
+  /* A rough estimate from the phase meter and the clock. Shown only after the
+     meter has moved and a few seconds have passed, so a first request that is
+     still connecting never prints a wild number. */
+  const remainingLabel = useMemo(() => {
+    if (overall >= 100 || overall < 4 || elapsed < 8000) return null;
+    const estimate = (elapsed * (100 - overall)) / overall;
+    if (estimate <= 8000) return t("hud.remainingSoon");
+    const seconds = Math.min(900, Math.max(5, Math.round(estimate / 5000) * 5));
+    const time =
+      seconds >= 60
+        ? `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+        : `${seconds}s`;
+    return t("hud.remaining").replace("{time}", time);
+  }, [overall, elapsed, t]);
+
   return (
     <div className="panel overflow-hidden" aria-busy="true">
       {/* Header rail: target, elapsed, pause control. */}
@@ -133,6 +148,11 @@ export function Hud({
         <span className="tabular ml-auto text-[13px] text-ink-2">
           {(elapsed / 1000).toFixed(1)}s {t("hud.elapsed")}
         </span>
+        {remainingLabel && (
+          <span className="tabular text-[12.5px] text-ink-3">
+            {remainingLabel}
+          </span>
+        )}
         <button
           type="button"
           onClick={onCancel}
@@ -142,6 +162,11 @@ export function Hud({
           {t("action.cancel")}
         </button>
       </div>
+
+      <p className="flex items-center gap-2 border-b border-line-soft bg-surface-2 px-6 py-2 text-[12px] text-ink-2">
+        <Info size={13} aria-hidden className="shrink-0" />
+        {t("hud.keepOpen")}
+      </p>
 
       <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,320px)_1fr]">
         {/* Phase progression */}

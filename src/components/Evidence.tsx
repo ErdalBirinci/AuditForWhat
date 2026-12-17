@@ -170,7 +170,12 @@ export function Evidence({ result, t }: { result: AuditResult; t: T }) {
 
       <div className="min-w-0">
         <p className="label mb-2">{t("evidence.chainEntries")}</p>
-        <div className="max-h-[260px] overflow-y-auto rounded-[var(--r-control)] border border-line-soft">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label={t("evidence.chainEntries")}
+          className="max-h-[260px] overflow-y-auto rounded-[var(--r-control)] border border-line-soft"
+        >
           <ul className="divide-y divide-line-soft">
             {result.ledger.map((entry) => (
               <li

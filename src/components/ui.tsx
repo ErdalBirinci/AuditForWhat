@@ -116,7 +116,7 @@ export function Section({
       aria-labelledby={`${sectionId}-h`}
       className="panel rise overflow-hidden"
     >
-      <header className="flex flex-wrap items-start justify-between gap-4 px-6 pt-6 pb-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
         <div className="min-w-0">
           <h2 id={`${sectionId}-h`} className="text-[17px] font-semibold">
             {title}
@@ -129,7 +129,7 @@ export function Section({
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </header>
-      <div className="px-6 pb-6">{children}</div>
+      <div className="px-4 pb-5 sm:px-6 sm:pb-6">{children}</div>
     </section>
   );
 }
