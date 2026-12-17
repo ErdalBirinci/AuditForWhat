@@ -1,0 +1,44 @@
+# The audit engine on Cloady (cloady.io), the free-tier host that replaced Fly.
+#
+# Why a second compose file instead of the one at the repository root: Cloady
+# parses a compose file literally. The root file publishes a configurable port
+# (`${AUDIT_PORT:-5181}:5181`) and demands a token through shell interpolation,
+# and Cloady refuses it at inspect time with "ports must be port,
+# published:port". This file is written for that parser: one fixed port, one
+# named volume for the store, and every value that belongs to the host passed
+# as an app variable from the Cloady dashboard.
+#
+# A build context is relative to this file, as in Docker Compose, so `../..` is
+# the repository root and the image is the same Dockerfile Fly ran.
+#
+# The free plan grants 0.5 vCPU, 1 GB RAM and 5 GB disk. `AUDIT_CONCURRENCY=1`
+# is not a preference there: two Chromium crawls at once do not fit in a
+# gigabyte, and a renderer that is killed for memory reads in the dossier as
+# the target refusing us. One at a time, the demo budget is three pages.
+
+services:
+  auditor:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5181:5181"
+    environment:
+      HOST: 0.0.0.0
+      PORT: "5181"
+      DATA_DIR: /data
+      SA_PERSIST_DIR: /data/audits
+      # The console is the published site; this process answers /api only.
+      SERVE_UI: "0"
+      CRAWL_BROWSER: "1"
+      # No user namespaces for Chromium's sandbox on this runtime; without the
+      # flag the browser does not start at all and audits quietly drop to
+      # fetch-only.
+      SA_BROWSER_NO_SANDBOX: "1"
+      AUDIT_CONCURRENCY: "1"
+    volumes:
+      - auditor-data:/data
+
+volumes:
+  auditor-data:
