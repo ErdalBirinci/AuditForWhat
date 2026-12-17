@@ -3,6 +3,7 @@ import type { CrawlPage, RobotsReport } from "../types.js";
 import { saveScreenshot } from "../store.js";
 import { config } from "../config.js";
 import { captureRecord } from "../util/capture.js";
+import { createBrowserBudget } from "./browserBudget.js";
 import type { CaptureShot } from "../util/capture.js";
 import {
   isOriginBrowserBlocked,
@@ -469,8 +470,7 @@ export async function crawl(
   /** Logs the circuit breaking once rather than once per skipped page. */
   let backoffAnnounced = false;
   /** Wall-clock ceiling for browser transports in this crawl. */
-  const browserBudgetUntil = Date.now() + config.crawl.browserBudgetMs;
-  const browserBudgetLeft = () => browserBudgetUntil - Date.now();
+  const browserBudget = createBrowserBudget(config.crawl.browserBudgetMs);
 
   /**
    * Resolve a link the way a browser does: against the page that carried it.
@@ -733,7 +733,7 @@ export async function crawl(
         !isOriginBrowserBlocked(item.url) &&
         !opts.signal?.aborted &&
         !browserIsBeingRefused() &&
-        browserBudgetLeft() > 0
+        browserBudget.canStart()
       ) {
         browserTried = true;
         // Once the edge has refused twice in a row it is rate limiting, not
@@ -749,7 +749,7 @@ export async function crawl(
           observer,
           signal: opts.signal,
           cookies: sessionCookies,
-          deadlineAt: browserBudgetUntil,
+          deadlineAt: browserBudget.until,
         });
 
         // If the challenge did not clear AND nothing has cleared yet, the
@@ -764,7 +764,7 @@ export async function crawl(
           !opts.signal?.aborted &&
           !browserHasCleared() &&
           !browserIsBeingRefused() &&
-          browserBudgetLeft() > 25_000
+          browserBudget.canRetry()
         ) {
           onLog(
             "info",
@@ -775,7 +775,7 @@ export async function crawl(
             observer,
             signal: opts.signal,
             cookies: sessionCookies,
-            deadlineAt: browserBudgetUntil,
+            deadlineAt: browserBudget.until,
           });
         }
 

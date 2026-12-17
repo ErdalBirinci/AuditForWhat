@@ -6,6 +6,7 @@ import {
   launchArgs,
   launchOptionsFor,
   realUserAgent,
+  renderPage,
 } from "./browser.js";
 import { NO_SANDBOX_ENV } from "./browserFlags.js";
 import { FORBIDDEN_NAMES, browserEnv } from "./browserEnv.js";
@@ -357,5 +358,29 @@ test("launchOptionsFor", async (t) => {
       if (saved === undefined) delete process.env.HOME;
       else process.env.HOME = saved;
     }
+  });
+});
+
+test("renderPage budget guards", async (t) => {
+  await t.test(
+    "skips a queued render whose deadline has already passed without touching the browser",
+    async () => {
+      const events: unknown[] = [];
+      const result = await renderPage("https://example.com/", {
+        deadlineAt: Date.now() - 1,
+        observer: (event) => events.push(event),
+      });
+      assert.equal(result, null);
+      assert.equal(events.length, 0);
+    },
+  );
+
+  await t.test("skips a render whose signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const result = await renderPage("https://example.com/", {
+      signal: controller.signal,
+    });
+    assert.equal(result, null);
   });
 });

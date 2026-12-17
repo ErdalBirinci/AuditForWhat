@@ -8,6 +8,7 @@ import type {
   TimelineEntry,
 } from "./types";
 import { resolvePublicRoute } from "./lib/publicRoute";
+import { awaitFinishedAudit } from "./lib/auditRecovery";
 import {
   api,
   ApiError,
@@ -37,51 +38,6 @@ import { SECTORS, isSector, sectorLabel, type Sector } from "./shared/sectors";
  *  frame before its report arrives — the reader would see the page decide
  *  what it is. */
 type Stage = "idle" | "scanning" | "done" | "restoring";
-
-/**
- * Wait for an audit whose live stream ended before `done`.
- *
- * The server detaches streams at their ceiling and keeps the audit running, so
- * a closed connection is not a failed audit. The id announced at the start of
- * the run is polled until the saved record arrives (or the visitor cancels or
- * the wait times out).
- */
-async function awaitFinishedAudit(
-  id: string,
-  signal: AbortSignal,
-): Promise<AuditRecord | null> {
-  const deadline = Date.now() + 10 * 60_000;
-  let unreachable = 0;
-  while (!signal.aborted && Date.now() < deadline) {
-    try {
-      const audit = demoCanScan()
-        ? await api.getDemoAudit(id)
-        : await api.getAudit(id);
-      if (audit.id === id) return audit;
-    } catch (err) {
-      // A 404 means the engine is alive and the audit is not saved yet. Any
-      // other failure (engine restarting, network gone) is counted, so a dead
-      // connection reports itself in about a minute instead of polling silently.
-      if (err instanceof ApiError && err.status === 404) {
-        unreachable = 0;
-      } else if (++unreachable >= 20) {
-        return null;
-      }
-    }
-    await new Promise<void>((resolve) => {
-      const timer = window.setTimeout(resolve, 3000);
-      signal.addEventListener(
-        "abort",
-        () => {
-          window.clearTimeout(timer);
-          resolve();
-        },
-        { once: true },
-      );
-    });
-  }
-  return null;
-}
 
 export function App() {
   const locale = "en" as const;
@@ -385,6 +341,10 @@ export function App() {
         const recovered = await awaitFinishedAudit(
           pendingId,
           controller.signal,
+          {
+            fetchAudit: (id) =>
+              demoCanScan() ? api.getDemoAudit(id) : api.getAudit(id),
+          },
         );
         setRecovering(false);
         if (controller.signal.aborted) return;
@@ -411,6 +371,10 @@ export function App() {
         const recovered = await awaitFinishedAudit(
           auditIdRef.current,
           controller.signal,
+          {
+            fetchAudit: (id) =>
+              demoCanScan() ? api.getDemoAudit(id) : api.getAudit(id),
+          },
         );
         setRecovering(false);
         if (controller.signal.aborted) return;

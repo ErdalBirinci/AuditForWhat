@@ -201,6 +201,66 @@ describe("stream recovery and demo result lookup", () => {
   });
 });
 
+function startedIdFromStream(body: string): string {
+  const match = /"type":"started","auditId":"(audit_[a-z0-9-]+)"/i.exec(body);
+  assert.ok(match?.[1], `no started frame in stream: ${body.slice(0, 200)}`);
+  return match[1];
+}
+
+describe("demo result endpoint", () => {
+  it("serves a finished demo record by id without a token and marks it no-store", async () => {
+    const { base, close } = await serve({
+      runAudit: async (options) => resultFor(options),
+    });
+    try {
+      const stream = await fetch(`${base}/api/demo/audits`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url: "http://127.0.0.1/" }),
+      });
+      assert.equal(stream.status, 200);
+      const id = startedIdFromStream(await stream.text());
+
+      const result = await fetch(`${base}/api/demo/audits/${id}`);
+      assert.equal(result.status, 200);
+      assert.match(result.headers.get("cache-control") ?? "", /no-store/);
+      const record = (await result.json()) as AuditResult;
+      assert.equal(record.id, id);
+      assert.equal(record.target, "http://127.0.0.1/");
+    } finally {
+      await close();
+    }
+  });
+
+  it("does not expose an operator audit through the open demo route", async () => {
+    const { base, close } = await serve({
+      runAudit: async (options) => resultFor(options),
+    });
+    try {
+      const stream = await fetch(`${base}/api/audits`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer recovery-test-token",
+        },
+        body: JSON.stringify({ url: "http://127.0.0.1/" }),
+      });
+      assert.equal(stream.status, 200);
+      const id = startedIdFromStream(await stream.text());
+
+      const stored = await fetch(`${base}/api/audits/${id}`, {
+        headers: { authorization: "Bearer recovery-test-token" },
+      });
+      assert.equal(stored.status, 200);
+
+      const demo = await fetch(`${base}/api/demo/audits/${id}`);
+      assert.equal(demo.status, 404, "the demo route only serves demo runs");
+    } finally {
+      await close();
+    }
+  });
+});
+
 describe("server-side cancellation", () => {
   it("cancels a running demo audit without a token and saves no record", async () => {
     const fake = cancellableRun();
