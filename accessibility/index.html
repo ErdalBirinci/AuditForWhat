@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#eef1f7" />
+    <meta name="robots" content="index, follow" />
+    <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png" />
+    <title>Accessibility statement — Todiste</title>
+    <meta
+      name="description"
+      content="Accessibility statement for the Todiste website audit: the standard targeted, what was tested, the known limitations, how to report a barrier and how quickly a reply arrives."
+    />
+    <style>:root{--page:#f6f7fb;--surface:#fff;--ink:#16192a;--ink-2:#4a5170;--ink-3:#6c7492;--line:#e3e6ef;--accent:#3f5be0;--ok:#0f6b3f;--ok-bg:#e8f6ee}@media (prefers-color-scheme:dark){:root{--page:#0b0d14;--surface:#12151f;--ink:#e9edf8;--ink-2:#b3bcd4;--ink-3:#8b95af;--line:#232838;--accent:#8fa6ff;--ok:#7fe0ab;--ok-bg:#10261a}}*{box-sizing:border-box}body{background:var(--page);color:var(--ink);-webkit-text-size-adjust:100%;margin:0;font:16px/1.65 Segoe UI,system-ui,-apple-system,sans-serif}.skip{background:var(--surface);color:var(--ink);z-index:5;border-radius:8px;padding:10px 14px;position:absolute;top:0;left:-9999px}.skip:focus{top:12px;left:12px}.wrap{max-width:860px;margin:0 auto;padding:32px 22px 72px}a{color:var(--accent)}a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}header.top{border-bottom:1px solid var(--line);flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:14px;padding-bottom:18px;display:flex}.mark{letter-spacing:-.02em;font-size:18px;font-weight:700}.mark a{color:var(--ink);text-decoration:none}nav.jump{flex-wrap:wrap;gap:14px;font-size:14px;display:flex}h1{letter-spacing:-.03em;margin:34px 0 6px;font-size:30px}.stamp{color:var(--ink-3);margin:0 0 8px;font-size:14px}h2{letter-spacing:-.02em;border-top:1px solid var(--line);margin:42px 0 10px;padding-top:20px;font-size:21px}p,li,td,th{color:var(--ink-2)}p{margin:10px 0}ul{padding-left:22px}li{margin:6px 0}table{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}th,td{text-align:left;border-bottom:1px solid var(--line);vertical-align:top;padding:10px 12px}th{color:var(--ink);font-weight:600}.badge{background:var(--ok-bg);color:var(--ok);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;display:inline-block}footer.foot{color:var(--ink-3);border-top:1px solid var(--line);flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:44px;padding-top:18px;font-size:13px;display:flex}</style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="wrap">
+      <header class="top">
+        <div class="mark"><a href="../">Todiste</a></div>
+        <nav class="jump" aria-label="Legal documents">
+          <a href="../legal/">Legal notice and terms</a>
+          <a href="../privacy/">Privacy notice</a>
+          <a href="../cookies/">Cookie policy</a>
+        </nav>
+      </header>
+
+      <main id="main">
+        <h1>Accessibility statement</h1>
+        <p class="stamp">
+          Version 2.0. Last reviewed November 2026. This statement covers the
+          Todiste website and the audit report it delivers.
+        </p>
+
+        <p>
+          This site is a commercial service offered to consumers and businesses
+          in the European Union, so the European Accessibility Act applies to it
+          through the German Barrierefreiheitsstärkungsgesetz (BFSG), in force
+          since 28 June 2025. This statement says what standard we hold
+          ourselves to, what we tested, where we still fall short, and how to
+          get a barrier fixed.
+        </p>
+
+        <h2 id="standard">1. The standard we target</h2>
+        <p>
+          <span class="badge">WCAG 2.2 level AA</span>
+        </p>
+        <p>
+          We target <strong>WCAG 2.2 level AA</strong>, which is the level the
+          harmonised standard <strong>EN 301 549</strong> incorporates by
+          reference for web content, and the level national laws — the BFSG in
+          Germany, the RGAA in France, the AgID guidelines in Italy, the
+          Accessibility Regulations in Austria — are enforced against. WCAG 2.1
+          AA is met as a consequence, since 2.2 is additive.
+        </p>
+
+        <h2 id="measures">2. What we did</h2>
+        <ul>
+          <li>
+            Every page is served as static HTML and renders without JavaScript.
+            The sales page, the legal documents, this statement and the cookie
+            policy are readable with scripting disabled.
+          </li>
+          <li>
+            A single <code>&lt;main&gt;</code> landmark and a skip link to it on
+            every page, so a keyboard or screen-reader user does not traverse
+            the navigation to reach the content.
+          </li>
+          <li>
+            Text contrast of at least 4.5:1 for body text and 3:1 for large text
+            and interface boundaries, checked in both the light and the dark
+            theme.
+          </li>
+          <li>
+            Nothing depends on colour alone; every state is also carried by text
+            or shape.
+          </li>
+          <li>
+            The layout reflows to 320 CSS pixels without horizontal scrolling,
+            and remains usable at 200% zoom (WCAG 1.4.4 and 1.4.10).
+          </li>
+          <li>
+            Visible focus indication on every focusable element, and no positive
+            <code>tabindex</code>.
+          </li>
+          <li>
+            <code>prefers-reduced-motion</code> is honoured: the animated
+            sections stand still when the operating system asks them to.
+          </li>
+          <li>
+            Form fields carry real labels and an <code>autocomplete</code>
+            attribute, and an error is announced in text next to the field
+            rather than by colour.
+          </li>
+        </ul>
+
+        <h2 id="testing">3. How it was tested</h2>
+        <p>
+          The site is checked with an automated pass on every deployment —
+          landmarks, headings, labels, alternative text, focus handling, zoom and
+          target size — and by hand with a keyboard-only run and a screen reader
+          (NVDA on Windows, VoiceOver on macOS) for each new page. Automated
+          testing finds a minority of barriers, which is why the manual pass is
+          part of the release rather than an annual event.
+        </p>
+
+        <h2 id="limitations">4. Known limitations</h2>
+        <ul>
+          <li>
+            The map-like visualisation of an audit uses scalable vector graphics
+            with a text alternative; a screen-reader user gets the same findings
+            as a table, but not the spatial layout, which carries no information
+            the table lacks.
+          </li>
+          <li>
+            The PDF dossier is produced with tagged structure and a reading
+            order, but a very long table of findings can still be awkward to
+            navigate in some PDF readers. An HTML version of the same report is
+            available on request at no cost.
+          </li>
+          <li>
+            The site's own audit engine reports a static marker score rather
+            than a full conformance result. This statement is about the site, not
+            about a claim of complete conformance: a manual audit against
+            WCAG 2.2 AA is scheduled annually and its findings are folded into
+            the list above.
+          </li>
+        </ul>
+
+        <h2 id="feedback">5. Reporting a barrier</h2>
+        <p>
+          If something on this site is not usable for you, write to
+          <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a> with
+          the page and what happened. Tell us the assistive technology you use if
+          you are willing; it shortens the fix. We answer within
+          <strong>five working days</strong>, and where the barrier blocks a
+          purchase we complete the order with you by email in the meantime, so
+          that an accessibility defect never costs you the service.
+        </p>
+        <p>
+          If the answer does not resolve it, you can ask for the response to be
+          reviewed by the operator, and you can complain to the market
+          surveillance authority responsible under the BFSG — in Berlin, the
+          Landesamt für Gesundheit und Soziales — or to the authority in your own
+          member state under the European Accessibility Act.
+        </p>
+
+        <h2 id="enforcement">6. Enforcement and review</h2>
+        <p>
+          This statement is reviewed with every release that changes the
+          interface, and at least once a year. The date at the top of the page is
+          the date of the last review, not the date the page was written. A
+          barrier reported and fixed is added to the measures above, so the next
+          reader can see what changed.
+        </p>
+      </main>
+
+      <footer class="foot">
+        <span>Todiste · <a href="../">back to the audit</a></span>
+        <span>Version 2.0 · last reviewed November 2026</span>
+      </footer>
+    </div>
+  </body>
+</html>

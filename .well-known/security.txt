@@ -1,0 +1,10 @@
+Contact: mailto:erdalbirinci@gmail.com
+Contact: https://erdalbirinci.github.io/AuditForWhat/legal/
+Expires: 2027-11-04T00:00:00.000Z
+Preferred-Languages: en, de, tr
+Canonical: https://erdalbirinci.github.io/AuditForWhat/.well-known/security.txt
+Policy: https://erdalbirinci.github.io/AuditForWhat/privacy/
+Acknowledgments: https://erdalbirinci.github.io/AuditForWhat/accessibility/
+
+# A report about this site reaches a person, not a queue. We answer within five
+# working days and we will tell you what we did with the finding.
