@@ -207,6 +207,58 @@ export interface RemediationDoc {
   notices: string[];
 }
 
+/** How many demo runs this caller has left in the current window. */
+export interface DemoQuota {
+  limit: number;
+  remaining: number;
+  resetAt: string;
+  windowSeconds: number;
+}
+
+/** One control's movement in a fix verification. */
+export interface RecheckMove {
+  id: string;
+  framework: string;
+  title: string;
+  severity: string;
+  before: string;
+  after: string;
+}
+
+/** What `POST /api/audits/:id/recheck` answers. */
+export interface RecheckResponse {
+  previous: {
+    id: string;
+    finishedAt: string;
+    score: number;
+    verdict: AuditResult["scorecard"]["verdict"];
+  };
+  audit: {
+    id: string;
+    finishedAt: string;
+    score: number;
+    verdict: AuditResult["scorecard"]["verdict"];
+  };
+  pages: string[];
+  comparison: {
+    resolved: RecheckMove[];
+    persisting: RecheckMove[];
+    introduced: RecheckMove[];
+    unmeasured: number;
+    compared: number;
+  };
+}
+
+/** What an integration call returns: a sent summary or a tracker CSV. */
+export interface IntegrationResponse {
+  channel: string;
+  sent?: boolean;
+  destination?: string;
+  filename?: string;
+  contentType?: string;
+  content?: string;
+}
+
 export interface HealthInfo {
   ok: boolean;
   version: string;
@@ -653,6 +705,38 @@ export const api = {
     return json<AuditRecord>(`/api/demo/audits/${encodeURIComponent(id)}`);
   },
 
+  /** How many demo runs this visitor has left in the current window. */
+  demoQuota: async (): Promise<DemoQuota> => {
+    await adoptEngineAddress();
+    return json<DemoQuota>("/api/demo/quota");
+  },
+
+  /** Re-read the pages of a finished audit and report which controls moved. */
+  recheckAudit: (id: string) =>
+    serverOnly<RecheckResponse>(
+      `/api/audits/${encodeURIComponent(id)}/recheck`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      },
+    ),
+
+  /** Send one audit summary to Slack or email, or get a tracker CSV. */
+  integration: (
+    id: string,
+    channel: "slack" | "email" | "jira" | "linear" | "asana",
+    destination?: string,
+  ) =>
+    serverOnly<IntegrationResponse>(
+      `/api/audits/${encodeURIComponent(id)}/integrations`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ channel, destination }),
+      },
+    ),
+
   /** Stop a running operator audit on the engine, not only in this tab. */
   cancelAudit: (id: string) =>
     serverOnly<{ cancelled: boolean }>(
@@ -1089,6 +1173,25 @@ export const api = {
     serverOnly<TriageRecord>(
       `/api/audits/${encodeURIComponent(auditId)}/triage/${encodeURIComponent(findingId)}`,
       { method: "DELETE" },
+    ),
+
+  bulkTriage: (
+    auditId: string,
+    body: {
+      findingIds: string[];
+      state: TriageState;
+      owner?: string;
+      dueDate?: string;
+      note?: string;
+    },
+  ) =>
+    serverOnly<TriageRecord>(
+      `/api/audits/${encodeURIComponent(auditId)}/triage/bulk`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      },
     ),
 };
 

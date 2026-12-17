@@ -56,6 +56,7 @@ export function Hud({
   startedAt,
   logs,
   onCancel,
+  recovering = false,
   t,
 }: {
   phases: PhaseRecord[];
@@ -64,6 +65,8 @@ export function Hud({
   startedAt: number;
   logs: { level: string; message: string }[];
   onCancel: () => void;
+  /** True when the live stream detached and the engine is still working. */
+  recovering?: boolean;
   t: T;
 }) {
   const [elapsed, setElapsed] = useState(0);
@@ -105,8 +108,26 @@ export function Hud({
       requests: timeline.length,
       bytes: timeline.reduce((sum, e) => sum + e.bytes, 0),
       blocked: timeline.filter((e) => e.outcome === "blocked").length,
+      pages: timeline.filter((e) => e.url.startsWith("page · ")).length,
     }),
     [timeline],
+  );
+
+  /* One browser session is opened per audit when the host has a browser. The
+     HUD cannot see the host directly, so it reports the session as active
+     once a browser-bound phase has started. */
+  const browsers = useMemo(
+    () =>
+      phases.some(
+        (phase) =>
+          (phase.id === "crawl" ||
+            phase.id === "consent" ||
+            phase.id === "accessibility") &&
+          phase.status !== "pending",
+      )
+        ? 1
+        : 0,
+    [phases],
   );
 
   const lastLog = logs[logs.length - 1];
@@ -145,12 +166,27 @@ export function Hud({
           <Globe size={13} aria-hidden />
           <span className="truncate font-mono text-[12px]">{target}</span>
         </span>
+        <span className="tabular text-[12.5px] text-ink-2">
+          {totals.pages} {t("hud.pages")}
+        </span>
+        <span className="tabular text-[12.5px] text-ink-2">
+          {browsers} {t("hud.browsers")}
+        </span>
         <span className="tabular ml-auto text-[13px] text-ink-2">
           {(elapsed / 1000).toFixed(1)}s {t("hud.elapsed")}
         </span>
         {remainingLabel && (
           <span className="tabular text-[12.5px] text-ink-3">
             {remainingLabel}
+          </span>
+        )}
+        {recovering && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11.5px] font-medium text-accent">
+            <span
+              className="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-accent"
+              aria-hidden
+            />
+            {t("hud.serverContinues")}
           </span>
         )}
         <button
@@ -165,7 +201,7 @@ export function Hud({
 
       <p className="flex items-center gap-2 border-b border-line-soft bg-surface-2 px-6 py-2 text-[12px] text-ink-2">
         <Info size={13} aria-hidden className="shrink-0" />
-        {t("hud.keepOpen")}
+        {recovering ? t("hud.serverContinuesNote") : t("hud.keepOpen")}
       </p>
 
       <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,320px)_1fr]">

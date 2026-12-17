@@ -135,6 +135,7 @@ export function Comparison({
 
   return (
     <Section
+      id="comparison"
       title={t("compare.title")}
       description={`${t("compare.baseline")}: ${baselineLabel}`}
     >

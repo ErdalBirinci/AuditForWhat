@@ -142,8 +142,25 @@ import {
   isTriageState,
   readTriage,
   setTriage,
+  setTriageMany,
   triageRefusal,
 } from "./triage.js";
+import {
+  getRun,
+  listRuns,
+  markCancelled,
+  markDone,
+  markFailed,
+  markRunning,
+  statusStats,
+} from "./auditStatus.js";
+import { renderMetrics } from "./metrics.js";
+import {
+  isIntegrationChannel,
+  issueExport,
+  sendEmailSummary,
+  sendSlackSummary,
+} from "./integrations.js";
 import {
   forgetRestoreNotes,
   readRestoreRefusals,
@@ -614,6 +631,9 @@ export function buildApp(deps: AppDeps = {}): express.Express {
          history it holds stops being complete, and the operator should be able
          to see that before a buyer asks why an old line is gone. */
       credits: creditLedgerStats(),
+      /* Durable run status: what is running now and what a restart left
+         unfinished. Counts only; the rows are on /api/audits/status. */
+      runs: statusStats(),
       /* Whether this host can sign a dossier at all. A chain that verifies and a
          signature nobody can check are different promises, and this is the field
          that says which one a dossier from this host carries. */
@@ -639,6 +659,18 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         installed: findBrowser(),
       },
     });
+  });
+
+  /**
+   * Prometheus text exposition for monitoring.
+   *
+   * Counts only: queue depth, store size, schedule count, run outcomes and
+   * process memory. No target, no audit id and no customer field, so a scrape
+   * does not need the operator token.
+   */
+  app.get("/api/metrics", (_req, res) => {
+    res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+    res.send(renderMetrics({ demoResults: demoResults.size }));
   });
 
   /**
@@ -847,6 +879,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     const controller = new AbortController();
     const auditId = `audit_${randomUUID()}`;
     activeOperatorAudits.set(auditId, controller);
+    markRunning(auditId, target, "operator");
     const write = (event: AuditEvent) => {
       if (res.writableEnded) return;
       res.write(`data: ${JSON.stringify(event)}\n\n`);
@@ -918,6 +951,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
       // which works today and breaks the day two audits share an id.
       const previous = previousAudit(result);
       saveAudit(result);
+      markDone(result.id);
       // Fire and forget. The notification is a courtesy to the operator, not a
       // step of the audit: the record is saved, the stream is about to close,
       // and a webhook that is down must not turn a finished audit into a failed
@@ -946,8 +980,10 @@ export function buildApp(deps: AppDeps = {}): express.Express {
       const cancelled =
         controller.signal.aborted ||
         (err instanceof Error && err.name === "AbortError");
+      const message = err instanceof Error ? err.message : String(err);
+      if (cancelled) markCancelled(auditId);
+      else markFailed(auditId, message);
       if (!res.writableEnded) {
-        const message = err instanceof Error ? err.message : String(err);
         if (
           !cancelled &&
           message !== "invalid-url" &&
@@ -979,6 +1015,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     }
     controller.abort();
     activeOperatorAudits.delete(id);
+    markCancelled(id);
     res.json({ cancelled: true });
   });
 
@@ -1041,6 +1078,22 @@ export function buildApp(deps: AppDeps = {}): express.Express {
   });
 
   /**
+   * How many demo runs this caller has left in the current window.
+   *
+   * The demo screen shows the ceiling before a visitor spends a run on it, so
+   * a 429 is not the first time they learn there was a limit.
+   */
+  app.get("/api/demo/quota", (req, res) => {
+    const quota = demoAuditLimiter.peek(req);
+    res.json({
+      limit: quota.limit,
+      remaining: quota.remaining,
+      resetAt: new Date(quota.resetAt).toISOString(),
+      windowSeconds: Math.round(quota.windowMs / 1000),
+    });
+  });
+
+  /**
    * Stop a running demo audit. The random id from the `started` frame is the
    * capability, and the work stops on the server instead of only on screen.
    */
@@ -1053,6 +1106,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     }
     controller.abort();
     activeDemoAudits.delete(id);
+    markCancelled(id);
     res.json({ cancelled: true });
   });
 
@@ -1144,6 +1198,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     const controller = new AbortController();
     const auditId = `audit_${randomUUID()}`;
     activeDemoAudits.set(auditId, controller);
+    markRunning(auditId, url, "demo");
     const write = (event: AuditEvent) => {
       if (res.writableEnded) return;
       res.write(`data: ${JSON.stringify(event)}\n\n`);
@@ -1194,6 +1249,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         return;
       }
       saveAudit(result);
+      markDone(result.id);
       demoResults.set(result.id);
       clearInterval(keepAlive);
       clearTimeout(streamDeadline);
@@ -1204,8 +1260,10 @@ export function buildApp(deps: AppDeps = {}): express.Express {
       const cancelled =
         controller.signal.aborted ||
         (err instanceof Error && err.name === "AbortError");
+      const message = err instanceof Error ? err.message : String(err);
+      if (cancelled) markCancelled(auditId);
+      else markFailed(auditId, message);
       if (!res.writableEnded) {
-        const message = err instanceof Error ? err.message : String(err);
         if (
           !cancelled &&
           message !== "invalid-url" &&
@@ -2086,6 +2144,10 @@ export function buildApp(deps: AppDeps = {}): express.Express {
    * seal are gone by design, and "we never had it" and "it was deleted on the
    * 12th" would otherwise look the same to the next reader.
    */
+  app.get("/api/audits/status", (_req, res) => {
+    res.json({ stats: statusStats(), runs: listRuns(100) });
+  });
+
   app.get("/api/audits/deleted", (_req, res) => {
     res.json({ count: deletionCount(), deletions: listDeletions(100) });
   });
@@ -2132,6 +2194,15 @@ export function buildApp(deps: AppDeps = {}): express.Express {
    * chain the seal hashes, and a decision is the operator's own note rather
    * than a fact about the site. Nothing here reaches a share link or a dossier.
    */
+  app.get("/api/audits/:id/status", (req, res) => {
+    const run = getRun(req.params.id ?? "");
+    if (!run) {
+      res.status(404).json({ error: "No run status for that audit." });
+      return;
+    }
+    res.json(run);
+  });
+
   app.get("/api/audits/:id/triage", (req, res) => {
     const audit = getAudit(req.params.id);
     if (!audit) {
@@ -2182,6 +2253,60 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         const entries = readTriage(audit.id);
         res.json({
           entry,
+          entries,
+          counts: countTriage(bindingFindingIds(audit), entries),
+        });
+      } catch (error) {
+        res.status(400).json({ error: triageRefusal(error) });
+      }
+    },
+  );
+
+  app.post(
+    "/api/audits/:id/triage/bulk",
+    writeLimiter,
+    (req: Request<{ id: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res.status(404).json({ error: "That audit is not in this process." });
+        return;
+      }
+      const raw: unknown[] = Array.isArray(req.body?.findingIds)
+        ? (req.body.findingIds as unknown[])
+        : [];
+      const findingIds: string[] = [
+        ...new Set(raw.filter((id): id is string => typeof id === "string")),
+      ];
+      if (findingIds.length === 0 || findingIds.length > 500) {
+        res.status(400).json({
+          error: "`findingIds` must list between 1 and 500 control ids.",
+        });
+        return;
+      }
+      const known = new Set(bindingFindingIds(audit));
+      const unknown = findingIds.filter((id) => !known.has(id));
+      if (unknown.length > 0) {
+        res.status(404).json({
+          error: `This audit has no finding "${unknown[0]}".`,
+        });
+        return;
+      }
+      const state = req.body?.state;
+      if (!isTriageState(state)) {
+        res.status(400).json({
+          error:
+            "A triage state must be open, accepted, fixed or false-positive.",
+        });
+        return;
+      }
+      try {
+        const entries = setTriageMany(audit.id, findingIds, {
+          state,
+          owner: req.body?.owner,
+          dueDate: req.body?.dueDate,
+          note: req.body?.note,
+        });
+        res.json({
           entries,
           counts: countTriage(bindingFindingIds(audit), entries),
         });
@@ -2390,10 +2515,13 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     }
 
     const controller = new AbortController();
+    const recheckId = `audit_${randomUUID()}`;
+    markRunning(recheckId, target, "recheck");
     try {
       const result = await auditQueue.run(
         () =>
           runAuditFor({
+            auditId: recheckId,
             url: target,
             operator: prior.operator ?? null,
             provider: prior.provider ?? null,
@@ -2410,6 +2538,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         controller.signal,
       );
       saveAudit(result);
+      markDone(result.id);
       const comparison = compareFindings(
         prior.frameworks.flatMap((framework) => framework.findings),
         result.frameworks.flatMap((framework) => framework.findings),
@@ -2431,13 +2560,70 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         comparison,
       });
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      markFailed(recheckId, message);
       res.status(500).json({
-        error: `The re-check could not complete: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+        error: `The re-check could not complete: ${message}`,
       });
     }
   });
+
+  /**
+   * Hand one audit's summary to a tool the team already uses.
+   *
+   * Slack and email send the short summary. Jira, Linear and Asana return a
+   * CSV of the open findings for their own importers, so no vendor token has
+   * to live on this engine.
+   */
+  app.post(
+    "/api/audits/:id/integrations",
+    writeLimiter,
+    async (req: Request<{ id: string }>, res) => {
+      const audit = getAudit(req.params.id);
+      if (!audit) {
+        res.status(404).json({ error: "That audit is not in this process." });
+        return;
+      }
+      const channel = req.body?.channel;
+      if (!isIntegrationChannel(channel)) {
+        res.status(400).json({
+          error: "`channel` must be slack, email, jira, linear or asana.",
+        });
+        return;
+      }
+      if (channel === "jira" || channel === "linear" || channel === "asana") {
+        res.json({ channel, ...issueExport(audit, channel) });
+        return;
+      }
+      if (channel === "slack") {
+        const outcome = await sendSlackSummary(audit);
+        if (!outcome.sent) {
+          res
+            .status(outcome.reason?.includes("not configured") ? 400 : 502)
+            .json({ error: outcome.reason ?? "The summary was not sent." });
+          return;
+        }
+        res.json({ channel, sent: true });
+        return;
+      }
+      const destination =
+        typeof req.body?.destination === "string"
+          ? req.body.destination.trim()
+          : "";
+      if (!validEmail(destination)) {
+        res.status(400).json({ error: "Enter a valid email address." });
+        return;
+      }
+      const outcome = await sendEmailSummary(audit, destination);
+      if (!outcome.sent) {
+        res
+          .status(outcome.reason?.includes("not configured") ? 400 : 502)
+          .json({ error: outcome.reason ?? "The summary was not sent." });
+        return;
+      }
+      res.json({ channel, sent: true, destination });
+    },
+  );
 
   /*
    * The read-only client surface.

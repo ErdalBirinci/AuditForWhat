@@ -3832,3 +3832,184 @@ export function exportJson(result: AuditResult): Promise<SaveOutcome> {
   // can regress into the other's bug.
   return saveBlob(blob, `sovereign-audit-${result.id}.json`);
 }
+
+/**
+ * A one-page executive summary: the score, the verdict, the short narrative,
+ * the blocking findings and the scope, on a single A4 sheet. The full dossier
+ * stays the record; this is the page a manager forwards.
+ */
+export async function exportExecutiveSummary(
+  result: AuditResult,
+  localeLabel = "en",
+): Promise<SaveOutcome> {
+  const { jsPDF } = await loadJsPDF();
+  const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
+  doc.addFileToVFS("Lato-Regular.ttf", LATO_REGULAR);
+  doc.addFont("Lato-Regular.ttf", "Lato", "normal");
+  doc.addFileToVFS("Lato-Bold.ttf", LATO_BOLD);
+  doc.addFont("Lato-Bold.ttf", "Lato", "bold");
+  doc.setFont("Lato", "normal");
+
+  const language = normalizeDossierLanguage(localeLabel);
+  const t = (key: string) => dossierText(language, key);
+  const vLabel = (verdict: AuditResult["scorecard"]["verdict"]): string =>
+    dossierText(language, `verdict.${verdict}`);
+  const sLabel = (severity: Severity): string =>
+    dossierText(language, `severity.${severity}`);
+
+  const host = hostnameOf(result.target);
+  const width = PAGE.width - MARGIN * 2;
+  let y = MARGIN;
+
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...LABEL);
+  doc.text(t("pdf.letterhead").toUpperCase(), MARGIN, y);
+  y += 22;
+
+  doc.setFontSize(18);
+  doc.setTextColor(...INK);
+  doc.text(host, MARGIN, y);
+  y += 18;
+  doc.setFont("Lato", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...LABEL);
+  doc.text(
+    `${result.target} · ${new Date(result.finishedAt).toLocaleDateString(localeLabel)}`,
+    MARGIN,
+    y,
+  );
+  y += 24;
+
+  // Score band.
+  const verdict = result.scorecard.verdict;
+  doc.setFillColor(...tint(verdict));
+  doc.roundedRect(MARGIN, y - 16, width, 58, 8, 8, "F");
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(30);
+  doc.setTextColor(...INK);
+  doc.text(String(result.scorecard.overall), MARGIN + 14, y + 20);
+  doc.setFont("Lato", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(...LABEL);
+  doc.text("/100", MARGIN + 58, y + 20);
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(...tone(verdict));
+  doc.text(vLabel(verdict).toUpperCase(), MARGIN + 104, y + 18);
+  doc.setFont("Lato", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...INK_2);
+  doc.text(`${t("dossier.summary")} · ${result.id}`, MARGIN + 104, y + 32);
+  y += 66;
+
+  const paragraph = (text: string, size = 9.5, colour: RGB = INK) => {
+    doc.setFont("Lato", "normal");
+    doc.setFontSize(size);
+    doc.setTextColor(...colour);
+    for (const line of doc.splitTextToSize(text, width) as string[]) {
+      if (y > PAGE.height - 86) return;
+      doc.text(line, MARGIN, y);
+      y += size + 3.4;
+    }
+  };
+
+  const summary = result.engine.intelligence?.summary?.trim();
+  if (summary) {
+    paragraph(summary, 9.5, INK_2);
+    y += 8;
+  }
+
+  const binding = result.frameworks.filter((framework) => framework.binding);
+  const findings = binding.flatMap((framework) => framework.findings);
+  const blocking = findings
+    .filter((finding) => finding.verdict === "fail")
+    .sort((a, b) => {
+      const rank = {
+        critical: 5,
+        high: 4,
+        medium: 3,
+        low: 2,
+        info: 1,
+      } as const;
+      return rank[b.severity] - rank[a.severity];
+    });
+
+  doc.setFont("Lato", "bold");
+  doc.setFontSize(10.5);
+  doc.setTextColor(...INK);
+  doc.text(`${t("pdf.blocking")} · ${blocking.length}`, MARGIN, y);
+  y += 15;
+  if (blocking.length === 0) {
+    paragraph(t("pdf.noBlocking"), 9, INK_2);
+  } else {
+    for (const finding of blocking.slice(0, 7)) {
+      if (y > PAGE.height - 96) break;
+      doc.setFillColor(...SEVERITY_FILL[finding.severity]);
+      doc.circle(MARGIN + 3, y - 3, 2.6, "F");
+      doc.setFont("Lato", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(...INK);
+      const title = `${finding.id} · ${finding.title}`;
+      const lines = doc.splitTextToSize(title, width - 14) as string[];
+      doc.text(lines[0] ?? title, MARGIN + 12, y);
+      y += 11;
+      doc.setFont("Lato", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...LABEL);
+      doc.text(
+        `${FRAMEWORK_SHORT[finding.framework]} · ${finding.article} · ${sLabel(finding.severity)}`,
+        MARGIN + 12,
+        y,
+      );
+      y += 12;
+    }
+    if (blocking.length > 7) {
+      paragraph(
+        `+${blocking.length - 7} ${t("section.findings").toLowerCase()}`,
+        8,
+        LABEL,
+      );
+    }
+  }
+  y += 6;
+
+  if (y < PAGE.height - 110) {
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(10.5);
+    doc.setTextColor(...INK);
+    doc.text(t("dossier.scope"), MARGIN, y);
+    y += 14;
+    paragraph(
+      `${t("dossier.pagesRead")}: ${result.crawl.pages.length} · ${t("dossier.pagesDiscovered")}: ${coverageOf(result.crawl).discovered} · ${binding.length} ${t("section.frameworks").toLowerCase()}`,
+      8.5,
+      INK_2,
+    );
+  }
+
+  doc.setFont("Lato", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...FAINT);
+  const footer = (
+    result.provider?.name?.trim()
+      ? t("pdf.footer.brand").replace("{brand}", result.provider.name.trim())
+      : t("pdf.footer")
+  )
+    .replace("{id}", result.id)
+    .replace("{page}", "1")
+    .replace("{pages}", "1");
+  doc.text(footer, MARGIN, PAGE.height - 30);
+  doc.text(
+    verifyPageUrl(
+      result.id,
+      verifyPageBase(
+        typeof location === "undefined" ? undefined : location.origin,
+      ),
+    ),
+    MARGIN,
+    PAGE.height - 20,
+  );
+
+  const blob = doc.output("blob") as Blob;
+  return saveBlob(blob, `executive-summary-${result.id}.pdf`);
+}

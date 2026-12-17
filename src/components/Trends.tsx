@@ -37,6 +37,7 @@ const INTERVALS: { hours: number; key: string }[] = [
   { hours: 6, key: "trends.interval.6h" },
   { hours: 24, key: "trends.interval.24h" },
   { hours: 168, key: "trends.interval.168h" },
+  { hours: 720, key: "trends.interval.720h" },
 ];
 
 interface TargetRow {
@@ -548,6 +549,9 @@ export function Trends({
                                   : ""
                               }`
                             : "—"}
+                        </p>
+                        <p className="text-[12px] leading-relaxed text-ink-3">
+                          {t("trends.alerts")}
                         </p>
                         {row.schedule.lastOutcome === "failed" && (
                           <p

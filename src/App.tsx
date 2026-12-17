@@ -18,6 +18,7 @@ import {
   summary,
   type AuditRecord,
   type AuditSummary,
+  type DemoQuota,
   type Runtime,
 } from "./api";
 import { translate, verdictLabel, type T } from "./i18n";
@@ -132,6 +133,9 @@ export function App() {
    * copy's state and hands the reader the sample instead of a dead box.
    */
   const [runtime, setRuntime] = useState<Runtime | null>(null);
+  /* The demo's remaining runs in the current window, shown before a visitor
+     spends one. Absent on the operator console, which has no such ceiling. */
+  const [demoQuota, setDemoQuota] = useState<DemoQuota | null>(null);
 
   /* The form is drawn where an audit can actually run: a server behind this
      page, or — on the published preview — the engine's open, bounded demo
@@ -175,6 +179,25 @@ export function App() {
   useEffect(() => {
     refreshHistory();
   }, [refreshHistory]);
+
+  useEffect(() => {
+    if (!demoCanScan()) {
+      setDemoQuota(null);
+      return;
+    }
+    let alive = true;
+    api
+      .demoQuota()
+      .then((quota) => {
+        if (alive) setDemoQuota(quota);
+      })
+      .catch(() => {
+        if (alive) setDemoQuota(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [stage]);
 
   /**
    * Find what to compare the open report against.
@@ -260,10 +283,16 @@ export function App() {
       auditIdRef.current = null;
       setResult(audit);
       setStage("done");
-      /* The demo's own record is not readable back: the store stays behind
-         the operator token, so its id in the URL would mint a link that
-         opens the sample record instead of this one. */
-      if (!demoCanScan()) markAudit(audit.id);
+      /* Both the operator console and the demo put the id in the URL: the
+         demo route serves the finished record for 30 minutes by its random
+         id, so the link reopens the same report and can be shared. */
+      markAudit(audit.id);
+      if (demoCanScan()) {
+        api
+          .demoQuota()
+          .then(setDemoQuota)
+          .catch(() => undefined);
+      }
       refreshHistory();
       window.setTimeout(
         () =>
@@ -557,7 +586,17 @@ export function App() {
     options: { scroll?: boolean; quiet?: boolean } = {},
   ) => {
     try {
-      const audit = await api.getAudit(id);
+      let audit: AuditRecord;
+      if (demoCanScan()) {
+        try {
+          audit = await api.getDemoAudit(id);
+        } catch {
+          // A link to the bundled sample still opens on the demo page.
+          audit = await api.getAudit(id);
+        }
+      } else {
+        audit = await api.getAudit(id);
+      }
       setResult(audit);
       setStage("done");
       markAudit(audit.id);
@@ -699,6 +738,15 @@ export function App() {
                     </span>
                   </span>
                 </Notice>
+                {demoCanScan() && demoQuota && (
+                  <p className="mt-2 text-[12.5px] text-ink-2" role="status">
+                    {demoQuota.remaining > 0
+                      ? t("demo.quota")
+                          .replace("{remaining}", String(demoQuota.remaining))
+                          .replace("{limit}", String(demoQuota.limit))
+                      : t("demo.quotaNone")}
+                  </p>
+                )}
               </div>
             )}
 
@@ -944,6 +992,7 @@ export function App() {
               startedAt={startedAt}
               logs={logs}
               onCancel={cancel}
+              recovering={recovering}
               t={t}
             />
           </div>
@@ -959,8 +1008,10 @@ export function App() {
               t={t}
               onNewAudit={goHome}
               onDeleted={handleDeleted}
+              onOpenAudit={loadFromHistory}
               baseline={baseline}
               series={series}
+              history={history}
             />
           )}
 

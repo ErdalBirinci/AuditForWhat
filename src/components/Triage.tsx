@@ -59,6 +59,7 @@ export function TriageChip({ entry, t }: { entry: TriageEntry; t: T }) {
     >
       {choice?.icon}
       {choice ? t(choice.labelKey) : entry.state}
+      {entry.owner ? ` · ${entry.owner}` : ""}
       {entry.dueDate ? ` · ${entry.dueDate}` : ""}
     </span>
   );

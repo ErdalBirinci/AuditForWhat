@@ -60,6 +60,13 @@ const OPEN_PATHS = new Set([
      stays behind the operator token and nothing on this route can list the
      store back. */
   "/api/demo/audits",
+  /* How many demo runs this caller has left in the current window. Counts
+     only, no target and no id, so the demo screen can show the visitor the
+     ceiling before they spend a run on it. */
+  "/api/demo/quota",
+  /* Operational counts for a monitoring scrape: queue depth, store size and
+     run outcomes. No target, no audit id and no customer field. */
+  "/api/metrics",
   "/api/stats/distribution",
   /* The sales page's case cards. Counts and outcomes, no target and no id: the
      same bytes for every reader, and the page that makes the claim has to be

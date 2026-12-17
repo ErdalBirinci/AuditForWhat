@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, FileWarning, Wrench } from "lucide-react";
-import { api } from "../api";
+import {
+  ChevronDown,
+  FileWarning,
+  Image as ImageIcon,
+  Wrench,
+} from "lucide-react";
+import { api, endpoint, isFrozen } from "../api";
 import type {
+  CrawlPage,
   Finding,
   FrameworkAssessment,
   Severity,
   TriageEntry,
   TriageRecord,
+  TriageState,
 } from "../types";
 import {
   FRAMEWORK_SHORT,
@@ -16,6 +23,10 @@ import {
   type T,
 } from "../i18n";
 import { dropUnparsableSpam, isUnparsableSpam } from "../shared/unparsable";
+import { capturesOf } from "../shared/captures";
+import { authorizationHeader } from "../lib/token";
+import { lawLinkFor } from "../lib/lawLinks";
+import { effortBand } from "../lib/effort";
 import { TriageChip, TriageControl } from "./Triage";
 import { SeverityMark, VERDICT_GLYPH } from "./ui";
 
@@ -30,6 +41,21 @@ const FILTERS: { id: Filter; labelKey: string }[] = [
 
 /** Worst first — the order a reviewer reads in, and the order of the control. */
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
+
+const TRIAGE_FILTERS: { id: "all" | TriageState; labelKey: string }[] = [
+  { id: "all", labelKey: "findings.all" },
+  { id: "open", labelKey: "triage.open" },
+  { id: "accepted", labelKey: "triage.accepted" },
+  { id: "fixed", labelKey: "triage.fixed" },
+  { id: "false-positive", labelKey: "triage.dismissed" },
+];
+
+const BULK_STATES: TriageState[] = [
+  "open",
+  "accepted",
+  "fixed",
+  "false-positive",
+];
 
 /** Read a filter from the URL, falling back when the value is not one this
  *  control understands — a hand-edited link must never break the report. */
@@ -91,6 +117,110 @@ function Segmented({
   );
 }
 
+/** The capture that best supports a finding: the page its evidence names,
+ *  or the first captured page when the evidence does not name one. */
+function captureForFinding(
+  finding: Finding,
+  pages: CrawlPage[],
+): { file: string; pageUrl: string } | null {
+  const captured = pages.flatMap((page) =>
+    capturesOf(page).map((capture) => ({
+      file: capture.file,
+      pageUrl: page.url,
+    })),
+  );
+  if (captured.length === 0) return null;
+  const haystack = [finding.detail, finding.title, ...finding.evidence].join(
+    " ",
+  );
+  const match = captured.find(({ pageUrl }) => {
+    if (haystack.includes(pageUrl)) return true;
+    try {
+      const path = new URL(pageUrl).pathname;
+      return path !== "/" && haystack.includes(path);
+    } catch {
+      return false;
+    }
+  });
+  return match ?? captured[0] ?? null;
+}
+
+function FindingCapture({
+  auditId,
+  file,
+  pageUrl,
+  shareToken,
+  t,
+}: {
+  auditId: string;
+  file: string;
+  pageUrl: string;
+  shareToken?: string;
+  t: T;
+}) {
+  const [source, setSource] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (isFrozen()) {
+      setFailed(true);
+      return;
+    }
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    const url = shareToken
+      ? endpoint(
+          `/api/share/${encodeURIComponent(shareToken)}/captures/${encodeURIComponent(file)}`,
+        )
+      : endpoint(
+          `/api/audits/${encodeURIComponent(auditId)}/screenshots/${encodeURIComponent(file)}`,
+        );
+    void fetch(url, {
+      headers: shareToken ? undefined : authorizationHeader(),
+      cache: "no-store",
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.blob();
+      })
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setSource(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [auditId, file, shareToken]);
+
+  if (failed) return null;
+  return (
+    <div className="mt-3">
+      <p className="label mb-1.5 flex items-center gap-1.5">
+        <ImageIcon size={12} aria-hidden />
+        {t("findings.screenshot")}
+      </p>
+      {source ? (
+        <img
+          src={source}
+          alt={`${t("findings.screenshot")}: ${pageUrl}`}
+          className="max-h-40 w-full rounded-[var(--r-inner)] border border-line-soft object-cover object-top"
+        />
+      ) : (
+        <div
+          className="h-24 w-full animate-pulse rounded-[var(--r-inner)] bg-surface"
+          aria-hidden
+        />
+      )}
+      <p className="mt-1 truncate text-[11px] text-ink-3">{pageUrl}</p>
+    </div>
+  );
+}
+
 function FindingRow({
   finding,
   locale,
@@ -98,6 +228,11 @@ function FindingRow({
   auditId,
   entry,
   onDecided,
+  pages,
+  shareToken,
+  selectable,
+  selected,
+  onToggle,
 }: {
   finding: Finding;
   locale: Locale;
@@ -105,10 +240,16 @@ function FindingRow({
   auditId?: string | null;
   entry?: TriageEntry | null;
   onDecided?: (record: TriageRecord) => void;
+  pages?: CrawlPage[];
+  shareToken?: string;
+  selectable?: boolean;
+  selected?: boolean;
+  onToggle?: (id: string) => void;
 }) {
   const [open, setOpen] = useState(
     finding.verdict === "fail" && finding.severity === "critical",
   );
+  const capture = open ? captureForFinding(finding, pages ?? []) : null;
 
   /* Bounded at the render: records made before the engine capped the flood
      carry an assessment and an evidence list poisoned with one entry per
@@ -125,41 +266,60 @@ function FindingRow({
 
   return (
     <li className="border-t border-line-soft first:border-t-0">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex w-full items-start gap-3 px-6 py-3.5 text-left hover:bg-surface-2"
-      >
-        <ChevronDown
-          size={15}
-          className={`mt-1 shrink-0 text-ink-3 transition-transform ${open ? "rotate-180" : ""}`}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <span className="font-mono text-[11.5px] text-ink-3">
-              {finding.id}
-            </span>
-            <span className="text-[14px] font-medium">{finding.title}</span>
-          </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
-            {FRAMEWORK_SHORT[finding.framework]} · {finding.article}
-            {finding.manualOnly ? ` · ${t("findings.manualOnly")}` : ""}
-            {entry ? <TriageChip entry={entry} t={t} /> : null}
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          <SeverityMark
-            severity={finding.severity}
-            label={severityLabel(locale, finding.severity)}
+      <div className="flex items-start gap-2 px-6 py-3.5 hover:bg-surface-2">
+        {selectable && onToggle && (
+          <input
+            type="checkbox"
+            className="mt-1.5 size-4 shrink-0 accent-[var(--color-accent)]"
+            checked={Boolean(selected)}
+            onChange={() => onToggle(finding.id)}
+            aria-label={`${t("findings.select")}: ${finding.title}`}
           />
-          <span className={`badge badge-${finding.verdict}`}>
-            {VERDICT_GLYPH[finding.verdict]}
-            {verdictLabel(locale, finding.verdict)}
+        )}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-start gap-3 text-left"
+        >
+          <ChevronDown
+            size={15}
+            className={`mt-1 shrink-0 text-ink-3 transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <span className="font-mono text-[11.5px] text-ink-3">
+                {finding.id}
+              </span>
+              <span className="text-[14px] font-medium">{finding.title}</span>
+            </span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
+              {FRAMEWORK_SHORT[finding.framework]} · {finding.article}
+              {finding.manualOnly ? ` · ${t("findings.manualOnly")}` : ""}
+              {" · "}
+              {t(`findings.effort.${effortBand(finding)}`)}
+              {entry ? (
+                <TriageChip entry={entry} t={t} />
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-ink-2">
+                  {t("triage.open")}
+                </span>
+              )}
+            </span>
           </span>
-        </span>
-      </button>
+          <span className="flex shrink-0 items-center gap-2">
+            <SeverityMark
+              severity={finding.severity}
+              label={severityLabel(locale, finding.severity)}
+            />
+            <span className={`badge badge-${finding.verdict}`}>
+              {VERDICT_GLYPH[finding.verdict]}
+              {verdictLabel(locale, finding.verdict)}
+            </span>
+          </span>
+        </button>
+      </div>
 
       {open && (
         <div className="grid gap-5 bg-surface-2 px-6 pb-5 pl-[52px] sm:grid-cols-2">
@@ -180,6 +340,19 @@ function FindingRow({
             ) : null}
             <p className="mt-2 text-[12px] text-ink-3">
               {t("evidence.confidence")}: {finding.confidence}
+            </p>
+            <p className="mt-2 text-[12px]">
+              <a
+                href={lawLinkFor(
+                  finding.framework,
+                  FRAMEWORK_SHORT[finding.framework],
+                )}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="link"
+              >
+                {t("findings.lawSource").replace("{article}", finding.article)}
+              </a>
             </p>
           </div>
           <div className="min-w-0">
@@ -215,6 +388,15 @@ function FindingRow({
                 {t("findings.spamOmitted").replace("{n}", String(evidenceSpam))}
               </p>
             ) : null}
+            {capture && auditId ? (
+              <FindingCapture
+                auditId={auditId}
+                file={capture.file}
+                pageUrl={capture.pageUrl}
+                shareToken={shareToken}
+                t={t}
+              />
+            ) : null}
           </div>
           {/* The decision spans both columns: it is about the finding as a
               whole, not about the assessment or the remedy beside it. */}
@@ -240,6 +422,8 @@ export function Findings({
   locale,
   t,
   auditId,
+  pages,
+  shareToken,
 }: {
   frameworks: FrameworkAssessment[];
   locale: Locale;
@@ -248,8 +432,19 @@ export function Findings({
    *  the engine, so without an id — and without an engine — there is nothing to
    *  record against and the control is not drawn at all. */
   auditId?: string | null;
+  /** Crawled pages, so an expanded finding can show the capture that supports
+   *  it. Absent on records with no crawl or no captures. */
+  pages?: CrawlPage[];
+  shareToken?: string;
 }) {
   const [triage, setTriage] = useState<TriageRecord | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulkState, setBulkState] = useState<TriageState>("accepted");
+  const [bulkNote, setBulkNote] = useState("");
+  const [bulkOwner, setBulkOwner] = useState("");
+  const [bulkDue, setBulkDue] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
 
   /* Read once per audit. A failure is silence rather than an error banner: on
      the static demo, and on a console with no engine behind it, there is no
@@ -299,6 +494,14 @@ export function Findings({
         "all",
       ) as Severity | "all",
   );
+  const [triageFilter, setTriageFilter] = useState<"all" | TriageState>(
+    () =>
+      readFilter(
+        "triage",
+        ["all", "open", "accepted", "fixed", "false-positive"],
+        "all",
+      ) as "all" | TriageState,
+  );
 
   // The filters live in the URL so a reviewer can send someone the exact view
   // they are looking at — "the three critical GDPR failures" as a link, not as
@@ -311,6 +514,8 @@ export function Findings({
     else params.set("verdict", filter);
     if (severity === "all") params.delete("severity");
     else params.set("severity", severity);
+    if (triageFilter === "all") params.delete("triage");
+    else params.set("triage", triageFilter);
     const query = params.toString();
     window.history.replaceState(
       null,
@@ -319,7 +524,7 @@ export function Findings({
         ? `${window.location.pathname}?${query}${window.location.hash}`
         : `${window.location.pathname}${window.location.hash}`,
     );
-  }, [filter, severity]);
+  }, [filter, severity, triageFilter]);
 
   const all = useMemo(
     () => frameworks.filter((f) => f.binding).flatMap((f) => f.findings),
@@ -346,9 +551,69 @@ export function Findings({
     [all],
   );
 
+  const triageCounts = useMemo(() => {
+    const counts: Record<"open" | TriageState, number> = {
+      open: 0,
+      accepted: 0,
+      fixed: 0,
+      "false-positive": 0,
+    };
+    for (const finding of all) {
+      const state = decided.get(finding.id)?.state ?? "open";
+      counts[state] += 1;
+    }
+    return counts;
+  }, [all, decided]);
+
+  const toggleSelected = useCallback((id: string) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const applyBulk = async () => {
+    if (!auditId || selected.size === 0) return;
+    if (bulkState !== "open" && bulkNote.trim() === "") {
+      setBulkError(t("findings.bulkReason"));
+      return;
+    }
+    setBulkBusy(true);
+    setBulkError(null);
+    try {
+      const record = await api.bulkTriage(auditId, {
+        findingIds: [...selected],
+        state: bulkState,
+        note: bulkNote,
+        owner: bulkOwner,
+        dueDate: bulkDue,
+      });
+      setTriage(record);
+      setSelected(new Set());
+      setBulkNote("");
+      setBulkOwner("");
+      setBulkDue("");
+    } catch (err) {
+      setBulkError(
+        err instanceof Error && err.message
+          ? err.message
+          : t("findings.bulkFailed"),
+      );
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const shown = all
     .filter((f) => matches(f, filter))
     .filter((f) => severity === "all" || f.severity === severity)
+    .filter(
+      (f) =>
+        triageFilter === "all" ||
+        (decided.get(f.id)?.state ?? "open") === triageFilter,
+    )
     .sort((a, b) => {
       const rank = {
         critical: 5,
@@ -396,6 +661,22 @@ export function Findings({
             value={severity}
             onChange={(id) => setSeverity(id as Severity | "all")}
           />
+          {triage && (
+            <>
+              <span className="label hidden self-center sm:block">
+                {t("findings.byTriage")}
+              </span>
+              <Segmented
+                label={t("findings.byTriage")}
+                options={TRIAGE_FILTERS.map((option) => ({
+                  id: option.id,
+                  label: `${t(option.labelKey)} (${option.id === "all" ? all.length : triageCounts[option.id]})`,
+                }))}
+                value={triageFilter}
+                onChange={(id) => setTriageFilter(id as "all" | TriageState)}
+              />
+            </>
+          )}
         </div>
         <p className="text-[12.5px] text-ink-2">
           {shown.length} {t("section.findings").toLowerCase()}
@@ -408,6 +689,90 @@ export function Findings({
             : ""}
         </p>
       </div>
+
+      {triage && auditId && selected.size > 0 && (
+        <div className="mt-4 rounded-[var(--r-control)] border border-line bg-surface-2 p-3">
+          <p className="label mb-2">
+            {t("findings.selected").replace("{n}", String(selected.size))}
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <label>
+              <span className="label mb-1 block">{t("triage.label")}</span>
+              <select
+                className="field !min-h-[34px] !py-1.5 text-[12.5px]"
+                value={bulkState}
+                onChange={(event) =>
+                  setBulkState(event.target.value as TriageState)
+                }
+                disabled={bulkBusy}
+              >
+                {BULK_STATES.map((state) => (
+                  <option key={state} value={state}>
+                    {t(
+                      state === "false-positive"
+                        ? "triage.dismissed"
+                        : `triage.${state}`,
+                    )}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="min-w-[180px] flex-1">
+              <span className="label mb-1 block">{t("triage.reason")}</span>
+              <input
+                type="text"
+                className="field !min-h-[34px] !py-1.5 text-[12.5px]"
+                value={bulkNote}
+                onChange={(event) => setBulkNote(event.target.value)}
+                maxLength={600}
+                disabled={bulkBusy}
+              />
+            </label>
+            <label>
+              <span className="label mb-1 block">{t("triage.owner")}</span>
+              <input
+                type="text"
+                className="field !min-h-[34px] !w-32 !py-1.5 text-[12.5px]"
+                value={bulkOwner}
+                onChange={(event) => setBulkOwner(event.target.value)}
+                maxLength={120}
+                disabled={bulkBusy}
+              />
+            </label>
+            <label>
+              <span className="label mb-1 block">{t("triage.due")}</span>
+              <input
+                type="date"
+                className="field !min-h-[34px] !py-1.5 text-[12.5px]"
+                value={bulkDue}
+                onChange={(event) => setBulkDue(event.target.value)}
+                disabled={bulkBusy}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary !min-h-[34px] !px-3 text-[12.5px]"
+              disabled={bulkBusy}
+              onClick={() => void applyBulk()}
+            >
+              {t("findings.apply")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-quiet !min-h-[34px] !px-3 text-[12.5px]"
+              disabled={bulkBusy}
+              onClick={() => setSelected(new Set())}
+            >
+              {t("findings.clearSelection")}
+            </button>
+          </div>
+          {bulkError && (
+            <p className="mt-2 text-[12.5px] text-fail" role="status">
+              {bulkError}
+            </p>
+          )}
+        </div>
+      )}
 
       <ul className="mt-4 rounded-[var(--r-control)] border border-line-soft">
         {shown.length === 0 ? (
@@ -424,6 +789,11 @@ export function Findings({
               auditId={triage ? auditId : null}
               entry={decided.get(finding.id) ?? null}
               onDecided={onDecided}
+              pages={pages}
+              shareToken={shareToken}
+              selectable={Boolean(triage && auditId)}
+              selected={selected.has(finding.id)}
+              onToggle={toggleSelected}
             />
           ))
         )}

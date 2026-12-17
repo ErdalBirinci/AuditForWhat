@@ -10,6 +10,7 @@ import { regressionSignals } from "./regression.js";
 import { notifyDrift } from "./alerts.js";
 import { readTriage } from "./triage.js";
 import { buildDigest } from "./digest.js";
+import { markDone, markFailed, markRunning } from "./auditStatus.js";
 import type { AuditResult } from "./types.js";
 
 /**
@@ -399,16 +400,19 @@ function providerFor(target: string): ProviderIdentity | null {
 async function runSchedule(id: string): Promise<void> {
   const schedule = schedules.get(id);
   if (!schedule) return;
+  const auditId = `audit_${randomUUID()}`;
+  markRunning(auditId, schedule.target, "scheduled");
   try {
     /**
      * The same slots a requested audit uses.
      *
      * A schedule is a standing instruction, and ten of them coming due while
-     * somebody is auditing a site used to mean eleven crawls at once. Waiting
+     * somebody was auditing a site used to mean eleven crawls at once. Waiting
      * here costs the schedule a little latency and costs the host nothing.
      */
     const result = await auditQueue.run(() =>
       runAudit({
+        auditId,
         url: schedule.target,
         operator: schedule.operator,
         provider: providerFor(schedule.target),
@@ -418,6 +422,7 @@ async function runSchedule(id: string): Promise<void> {
       }),
     );
     saveAudit(result);
+    markDone(result.id);
     recordRun(id, { resultId: result.id });
     console.log(
       `[scheduler] ${schedule.target} -> ${result.scorecard.overall}/100 (${result.id})`,
@@ -447,6 +452,7 @@ async function runSchedule(id: string): Promise<void> {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    markFailed(auditId, message);
     recordRun(id, { error: message });
     console.log(`[scheduler] ${schedule.target} failed: ${message}`);
   }

@@ -208,6 +208,41 @@ export function setTriage(
   return entry;
 }
 
+/**
+ * Record the same decision against several findings at once.
+ *
+ * The whole batch is validated before anything is written, so a typo in one
+ * control id cannot leave half the selection decided and half untouched.
+ */
+export function setTriageMany(
+  auditId: string,
+  findingIds: string[],
+  patch: {
+    state: TriageState;
+    owner?: unknown;
+    dueDate?: unknown;
+    note?: unknown;
+  },
+  now = new Date(),
+): TriageEntry[] {
+  if (!SAFE_ID.test(auditId)) throw new Error("Unusable audit id.");
+  if (!isTriageState(patch.state)) throw new Error("Unknown triage state.");
+  if (patch.state !== "open" && text(patch.note, MAX_NOTE) === null) {
+    throw new Error(
+      "A decision needs a reason, so a later reader can check it.",
+    );
+  }
+  for (const findingId of findingIds) {
+    if (!SAFE_FINDING.test(findingId)) {
+      throw new Error("Unusable control id.");
+    }
+  }
+  for (const findingId of findingIds) {
+    setTriage(auditId, findingId, patch, now);
+  }
+  return readTriage(auditId);
+}
+
 /** Drop every decision for an audit, or one of them. Returns how many went. */
 export function clearTriage(auditId: string, findingId?: string): number {
   const entries = load(auditId);

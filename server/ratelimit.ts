@@ -35,17 +35,29 @@ export function clientKey(req: Request, name: string): string {
   return `${name}|${req.ip ?? "unknown"}`;
 }
 
-export function createRateLimiter(options: RateLimitOptions) {
+export interface RateLimitInfo {
+  limit: number;
+  remaining: number;
+  resetAt: number;
+  windowMs: number;
+}
+
+export type RateLimiter = ((
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => void) & {
+  /** Read the caller's remaining budget without spending any of it. */
+  peek: (req: Request) => RateLimitInfo;
+};
+
+export function createRateLimiter(options: RateLimitOptions): RateLimiter {
   const windowMs = options.windowMs ?? 60_000;
   const name = options.name ?? "default";
   const windows = new Map<string, Window>();
   let lastSweep = Date.now();
 
-  return function rateLimit(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): void {
+  const rateLimit = (req: Request, res: Response, next: NextFunction): void => {
     if (options.max <= 0) {
       next();
       return;
@@ -91,4 +103,28 @@ export function createRateLimiter(options: RateLimitOptions) {
 
     next();
   };
+
+  rateLimit.peek = (req: Request): RateLimitInfo => {
+    const now = Date.now();
+    if (options.max <= 0) {
+      return { limit: 0, remaining: 0, resetAt: now + windowMs, windowMs };
+    }
+    const current = windows.get(clientKey(req, name));
+    if (current && current.resetAt > now) {
+      return {
+        limit: options.max,
+        remaining: Math.max(0, options.max - current.count),
+        resetAt: current.resetAt,
+        windowMs,
+      };
+    }
+    return {
+      limit: options.max,
+      remaining: options.max,
+      resetAt: now + windowMs,
+      windowMs,
+    };
+  };
+
+  return rateLimit;
 }

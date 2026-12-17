@@ -5,6 +5,7 @@ import { config } from "./config.js";
 import { closeBrowser, findBrowser } from "./util/browser.js";
 import { assertSafeBind, tokenConfigured } from "./auth.js";
 import { auditQueue } from "./queue.js";
+import { recoverInterrupted } from "./auditStatus.js";
 
 /**
  * Refuse to become a public unauthenticated service by accident.
@@ -20,6 +21,7 @@ try {
   process.exit(1);
 }
 
+const interrupted = recoverInterrupted();
 const app = buildApp();
 const stopScheduler = startScheduler();
 const stopBackup = startBackupSchedule();
@@ -39,6 +41,9 @@ app.listen(config.port, config.host, () => {
       `  Browser  ${browserPath ? `${browserPath} (clears managed challenges, renders the post-script DOM)` : "not found - fetch transport only, coverage is static"}`,
       `  Crawl    ${config.crawl.maxPages} pages, depth ${config.crawl.maxDepth}, ${config.crawl.concurrency} in parallel`,
       `  Schedule armed runs checked every minute`,
+      ...(interrupted > 0
+        ? [`  Recovery ${interrupted} unfinished audit(s) marked interrupted`]
+        : []),
       `  Backup   ${process.env.BACKUP_INTERVAL_HOURS === "0" ? "disabled" : `every ${process.env.BACKUP_INTERVAL_HOURS ?? "24"}h into ${config.dataDir}/backups`}`,
       "",
     ].join("\n"),

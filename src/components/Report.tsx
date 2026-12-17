@@ -23,7 +23,12 @@ import {
   Trash2,
 } from "lucide-react";
 import type { AuditResult, RestoreRefusal } from "../types";
-import { api, type DeletionEntry } from "../api";
+import {
+  api,
+  demoCanScan,
+  type AuditSummary,
+  type DeletionEntry,
+} from "../api";
 import { isUnparsableSpam, splitUnparsable } from "../shared/unparsable";
 import {
   FRAMEWORK_SHORT,
@@ -79,6 +84,11 @@ import {
 import { Masthead } from "./Masthead";
 import { GlossaryTerm } from "./Glossary";
 import { IntegrityBadge } from "./IntegrityBadge";
+import { StickySummary } from "./StickySummary";
+import { VerifyFixes } from "./VerifyFixes";
+import { Integrations } from "./Integrations";
+import { MobileActionBar } from "./MobileActionBar";
+import { CompareAudits } from "./CompareAudits";
 
 /**
  * Split an analysis paragraph into its conclusion and its support.
@@ -323,9 +333,11 @@ export function Report({
   t,
   onNewAudit,
   onDeleted,
+  onOpenAudit,
   baseline,
   series,
   shareToken,
+  history = [],
 }: {
   result: AuditResult;
   /**
@@ -356,6 +368,8 @@ export function Report({
    */
   onDeleted?: (id: string) => void;
   onNewAudit?: () => void;
+  /** Open another stored audit, used after a fix verification creates one. */
+  onOpenAudit?: (id: string) => void;
   /** The most recent earlier audit of the same target, when one exists. */
   baseline?: AuditResult | null;
   /** Every stored score for this target, oldest first. */
@@ -363,6 +377,8 @@ export function Report({
   /** The share token this report was opened under, when it came from a link.
    *  It is what lets the pictures load without an operator token. */
   shareToken?: string;
+  /** Stored audits, for the any-two comparison screen. */
+  history?: AuditSummary[];
 }) {
   const {
     headers,
@@ -391,6 +407,8 @@ export function Report({
   const [shareExpiresAt, setShareExpiresAt] = useState<string | null>(null);
   const [shareError, setShareError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [summaryExporting, setSummaryExporting] = useState(false);
+  const [demoCopied, setDemoCopied] = useState(false);
   /**
    * What became of the last export.
    *
@@ -603,6 +621,99 @@ export function Report({
       releaseOffered();
     };
   }, [releaseOffered]);
+  /** Export the full dossier. Shared by the desktop action row and the mobile bar. */
+  const runExport = useCallback(() => {
+    setExporting(true);
+    setExportError(null);
+    releaseOffered();
+    setSaved(null);
+    Promise.all([import("../lib/pdf"), storeBenchmark(), annexFor()])
+      .then(([{ exportDossier }, benchmark, annex]) =>
+        exportDossier(
+          result,
+          printLanguage,
+          restoreRefusals,
+          baseline ?? null,
+          benchmark,
+          priorDeletions,
+          shareToken,
+          annex.annex,
+          annex.unreadable,
+        ),
+      )
+      .then((outcome) => {
+        setExporting(false);
+        if (outcome.kind !== "cancelled") {
+          if (outcome.kind === "offered") offeredUrl.current = outcome.url;
+          setSaved(outcome);
+        }
+      })
+      .catch((err: unknown) => {
+        setExporting(false);
+        setExportError(err instanceof Error ? err.message : String(err));
+      });
+  }, [
+    annexFor,
+    baseline,
+    printLanguage,
+    priorDeletions,
+    releaseOffered,
+    result,
+    restoreRefusals,
+    shareToken,
+  ]);
+
+  /** Export the one-page executive summary. */
+  const runSummaryExport = useCallback(() => {
+    setSummaryExporting(true);
+    setExportError(null);
+    releaseOffered();
+    setSaved(null);
+    void import("../lib/pdf")
+      .then(({ exportExecutiveSummary }) =>
+        exportExecutiveSummary(result, printLanguage),
+      )
+      .then((outcome) => {
+        setSummaryExporting(false);
+        if (outcome.kind !== "cancelled") {
+          if (outcome.kind === "offered") offeredUrl.current = outcome.url;
+          setSaved(outcome);
+        }
+      })
+      .catch((err: unknown) => {
+        setSummaryExporting(false);
+        setExportError(err instanceof Error ? err.message : String(err));
+      });
+  }, [printLanguage, releaseOffered, result]);
+
+  /** Create or revoke the read-only share link. */
+  const toggleShare = useCallback(() => {
+    setCopied(false);
+    if (shareLink) {
+      void api
+        .revokeShare(result.id)
+        .catch(() => undefined)
+        .finally(() => {
+          setShareLink(null);
+          setShareExpiresAt(null);
+        });
+      return;
+    }
+    setShareError(false);
+    void api
+      .createShare(result.id)
+      .then((outcome) => {
+        setShareLink(`${window.location.origin}${outcome.path}`);
+        setShareExpiresAt(outcome.expiresAt ?? null);
+      })
+      .catch(() => setShareError(true));
+  }, [result.id, shareLink]);
+
+  const demoLink =
+    typeof window !== "undefined" && demoCanScan()
+      ? `${window.location.origin}${window.location.pathname}?audit=${encodeURIComponent(result.id)}`
+      : null;
+
   const summary = splitLead(result.engine.intelligence?.summary ?? "");
   const diff = useMemo(
     () => (baseline ? compareAudits(baseline, result) : null),
@@ -794,10 +905,16 @@ export function Report({
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-24 md:pb-0">
       <h1 className="sr-only">
         {t("report.heading").replace("{target}", result.target)}
       </h1>
+      <StickySummary
+        result={result}
+        baseline={baseline}
+        locale={locale}
+        t={t}
+      />
       <Masthead result={result} locale={locale} t={t} />
       <VerdictHero result={result} locale={locale} t={t} />
       <IntegrityBadge result={result} t={t} />
@@ -816,6 +933,14 @@ export function Report({
       )}
 
       {diff && <ObservationDrift entries={observationDrift} t={t} />}
+
+      {history.length >= 2 && (
+        <CompareAudits history={history} locale={locale} t={t} />
+      )}
+
+      {!demoCanScan() && (
+        <VerifyFixes auditId={result.id} onOpenAudit={onOpenAudit} t={t} />
+      )}
 
       {/* The two documents a customer publishes, from the same measurement.
           Only where a server answers: the sample record has an audit, not an
@@ -892,52 +1017,23 @@ export function Report({
         </select>
       </label>
 
-      <div className="flex flex-wrap gap-2">
+      <div id="actions" className="flex flex-wrap gap-2">
         <button
           type="button"
           disabled={exporting}
-          onClick={() => {
-            setExporting(true);
-            setExportError(null);
-            // Drop the previous offer first: two live blob URLs for the same
-            // audit is a file the operator can no longer trace.
-            releaseOffered();
-            setSaved(null);
-            Promise.all([import("../lib/pdf"), storeBenchmark(), annexFor()])
-              .then(([{ exportDossier }, benchmark, annex]) =>
-                exportDossier(
-                  result,
-                  printLanguage,
-                  restoreRefusals,
-                  baseline ?? null,
-                  benchmark,
-                  priorDeletions,
-                  shareToken,
-                  annex.annex,
-                  annex.unreadable,
-                ),
-              )
-              .then((outcome) => {
-                setExporting(false);
-                // Backing out of the dialog is a decision, not an event worth
-                // announcing; the operator cancelled it themselves.
-                if (outcome.kind !== "cancelled") {
-                  if (outcome.kind === "offered")
-                    offeredUrl.current = outcome.url;
-                  setSaved(outcome);
-                }
-              })
-              .catch((err: unknown) => {
-                setExporting(false);
-                setExportError(
-                  err instanceof Error ? err.message : String(err),
-                );
-              });
-          }}
+          onClick={runExport}
           className="btn btn-primary"
         >
           <FileCode2 size={15} aria-hidden />
           {exporting ? t("action.exporting") : t("action.exportPdf")}
+        </button>
+        <button
+          type="button"
+          disabled={summaryExporting}
+          onClick={runSummaryExport}
+          className="btn btn-secondary"
+        >
+          {summaryExporting ? t("action.exporting") : t("action.exportSummary")}
         </button>
         <button
           type="button"
@@ -992,35 +1088,27 @@ export function Report({
         </button>
         <button
           type="button"
-          onClick={() => {
-            setCopied(false);
-            if (shareLink) {
-              // The button reads "Revoke" while a link exists, so pressing it
-              // revokes: hiding the panel while the link still works would
-              // make the label a lie.
-              void api
-                .revokeShare(result.id)
-                .catch(() => undefined)
-                .finally(() => {
-                  setShareLink(null);
-                  setShareExpiresAt(null);
-                });
-              return;
-            }
-            setShareError(false);
-            void api
-              .createShare(result.id)
-              .then((outcome) => {
-                setShareLink(`${window.location.origin}${outcome.path}`);
-                setShareExpiresAt(outcome.expiresAt ?? null);
-              })
-              .catch(() => setShareError(true));
-          }}
+          onClick={toggleShare}
           className="btn btn-secondary"
         >
           <Link2 size={15} aria-hidden />
           {shareLink ? t("share.revoke") : t("share.action")}
         </button>
+        {demoLink && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(demoLink)
+                .then(() => setDemoCopied(true))
+                .catch(() => setDemoCopied(false));
+            }}
+          >
+            <Link2 size={15} aria-hidden />
+            {demoCopied ? t("demo.copied") : t("demo.copyLink")}
+          </button>
+        )}
         {onNewAudit && (
           <button type="button" onClick={onNewAudit} className="btn btn-quiet">
             {t("action.newAudit")}
@@ -1149,6 +1237,36 @@ export function Report({
         <Notice tone="warn">{t("share.unavailable")}</Notice>
       )}
 
+      {demoLink && (
+        <div className="panel p-4">
+          <p className="label mb-1">{t("demo.linkTitle")}</p>
+          <p className="text-[12.5px] leading-relaxed text-ink-2">
+            {t("demo.linkBody")}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              readOnly
+              value={demoLink}
+              onFocus={(event) => event.target.select()}
+              className="field min-w-0 flex-1 font-mono !text-[12px]"
+              aria-label={t("demo.linkTitle")}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary !min-h-[34px] !px-3 text-[12.5px]"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(demoLink)
+                  .then(() => setDemoCopied(true))
+                  .catch(() => setDemoCopied(false));
+              }}
+            >
+              {demoCopied ? t("demo.copied") : t("share.copy")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* One line for a file on disk, one for a file merely offered. The
           second only appears on the anchor path, where the page cannot tell
           the difference between "saved" and "silently dropped" — the message
@@ -1245,6 +1363,17 @@ export function Report({
           {sendError}
         </Notice>
       )}
+
+      {!demoCanScan() && <Integrations auditId={result.id} t={t} />}
+
+      <MobileActionBar
+        onExport={runExport}
+        onShare={toggleShare}
+        onNewAudit={onNewAudit}
+        exporting={exporting}
+        shareActive={Boolean(shareLink)}
+        t={t}
+      />
 
       <Section
         title={t("section.intelligence")}
@@ -1477,7 +1606,7 @@ export function Report({
         <FrameworkTile result={result} locale={locale} t={t} />
       </Section>
 
-      <Section title={t("section.findings")}>
+      <Section id="findings" title={t("section.findings")}>
         <FindingsMatrix frameworks={result.frameworks} locale={locale} t={t} />
         <div className="mt-6 border-t border-line pt-6">
           <Findings
@@ -1485,6 +1614,8 @@ export function Report({
             locale={locale}
             t={t}
             auditId={result.id}
+            pages={result.crawl.pages}
+            shareToken={shareToken}
           />
         </div>
       </Section>
