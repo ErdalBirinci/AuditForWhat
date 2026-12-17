@@ -6,6 +6,7 @@ import {
   columnAnchor,
   coverageOf,
   dossierAttachment,
+  exportDossier,
   instrumentLine,
   reasoningAnnex,
   isAbort,
@@ -550,7 +551,10 @@ describe("dossier captures", () => {
           status: 200,
           headers: { "content-type": "application/json" },
         });
-      if (serveCapture && url.includes("/screenshots/"))
+      if (
+        serveCapture &&
+        (url.includes("/screenshots/") || url.includes("/captures/"))
+      )
         return new Response(url.includes(FILE_AFTER) ? PNG_AFTER : PNG, {
           status: 200,
           headers: { "content-type": "image/png" },
@@ -657,6 +661,73 @@ describe("dossier captures", () => {
       );
     } finally {
       engine.restore();
+    }
+  });
+
+  it("exports a shared dossier without probing the runtime", async () => {
+    const audit = captured();
+    const page = audit.crawl.pages[0];
+    if (!page) throw new Error("the sample audit has no page to capture");
+    page.captures = [{ file: FILE, source: "consent" }];
+    const engine = stubEngine(true);
+    const host = globalThis as {
+      window?: unknown;
+      document?: unknown;
+    };
+    const originalWindow = host.window;
+    const originalDocument = host.document;
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    host.window = {
+      location: { pathname: "/share/share_test", search: "" },
+    };
+    host.document = {
+      createElement: () => ({
+        style: {},
+        setAttribute: () => {},
+        click: () => {},
+        remove: () => {},
+      }),
+      body: { append: () => {} },
+    };
+    URL.createObjectURL = () => "blob:shared";
+    URL.revokeObjectURL = () => {};
+    try {
+      const outcome = await exportDossier(
+        audit,
+        "en",
+        [],
+        null,
+        null,
+        [],
+        "share_test",
+        null,
+        false,
+        null,
+      );
+      assert.equal(outcome.kind, "offered");
+      assert.ok(
+        engine.calls.some((url) =>
+          url.includes(`/api/share/share_test/captures/${FILE}`),
+        ),
+        "the shared export never fetched the capture through the public share route",
+      );
+      assert.ok(
+        !engine.calls.some((url) => url.endsWith("/api/health")),
+        "the shared export probed the runtime",
+      );
+      assert.ok(
+        !engine.calls.some((url) => url.includes("/api/download")),
+        "the shared export used the operator download route",
+      );
+    } finally {
+      engine.restore();
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+      if (originalWindow === undefined) delete host.window;
+      else host.window = originalWindow;
+      if (originalDocument === undefined) delete host.document;
+      else host.document = originalDocument;
     }
   });
 

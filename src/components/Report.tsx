@@ -536,9 +536,13 @@ export function Report({
      the same promise to someone who reached a report through the bundled
      sample. A Send button that ends in a 404 is the failure the whole runtime
      branch exists to prevent, so it is not offered at all. */
-  const [canDeliver, setCanDeliver] = useState(() => knownRuntime() === "live");
+  const [canDeliver, setCanDeliver] = useState(
+    () => !shareToken && knownRuntime() === "live",
+  );
   useEffect(() => {
-    if (canDeliver) return;
+    // A shared report has no operator controls and must not probe `/api/health`
+    // for a runtime it never uses; its open data comes from the share routes.
+    if (shareToken || canDeliver) return;
     let alive = true;
     void probeRuntime().then((runtime) => {
       if (alive) setCanDeliver(runtime === "live");
@@ -546,7 +550,7 @@ export function Report({
     return () => {
       alive = false;
     };
-  }, [canDeliver]);
+  }, [canDeliver, shareToken]);
 
   /**
    * The manual annex, asked for at export time rather than held in state.
@@ -707,7 +711,11 @@ export function Report({
     setExportError(null);
     releaseOffered();
     setSaved(null);
-    Promise.all([import("../lib/pdf"), storeBenchmark(), annexFor()])
+    Promise.all([
+      import("../lib/pdf"),
+      shareToken ? Promise.resolve(null) : storeBenchmark(),
+      annexFor(),
+    ])
       .then(([{ exportDossier }, benchmark, annex]) =>
         exportDossier(
           result,

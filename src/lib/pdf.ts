@@ -22,7 +22,7 @@ import {
 import { changeBullets, changeRows } from "./compare";
 import { gistOf } from "./jurisdiction";
 import { endpoint, probeRuntime, type DeletionEntry } from "../api";
-import { authorizationHeader } from "./token";
+import { authorizationHeader, isPublicSurface } from "./token";
 import { dossierFilename } from "../shared/dossierName";
 import { verifyPageBase, verifyPageUrl } from "./verifyLink";
 import { LATO_BOLD, LATO_REGULAR } from "./pdfFont";
@@ -1693,7 +1693,10 @@ async function buildDossier(
     result.accessibility.axe?.ran || result.consent.timing?.ran,
   );
   const images = new Map<string, CaptureImage>();
-  if (captureRows.length > 0 && (await probeRuntime()) === "live") {
+  if (
+    captureRows.length > 0 &&
+    (shareToken || (await probeRuntime()) === "live")
+  ) {
     const loaded = await Promise.all(
       captureRows.map(({ capture }) =>
         loadCapture(result.id, capture.file, shareToken),
@@ -3679,6 +3682,7 @@ export async function saveBlob(
   // same way to the picker and the anchor, both of which are local, so the
   // branch costs nothing.
   if (
+    !isPublicSurface() &&
     (await probeRuntime()) === "live" &&
     (await downloadViaNavigation(blob, filename))
   ) {

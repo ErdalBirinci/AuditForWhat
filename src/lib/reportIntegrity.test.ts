@@ -77,6 +77,19 @@ describe("shared report wiring", () => {
     assert.ok(!badge.includes("api.verifyEvidence"));
   });
 
+  it("does not probe the runtime or the store in a shared report", () => {
+    const report = read("../components/Report.tsx");
+    assert.match(
+      report,
+      /useState\(\s*\(\) => !shareToken && knownRuntime\(\) === "live",/,
+    );
+    assert.match(report, /if \(shareToken \|\| canDeliver\) return;/);
+    assert.match(
+      report,
+      /shareToken \? Promise\.resolve\(null\) : storeBenchmark\(\)/,
+    );
+  });
+
   it("hides the operator-only attestation and remediation panels", () => {
     const report = read("../components/Report.tsx");
     assert.match(
