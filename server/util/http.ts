@@ -310,7 +310,7 @@ function originKey(url: string): string {
   }
 }
 
-function browserBlockedForOrigin(url: string): boolean {
+export function isOriginBrowserBlocked(url: string): boolean {
   const key = originKey(url);
   const until = originBrowserBlockedUntil.get(key) ?? 0;
   if (until > Date.now()) return true;
@@ -888,7 +888,7 @@ export async function request(
   if (
     escalation === "browser" &&
     browserEnabled() &&
-    !browserBlockedForOrigin(url) &&
+    !isOriginBrowserBlocked(url) &&
     !browserIsBeingRefused() &&
     (!opts.method || opts.method === "GET") &&
     !opts.signal?.aborted
@@ -970,7 +970,7 @@ export async function request(
     if (
       browserEnabled() &&
       escalation !== "browser" &&
-      !browserBlockedForOrigin(url) &&
+      !isOriginBrowserBlocked(url) &&
       !browserIsBeingRefused() &&
       !result.ok &&
       !opts.signal?.aborted

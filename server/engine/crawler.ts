@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { captureRecord } from "../util/capture.js";
 import type { CaptureShot } from "../util/capture.js";
 import {
+  isOriginBrowserBlocked,
   mapLimit,
   request,
   seedOriginSession,
@@ -729,6 +730,7 @@ export async function crawl(
         !html &&
         !res.clearedByBrowser &&
         browserEnabled() &&
+        !isOriginBrowserBlocked(item.url) &&
         !opts.signal?.aborted &&
         !browserIsBeingRefused() &&
         browserBudgetLeft() > 0

@@ -1424,8 +1424,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // target took longer than the last (67s, then 155s, then 270s). Within one
   // audit the shared profile is doing useful work - a clearance minted for the
   // landing page gets the subpages through - and across audits it is only
-  // rot, so it is dropped here rather than accumulating.
-  await resetBrowser();
+  // rot, so it is dropped here rather than accumulating. The reset nulls its
+  // own state synchronously, so a slow browser shutdown must not hold the
+  // finished result back from the caller.
+  void resetBrowser();
 
   emit({ type: "done", result });
   return result;
