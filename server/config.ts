@@ -156,7 +156,7 @@ export const config = {
      * could not be measured is reported as not measured, never as a pass.
      */
     consentProbeTimeoutMs: envInt("CONSENT_PROBE_TIMEOUT_MS", 45_000),
-    accessibilityScanTimeoutMs: envInt("A11Y_SCAN_TIMEOUT_MS", 40_000),
+    accessibilityScanTimeoutMs: envInt("A11Y_SCAN_TIMEOUT_MS", 75_000),
   },
 
   /**
