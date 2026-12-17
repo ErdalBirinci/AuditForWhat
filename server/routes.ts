@@ -38,6 +38,7 @@ import {
   trackersCsv,
 } from "./knowledge.js";
 import { createRateLimiter } from "./ratelimit.js";
+import { DemoResultRegistry } from "./demoResults.js";
 import {
   isLegacyShareToken,
   mintReportKey,
@@ -499,9 +500,10 @@ export function buildApp(deps: AppDeps = {}): express.Express {
   });
   /* Finished demo records, kept in memory for a short window so a visitor whose
      stream detached can collect the result by the unguessable id of that run.
-     Nothing else is readable without the operator token. */
-  const demoResultIds = new Map<string, number>();
-  const DEMO_RESULT_TTL_MS = 30 * 60_000;
+     Nothing else is readable without the operator token. The registry prunes
+     expired ids on lookup, on insert and on a periodic sweep. */
+  const demoResults = new DemoResultRegistry();
+  demoResults.startSweeping();
   /** Running streams by pre-minted id, so Stop cancels the server-side work. */
   const activeOperatorAudits = new Map<string, AbortController>();
   const activeDemoAudits = new Map<string, AbortController>();
@@ -1061,8 +1063,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
    */
   app.get("/api/demo/audits/:id", reportReadLimiter, (req, res) => {
     const id = req.params.id ?? "";
-    const issuedAt = demoResultIds.get(id);
-    if (!issuedAt || Date.now() - issuedAt > DEMO_RESULT_TTL_MS) {
+    if (!demoResults.has(id)) {
       res.status(404).json({ error: "That demo audit is not available." });
       return;
     }
@@ -1193,7 +1194,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         return;
       }
       saveAudit(result);
-      demoResultIds.set(result.id, Date.now());
+      demoResults.set(result.id);
       clearInterval(keepAlive);
       clearTimeout(streamDeadline);
       res.end();
