@@ -1,11 +1,17 @@
 import { config } from "./config.js";
 import {
+  alertAllowed,
+  effectiveWebhook,
+  normalizeWebhookUrl,
+} from "./alertSettings.js";
+import {
   diffObservations,
   regressions,
   type DriftEntry,
 } from "../src/shared/drift.js";
 import type { AuditResult } from "./types.js";
 import { getAudit, listAudits } from "./store.js";
+import { readTriage } from "./triage.js";
 
 /**
  * Tell the operator's own endpoint that a re-run found something.
@@ -81,7 +87,10 @@ export async function notifyDrift(
   const { regressions: worse } = driftBetween(previous, audit);
   if (worse.length === 0) return { sent: false, reason: "nothing got worse" };
 
-  const endpoint = config.alerts.webhook;
+  const allowed = alertAllowed("regressions");
+  if (!allowed.allowed) return { sent: false, reason: allowed.reason };
+
+  const endpoint = effectiveWebhook();
   if (!endpoint) return { sent: false, reason: "ALERT_WEBHOOK_URL is empty" };
 
   const payload = {
@@ -96,6 +105,24 @@ export async function notifyDrift(
     regressions: worse,
   };
 
+  const outcome = await postWebhook(endpoint, payload);
+  if (!outcome.sent) {
+    console.error(`[alerts] ${outcome.reason ?? "webhook failed"}`);
+  }
+  return outcome;
+}
+
+/**
+ * One JSON POST to the configured webhook.
+ *
+ * Shared by the drift alert, the Slack summary, the test button and the due
+ * soon notice, so every one of them respects the same timeout and reports the
+ * same two failure modes.
+ */
+export async function postWebhook(
+  endpoint: string,
+  payload: Record<string, unknown>,
+): Promise<{ sent: boolean; reason: string | null }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.alerts.timeoutMs);
   try {
@@ -106,19 +133,87 @@ export async function notifyDrift(
       signal: controller.signal,
     });
     if (!response.ok) {
-      console.error(`[alerts] ${response.status} from the webhook`);
       return { sent: false, reason: `webhook answered ${response.status}` };
     }
     return { sent: true, reason: null };
-  } catch (error) {
-    // A webhook that times out is a fact about the webhook. The audit is
-    // finished and saved either way, so this must not propagate.
-    console.error(
-      "[alerts] webhook failed",
-      error instanceof Error ? error.message : String(error),
-    );
+  } catch {
     return { sent: false, reason: "webhook unreachable" };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The test button: send a small payload to the saved webhook or a new URL. */
+export async function testAlertWebhook(override?: unknown): Promise<{
+  sent: boolean;
+  reason: string | null;
+}> {
+  let endpoint = effectiveWebhook();
+  if (override !== undefined) {
+    try {
+      endpoint = normalizeWebhookUrl(override);
+    } catch (error) {
+      return {
+        sent: false,
+        reason: error instanceof Error ? error.message : "Invalid webhook URL.",
+      };
+    }
+  }
+  if (!endpoint) {
+    return { sent: false, reason: "No webhook is configured." };
+  }
+  return postWebhook(endpoint, {
+    text: "Todiste alert test — the webhook is configured correctly.",
+    test: true,
+    at: new Date().toISOString(),
+  });
+}
+
+/**
+ * Tell the operator that accepted findings are due soon.
+ *
+ * Checked when a scheduled audit finishes, because that is the moment the
+ * engine already has a fresh record and an operator is expecting a message.
+ * Overdue entries are included with the next seven days so a missed deadline
+ * is not hidden by the window.
+ */
+export async function notifyDueSoon(
+  audit: AuditResult,
+  now = new Date(),
+): Promise<{ sent: boolean; reason: string | null }> {
+  const allowed = alertAllowed("dueSoon", now);
+  if (!allowed.allowed) return { sent: false, reason: allowed.reason };
+  const today = now.toISOString().slice(0, 10);
+  const soon = new Date(now.getTime() + 7 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const due = readTriage(audit.id).filter(
+    (entry) =>
+      entry.state === "accepted" &&
+      entry.dueDate !== null &&
+      entry.dueDate <= soon,
+  );
+  if (due.length === 0) return { sent: false, reason: "nothing is due soon" };
+  const endpoint = effectiveWebhook();
+  if (!endpoint) {
+    return { sent: false, reason: "ALERT_WEBHOOK_URL is not configured." };
+  }
+  const lines = due
+    .sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""))
+    .slice(0, 10)
+    .map((entry) => {
+      const late = entry.dueDate !== null && entry.dueDate < today;
+      return `- ${entry.findingId}${entry.owner ? ` (${entry.owner})` : ""} — due ${entry.dueDate}${late ? " · overdue" : ""}`;
+    });
+  return postWebhook(endpoint, {
+    text: `Todiste due soon — ${audit.canonicalUrl}: ${due.length} accepted finding(s) due.\n${lines.join("\n")}`,
+    target: audit.canonicalUrl,
+    auditId: audit.id,
+    score: audit.scorecard.overall,
+    dueSoon: due.map((entry) => ({
+      findingId: entry.findingId,
+      owner: entry.owner,
+      dueDate: entry.dueDate,
+    })),
+  });
 }

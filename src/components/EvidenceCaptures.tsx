@@ -43,6 +43,7 @@ export function EvidenceCaptures({
   locale,
   t,
   shareToken,
+  sharePassword,
 }: {
   result: AuditResult;
   locale: Locale;
@@ -53,6 +54,8 @@ export function EvidenceCaptures({
    *  captures/:file). Without it, a shared report showed every picture as a
    *  failed tile. */
   shareToken?: string;
+  /** Password for a protected share link; sent on the capture request. */
+  sharePassword?: string;
 }) {
   const [sources, setSources] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -85,13 +88,17 @@ export function EvidenceCaptures({
     void (async () => {
       for (const file of files) {
         try {
-          const captureUrl = shareToken
+          const baseUrl = shareToken
             ? endpoint(
                 `/api/share/${encodeURIComponent(shareToken)}/captures/${encodeURIComponent(file)}`,
               )
             : endpoint(
                 `/api/audits/${result.id}/screenshots/${encodeURIComponent(file)}`,
               );
+          const captureUrl =
+            shareToken && sharePassword
+              ? `${baseUrl}?password=${encodeURIComponent(sharePassword)}`
+              : baseUrl;
           const response = await fetch(captureUrl, {
             headers: shareToken ? undefined : authorizationHeader(),
             cache: "no-store",
@@ -114,7 +121,7 @@ export function EvidenceCaptures({
       cancelled = true;
       for (const url of created) URL.revokeObjectURL(url);
     };
-  }, [result, shareToken]);
+  }, [result, shareToken, sharePassword]);
 
   const captures = result.crawl.pages.flatMap((page) =>
     capturesOf(page)

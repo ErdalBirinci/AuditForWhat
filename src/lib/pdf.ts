@@ -997,6 +997,39 @@ const CAPTURES_SHOWN = 6;
  * text: the file remains searchable, its numbers selectable, its file size
  * in kilobytes rather than in embedded rasters.
  */
+/** Operator branding applied to the cover and the PDF metadata. */
+export interface PdfBranding {
+  title?: string;
+  accentHex?: string;
+  logoDataUrl?: string;
+}
+
+function hexToRgb(value?: string): RGB | null {
+  const match = /^#?([0-9a-f]{6})$/i.exec(value ?? "");
+  if (!match?.[1]) return null;
+  const n = Number.parseInt(match[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function paleTint(rgb: RGB): RGB {
+  return [
+    Math.round(rgb[0] + (255 - rgb[0]) * 0.88),
+    Math.round(rgb[1] + (255 - rgb[1]) * 0.88),
+    Math.round(rgb[2] + (255 - rgb[2]) * 0.88),
+  ];
+}
+
+function logoFromDataUrl(
+  value?: string,
+): { data: string; format: "PNG" | "JPEG" } | null {
+  const match = /^data:image\/(png|jpeg|jpg);base64,(.+)$/i.exec(value ?? "");
+  if (!match?.[2]) return null;
+  return {
+    data: match[2],
+    format: match[1]?.toLowerCase() === "png" ? "PNG" : "JPEG",
+  };
+}
+
 async function buildDossier(
   result: AuditResult,
   localeLabel = "en",
@@ -1020,6 +1053,7 @@ async function buildDossier(
    *  failed read is not the same fact as an empty annex, and the difference is
    *  printed: see attestation.pdfUnreadable. */
   annexUnreadable = false,
+  branding: PdfBranding | null = null,
 ): Promise<{ blob: Blob; filename: string }> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
@@ -1053,8 +1087,15 @@ async function buildDossier(
   /* Same two hues, same hash, as the screen's monogram: the stand-in face
      must not borrow the colours that mean pass or fail. */
   const hue = [...host].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 2;
-  const vivid: RGB = hue === 0 ? [64, 99, 222] : [124, 58, 237];
-  const monogramTint: RGB = hue === 0 ? [238, 242, 255] : [246, 241, 255];
+  const customAccent = hexToRgb(branding?.accentHex);
+  const vivid: RGB =
+    customAccent ?? (hue === 0 ? [64, 99, 222] : [124, 58, 237]);
+  const monogramTint: RGB = customAccent
+    ? paleTint(customAccent)
+    : hue === 0
+      ? [238, 242, 255]
+      : [246, 241, 255];
+  const customTitle = branding?.title?.trim() || null;
 
   doc.setFont("Lato", "bold");
   doc.setFontSize(7.5);
@@ -1062,23 +1103,35 @@ async function buildDossier(
   // `toUpperCase`, not the locale-aware variant: the letterhead carries the
   // product's name, and a Turkish locale upper-cases the i in "Sovereign" into
   // an İ — a misspelled brand on the first line of a paid document.
-  doc.text(t("pdf.letterhead").toUpperCase(), MARGIN, w.y);
+  doc.text((customTitle ?? t("pdf.letterhead")).toUpperCase(), MARGIN, w.y);
   w.y += 22;
 
-  doc.setFillColor(...monogramTint);
-  doc.roundedRect(MARGIN, w.y - 15, 40, 40, 7, 7, "F");
-  doc.setFont("Lato", "bold");
-  doc.setFontSize(18);
-  doc.setTextColor(...vivid);
-  doc.text(
-    host
-      .replace(/^www\./, "")
-      .charAt(0)
-      .toUpperCase(),
-    MARGIN + 20,
-    w.y + 12,
-    { align: "center" },
-  );
+  const logo = logoFromDataUrl(branding?.logoDataUrl);
+  let logoDrawn = false;
+  if (logo) {
+    try {
+      doc.addImage(logo.data, logo.format, MARGIN, w.y - 15, 40, 40);
+      logoDrawn = true;
+    } catch {
+      logoDrawn = false;
+    }
+  }
+  if (!logoDrawn) {
+    doc.setFillColor(...monogramTint);
+    doc.roundedRect(MARGIN, w.y - 15, 40, 40, 7, 7, "F");
+    doc.setFont("Lato", "bold");
+    doc.setFontSize(18);
+    doc.setTextColor(...vivid);
+    doc.text(
+      host
+        .replace(/^www\./, "")
+        .charAt(0)
+        .toUpperCase(),
+      MARGIN + 20,
+      w.y + 12,
+      { align: "center" },
+    );
+  }
 
   doc.setFontSize(15);
   doc.setTextColor(...INK);
@@ -3439,7 +3492,7 @@ async function buildDossier(
   }
 
   doc.setProperties({
-    title: `${host} - ${t("pdf.letterhead")}`,
+    title: `${host} - ${customTitle ?? t("pdf.letterhead")}`,
     subject: `${result.id} - ${t("dossier.summary")}: ${result.scorecard.overall}/100 (${vLabel(result.scorecard.verdict)})`,
     author: result.provider?.name?.trim() || "Todiste",
     keywords: [
@@ -3522,6 +3575,7 @@ export async function exportDossier(
   shareToken?: string,
   annex: AttestationAnnexView | null = null,
   annexUnreadable = false,
+  branding: PdfBranding | null = null,
 ): Promise<SaveOutcome> {
   const { blob, filename } = await buildDossier(
     result,
@@ -3533,6 +3587,7 @@ export async function exportDossier(
     annex,
     shareToken,
     annexUnreadable,
+    branding,
   );
   return saveBlob(blob, filename);
 }
@@ -3557,6 +3612,7 @@ export async function dossierAttachment(
    *  customer paid for how they did it. See exportDossier. */
   annex: AttestationAnnexView | null = null,
   annexUnreadable = false,
+  branding: PdfBranding | null = null,
 ): Promise<{ base64: string; filename: string }> {
   const { blob, filename } = await buildDossier(
     result,
@@ -3570,6 +3626,7 @@ export async function dossierAttachment(
        into that slot: it would print a boolean as if it were a token. */
     undefined,
     annexUnreadable,
+    branding,
   );
   const buffer = await blob.arrayBuffer();
   return { base64: toBase64(new Uint8Array(buffer)), filename };
@@ -3841,6 +3898,7 @@ export function exportJson(result: AuditResult): Promise<SaveOutcome> {
 export async function exportExecutiveSummary(
   result: AuditResult,
   localeLabel = "en",
+  branding: PdfBranding | null = null,
 ): Promise<SaveOutcome> {
   const { jsPDF } = await loadJsPDF();
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
@@ -3864,7 +3922,26 @@ export async function exportExecutiveSummary(
   doc.setFont("Lato", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(...LABEL);
-  doc.text(t("pdf.letterhead").toUpperCase(), MARGIN, y);
+  doc.text(
+    (branding?.title?.trim() || t("pdf.letterhead")).toUpperCase(),
+    MARGIN,
+    y,
+  );
+  const summaryLogo = logoFromDataUrl(branding?.logoDataUrl);
+  if (summaryLogo) {
+    try {
+      doc.addImage(
+        summaryLogo.data,
+        summaryLogo.format,
+        PAGE.width - MARGIN - 44,
+        y - 14,
+        44,
+        44,
+      );
+    } catch {
+      // An unreadable logo must not fail the summary export.
+    }
+  }
   y += 22;
 
   doc.setFontSize(18);

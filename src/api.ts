@@ -249,6 +249,124 @@ export interface RecheckResponse {
   };
 }
 
+/** Operator alert configuration as the settings screen reads it. */
+export interface AlertEvents {
+  regressions: boolean;
+  newCritical: boolean;
+  scoreDrop: boolean;
+  dueSoon: boolean;
+}
+
+export interface QuietHours {
+  enabled: boolean;
+  start: string;
+  end: string;
+}
+
+export interface AlertSettingsView {
+  configured: boolean;
+  source: "settings" | "env" | null;
+  hint: string | null;
+  events: AlertEvents;
+  quietHours: QuietHours;
+}
+
+export interface OperationRun {
+  id: string;
+  target: string;
+  kind: string;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+}
+
+export interface AuditStatusResponse {
+  stats: Record<string, number>;
+  runs: OperationRun[];
+}
+
+/** One site's executive summary in the portfolio header. */
+export interface PortfolioSite {
+  target: string;
+  host: string;
+  latestAuditId: string;
+  finishedAt: string;
+  score: number;
+  verdict: string;
+  trend: number[];
+  openCritical: number;
+  openHigh: number;
+  overdue: number;
+  dueSoon: number;
+  nextDueDate: string | null;
+}
+
+export interface PortfolioSummary {
+  generatedAt: string;
+  sites: PortfolioSite[];
+  totals: {
+    sites: number;
+    averageScore: number | null;
+    openCritical: number;
+    openHigh: number;
+    overdue: number;
+    dueSoon: number;
+  };
+}
+
+/** One finding's movement across stored audits of the same site. */
+export interface FindingHistoryPoint {
+  auditId: string;
+  finishedAt: string;
+  verdict: string | null;
+}
+
+export interface FindingHistoryRow {
+  id: string;
+  title: string;
+  framework: string;
+  severity: string;
+  points: FindingHistoryPoint[];
+}
+
+export interface FindingHistoryResponse {
+  auditId: string;
+  target: string;
+  audits: {
+    id: string;
+    finishedAt: string;
+    score: number;
+    verdict: AuditResult["scorecard"]["verdict"];
+  }[];
+  findings: FindingHistoryRow[];
+}
+
+/** Extra controls a share link can carry. */
+export interface ShareOptions {
+  ttlDays?: number;
+  password?: string;
+  allowDownload?: boolean;
+  watermark?: string;
+}
+
+export interface ShareCreateResponse {
+  path: string;
+  expiresAt?: string;
+  options?: {
+    passwordProtected: boolean;
+    allowDownload: boolean;
+    watermark: string | null;
+  };
+}
+
+export interface ShareMeta {
+  passwordProtected: boolean;
+  allowDownload: boolean;
+  watermark: string | null;
+  expiresAt: string;
+}
+
 /** What an integration call returns: a sent summary or a tracker CSV. */
 export interface IntegrationResponse {
   channel: string;
@@ -719,6 +837,77 @@ export const api = {
     });
   },
 
+  /** Email a demo visitor the short summary of the run they watched. */
+  emailDemoAudit: async (id: string, email: string) => {
+    await adoptEngineAddress();
+    return json<{ sent: boolean; destination?: string }>(
+      `/api/demo/audits/${encodeURIComponent(id)}/email`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      },
+      { silentUnauthorized: true },
+    );
+  },
+
+  /** Run status and queue metrics for the operations panel. */
+  auditsStatus: () => serverOnly<AuditStatusResponse>("/api/audits/status"),
+
+  /** Prometheus text exposition, read as text rather than JSON. */
+  metricsText: async (): Promise<string> => {
+    if ((await probeRuntime()) === "static") throw new ApiError("static");
+    let response: Response;
+    try {
+      response = await fetch(endpoint("/api/metrics"), {
+        headers: authorizationHeader(),
+        cache: "no-store",
+      });
+    } catch {
+      throw new ApiError("network");
+    }
+    if (response.status === 401) {
+      announceUnauthorized();
+      throw new ApiError("unauthorized", 401);
+    }
+    if (!response.ok)
+      throw new ApiError(`HTTP ${response.status}`, response.status);
+    return response.text();
+  },
+
+  /** Alert webhook, event switches and quiet hours. */
+  alertSettings: () => serverOnly<AlertSettingsView>("/api/settings/alerts"),
+
+  saveAlertSettings: (body: {
+    webhookUrl?: string | null;
+    events?: Partial<AlertEvents>;
+    quietHours?: Partial<QuietHours>;
+  }) =>
+    serverOnly<AlertSettingsView>("/api/settings/alerts", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  testAlertWebhook: (webhookUrl?: string) =>
+    serverOnly<{ sent: boolean; reason: string | null }>(
+      "/api/settings/alerts/test",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(webhookUrl === undefined ? {} : { webhookUrl }),
+      },
+    ),
+
+  /** Cross-site portfolio summary for the Trends header. */
+  portfolio: () => serverOnly<PortfolioSummary>("/api/portfolio"),
+
+  /** Finding-level history across stored audits of the same site. */
+  findingHistory: (id: string) =>
+    serverOnly<FindingHistoryResponse>(
+      `/api/audits/${encodeURIComponent(id)}/finding-history`,
+    ),
+
   /** Re-read the pages of a finished audit and report which controls moved. */
   recheckAudit: (id: string) =>
     serverOnly<RecheckResponse>(
@@ -934,19 +1123,30 @@ export const api = {
   verifyAudit: (id: string) =>
     json<VerifyAuditResponse>(`/api/verify/${encodeURIComponent(id)}`),
 
-  createShare: (id: string) =>
-    json<{ path: string; expiresAt?: string }>(
-      `/api/audits/${encodeURIComponent(id)}/share`,
-      { method: "POST" },
-    ),
+  createShare: (id: string, options?: ShareOptions) =>
+    json<ShareCreateResponse>(`/api/audits/${encodeURIComponent(id)}/share`, {
+      method: "POST",
+      ...(options
+        ? {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(options),
+          }
+        : {}),
+    }),
 
   revokeShare: (id: string) =>
     json<{ revoked: number }>(`/api/audits/${encodeURIComponent(id)}/share`, {
       method: "DELETE",
     }),
 
-  getShareAudit: (token: string) =>
-    json<AuditResult>(`/api/share/${encodeURIComponent(token)}`),
+  getShareMeta: (token: string) =>
+    json<ShareMeta>(`/api/share/${encodeURIComponent(token)}/meta`),
+
+  getShareAudit: (token: string, password?: string) =>
+    json<AuditResult>(
+      `/api/share/${encodeURIComponent(token)}`,
+      password ? { headers: { "x-share-password": password } } : undefined,
+    ),
 
   remediation: (id: string, body: Record<string, unknown>) =>
     serve(

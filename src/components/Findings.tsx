@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Bookmark,
   ChevronDown,
   FileWarning,
+  History,
   Image as ImageIcon,
   Wrench,
 } from "lucide-react";
-import { api, endpoint, isFrozen } from "../api";
+import {
+  api,
+  endpoint,
+  isFrozen,
+  type FindingHistoryResponse,
+  type FindingHistoryRow,
+} from "../api";
 import type {
   CrawlPage,
   Finding,
@@ -56,6 +64,28 @@ const BULK_STATES: TriageState[] = [
   "fixed",
   "false-positive",
 ];
+
+interface SavedView {
+  id: string;
+  name: string;
+  verdict: Filter;
+  severity: Severity | "all";
+  triage: "all" | TriageState;
+  overdueOnly: boolean;
+}
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function isOverdue(entry?: TriageEntry | null): boolean {
+  return Boolean(
+    entry &&
+    entry.state === "accepted" &&
+    entry.dueDate &&
+    entry.dueDate < todayIso(),
+  );
+}
 
 /** Read a filter from the URL, falling back when the value is not one this
  *  control understands — a hand-edited link must never break the report. */
@@ -150,12 +180,14 @@ function FindingCapture({
   file,
   pageUrl,
   shareToken,
+  sharePassword,
   t,
 }: {
   auditId: string;
   file: string;
   pageUrl: string;
   shareToken?: string;
+  sharePassword?: string;
   t: T;
 }) {
   const [source, setSource] = useState<string | null>(null);
@@ -168,13 +200,17 @@ function FindingCapture({
     }
     let cancelled = false;
     let objectUrl: string | null = null;
-    const url = shareToken
+    const baseUrl = shareToken
       ? endpoint(
           `/api/share/${encodeURIComponent(shareToken)}/captures/${encodeURIComponent(file)}`,
         )
       : endpoint(
           `/api/audits/${encodeURIComponent(auditId)}/screenshots/${encodeURIComponent(file)}`,
         );
+    const url =
+      shareToken && sharePassword
+        ? `${baseUrl}?password=${encodeURIComponent(sharePassword)}`
+        : baseUrl;
     void fetch(url, {
       headers: shareToken ? undefined : authorizationHeader(),
       cache: "no-store",
@@ -195,7 +231,7 @@ function FindingCapture({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [auditId, file, shareToken]);
+  }, [auditId, file, shareToken, sharePassword]);
 
   if (failed) return null;
   return (
@@ -230,9 +266,11 @@ function FindingRow({
   onDecided,
   pages,
   shareToken,
+  sharePassword,
   selectable,
   selected,
   onToggle,
+  historyRow,
 }: {
   finding: Finding;
   locale: Locale;
@@ -242,9 +280,11 @@ function FindingRow({
   onDecided?: (record: TriageRecord) => void;
   pages?: CrawlPage[];
   shareToken?: string;
+  sharePassword?: string;
   selectable?: boolean;
   selected?: boolean;
   onToggle?: (id: string) => void;
+  historyRow?: FindingHistoryRow | null;
 }) {
   const [open, setOpen] = useState(
     finding.verdict === "fail" && finding.severity === "critical",
@@ -394,10 +434,50 @@ function FindingRow({
                 file={capture.file}
                 pageUrl={capture.pageUrl}
                 shareToken={shareToken}
+                sharePassword={sharePassword}
                 t={t}
               />
             ) : null}
           </div>
+          {historyRow && historyRow.points.length > 1 ? (
+            <div className="sm:col-span-2">
+              <p className="label mb-2 flex items-center gap-1.5">
+                <History size={12} aria-hidden />
+                {t("findings.history")}
+              </p>
+              <ol className="flex flex-wrap gap-2">
+                {historyRow.points.map((point) => (
+                  <li
+                    key={point.auditId}
+                    className="flex items-center gap-1.5 text-[11.5px] text-ink-2"
+                    title={new Date(point.finishedAt).toLocaleString(locale, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  >
+                    <span
+                      className={`badge ${
+                        point.verdict ? `badge-${point.verdict}` : "badge-na"
+                      } !px-2 !py-0.5 !text-[10.5px]`}
+                    >
+                      {point.verdict
+                        ? verdictLabel(
+                            locale,
+                            point.verdict as Parameters<typeof verdictLabel>[1],
+                          )
+                        : "—"}
+                    </span>
+                    <span className="tabular text-ink-3">
+                      {new Date(point.finishedAt).toLocaleDateString(locale, {
+                        day: "2-digit",
+                        month: "short",
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
           {/* The decision spans both columns: it is about the finding as a
               whole, not about the assessment or the remedy beside it. */}
           {auditId && onDecided ? (
@@ -424,6 +504,7 @@ export function Findings({
   auditId,
   pages,
   shareToken,
+  sharePassword,
 }: {
   frameworks: FrameworkAssessment[];
   locale: Locale;
@@ -436,9 +517,18 @@ export function Findings({
    *  it. Absent on records with no crawl or no captures. */
   pages?: CrawlPage[];
   shareToken?: string;
+  sharePassword?: string;
 }) {
   const [triage, setTriage] = useState<TriageRecord | null>(null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [viewMode, setViewMode] = useState<"list" | "board">(
+    () => readFilter("layout", ["list", "board"], "list") as "list" | "board",
+  );
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [findingHistory, setFindingHistory] =
+    useState<FindingHistoryResponse | null>(null);
+  const [savedViews, setSavedViews] = useState<SavedView[]>([]);
+  const [viewName, setViewName] = useState("");
   const [bulkState, setBulkState] = useState<TriageState>("accepted");
   const [bulkNote, setBulkNote] = useState("");
   const [bulkOwner, setBulkOwner] = useState("");
@@ -451,7 +541,7 @@ export function Findings({
      store to record a decision in, and a red box on every finding for a
      feature this deployment does not have would be noise. */
   useEffect(() => {
-    if (!auditId) {
+    if (!auditId || shareToken) {
       setTriage(null);
       return;
     }
@@ -467,7 +557,57 @@ export function Findings({
     return () => {
       live = false;
     };
-  }, [auditId]);
+  }, [auditId, shareToken]);
+
+  useEffect(() => {
+    if (!auditId || shareToken) {
+      setFindingHistory(null);
+      return;
+    }
+    let alive = true;
+    api
+      .findingHistory(auditId)
+      .then((record) => {
+        if (alive) setFindingHistory(record);
+      })
+      .catch(() => {
+        if (alive) setFindingHistory(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [auditId, shareToken]);
+
+  useEffect(() => {
+    if (!auditId || shareToken || typeof window === "undefined") {
+      setSavedViews([]);
+      return;
+    }
+    try {
+      const raw = JSON.parse(
+        window.localStorage.getItem(`todiste:triage-views:${auditId}`) ?? "[]",
+      );
+      setSavedViews(Array.isArray(raw) ? (raw as SavedView[]) : []);
+    } catch {
+      setSavedViews([]);
+    }
+  }, [auditId, shareToken]);
+
+  const persistViews = useCallback(
+    (next: SavedView[]) => {
+      setSavedViews(next);
+      if (!auditId || typeof window === "undefined") return;
+      try {
+        window.localStorage.setItem(
+          `todiste:triage-views:${auditId}`,
+          JSON.stringify(next),
+        );
+      } catch {
+        // A full quota leaves the views in memory for this report.
+      }
+    },
+    [auditId],
+  );
 
   const decided = useMemo(
     () => new Map((triage?.entries ?? []).map((e) => [e.findingId, e])),
@@ -516,6 +656,8 @@ export function Findings({
     else params.set("severity", severity);
     if (triageFilter === "all") params.delete("triage");
     else params.set("triage", triageFilter);
+    if (viewMode === "list") params.delete("layout");
+    else params.set("layout", viewMode);
     const query = params.toString();
     window.history.replaceState(
       null,
@@ -524,7 +666,7 @@ export function Findings({
         ? `${window.location.pathname}?${query}${window.location.hash}`
         : `${window.location.pathname}${window.location.hash}`,
     );
-  }, [filter, severity, triageFilter]);
+  }, [filter, severity, triageFilter, viewMode]);
 
   const all = useMemo(
     () => frameworks.filter((f) => f.binding).flatMap((f) => f.findings),
@@ -606,6 +748,30 @@ export function Findings({
     }
   };
 
+  const showView = (view: SavedView) => {
+    setFilter(view.verdict);
+    setSeverity(view.severity);
+    setTriageFilter(view.triage);
+    setOverdueOnly(Boolean(view.overdueOnly));
+  };
+
+  const saveCurrentView = () => {
+    const name = viewName.trim();
+    if (!name) return;
+    persistViews([
+      ...savedViews,
+      {
+        id: `view_${Date.now()}`,
+        name: name.slice(0, 40),
+        verdict: filter,
+        severity,
+        triage: triageFilter,
+        overdueOnly,
+      },
+    ]);
+    setViewName("");
+  };
+
   const shown = all
     .filter((f) => matches(f, filter))
     .filter((f) => severity === "all" || f.severity === severity)
@@ -614,6 +780,7 @@ export function Findings({
         triageFilter === "all" ||
         (decided.get(f.id)?.state ?? "open") === triageFilter,
     )
+    .filter((f) => !overdueOnly || isOverdue(decided.get(f.id)))
     .sort((a, b) => {
       const rank = {
         critical: 5,
@@ -688,6 +855,92 @@ export function Findings({
             ? ` · ${triage.counts.accepted} ${t("triage.accepted").toLowerCase()} · ${triage.counts.fixed} ${t("triage.fixed").toLowerCase()} · ${triage.counts.falsePositive} ${t("triage.dismissed").toLowerCase()}`
             : ""}
         </p>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="label hidden self-center sm:block">
+            {t("findings.view")}
+          </span>
+          <Segmented
+            label={t("findings.view")}
+            options={[
+              { id: "list", label: t("findings.viewList") },
+              { id: "board", label: t("findings.viewBoard") },
+            ]}
+            value={viewMode}
+            onChange={(id) => setViewMode(id as "list" | "board")}
+          />
+          <label className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--color-accent)]"
+              checked={overdueOnly}
+              onChange={(event) => setOverdueOnly(event.target.checked)}
+            />
+            {t("findings.overdueOnly")}
+          </label>
+        </div>
+        {auditId && !shareToken && (
+          <details className="relative">
+            <summary className="btn btn-secondary !min-h-[32px] !px-3 text-[12.5px] list-none">
+              <Bookmark size={13} aria-hidden />
+              {t("findings.savedViews")}
+            </summary>
+            <div className="mt-2 w-[280px] rounded-[var(--r-control)] border border-line bg-surface p-3 shadow-[var(--shadow-float)]">
+              {savedViews.length > 0 ? (
+                <ul className="mb-3 space-y-1.5">
+                  {savedViews.map((view) => (
+                    <li key={view.id} className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        className="link min-w-0 flex-1 truncate text-left text-[12.5px]"
+                        onClick={() => showView(view)}
+                      >
+                        {view.name}
+                      </button>
+                      <button
+                        type="button"
+                        className="px-1 text-[14px] leading-none text-ink-3 hover:text-fail"
+                        onClick={() =>
+                          persistViews(
+                            savedViews.filter((v) => v.id !== view.id),
+                          )
+                        }
+                        aria-label={`${t("findings.deleteView")}: ${view.name}`}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mb-3 text-[12px] text-ink-3">
+                  {t("findings.noSavedViews")}
+                </p>
+              )}
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  className="field !min-h-[32px] !py-1 text-[12px]"
+                  value={viewName}
+                  maxLength={40}
+                  onChange={(event) => setViewName(event.target.value)}
+                  placeholder={t("findings.viewName")}
+                  aria-label={t("findings.viewName")}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary !min-h-[32px] !px-2.5 text-[12px]"
+                  disabled={!viewName.trim()}
+                  onClick={saveCurrentView}
+                >
+                  {t("findings.saveView")}
+                </button>
+              </div>
+            </div>
+          </details>
+        )}
       </div>
 
       {triage && auditId && selected.size > 0 && (
@@ -774,30 +1027,163 @@ export function Findings({
         </div>
       )}
 
-      <ul className="mt-4 rounded-[var(--r-control)] border border-line-soft">
-        {shown.length === 0 ? (
-          <li className="px-6 py-8 text-center text-[13px] text-ink-2">
-            {t("findings.empty")}
-          </li>
-        ) : (
-          shown.map((finding) => (
-            <FindingRow
-              key={finding.id}
-              finding={finding}
-              locale={locale}
-              t={t}
-              auditId={triage ? auditId : null}
-              entry={decided.get(finding.id) ?? null}
-              onDecided={onDecided}
-              pages={pages}
-              shareToken={shareToken}
-              selectable={Boolean(triage && auditId)}
-              selected={selected.has(finding.id)}
-              onToggle={toggleSelected}
-            />
-          ))
-        )}
-      </ul>
+      {viewMode === "board" ? (
+        <div
+          className="mt-4 overflow-x-auto rounded-[var(--r-control)] border border-line-soft"
+          tabIndex={0}
+        >
+          <table className="w-full border-collapse text-[12.5px]">
+            <caption className="sr-only">{t("findings.boardCaption")}</caption>
+            <thead>
+              <tr className="border-b border-line bg-surface-2 text-left">
+                {triage && auditId && (
+                  <th scope="col" className="px-3 py-2">
+                    <span className="sr-only">{t("findings.select")}</span>
+                  </th>
+                )}
+                <th scope="col" className="label px-3 py-2 font-medium">
+                  {t("findings.col.finding")}
+                </th>
+                <th scope="col" className="label px-3 py-2 font-medium">
+                  {t("severity.label")}
+                </th>
+                <th scope="col" className="label px-3 py-2 font-medium">
+                  {t("findings.byVerdict")}
+                </th>
+                <th scope="col" className="label px-3 py-2 font-medium">
+                  {t("triage.label")}
+                </th>
+                <th scope="col" className="label px-3 py-2 font-medium">
+                  {t("triage.owner")}
+                </th>
+                <th scope="col" className="label px-3 py-2 font-medium">
+                  {t("triage.due")}
+                </th>
+                <th scope="col" className="label px-3 py-2 font-medium">
+                  {t("findings.updated")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={triage && auditId ? 8 : 7}
+                    className="px-6 py-8 text-center text-[13px] text-ink-2"
+                  >
+                    {t("findings.empty")}
+                  </td>
+                </tr>
+              ) : (
+                shown.map((finding) => {
+                  const entry = decided.get(finding.id) ?? null;
+                  const overdue = isOverdue(entry);
+                  return (
+                    <tr
+                      key={finding.id}
+                      className="border-b border-line-soft align-top last:border-b-0"
+                    >
+                      {triage && auditId && (
+                        <td className="px-3 py-2.5">
+                          <input
+                            type="checkbox"
+                            className="size-4 accent-[var(--color-accent)]"
+                            checked={selected.has(finding.id)}
+                            onChange={() => toggleSelected(finding.id)}
+                            aria-label={`${t("findings.select")}: ${finding.title}`}
+                          />
+                        </td>
+                      )}
+                      <td className="max-w-[300px] px-3 py-2.5">
+                        <p className="font-mono text-[11px] text-ink-3">
+                          {finding.id} · {FRAMEWORK_SHORT[finding.framework]}
+                        </p>
+                        <p className="font-medium text-ink">{finding.title}</p>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <SeverityMark
+                          severity={finding.severity}
+                          label={severityLabel(locale, finding.severity)}
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className={`badge badge-${finding.verdict}`}>
+                          {VERDICT_GLYPH[finding.verdict]}
+                          {verdictLabel(locale, finding.verdict)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {entry ? (
+                          <TriageChip entry={entry} t={t} />
+                        ) : (
+                          <span className="badge badge-unknown">
+                            {t("triage.open")}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-ink-2">
+                        {entry?.owner ?? "—"}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {entry?.dueDate ? (
+                          <span
+                            className={
+                              overdue
+                                ? "font-medium text-fail"
+                                : "tabular text-ink-2"
+                            }
+                          >
+                            {entry.dueDate}
+                            {overdue ? ` · ${t("findings.overdue")}` : ""}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="tabular px-3 py-2.5 text-ink-3">
+                        {entry
+                          ? new Date(entry.updatedAt).toLocaleDateString(locale)
+                          : "—"}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <ul className="mt-4 rounded-[var(--r-control)] border border-line-soft">
+          {shown.length === 0 ? (
+            <li className="px-6 py-8 text-center text-[13px] text-ink-2">
+              {t("findings.empty")}
+            </li>
+          ) : (
+            shown.map((finding) => (
+              <FindingRow
+                key={finding.id}
+                finding={finding}
+                locale={locale}
+                t={t}
+                auditId={triage ? auditId : null}
+                entry={decided.get(finding.id) ?? null}
+                onDecided={onDecided}
+                pages={pages}
+                shareToken={shareToken}
+                sharePassword={sharePassword}
+                selectable={Boolean(triage && auditId)}
+                selected={selected.has(finding.id)}
+                onToggle={toggleSelected}
+                historyRow={
+                  findingHistory?.findings.find(
+                    (row) => row.id === finding.id,
+                  ) ?? null
+                }
+              />
+            ))
+          )}
+        </ul>
+      )}
     </div>
   );
 }

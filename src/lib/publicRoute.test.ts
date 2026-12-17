@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { resolvePublicRoute } from "./publicRoute.js";
+import { publicRouteKind, resolvePublicRoute } from "./publicRoute.js";
 
 /**
  * The two public routes are links somebody saved, printed on a PDF, or sent in
@@ -39,6 +39,12 @@ describe("a public route", () => {
       resolvePublicRoute("/AuditForWhat/share/abc123", "", base).path,
       "/share/abc123",
     );
+    // Signed tokens carry a dot before the signature.
+    const signed = "share_v1_eyJhIjoiYXVkaXQiLCJlIjoieCJ9.bF4LivOI2gnczSPT_c";
+    assert.equal(
+      resolvePublicRoute(`/AuditForWhat/share/${signed}`, "", base).path,
+      `/share/${signed}`,
+    );
   });
 
   it("leaves every other path alone, so the auditor still opens", () => {
@@ -53,5 +59,34 @@ describe("a public route", () => {
     // A build served at a domain root must not lose the first path segment to
     // a base it does not have.
     assert.equal(resolvePublicRoute("/verify/", "", "/").path, "/verify");
+  });
+
+  it("recognises a share or verify page through the fallback too", () => {
+    const share = resolvePublicRoute(
+      "/AuditForWhat/demo/",
+      "?p=%2FAuditForWhat%2Fshare%2Fabc123",
+      base,
+    );
+    assert.equal(publicRouteKind(share.path), "share");
+    assert.equal(
+      publicRouteKind(
+        resolvePublicRoute(
+          "/AuditForWhat/demo/",
+          "?p=%2FAuditForWhat%2Fshare%2Fshare_v1_eyJh.bF4LivOI2gnczSPT_c",
+          base,
+        ).path,
+      ),
+      "share",
+    );
+    assert.equal(
+      publicRouteKind(
+        resolvePublicRoute("/AuditForWhat/verify/", "", base).path,
+      ),
+      "verify",
+    );
+    assert.equal(
+      publicRouteKind(resolvePublicRoute("/AuditForWhat/demo/", "", base).path),
+      null,
+    );
   });
 });

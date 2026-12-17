@@ -1,5 +1,6 @@
 import { Resend } from "resend";
-import { config } from "./config.js";
+import { effectiveWebhook } from "./alertSettings.js";
+import { postWebhook } from "./alerts.js";
 import type { AuditResult, Finding } from "./types.js";
 import { validEmail } from "../src/shared/url.js";
 
@@ -153,36 +154,26 @@ export function issueExport(
 export async function sendSlackSummary(
   audit: AuditResult,
 ): Promise<{ sent: boolean; reason: string | null }> {
-  const endpoint = config.alerts.webhook;
+  const endpoint = effectiveWebhook();
   if (!endpoint) {
     return { sent: false, reason: "ALERT_WEBHOOK_URL is not configured." };
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.alerts.timeoutMs);
-  try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        text: integrationSummary(audit),
-        target: audit.canonicalUrl,
-        auditId: audit.id,
-        score: audit.scorecard.overall,
-      }),
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      return {
-        sent: false,
-        reason: `The webhook answered ${response.status}.`,
-      };
-    }
-    return { sent: true, reason: null };
-  } catch {
-    return { sent: false, reason: "The webhook could not be reached." };
-  } finally {
-    clearTimeout(timer);
-  }
+  const outcome = await postWebhook(endpoint, {
+    text: integrationSummary(audit),
+    target: audit.canonicalUrl,
+    auditId: audit.id,
+    score: audit.scorecard.overall,
+  });
+  if (outcome.sent) return outcome;
+  return {
+    sent: false,
+    reason:
+      outcome.reason === "webhook unreachable"
+        ? "The webhook could not be reached."
+        : outcome.reason?.startsWith("webhook answered")
+          ? `The webhook answered ${outcome.reason.split(" ").pop()}.`
+          : outcome.reason,
+  };
 }
 
 export async function sendEmailSummary(

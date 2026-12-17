@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  Activity,
   Coins,
   Monitor,
   Moon,
@@ -93,6 +94,9 @@ interface SidebarProps {
   onOpenTrends: () => void;
   /** Whether the trends destination is the pane on screen. */
   trendsOpen: boolean;
+  /** Runs, queue metrics and alert settings. Console only. */
+  onOpenOperations?: () => void;
+  operationsOpen?: boolean;
   /** Present only on the operator console: the invoice desk holds the issuer's
    *  own company details, so the public copies must not have a link to it. */
   onOpenInvoices?: () => void;
@@ -126,6 +130,8 @@ export function Sidebar({
   onNewAudit,
   onOpenTrends,
   trendsOpen,
+  onOpenOperations,
+  operationsOpen = false,
   onOpenInvoices,
   invoicesOpen = false,
   onOpenCommerce,
@@ -179,6 +185,17 @@ export function Sidebar({
           <TrendingUp size={14} aria-hidden />
           {t("nav.trends")}
         </button>
+        {onOpenOperations && (
+          <button
+            type="button"
+            onClick={onOpenOperations}
+            aria-current={operationsOpen ? "true" : undefined}
+            className="nav-link mt-1 flex items-center gap-2.5"
+          >
+            <Activity size={14} aria-hidden />
+            {t("nav.operations")}
+          </button>
+        )}
         {/* Billing sits next to the portfolio and works the same way: an
             operator who has just delivered a dossier is one click from the
             invoice for it. Absent on the public copies by construction. */}
@@ -221,7 +238,7 @@ export function Sidebar({
         </nav>
       )}
 
-      {(open || trendsOpen) && (
+      {(open || trendsOpen || operationsOpen) && (
         <div className="flex-none px-5 pt-4 lg:px-6">
           <button
             type="button"

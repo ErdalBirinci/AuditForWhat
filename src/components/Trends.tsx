@@ -7,7 +7,13 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { api, ApiError, type AuditSummary, type DeletionEntry } from "../api";
+import {
+  api,
+  ApiError,
+  type AuditSummary,
+  type DeletionEntry,
+  type PortfolioSummary,
+} from "../api";
 import type { Schedule } from "../types";
 import { hostKey } from "../shared/url";
 import { seriesSlots } from "../lib/sparkline";
@@ -135,6 +141,26 @@ export function Trends({
   const [busy, setBusy] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, number>>({});
+  const [portfolio, setPortfolio] = useState<PortfolioSummary | null>(null);
+
+  useEffect(() => {
+    if (!live) {
+      setPortfolio(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .portfolio()
+      .then((value) => {
+        if (!cancelled) setPortfolio(value);
+      })
+      .catch(() => {
+        if (!cancelled) setPortfolio(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [live, history.length]);
 
   useEffect(() => {
     if (!live) {
@@ -184,6 +210,10 @@ export function Trends({
   const rows = useMemo(
     () => groupRows(history, schedules),
     [history, schedules],
+  );
+  const portfolioByTarget = useMemo(
+    () => new Map((portfolio?.sites ?? []).map((site) => [site.target, site])),
+    [portfolio],
   );
 
   /** Removals per site, newest first, keyed the way the rows are. */
@@ -313,6 +343,90 @@ export function Trends({
 
   return (
     <>
+      {portfolio && (
+        <section className="panel mb-5 p-5" aria-labelledby="portfolio-title">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2
+              id="portfolio-title"
+              className="text-[17px] font-semibold tracking-[-0.02em]"
+            >
+              {t("portfolio.title")}
+            </h2>
+            <p className="text-[12px] text-ink-3">{t("portfolio.note")}</p>
+          </div>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                label: t("portfolio.sites"),
+                value: String(portfolio.totals.sites),
+              },
+              {
+                label: t("portfolio.average"),
+                value:
+                  portfolio.totals.averageScore === null
+                    ? "—"
+                    : `${portfolio.totals.averageScore}/100`,
+              },
+              {
+                label: t("portfolio.openCritical"),
+                value: String(portfolio.totals.openCritical),
+              },
+              {
+                label: t("portfolio.deadlines"),
+                value: `${portfolio.totals.overdue} · ${portfolio.totals.dueSoon}`,
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-[var(--r-control)] border border-line-soft bg-surface-2 p-3.5"
+              >
+                <dt className="label">{item.label}</dt>
+                <dd className="tabular mt-1 text-[24px] font-semibold leading-none tracking-[-0.02em]">
+                  {item.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {portfolio.totals.overdue + portfolio.totals.dueSoon > 0 && (
+            <ul className="mt-4 space-y-1.5 border-t border-line-soft pt-3 text-[12.5px]">
+              {portfolio.sites
+                .filter((site) => site.overdue > 0 || site.dueSoon > 0)
+                .slice(0, 5)
+                .map((site) => (
+                  <li
+                    key={site.target}
+                    className="flex flex-wrap items-baseline justify-between gap-2"
+                  >
+                    <button
+                      type="button"
+                      className="truncate text-left font-medium hover:underline"
+                      onClick={() => onOpenAudit(site.latestAuditId)}
+                    >
+                      {site.host}
+                    </button>
+                    <span className="text-ink-2">
+                      {site.overdue > 0 && (
+                        <span className="text-fail">
+                          {t("portfolio.overdueCount").replace(
+                            "{n}",
+                            String(site.overdue),
+                          )}
+                        </span>
+                      )}
+                      {site.overdue > 0 && site.dueSoon > 0 ? " · " : ""}
+                      {site.dueSoon > 0 &&
+                        t("portfolio.dueSoonCount").replace(
+                          "{n}",
+                          String(site.dueSoon),
+                        )}
+                      {site.nextDueDate ? ` · ${site.nextDueDate}` : ""}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+      )}
       <Section title={t("trends.title")}>
         <ul className="divide-y divide-line-soft">
           {rows.map((row) => {
@@ -338,6 +452,7 @@ export function Trends({
               })),
               t("trends.chartRemoved"),
             );
+            const summary = portfolioByTarget.get(row.key) ?? null;
 
             return (
               <li
@@ -381,6 +496,25 @@ export function Trends({
                       </>
                     )}
                   </div>
+                  {summary && (
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-ink-2">
+                      <span>
+                        {t("portfolio.rowCritical").replace(
+                          "{n}",
+                          String(summary.openCritical),
+                        )}
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span>
+                        {summary.nextDueDate
+                          ? t("portfolio.rowDue").replace(
+                              "{date}",
+                              summary.nextDueDate,
+                            )
+                          : t("portfolio.noDue")}
+                      </span>
+                    </p>
+                  )}
                 </div>
 
                 {/* Movement: the number, its direction, and its shape. */}

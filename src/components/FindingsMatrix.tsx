@@ -53,6 +53,10 @@ export function FindingsMatrix({
   // cell to near-invisible. The scale is by the largest cell in this grid, so
   // the heat is relative to what the reader is actually comparing.
   const peak = Math.max(1, ...rows.flatMap((row) => row.counts));
+  const columnTotals = SEVERITIES.map((_, index) =>
+    rows.reduce((sum, row) => sum + (row.counts[index] ?? 0), 0),
+  );
+  const grandTotal = columnTotals.reduce((sum, count) => sum + count, 0);
 
   return (
     <div tabIndex={0} className="overflow-x-auto">
@@ -93,6 +97,11 @@ export function FindingsMatrix({
                 >
                   <span
                     className="tabular inline-flex h-7 min-w-7 items-center justify-center rounded-[var(--r-inner)] px-1.5 font-medium"
+                    title={`${row.name} · ${
+                      SEVERITIES[index]
+                        ? severityLabel(locale, SEVERITIES[index])
+                        : ""
+                    }: ${count}`}
                     style={{
                       background:
                         count > 0
@@ -112,6 +121,27 @@ export function FindingsMatrix({
             </tr>
           ))}
         </tbody>
+        <tfoot>
+          <tr className="border-t border-line">
+            <th
+              scope="row"
+              className="py-2 pr-3 text-left font-semibold text-ink"
+            >
+              {t("matrix.total")}
+            </th>
+            {columnTotals.map((count, index) => (
+              <td
+                key={`total-${index}`}
+                className="tabular px-1 py-2 text-center font-semibold text-ink"
+              >
+                {count > 0 ? count : "·"}
+              </td>
+            ))}
+            <td className="tabular py-2 pl-3 text-right font-semibold text-ink">
+              {grandTotal}
+            </td>
+          </tr>
+        </tfoot>
       </table>
       {/* A legend the cells themselves cannot carry: the tint is continuous,
           so its range is stated in words rather than left to be guessed. */}

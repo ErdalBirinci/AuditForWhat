@@ -109,7 +109,12 @@ export function readReportKey(raw: unknown): ReportKey | null {
   const dot = rest.lastIndexOf(".");
   if (dot <= 0 || dot === rest.length - 1) return null;
   const payload = rest.slice(0, dot);
-  const presented = Buffer.from(rest.slice(dot + 1), "base64url");
+  const signature = rest.slice(dot + 1);
+  const presented = Buffer.from(signature, "base64url");
+  /* Base64 has unused pad bits in its last character, so two spellings can
+     decode to the same bytes. Accept only the canonical spelling, or a token
+     with an edited character would pass as if it had not been edited. */
+  if (presented.toString("base64url") !== signature) return null;
   const expected = sign(payload);
   if (
     presented.length !== expected.length ||

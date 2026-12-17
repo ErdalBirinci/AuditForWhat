@@ -7,7 +7,7 @@ import type {
   Region,
   TimelineEntry,
 } from "./types";
-import { resolvePublicRoute } from "./lib/publicRoute";
+import { publicRouteKind, resolvePublicRoute } from "./lib/publicRoute";
 import { awaitFinishedAudit } from "./lib/auditRecovery";
 import {
   api,
@@ -28,6 +28,8 @@ import { ShareView } from "./components/Share";
 import { VerifyView } from "./components/Verify";
 import { Trends } from "./components/Trends";
 import { Sidebar } from "./components/Chrome";
+import { Operations } from "./components/Operations";
+import { DemoCta } from "./components/DemoCta";
 import { InvoiceDesk } from "./components/InvoiceDesk";
 import { Commerce } from "./components/Commerce";
 import { Empty, Notice } from "./components/ui";
@@ -53,21 +55,49 @@ export function App() {
   /** The one alternate destination. `?view=trends` opens it on a cold load
    *  the same way `?audit=` opens a report — a URL in this app names a view,
    *  and the dashboard is worth sharing even when no single document is. */
-  const [view, setView] = useState<"trends" | "invoices" | "commerce" | null>(
-    () => {
-      if (typeof window === "undefined") return null;
-      const requested = new URLSearchParams(window.location.search).get("view");
-      return requested === "trends" ||
-        requested === "invoices" ||
-        requested === "commerce"
-        ? requested
-        : null;
-    },
-  );
+  const [view, setView] = useState<
+    "trends" | "operations" | "invoices" | "commerce" | null
+  >(() => {
+    if (typeof window === "undefined") return null;
+    const requested = new URLSearchParams(window.location.search).get("view");
+    return requested === "trends" ||
+      requested === "operations" ||
+      requested === "invoices" ||
+      requested === "commerce"
+      ? requested
+      : null;
+  });
   /* The invoice desk belongs to the operator console and to nothing else: it
      holds the issuer's own company details, so the demo and the sales page
      must not offer a route to it even by query string. */
   const consoleMode = isConsolePath();
+  // The site's base path: "/" at a domain root, "/<repo>/" on a project page.
+  // The public routes below are matched against the path with this stripped.
+  const BASE_PATH = String(import.meta.env.BASE_URL);
+  // Two public routes, resolved once before anything renders. On a static
+  // host they arrive through the 404 fallback, which lands on the app entry
+  // with the path in ?p= — the only way to reach a client-side route from
+  // a host that has no files for it. The path is restored into the URL, so
+  // the reader's address bar shows the link they actually opened rather
+  // than the app entry the fallback used. Resolved before the operator
+  // effects below so a shared dossier never asks the engine for the store.
+  const [publicPath] = useState(() => {
+    /*
+     * The trailing slash is dropped before anything is matched, in the module
+     * that owns the rule: `/verify/` — which is the sales page's footer links
+     * to, and which is what the 404 fallback hands back — used to fall straight
+     * through to the auditor. A public route that only works without its slash
+     * is a route that does not work.
+     */
+    const route = resolvePublicRoute(
+      window.location.pathname,
+      window.location.search,
+      BASE_PATH,
+    );
+    if (route.restored) window.history.replaceState(null, "", route.restored);
+    return route.path;
+  });
+  const publicPage = publicRouteKind(publicPath) !== null;
   const [target, setTarget] = useState("");
   const [operator, setOperator] = useState("");
   /* Whose statement this audit will file. Empty means "the engine's own", which
@@ -163,10 +193,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (canScan) checkEngine();
-  }, [canScan, checkEngine]);
+    if (canScan && !publicPage) checkEngine();
+  }, [canScan, checkEngine, publicPage]);
 
   useEffect(() => {
+    if (publicPage) return;
     let cancelled = false;
     probeRuntime().then((value) => {
       if (!cancelled) setRuntime(value);
@@ -174,14 +205,17 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [publicPage]);
 
   useEffect(() => {
+    // A shared dossier and the verify page need no store list, and `/api/audits`
+    // is an operator route: asking for it here would answer 401 on the engine.
+    if (publicPage) return;
     refreshHistory();
-  }, [refreshHistory]);
+  }, [refreshHistory, publicPage]);
 
   useEffect(() => {
-    if (!demoCanScan()) {
+    if (publicPage || !demoCanScan()) {
       setDemoQuota(null);
       return;
     }
@@ -197,7 +231,7 @@ export function App() {
     return () => {
       alive = false;
     };
-  }, [stage]);
+  }, [stage, publicPage]);
 
   /**
    * Find what to compare the open report against.
@@ -555,6 +589,18 @@ export function App() {
     setView("trends");
   }, []);
 
+  /** Operations: run status, queue metrics and alert settings. */
+  const openOperations = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}?view=operations${window.location.hash}`,
+      );
+    }
+    setView("operations");
+  }, []);
+
   /** The invoice desk, reached the same way trends is: one query parameter,
    *  one destination, so a reload lands on the desk instead of the start form. */
   const openInvoices = useCallback(() => {
@@ -622,7 +668,7 @@ export function App() {
 
   // Open whatever the link points at, once, before anything else is drawn.
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (publicPage || typeof window === "undefined") return;
     const id = new URLSearchParams(window.location.search).get("audit");
     if (id) void loadFromHistory(id, { scroll: false, quiet: true });
     // Deliberately mount-only: re-running this on every state change would
@@ -630,35 +676,9 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The site's base path: "/" at a domain root, "/<repo>/" on a project page.
-  // The public routes below are matched against the path with this stripped.
-  const BASE_PATH = String(import.meta.env.BASE_URL);
-
-  // Two public routes, resolved once before anything renders. On a static
-  // host they arrive through the 404 fallback, which lands on the app entry
-  // with the path in ?p= — the only way to reach a client-side route from
-  // a host that has no files for it. The path is restored into the URL, so
-  // the reader's address bar shows the link they actually opened rather
-  // than the app entry the fallback used.
-  const [publicPath] = useState(() => {
-    /*
-     * The trailing slash is dropped before anything is matched, in the module
-     * that owns the rule: `/verify/` — which the sales page's footer links to,
-     * and which is what the 404 fallback hands back — used to fall straight
-     * through to the auditor. A public route that only works without its slash
-     * is a route that does not work.
-     */
-    const route = resolvePublicRoute(
-      window.location.pathname,
-      window.location.search,
-      BASE_PATH,
-    );
-    if (route.restored) window.history.replaceState(null, "", route.restored);
-    return route.path;
-  });
   // Both routes are read-only by construction: neither can start a crawl,
   // export a file or reach an audit the token does not name.
-  const shareMatch = /^\/share\/([A-Za-z0-9_-]+)/.exec(publicPath);
+  const shareMatch = /^\/share\/([A-Za-z0-9_.-]+)/.exec(publicPath);
   if (shareMatch) {
     return <ShareView token={shareMatch[1] ?? ""} locale={locale} t={t} />;
   }
@@ -668,6 +688,9 @@ export function App() {
 
   return (
     <div className="min-h-screen lg:pl-[280px]">
+      <a className="skip-link" href="#main">
+        {t("a11y.skip")}
+      </a>
       <Sidebar
         t={t}
         open={showReport}
@@ -681,6 +704,8 @@ export function App() {
         onNewAudit={goHome}
         onOpenTrends={openTrends}
         trendsOpen={view === "trends"}
+        onOpenOperations={consoleMode ? openOperations : undefined}
+        operationsOpen={view === "operations"}
         onOpenInvoices={consoleMode ? openInvoices : undefined}
         invoicesOpen={view === "invoices"}
         onOpenCommerce={consoleMode ? openCommerce : undefined}
@@ -691,7 +716,11 @@ export function App() {
           stack now has a destination — the pane at the left edge — and a ragged
           left edge that lines up with it reads as one document instead of two
           floating columns that happen to be adjacent. */}
-      <main className="gutter-x pb-safe mx-auto max-w-[1180px] pt-10 lg:pt-14">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="gutter-x pb-safe mx-auto max-w-[1180px] pt-10 lg:pt-14"
+      >
         {view === "trends" && (
           <div className="pt-2">
             <Trends
@@ -703,6 +732,12 @@ export function App() {
               onStoreCleared={handleStoreCleared}
               onStoreRestored={handleStoreRestored}
             />
+          </div>
+        )}
+
+        {view === "operations" && consoleMode && (
+          <div className="pt-2">
+            <Operations locale={locale} t={t} />
           </div>
         )}
 
@@ -1012,6 +1047,14 @@ export function App() {
               baseline={baseline}
               series={series}
               history={history}
+            />
+          )}
+
+          {showReport && result && demoCanScan() && (
+            <DemoCta
+              auditId={result.id}
+              t={t}
+              allowEmail={result.id !== summary.id}
             />
           )}
 

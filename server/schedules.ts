@@ -7,7 +7,8 @@ import { runAudit } from "./engine/orchestrator.js";
 import { auditQueue } from "./queue.js";
 import { getAudit, listAudits, saveAudit } from "./store.js";
 import { regressionSignals } from "./regression.js";
-import { notifyDrift } from "./alerts.js";
+import { notifyDrift, notifyDueSoon } from "./alerts.js";
+import { alertAllowed } from "./alertSettings.js";
 import { readTriage } from "./triage.js";
 import { buildDigest } from "./digest.js";
 import { markDone, markFailed, markRunning } from "./auditStatus.js";
@@ -450,6 +451,12 @@ async function runSchedule(id: string): Promise<void> {
         error,
       );
     });
+    void notifyDueSoon(result).catch((error: unknown) => {
+      console.error(
+        `[scheduler] due-soon webhook for ${schedule.target} failed:`,
+        error,
+      );
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     markFailed(auditId, message);
@@ -507,7 +514,11 @@ async function notifyRegression(
   const escalated = signals.newCritical.filter(
     (finding) => !accepted.has(finding.id),
   );
-  if (!signals.regressed && escalated.length === 0) return;
+  const scoreAllowed = alertAllowed("scoreDrop");
+  const criticalAllowed = alertAllowed("newCritical");
+  const scoreWorse = signals.regressed && scoreAllowed.allowed;
+  const criticalWorse = escalated.length > 0 && criticalAllowed.allowed;
+  if (!scoreWorse && !criticalWorse) return;
 
   const hostname = hostnameOf(current.target);
   const lines = [
@@ -516,12 +527,12 @@ async function notifyRegression(
     `The scheduled re-audit of ${current.target} finished ${current.finishedAt}.`,
     `Score: ${current.scorecard.overall}/100, down from ${before.scorecard.overall}/100 on ${before.finishedAt}.`,
   ];
-  if (signals.regressed) {
+  if (scoreWorse) {
     lines.push(
       `The score fell by ${signals.scoreDrop} point(s) since the previous run.`,
     );
   }
-  if (escalated.length > 0) {
+  if (criticalWorse) {
     lines.push("", "New critical finding(s):");
     for (const f of escalated.slice(0, 10)) {
       lines.push(`- ${f.id} ${f.title}`);

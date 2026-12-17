@@ -12,6 +12,8 @@
  * to a request.
  */
 
+import { publicRouteKind, resolvePublicRoute } from "./publicRoute";
+
 const KEY = "sa.operatorToken";
 
 /** Announced when a request comes back 401, so the prompt can reappear. */
@@ -47,7 +49,26 @@ export function authorizationHeader(): Record<string, string> {
   return token ? { authorization: `Bearer ${token}` } : {};
 }
 
+/** True on the routes an outside reader opens with no operator token. */
+export function isPublicSurface(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const env = import.meta.env as { BASE_URL?: string } | undefined;
+    const route = resolvePublicRoute(
+      window.location.pathname,
+      window.location.search,
+      String(env?.BASE_URL ?? "/"),
+    );
+    return publicRouteKind(route.path) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function announceUnauthorized(): void {
+  // A shared dossier is read by a customer, not an operator: a 401 from any
+  // request it makes must not replace the report with a token prompt.
+  if (isPublicSurface()) return;
   try {
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
   } catch {

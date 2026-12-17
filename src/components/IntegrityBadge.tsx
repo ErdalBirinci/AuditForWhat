@@ -10,6 +10,7 @@ import type { AuditResult } from "../types";
 import { api } from "../api";
 import type { T } from "../i18n";
 import { verifyPageBase } from "../lib/verifyLink";
+import { checkReportIntegrity } from "../lib/reportIntegrity";
 
 type VerificationState =
   | { status: "checking" }
@@ -21,13 +22,24 @@ type VerificationState =
  * The integrity line at the top of a report: one place that answers "is this
  * record intact?" before the reader scrolls to the evidence section.
  *
- * The check itself is not re-implemented here. The console calls the
- * operator's evidence endpoint; the published demo falls back to the open
- * verification endpoint because its live audits are not in the sample and the
- * operator endpoint stays behind the token. If neither answers, the line says
- * so and still names the seal the record carries rather than claiming a pass.
+ * The check itself is not re-implemented here. The console asks the operator's
+ * evidence endpoint; a shared report and the published demo use the open
+ * verification endpoint, because the operator endpoint stays behind the token
+ * and its 401 would put a login prompt over a dossier the reader was invited
+ * to open. If neither answers, the line says so and still names the seal the
+ * record carries rather than claiming a pass.
  */
-export function IntegrityBadge({ result, t }: { result: AuditResult; t: T }) {
+export function IntegrityBadge({
+  result,
+  t,
+  shareToken,
+}: {
+  result: AuditResult;
+  t: T;
+  /** Present when the report was opened from a share link. */
+  shareToken?: string;
+}) {
+  const shared = Boolean(shareToken);
   const [state, setState] = useState<VerificationState>({
     status: "checking",
   });
@@ -35,43 +47,22 @@ export function IntegrityBadge({ result, t }: { result: AuditResult; t: T }) {
   useEffect(() => {
     let cancelled = false;
     setState({ status: "checking" });
-    const run = async () => {
-      try {
-        const response = await api.verifyEvidence(result.id);
-        if (cancelled) return;
-        const ok =
-          response.chain.ok &&
-          response.rootMatches &&
-          response.recordMatches !== false;
-        setState(
-          ok
-            ? {
-                status: "verified",
-                recordCovered: response.recordMatches === true,
-              }
-            : { status: "broken" },
-        );
-        return;
-      } catch {
-        /* The open endpoint below serves the published demo's live audits. */
-      }
-      try {
-        const response = await api.verifyAudit(result.id);
+    void checkReportIntegrity(result.id, shared, api)
+      .then((outcome) => {
         if (cancelled) return;
         setState(
-          response.chain.ok
-            ? { status: "verified", recordCovered: false }
+          outcome.ok
+            ? { status: "verified", recordCovered: outcome.recordCovered }
             : { status: "broken" },
         );
-      } catch {
+      })
+      .catch(() => {
         if (!cancelled) setState({ status: "failed" });
-      }
-    };
-    void run();
+      });
     return () => {
       cancelled = true;
     };
-  }, [result.id]);
+  }, [result.id, shared]);
 
   const verifyHref = `${verifyPageBase()}verify/?audit=${encodeURIComponent(result.id)}`;
   const view =

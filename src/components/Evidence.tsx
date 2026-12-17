@@ -9,6 +9,7 @@ import {
 import type { AuditResult } from "../types";
 import { api } from "../api";
 import type { T } from "../i18n";
+import type { VerifyAuditResponse } from "../api";
 import { KeyValue, Notice } from "./ui";
 
 interface Verification {
@@ -20,8 +21,20 @@ interface Verification {
   instructions: string;
 }
 
-export function Evidence({ result, t }: { result: AuditResult; t: T }) {
+export function Evidence({
+  result,
+  t,
+  shareToken,
+}: {
+  result: AuditResult;
+  t: T;
+  /** Present when the report was opened from a share link. */
+  shareToken?: string;
+}) {
+  const shared = Boolean(shareToken);
   const [verification, setVerification] = useState<Verification | null>(null);
+  const [publicVerification, setPublicVerification] =
+    useState<VerifyAuditResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,8 +42,11 @@ export function Evidence({ result, t }: { result: AuditResult; t: T }) {
     setBusy(true);
     setError(null);
     try {
-      const response = await api.verifyEvidence(result.id);
-      setVerification(response);
+      if (shared) {
+        setPublicVerification(await api.verifyAudit(result.id));
+      } else {
+        setVerification(await api.verifyEvidence(result.id));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -92,6 +108,22 @@ export function Evidence({ result, t }: { result: AuditResult; t: T }) {
             )}
             {busy ? t("evidence.verifyRunning") : t("action.verify")}
           </button>
+          {publicVerification && (
+            <span
+              className={`badge ${
+                publicVerification.chain.ok ? "badge-pass" : "badge-fail"
+              }`}
+            >
+              {publicVerification.chain.ok ? (
+                <BadgeCheck size={13} aria-hidden />
+              ) : (
+                <ShieldX size={13} aria-hidden />
+              )}
+              {publicVerification.chain.ok
+                ? t("evidence.chainInto")
+                : t("evidence.broken")}
+            </span>
+          )}
           {verification && (
             <span
               className={`badge ${

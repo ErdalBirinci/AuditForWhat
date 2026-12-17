@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { freezeRuntime } from "./api";
 import { isConsolePath } from "./lib/mpr";
+import { publicRouteKind, resolvePublicRoute } from "./lib/publicRoute";
 import { AdminGate } from "./components/AdminGate";
 import { TokenGate } from "./components/TokenGate";
 /* Both surfaces share one type pair. The sales page already imported these;
@@ -58,18 +59,25 @@ const Landing = lazy(() =>
  */
 const isConsole = isConsolePath();
 
-const isDemo =
-  /\/demo\/?$/.test(window.location.pathname) ||
-  new URLSearchParams(window.location.search).has("audit") ||
-  (import.meta.env.DEV && window.location.pathname === "/");
-
 // The two public routes, which the app renders read-only: a share link and
 // the verify page. Neither has a file on disk — on a static host they
 // arrive through the 404 fallback with the path in ?p= — so the app has to
-// be what mounts for them, on a project page and in development alike.
-const isPublic =
-  /(^|\/)share\//.test(window.location.pathname) ||
-  /(^|\/)verify\/?$/.test(window.location.pathname);
+// be what mounts for them, on a project page and in development alike. A
+// share link that arrived as `/demo/?p=...` is still a share link: reading
+// only the pathname would mount the operator gate and freeze the demo
+// runtime over a dossier the customer was invited to read.
+const publicRoute = resolvePublicRoute(
+  window.location.pathname,
+  window.location.search,
+  String(import.meta.env.BASE_URL),
+);
+const isPublic = publicRouteKind(publicRoute.path) !== null;
+
+const isDemo =
+  !isPublic &&
+  (/\/demo\/?$/.test(window.location.pathname) ||
+    new URLSearchParams(window.location.search).has("audit") ||
+    (import.meta.env.DEV && window.location.pathname === "/"));
 
 /* A built demo is the frozen record and only that, even when this build also
    knows where the operator's engine lives: a visitor opening the demo is reading

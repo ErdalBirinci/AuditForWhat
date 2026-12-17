@@ -15,6 +15,8 @@ export function MobileActionBar({
   onNewAudit,
   exporting,
   shareActive,
+  showExport = true,
+  showShare = true,
   t,
 }: {
   onExport: () => void;
@@ -22,28 +24,34 @@ export function MobileActionBar({
   onNewAudit?: () => void;
   exporting: boolean;
   shareActive: boolean;
+  showExport?: boolean;
+  showShare?: boolean;
   t: T;
 }) {
   return (
     <div className="mobile-action-bar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-3 pt-2 backdrop-blur md:hidden print:hidden">
       <div className="mx-auto flex max-w-[1180px] items-center gap-2">
-        <button
-          type="button"
-          className="btn btn-primary min-h-[42px] flex-1 !px-3 text-[13px]"
-          disabled={exporting}
-          onClick={onExport}
-        >
-          <FileCode2 size={15} aria-hidden />
-          {exporting ? t("action.exporting") : t("mobile.export")}
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary min-h-[42px] flex-1 !px-3 text-[13px]"
-          onClick={onShare}
-        >
-          <Link2 size={15} aria-hidden />
-          {shareActive ? t("share.revoke") : t("mobile.share")}
-        </button>
+        {showExport && (
+          <button
+            type="button"
+            className="btn btn-primary min-h-[42px] flex-1 !px-3 text-[13px]"
+            disabled={exporting}
+            onClick={onExport}
+          >
+            <FileCode2 size={15} aria-hidden />
+            {exporting ? t("action.exporting") : t("mobile.export")}
+          </button>
+        )}
+        {showShare && (
+          <button
+            type="button"
+            className="btn btn-secondary min-h-[42px] flex-1 !px-3 text-[13px]"
+            onClick={onShare}
+          >
+            <Link2 size={15} aria-hidden />
+            {shareActive ? t("share.revoke") : t("mobile.share")}
+          </button>
+        )}
         {onNewAudit && (
           <button
             type="button"

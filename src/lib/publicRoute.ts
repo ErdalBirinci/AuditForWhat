@@ -34,3 +34,19 @@ export function resolvePublicRoute(
   const path = withoutBase.replace(/\/+$/, "") || "/";
   return { path, restored: fallback };
 }
+
+/**
+ * The public page a resolved path names, or null for every other route.
+ *
+ * The shell uses this before it decides whether to mount the operator gate
+ * and whether to freeze the runtime for the demo: a share link that arrived
+ * through the 404 fallback is still a share link, even though its address is
+ * `/demo/?p=...` for the moment before the path is restored.
+ */
+export type PublicRouteKind = "share" | "verify";
+
+export function publicRouteKind(path: string): PublicRouteKind | null {
+  if (path === "/verify") return "verify";
+  if (/^\/share\/[A-Za-z0-9_.-]+/.test(path)) return "share";
+  return null;
+}

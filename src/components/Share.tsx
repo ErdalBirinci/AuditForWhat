@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiError, api } from "../api";
+import { ApiError, api, type ShareMeta } from "../api";
 import type { AuditResult } from "../types";
 import type { Locale, T } from "../i18n";
 import { Empty } from "./ui";
@@ -9,10 +9,10 @@ import { Report } from "./Report";
  * A shared audit, resolved from its token.
  *
  * The link is the whole authentication: a random token the operator created
- * and can revoke, carrying nothing the report does not already carry. What
- * renders is the same read-only report the demo shows — the reader gets the
- * dossier, not the console, and the token grants no way to start a crawl,
- * export a file or read anybody else's audit.
+ * and can revoke, carrying nothing the report does not already carry. When the
+ * operator protected it further, the policy is read first so the password
+ * prompt appears before the dossier is requested, and the same password is
+ * forwarded to the capture route.
  */
 export function ShareView({
   token,
@@ -25,24 +25,37 @@ export function ShareView({
 }) {
   const [state, setState] = useState<
     | { status: "loading" }
-    | { status: "ready"; audit: AuditResult }
+    | { status: "needsPassword" }
+    | { status: "ready"; audit: AuditResult; meta: ShareMeta }
     | { status: "missing" }
-    /* A link that existed and has run out is a different fact from one that
-       never existed: the reader was sent this by somebody, and telling them it
-       expired sends them back to ask for a new one instead of wondering what
-       they mistyped. */
     | { status: "expired" }
   >({ status: "loading" });
+  const [password, setPassword] = useState<string | null>(null);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [wrongPassword, setWrongPassword] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const audit = await api.getShareAudit(token);
+        const meta = await api.getShareMeta(token);
         if (cancelled) return;
-        setState({ status: "ready", audit });
+        if (meta.passwordProtected && password === null) {
+          setState({ status: "needsPassword" });
+          return;
+        }
+        const audit = await api.getShareAudit(
+          token,
+          meta.passwordProtected ? (password ?? undefined) : undefined,
+        );
+        if (!cancelled) setState({ status: "ready", audit, meta });
       } catch (error) {
         if (cancelled) return;
+        if (error instanceof ApiError && error.status === 403) {
+          setWrongPassword(true);
+          setState({ status: "needsPassword" });
+          return;
+        }
         setState({
           status:
             error instanceof ApiError && error.status === 410
@@ -54,13 +67,67 @@ export function ShareView({
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, password]);
 
   if (state.status === "loading") {
     return (
       <div className="min-h-screen">
         <main className="gutter-x mx-auto max-w-[760px] pt-16">
           <p className="text-[13.5px] text-ink-3">{t("share.loading")}</p>
+        </main>
+      </div>
+    );
+  }
+  if (state.status === "needsPassword") {
+    return (
+      <div className="min-h-screen">
+        <main className="gutter-x mx-auto max-w-[460px] pt-16">
+          <form
+            className="panel p-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!passwordInput) return;
+              setWrongPassword(false);
+              setPassword(passwordInput);
+            }}
+          >
+            <h1 className="text-[20px] font-semibold tracking-[-0.02em]">
+              {t("share.passwordTitle")}
+            </h1>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
+              {t("share.passwordBody")}
+            </p>
+            <label className="mt-4 block">
+              <span className="label mb-1.5 block">{t("share.password")}</span>
+              <input
+                type="password"
+                className="field"
+                value={passwordInput}
+                onChange={(event) => setPasswordInput(event.target.value)}
+                autoComplete="off"
+                autoFocus
+                aria-describedby={
+                  wrongPassword ? "share-password-error" : undefined
+                }
+              />
+            </label>
+            {wrongPassword && (
+              <p
+                id="share-password-error"
+                role="alert"
+                className="mt-2 text-[12.5px] text-fail"
+              >
+                {t("share.passwordWrong")}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="btn btn-primary mt-4 w-full"
+              disabled={!passwordInput}
+            >
+              {t("share.passwordOpen")}
+            </button>
+          </form>
         </main>
       </div>
     );
@@ -91,6 +158,11 @@ export function ShareView({
       locale={locale}
       t={t}
       shareToken={token}
+      sharePassword={password ?? undefined}
+      sharePolicy={{
+        allowDownload: state.meta.allowDownload,
+        watermark: state.meta.watermark,
+      }}
       onNewAudit={() => undefined}
       baseline={null}
       series={[]}

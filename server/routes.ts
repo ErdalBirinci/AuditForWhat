@@ -1,6 +1,12 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
-import { createHash, randomUUID } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Resend } from "resend";
@@ -14,7 +20,15 @@ import { config, ROOT } from "./config.js";
 import { findBrowser } from "./util/browser.js";
 import { requireOperator, tokenConfigured } from "./auth.js";
 import { clientIdFor } from "./clientAccess.js";
-import { driftBetween, notifyDrift, previousAudit } from "./alerts.js";
+import {
+  driftBetween,
+  notifyDrift,
+  previousAudit,
+  testAlertWebhook,
+} from "./alerts.js";
+import { publicAlertSettings, updateAlertSettings } from "./alertSettings.js";
+import { findingHistoryFor } from "./findingHistory.js";
+import { portfolioSummary } from "./portfolio.js";
 import { ACCESSIBILITY_DOCS } from "./accessibilityDocs.js";
 import { parseProvider } from "./provider.js";
 import { isDeclarableRegion } from "../src/shared/regions.js";
@@ -220,11 +234,50 @@ const shareLifetime =
   Number.isFinite(shareTtlDays) && shareTtlDays > 0
     ? shareTtlDays
     : DEFAULT_SHARE_TTL_DAYS;
-const shares = new Map<
-  string,
-  { auditId: string; createdAt: string; expiresAt: string }
->();
+interface SharePassword {
+  salt: string;
+  hash: string;
+}
+
+interface ShareRow {
+  auditId: string;
+  createdAt: string;
+  expiresAt: string;
+  password: SharePassword | null;
+  allowDownload: boolean;
+  watermark: string | null;
+}
+
+const shares = new Map<string, ShareRow>();
 const SAFE_SHARE = /^[A-Za-z0-9_-]{1,80}$/;
+
+function hashSharePassword(password: string): SharePassword {
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, 32).toString("hex");
+  return { salt, hash };
+}
+
+function passwordMatches(row: ShareRow, presented: unknown): boolean {
+  if (!row.password) return true;
+  if (typeof presented !== "string" || !presented) return false;
+  try {
+    const expected = Buffer.from(row.password.hash, "hex");
+    const actual = scryptSync(presented, row.password.salt, 32);
+    return (
+      expected.length === actual.length && timingSafeEqual(expected, actual)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function sharePasswordFrom(req: Request): string | undefined {
+  const header = req.headers["x-share-password"];
+  if (typeof header === "string") return header;
+  if (Array.isArray(header)) return header[0];
+  if (typeof req.query?.password === "string") return req.query.password;
+  return undefined;
+}
 
 function persistShares(): void {
   if (process.env.SA_PERSIST === "0") return;
@@ -247,7 +300,14 @@ function loadShares(): void {
     for (const entry of parsed.shares) {
       const [token, row] = entry as [
         string,
-        { auditId?: unknown; createdAt?: unknown; expiresAt?: unknown },
+        {
+          auditId?: unknown;
+          createdAt?: unknown;
+          expiresAt?: unknown;
+          password?: unknown;
+          allowDownload?: unknown;
+          watermark?: unknown;
+        },
       ];
       if (
         typeof token === "string" &&
@@ -256,6 +316,13 @@ function loadShares(): void {
         typeof row.auditId === "string" &&
         typeof row.createdAt === "string"
       ) {
+        const rawPassword = row.password as Record<string, unknown> | undefined;
+        const password =
+          rawPassword &&
+          typeof rawPassword.salt === "string" &&
+          typeof rawPassword.hash === "string"
+            ? { salt: rawPassword.salt, hash: rawPassword.hash }
+            : null;
         shares.set(token, {
           auditId: row.auditId,
           createdAt: row.createdAt,
@@ -263,6 +330,12 @@ function loadShares(): void {
             typeof row.expiresAt === "string"
               ? row.expiresAt
               : shareExpiry(row.createdAt, shareLifetime),
+          password,
+          allowDownload: row.allowDownload !== false,
+          watermark:
+            typeof row.watermark === "string" && row.watermark.trim()
+              ? row.watermark.trim()
+              : null,
         });
       }
     }
@@ -436,7 +509,12 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         callback(null, allowedOrigins.has(origin.replace(/\/$/, "")));
       },
       methods: CORS_METHODS,
-      allowedHeaders: ["content-type", "authorization", "accept-language"],
+      allowedHeaders: [
+        "content-type",
+        "authorization",
+        "accept-language",
+        "x-share-password",
+      ],
       exposedHeaders: ["content-disposition", "retry-after"],
       maxAge: 600,
     }),
@@ -513,6 +591,11 @@ export function buildApp(deps: AppDeps = {}): express.Express {
   const demoAuditLimiter = createRateLimiter({
     name: "demo-audits",
     max: config.server.rateLimit.demoAudits,
+    windowMs: 10 * 60_000,
+  });
+  const demoEmailLimiter = createRateLimiter({
+    name: "demo-emails",
+    max: 3,
     windowMs: 10 * 60_000,
   });
   /* Finished demo records, kept in memory for a short window so a visitor whose
@@ -671,6 +754,45 @@ export function buildApp(deps: AppDeps = {}): express.Express {
   app.get("/api/metrics", (_req, res) => {
     res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
     res.send(renderMetrics({ demoResults: demoResults.size }));
+  });
+
+  /** Alert settings: webhook address, event switches and quiet hours. */
+  app.get("/api/settings/alerts", (_req, res) => {
+    res.json(publicAlertSettings());
+  });
+
+  app.put("/api/settings/alerts", writeLimiter, (req, res) => {
+    try {
+      res.json(updateAlertSettings(req.body));
+    } catch (error) {
+      res.status(400).json({
+        error:
+          error instanceof Error
+            ? error.message
+            : "Alert settings could not be saved.",
+      });
+    }
+  });
+
+  app.post("/api/settings/alerts/test", writeLimiter, async (req, res) => {
+    const override =
+      req.body && Object.prototype.hasOwnProperty.call(req.body, "webhookUrl")
+        ? req.body.webhookUrl
+        : undefined;
+    const outcome = await testAlertWebhook(override);
+    if (!outcome.sent) {
+      res.status(400).json({
+        sent: false,
+        error: outcome.reason ?? "The test alert was not sent.",
+      });
+      return;
+    }
+    res.json({ sent: true, reason: null });
+  });
+
+  /** Portfolio summary across every watched target. */
+  app.get("/api/portfolio", (_req, res) => {
+    res.json(portfolioSummary());
   });
 
   /**
@@ -1128,6 +1250,34 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     }
     res.setHeader("Cache-Control", "no-store");
     res.json(record);
+  });
+
+  /** Mail a demo visitor the short summary of the run they just watched. */
+  app.post("/api/demo/audits/:id/email", demoEmailLimiter, async (req, res) => {
+    const id = req.params.id ?? "";
+    if (!demoResults.has(id)) {
+      res.status(404).json({ error: "That demo audit is not available." });
+      return;
+    }
+    const record = getAudit(id);
+    if (!record) {
+      res.status(404).json({ error: "That demo audit is not ready." });
+      return;
+    }
+    const email =
+      typeof req.body?.email === "string" ? req.body.email.trim() : "";
+    if (!validEmail(email)) {
+      res.status(400).json({ error: "Enter a valid email address." });
+      return;
+    }
+    const outcome = await sendEmailSummary(record, email);
+    if (!outcome.sent) {
+      res
+        .status(outcome.reason?.includes("not configured") ? 400 : 502)
+        .json({ error: outcome.reason ?? "The summary was not sent." });
+      return;
+    }
+    res.json({ sent: true, destination: email });
   });
 
   /**
@@ -2458,6 +2608,16 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     });
   });
 
+  /** One finding's pass/fail movement across every stored audit of this site. */
+  app.get("/api/audits/:id/finding-history", (req, res) => {
+    const audit = getAudit(String(req.params.id ?? ""));
+    if (!audit) {
+      res.status(404).json({ error: "That audit is not in this process." });
+      return;
+    }
+    res.json(findingHistoryFor(audit));
+  });
+
   /**
    * Re-read the pages a record was built from and report what moved.
    *
@@ -3302,15 +3462,79 @@ export function buildApp(deps: AppDeps = {}): express.Express {
        * payload, not over an identifier that increments.
        */
       const createdAt = new Date().toISOString();
-      const expiresAt = shareExpiry(createdAt, shareLifetime);
+      let ttl = shareLifetime;
+      if (req.body?.ttlDays !== undefined) {
+        const requested =
+          typeof req.body.ttlDays === "number"
+            ? req.body.ttlDays
+            : Number(req.body.ttlDays);
+        if (!Number.isInteger(requested) || requested < 1 || requested > 365) {
+          res.status(400).json({
+            error: "`ttlDays` must be a whole number between 1 and 365.",
+          });
+          return;
+        }
+        ttl = requested;
+      }
+      let password: SharePassword | null = null;
+      if (req.body?.password !== undefined && req.body.password !== null) {
+        if (typeof req.body.password !== "string") {
+          res.status(400).json({ error: "`password` must be text." });
+          return;
+        }
+        if (req.body.password.length > 0) {
+          if (req.body.password.length < 4 || req.body.password.length > 100) {
+            res.status(400).json({
+              error: "The share password must be 4 to 100 characters.",
+            });
+            return;
+          }
+          password = hashSharePassword(req.body.password);
+        }
+      }
+      if (
+        req.body?.allowDownload !== undefined &&
+        typeof req.body.allowDownload !== "boolean"
+      ) {
+        res
+          .status(400)
+          .json({ error: "`allowDownload` must be true or false." });
+        return;
+      }
+      const allowDownload = req.body?.allowDownload !== false;
+      let watermark: string | null = null;
+      if (req.body?.watermark !== undefined && req.body.watermark !== null) {
+        if (typeof req.body.watermark !== "string") {
+          res.status(400).json({ error: "`watermark` must be text." });
+          return;
+        }
+        const cleaned = req.body.watermark.trim().slice(0, 120);
+        watermark = cleaned || null;
+      }
+      const expiresAt = shareExpiry(createdAt, ttl);
       const token = mintReportKey(audit.id, expiresAt);
       pruneShares();
-      shares.set(token, { auditId: audit.id, createdAt, expiresAt });
+      shares.set(token, {
+        auditId: audit.id,
+        createdAt,
+        expiresAt,
+        password,
+        allowDownload,
+        watermark,
+      });
       persistShares();
       /* The expiry is returned, not just stored: the console has to tell the
          reader when the link they are about to send stops working, and a number
          the client computes for itself is a second implementation of the rule. */
-      res.status(201).json({ path: `/share/${token}`, expiresAt });
+      res.status(201).json({
+        path: `/share/${token}`,
+        expiresAt,
+        options: {
+          passwordProtected: Boolean(password),
+          allowDownload,
+          watermark,
+        },
+      });
     },
   );
 
@@ -3351,7 +3575,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
    */
   const openShare = (
     token: string,
-  ): { auditId: string } | { expired: string } | null => {
+  ): { auditId: string; row: ShareRow } | { expired: string } | null => {
     const signed = readReportKey(token);
     if (!signed && !isLegacyShareToken(token)) return null;
     const row = shares.get(token);
@@ -3363,8 +3587,36 @@ export function buildApp(deps: AppDeps = {}): express.Express {
       return null;
     }
     if (shareExpired(row.expiresAt)) return { expired: row.expiresAt };
-    return { auditId: row.auditId };
+    return { auditId: row.auditId, row };
   };
+
+  /** Policy without the dossier: enough to draw a password prompt. */
+  app.get(
+    "/api/share/:token/meta",
+    reportReadLimiter,
+    (req: Request<{ token: string }>, res) => {
+      const opened = openShare(req.params.token);
+      if (!opened) {
+        res
+          .status(404)
+          .json({ error: "That share link is not valid on this host." });
+        return;
+      }
+      if ("expired" in opened) {
+        res.status(410).json({
+          error: `That share link expired on ${opened.expired.slice(0, 10)}.`,
+          expiredAt: opened.expired,
+        });
+        return;
+      }
+      res.json({
+        passwordProtected: Boolean(opened.row.password),
+        allowDownload: opened.row.allowDownload,
+        watermark: opened.row.watermark,
+        expiresAt: opened.row.expiresAt,
+      });
+    },
+  );
 
   app.get(
     "/api/share/:token",
@@ -3378,13 +3630,20 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         return;
       }
       /* 410 rather than 404: the reader was given this link by somebody, and
-       "never existed" sends them back to ask for a new one while "expired"
-       tells them why. The date is in the message because that is the fact the
-       person forwarding it needs. */
+         "never existed" sends them back to ask for a new one while "expired"
+         tells them why. The date is in the message because that is the fact the
+         person forwarding it needs. */
       if ("expired" in opened) {
         res.status(410).json({
           error: `That share link expired on ${opened.expired.slice(0, 10)}.`,
           expiredAt: opened.expired,
+        });
+        return;
+      }
+      if (!passwordMatches(opened.row, sharePasswordFrom(req))) {
+        res.status(403).json({
+          error: "This share link is password protected.",
+          code: "share-password",
         });
         return;
       }
@@ -3419,9 +3678,13 @@ export function buildApp(deps: AppDeps = {}): express.Express {
         res.status(404).end();
         return;
       }
+      if (!passwordMatches(opened.row, sharePasswordFrom(req))) {
+        res.status(403).end();
+        return;
+      }
       /* The file is looked up under the audit the link names, never under a
-       second identifier supplied by the caller: a picture from another dossier
-       is not reachable through this link even if its name is known. */
+         second identifier supplied by the caller: a picture from another dossier
+         is not reachable through this link even if its name is known. */
       const bytes = readScreenshot(opened.auditId, req.params.file);
       if (!bytes) {
         res.status(404).end();

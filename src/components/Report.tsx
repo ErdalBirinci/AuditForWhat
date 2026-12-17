@@ -28,6 +28,7 @@ import {
   demoCanScan,
   type AuditSummary,
   type DeletionEntry,
+  type ShareOptions,
 } from "../api";
 import { isUnparsableSpam, splitUnparsable } from "../shared/unparsable";
 import {
@@ -43,7 +44,7 @@ import {
   dossierLanguageLabel,
   type DossierLanguage,
 } from "../lib/dossierLanguage";
-import type { SaveOutcome } from "../lib/pdf";
+import type { PdfBranding, SaveOutcome } from "../lib/pdf";
 import { endpoint, knownRuntime, probeRuntime } from "../api";
 import { authorizationHeader } from "../lib/token";
 import { compareAudits } from "../lib/compare";
@@ -56,6 +57,7 @@ import { Comparison } from "./Comparison";
 import { Findings } from "./Findings";
 import { Attestation } from "./Attestation";
 import { FindingsMatrix } from "./FindingsMatrix";
+import { PriorityMatrix } from "./PriorityMatrix";
 import { EvidenceCaptures } from "./EvidenceCaptures";
 import { Evidence } from "./Evidence";
 import { Remediation } from "./Remediation";
@@ -106,6 +108,43 @@ function splitLead(text: string): { lead: string; rest: string } {
   const rest = match?.[2];
   if (!lead) return { lead: trimmed, rest: "" };
   return { lead: lead.trim(), rest: (rest ?? "").trim() };
+}
+
+interface BrandingState {
+  title: string;
+  accent: string;
+  logo: string;
+}
+
+const BRANDING_KEY = "todiste:pdf-branding";
+
+function readBranding(): BrandingState {
+  const fallback: BrandingState = {
+    title: "",
+    accent: "#4063de",
+    logo: "",
+  };
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(BRANDING_KEY) ?? "");
+    if (!raw || typeof raw !== "object") return fallback;
+    const row = raw as Record<string, unknown>;
+    return {
+      title: typeof row.title === "string" ? row.title.slice(0, 80) : "",
+      accent:
+        typeof row.accent === "string" && /^#[0-9a-f]{6}$/i.test(row.accent)
+          ? row.accent
+          : fallback.accent,
+      logo:
+        typeof row.logo === "string" &&
+        /^data:image\/(png|jpeg);base64,/.test(row.logo) &&
+        row.logo.length < 500_000
+          ? row.logo
+          : "",
+    };
+  } catch {
+    return fallback;
+  }
 }
 
 function FrameworkTile({
@@ -337,6 +376,8 @@ export function Report({
   baseline,
   series,
   shareToken,
+  sharePassword,
+  sharePolicy,
   history = [],
 }: {
   result: AuditResult;
@@ -377,6 +418,10 @@ export function Report({
   /** The share token this report was opened under, when it came from a link.
    *  It is what lets the pictures load without an operator token. */
   shareToken?: string;
+  /** Password for a protected share link, forwarded to capture requests. */
+  sharePassword?: string;
+  /** Policy the share link carries: download switch and watermark. */
+  sharePolicy?: { allowDownload: boolean; watermark?: string | null };
   /** Stored audits, for the any-two comparison screen. */
   history?: AuditSummary[];
 }) {
@@ -406,7 +451,35 @@ export function Report({
      itself would be a second implementation of the same rule. */
   const [shareExpiresAt, setShareExpiresAt] = useState<string | null>(null);
   const [shareError, setShareError] = useState(false);
+  const [shareOptions, setShareOptions] = useState<{
+    passwordProtected: boolean;
+    allowDownload: boolean;
+    watermark: string | null;
+  } | null>(null);
+  const [shareTtlDays, setShareTtlDays] = useState(90);
+  const [sharePasswordInput, setSharePasswordInput] = useState("");
+  const [shareAllowDownload, setShareAllowDownload] = useState(true);
+  const [shareWatermark, setShareWatermark] = useState("");
+  const [branding, setBranding] = useState<BrandingState>(() => readBranding());
+  const [brandingError, setBrandingError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const canDownload = sharePolicy?.allowDownload !== false;
+  const pdfBranding = useMemo<PdfBranding>(
+    () => ({
+      title: branding.title.trim() || undefined,
+      accentHex: branding.accent || undefined,
+      logoDataUrl: branding.logo || undefined,
+    }),
+    [branding],
+  );
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(BRANDING_KEY, JSON.stringify(branding));
+    } catch {
+      // A full quota leaves the in-memory choice in force for this export.
+    }
+  }, [branding]);
   const [summaryExporting, setSummaryExporting] = useState(false);
   const [demoCopied, setDemoCopied] = useState(false);
   /**
@@ -488,8 +561,11 @@ export function Report({
    * readAnnexForExport.
    */
   const annexFor = useCallback(
-    () => readAnnexForExport(canDeliver, () => api.listAttestations(result.id)),
-    [canDeliver, result.id],
+    () =>
+      readAnnexForExport(canDeliver && !shareToken, () =>
+        api.listAttestations(result.id),
+      ),
+    [canDeliver, result.id, shareToken],
   );
 
   /*
@@ -510,7 +586,10 @@ export function Report({
     orderedAt: string;
   } | null>(null);
   useEffect(() => {
-    if (!canDeliver) return;
+    if (!canDeliver || shareToken) {
+      setOrderedIn(null);
+      return;
+    }
     let alive = true;
     void api
       .orderedLanguage(result.canonicalUrl || result.target)
@@ -526,7 +605,7 @@ export function Report({
     return () => {
       alive = false;
     };
-  }, [canDeliver, result.canonicalUrl, result.target]);
+  }, [canDeliver, result.canonicalUrl, result.target, shareToken]);
   /* Set when the operator decides this copy should read like the console
      rather than like the order. Deliberately not remembered: the next record
      they open asks the same question again, because the next record is
@@ -577,6 +656,7 @@ export function Report({
         priorDeletions,
         annex.annex,
         annex.unreadable,
+        pdfBranding,
       );
       const response = await fetch(endpoint("/api/deliver"), {
         method: "POST",
@@ -639,6 +719,7 @@ export function Report({
           shareToken,
           annex.annex,
           annex.unreadable,
+          pdfBranding,
         ),
       )
       .then((outcome) => {
@@ -655,6 +736,7 @@ export function Report({
   }, [
     annexFor,
     baseline,
+    pdfBranding,
     printLanguage,
     priorDeletions,
     releaseOffered,
@@ -671,7 +753,7 @@ export function Report({
     setSaved(null);
     void import("../lib/pdf")
       .then(({ exportExecutiveSummary }) =>
-        exportExecutiveSummary(result, printLanguage),
+        exportExecutiveSummary(result, printLanguage, pdfBranding),
       )
       .then((outcome) => {
         setSummaryExporting(false);
@@ -684,7 +766,7 @@ export function Report({
         setSummaryExporting(false);
         setExportError(err instanceof Error ? err.message : String(err));
       });
-  }, [printLanguage, releaseOffered, result]);
+  }, [pdfBranding, printLanguage, releaseOffered, result]);
 
   /** Create or revoke the read-only share link. */
   const toggleShare = useCallback(() => {
@@ -696,18 +778,33 @@ export function Report({
         .finally(() => {
           setShareLink(null);
           setShareExpiresAt(null);
+          setShareOptions(null);
+          setSharePasswordInput("");
         });
       return;
     }
     setShareError(false);
+    const options: ShareOptions = { ttlDays: shareTtlDays };
+    if (sharePasswordInput.length > 0) options.password = sharePasswordInput;
+    if (!shareAllowDownload) options.allowDownload = false;
+    if (shareWatermark.trim()) options.watermark = shareWatermark.trim();
     void api
-      .createShare(result.id)
+      .createShare(result.id, options)
       .then((outcome) => {
         setShareLink(`${window.location.origin}${outcome.path}`);
         setShareExpiresAt(outcome.expiresAt ?? null);
+        setShareOptions(outcome.options ?? null);
+        setSharePasswordInput("");
       })
       .catch(() => setShareError(true));
-  }, [result.id, shareLink]);
+  }, [
+    result.id,
+    shareAllowDownload,
+    shareLink,
+    sharePasswordInput,
+    shareTtlDays,
+    shareWatermark,
+  ]);
 
   const demoLink =
     typeof window !== "undefined" && demoCanScan()
@@ -906,6 +1003,13 @@ export function Report({
 
   return (
     <div className="space-y-5 pb-24 md:pb-0">
+      {sharePolicy?.watermark && (
+        <div className="share-watermark" aria-hidden="true">
+          {Array.from({ length: 18 }, (_, index) => (
+            <span key={index}>{sharePolicy.watermark}</span>
+          ))}
+        </div>
+      )}
       <h1 className="sr-only">
         {t("report.heading").replace("{target}", result.target)}
       </h1>
@@ -917,7 +1021,7 @@ export function Report({
       />
       <Masthead result={result} locale={locale} t={t} />
       <VerdictHero result={result} locale={locale} t={t} />
-      <IntegrityBadge result={result} t={t} />
+      <IntegrityBadge result={result} t={t} shareToken={shareToken} />
 
       {/* Score, then what it is made of, then the actions on it. */}
       <Overview result={result} t={t} />
@@ -938,7 +1042,7 @@ export function Report({
         <CompareAudits history={history} locale={locale} t={t} />
       )}
 
-      {!demoCanScan() && (
+      {!demoCanScan() && !shareToken && (
         <VerifyFixes auditId={result.id} onOpenAudit={onOpenAudit} t={t} />
       )}
 
@@ -949,7 +1053,7 @@ export function Report({
         auditId={result.id}
         slug={a11ySlug}
         provider={result.provider?.name ?? null}
-        enabled={canDeliver}
+        enabled={canDeliver && !shareToken}
         t={t}
       />
 
@@ -1018,83 +1122,91 @@ export function Report({
       </label>
 
       <div id="actions" className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={exporting}
-          onClick={runExport}
-          className="btn btn-primary"
-        >
-          <FileCode2 size={15} aria-hidden />
-          {exporting ? t("action.exporting") : t("action.exportPdf")}
-        </button>
-        <button
-          type="button"
-          disabled={summaryExporting}
-          onClick={runSummaryExport}
-          className="btn btn-secondary"
-        >
-          {summaryExporting ? t("action.exporting") : t("action.exportSummary")}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            releaseOffered();
-            setExportError(null);
-            void import("../lib/pdf")
-              .then(({ exportJson }) => exportJson(result))
-              .then((outcome) => {
-                if (outcome.kind !== "cancelled") {
-                  if (outcome.kind === "offered")
-                    offeredUrl.current = outcome.url;
-                  setSaved(outcome);
-                }
-              })
-              .catch((err: unknown) => {
-                setExportError(
-                  err instanceof Error ? err.message : String(err),
-                );
-              });
-          }}
-          className="btn btn-secondary"
-        >
-          {t("action.exportJson")}
-        </button>
-        {/* The same findings as a spreadsheet: the format the client's engineer
+        {canDownload && (
+          <>
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={runExport}
+              className="btn btn-primary"
+            >
+              <FileCode2 size={15} aria-hidden />
+              {exporting ? t("action.exporting") : t("action.exportPdf")}
+            </button>
+            <button
+              type="button"
+              disabled={summaryExporting}
+              onClick={runSummaryExport}
+              className="btn btn-secondary"
+            >
+              {summaryExporting
+                ? t("action.exporting")
+                : t("action.exportSummary")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                releaseOffered();
+                setExportError(null);
+                void import("../lib/pdf")
+                  .then(({ exportJson }) => exportJson(result))
+                  .then((outcome) => {
+                    if (outcome.kind !== "cancelled") {
+                      if (outcome.kind === "offered")
+                        offeredUrl.current = outcome.url;
+                      setSaved(outcome);
+                    }
+                  })
+                  .catch((err: unknown) => {
+                    setExportError(
+                      err instanceof Error ? err.message : String(err),
+                    );
+                  });
+              }}
+              className="btn btn-secondary"
+            >
+              {t("action.exportJson")}
+            </button>
+            {/* The same findings as a spreadsheet: the format the client's engineer
             sorts, filters and pastes into a tracker, which is the step after
             reading the PDF and the one where transcription errors enter. */}
-        <button
-          type="button"
-          onClick={() => {
-            releaseOffered();
-            setExportError(null);
-            void import("../lib/csv")
-              .then(({ exportFindingsCsv }) => exportFindingsCsv(result))
-              .then((outcome) => {
-                if (outcome.kind !== "cancelled") {
-                  if (outcome.kind === "offered")
-                    offeredUrl.current = outcome.url;
-                  setSaved(outcome);
-                }
-              })
-              .catch((err: unknown) => {
-                setExportError(
-                  err instanceof Error ? err.message : String(err),
-                );
-              });
-          }}
-          className="btn btn-secondary"
-        >
-          {t("action.exportCsv")}
-        </button>
-        <button
-          type="button"
-          onClick={toggleShare}
-          className="btn btn-secondary"
-        >
-          <Link2 size={15} aria-hidden />
-          {shareLink ? t("share.revoke") : t("share.action")}
-        </button>
-        {demoLink && (
+            <button
+              type="button"
+              onClick={() => {
+                releaseOffered();
+                setExportError(null);
+                void import("../lib/csv")
+                  .then(({ exportFindingsCsv }) => exportFindingsCsv(result))
+                  .then((outcome) => {
+                    if (outcome.kind !== "cancelled") {
+                      if (outcome.kind === "offered")
+                        offeredUrl.current = outcome.url;
+                      setSaved(outcome);
+                    }
+                  })
+                  .catch((err: unknown) => {
+                    setExportError(
+                      err instanceof Error ? err.message : String(err),
+                    );
+                  });
+              }}
+              className="btn btn-secondary"
+            >
+              {t("action.exportCsv")}
+            </button>
+          </>
+        )}
+        {!shareToken && (
+          <button
+            type="button"
+            onClick={toggleShare}
+            className="btn btn-secondary"
+          >
+            <Link2 size={15} aria-hidden />
+            {shareLink ? t("share.revoke") : t("share.action")}
+          </button>
+        )}
+        {demoLink && !shareToken && (
           <button
             type="button"
             className="btn btn-secondary"
@@ -1115,6 +1227,188 @@ export function Report({
           </button>
         )}
       </div>
+
+      {!shareToken && !shareLink && (
+        <details className="panel p-4">
+          <summary className="cursor-pointer text-[13px] font-medium">
+            {t("share.options")}
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label>
+              <span className="label mb-1.5 block">{t("share.ttl")}</span>
+              <select
+                className="field !min-h-[38px] !py-1.5 text-[13px]"
+                value={shareTtlDays}
+                onChange={(event) =>
+                  setShareTtlDays(Number(event.target.value))
+                }
+              >
+                {[7, 30, 90, 365].map((days) => (
+                  <option key={days} value={days}>
+                    {t("share.days").replace("{n}", String(days))}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="label mb-1.5 block">
+                {t("share.passwordOptional")}
+              </span>
+              <input
+                type="password"
+                autoComplete="new-password"
+                className="field !min-h-[38px] !py-1.5 text-[13px]"
+                value={sharePasswordInput}
+                maxLength={100}
+                onChange={(event) => setSharePasswordInput(event.target.value)}
+                placeholder={t("share.passwordPlaceholder")}
+              />
+            </label>
+            <label>
+              <span className="label mb-1.5 block">{t("share.watermark")}</span>
+              <input
+                type="text"
+                className="field !min-h-[38px] !py-1.5 text-[13px]"
+                value={shareWatermark}
+                maxLength={120}
+                onChange={(event) => setShareWatermark(event.target.value)}
+                placeholder={t("share.watermarkPlaceholder")}
+              />
+            </label>
+            <label className="flex items-start gap-2 self-end pb-2 text-[12.5px]">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-[var(--color-accent)]"
+                checked={shareAllowDownload}
+                onChange={(event) =>
+                  setShareAllowDownload(event.target.checked)
+                }
+              />
+              <span>{t("share.allowDownload")}</span>
+            </label>
+          </div>
+          <p className="mt-2 text-[12px] leading-relaxed text-ink-3">
+            {t("share.optionsHint")}
+          </p>
+        </details>
+      )}
+
+      {!shareToken && canDownload && (
+        <details className="panel p-4">
+          <summary className="cursor-pointer text-[13px] font-medium">
+            {t("branding.title")}
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label>
+              <span className="label mb-1.5 block">
+                {t("branding.reportTitle")}
+              </span>
+              <input
+                type="text"
+                className="field !min-h-[38px] !py-1.5 text-[13px]"
+                value={branding.title}
+                maxLength={80}
+                onChange={(event) =>
+                  setBranding((current) => ({
+                    ...current,
+                    title: event.target.value,
+                  }))
+                }
+                placeholder={t("branding.reportTitlePlaceholder")}
+              />
+            </label>
+            <label>
+              <span className="label mb-1.5 block">{t("branding.accent")}</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  className="h-10 w-14 rounded border border-line bg-surface p-1"
+                  value={branding.accent}
+                  onChange={(event) =>
+                    setBranding((current) => ({
+                      ...current,
+                      accent: event.target.value,
+                    }))
+                  }
+                  aria-label={t("branding.accent")}
+                />
+                <span className="font-mono text-[12px] text-ink-2">
+                  {branding.accent}
+                </span>
+              </div>
+            </label>
+            <div className="sm:col-span-2">
+              <span className="label mb-1.5 block">{t("branding.logo")}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="pdf-branding-logo"
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (!file) return;
+                    if (!["image/png", "image/jpeg"].includes(file.type)) {
+                      setBrandingError(t("branding.logoType"));
+                      return;
+                    }
+                    if (file.size > 250 * 1024) {
+                      setBrandingError(t("branding.logoSize"));
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === "string") {
+                        setBranding((current) => ({
+                          ...current,
+                          logo: reader.result as string,
+                        }));
+                        setBrandingError(null);
+                      }
+                    };
+                    reader.onerror = () =>
+                      setBrandingError(t("branding.logoRead"));
+                    reader.readAsDataURL(file);
+                  }}
+                />
+                <label
+                  htmlFor="pdf-branding-logo"
+                  className="btn btn-secondary !min-h-[36px] !px-3 text-[13px]"
+                >
+                  {t("branding.chooseLogo")}
+                </label>
+                {branding.logo && (
+                  <>
+                    <img
+                      src={branding.logo}
+                      alt=""
+                      className="h-9 max-w-[140px] rounded border border-line-soft bg-white object-contain p-1"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-quiet !min-h-[36px] !px-3 text-[12.5px]"
+                      onClick={() =>
+                        setBranding((current) => ({ ...current, logo: "" }))
+                      }
+                    >
+                      {t("branding.removeLogo")}
+                    </button>
+                  </>
+                )}
+              </div>
+              {brandingError && (
+                <p className="mt-1.5 text-[12px] text-fail" role="status">
+                  {brandingError}
+                </p>
+              )}
+              <p className="mt-1.5 text-[12px] text-ink-3">
+                {t("branding.logoHint")}
+              </p>
+            </div>
+          </div>
+        </details>
+      )}
 
       {/* Apart from the exports, and behind its own confirmation: this is the
           only control on the page that removes the record rather than reading
@@ -1231,6 +1525,22 @@ export function Report({
               )}
             </p>
           )}
+          {shareOptions && (
+            <p className="mt-1 text-[12px] text-ink-2">
+              {[
+                shareOptions.passwordProtected ? t("share.optPassword") : null,
+                shareOptions.allowDownload ? null : t("share.optNoDownload"),
+                shareOptions.watermark
+                  ? t("share.optWatermark").replace(
+                      "{text}",
+                      shareOptions.watermark,
+                    )
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </div>
       )}
       {shareError && !shareLink && (
@@ -1305,7 +1615,7 @@ export function Report({
           address field because the address on the order form and the person
           actually waiting for the mail are not reliably the same thing, and
           this is the last point at which a wrong one can be caught. */}
-      {canDeliver && (
+      {canDeliver && !shareToken && (
         <form
           onSubmit={(event) => void deliver(event)}
           className="panel flex flex-wrap items-end gap-3 p-4"
@@ -1364,14 +1674,18 @@ export function Report({
         </Notice>
       )}
 
-      {!demoCanScan() && <Integrations auditId={result.id} t={t} />}
+      {!demoCanScan() && !shareToken && (
+        <Integrations auditId={result.id} t={t} />
+      )}
 
       <MobileActionBar
         onExport={runExport}
         onShare={toggleShare}
-        onNewAudit={onNewAudit}
+        onNewAudit={shareToken ? undefined : onNewAudit}
         exporting={exporting}
         shareActive={Boolean(shareLink)}
+        showExport={canDownload}
+        showShare={!shareToken}
         t={t}
       />
 
@@ -1522,6 +1836,7 @@ export function Report({
             locale={locale}
             t={t}
             shareToken={shareToken}
+            sharePassword={sharePassword}
           />
         </Section>
       )}
@@ -1608,6 +1923,7 @@ export function Report({
 
       <Section id="findings" title={t("section.findings")}>
         <FindingsMatrix frameworks={result.frameworks} locale={locale} t={t} />
+        <PriorityMatrix frameworks={result.frameworks} t={t} />
         <div className="mt-6 border-t border-line pt-6">
           <Findings
             frameworks={result.frameworks}
@@ -1616,22 +1932,25 @@ export function Report({
             auditId={result.id}
             pages={result.crawl.pages}
             shareToken={shareToken}
+            sharePassword={sharePassword}
           />
         </div>
       </Section>
 
-      <Section
-        title={t("section.attestation")}
-        description={t("attestation.note")}
-      >
-        <Attestation
-          auditId={result.id}
-          frameworks={result.frameworks}
-          measured={result.scorecard.overall}
-          locale={locale}
-          t={t}
-        />
-      </Section>
+      {!shareToken && (
+        <Section
+          title={t("section.attestation")}
+          description={t("attestation.note")}
+        >
+          <Attestation
+            auditId={result.id}
+            frameworks={result.frameworks}
+            measured={result.scorecard.overall}
+            locale={locale}
+            t={t}
+          />
+        </Section>
+      )}
 
       <Section
         title={t("section.trackers")}
@@ -2972,7 +3291,7 @@ export function Report({
         title={t("section.evidence")}
         description={result.seal.verificationInstructions}
       >
-        <Evidence result={result} t={t} />
+        <Evidence result={result} t={t} shareToken={shareToken} />
       </Section>
 
       {restoreRefusals.length > 0 && (
@@ -3065,9 +3384,11 @@ export function Report({
         </Section>
       )}
 
-      <Section title={t("section.remediation")}>
-        <Remediation result={result} t={t} />
-      </Section>
+      {!shareToken && (
+        <Section title={t("section.remediation")}>
+          <Remediation result={result} t={t} />
+        </Section>
+      )}
 
       <Section title={t("section.limitations")}>
         {result.scope && (
