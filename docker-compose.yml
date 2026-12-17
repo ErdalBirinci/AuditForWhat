@@ -14,8 +14,11 @@ services:
     build: .
     image: todiste/engine:local
     restart: unless-stopped
+    # A literal port on purpose: Cloady's compose parser refuses an interpolated
+    # one ("ports must be port, published:port"), and the image listens on 5181
+    # wherever it runs. Set AUDIT_PORT has no effect here any more.
     ports:
-      - "${AUDIT_PORT:-5181}:5181"
+      - "5181:5181"
     env_file:
       - .env
     environment:
@@ -24,7 +27,6 @@ services:
       DATA_DIR: /data
       SA_PERSIST_DIR: /data/audits
       SERVE_UI: /app/dist
-      SA_API_TOKEN: ${SA_API_TOKEN:?set SA_API_TOKEN in .env before starting this container}
     volumes:
       - auditor-data:/data
     # The browser transport wants more than the Docker default of 64MB of
