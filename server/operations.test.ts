@@ -142,11 +142,11 @@ describe("operational routes", () => {
       assert.match(metrics.headers.get("content-type") ?? "", /text\/plain/);
       const text = await metrics.text();
       for (const name of [
-        "todiste_audits_started_total",
-        "todiste_audits_interrupted_total",
-        "todiste_queue_running",
-        "todiste_store_audits",
-        "todiste_uptime_seconds",
+        "auditforwhat_audits_started_total",
+        "auditforwhat_audits_interrupted_total",
+        "auditforwhat_queue_running",
+        "auditforwhat_store_audits",
+        "auditforwhat_uptime_seconds",
       ]) {
         assert.match(text, new RegExp(`^${name} \\d+`, "m"));
       }
@@ -303,7 +303,7 @@ describe("bulk triage and tracker exports", () => {
           contentType: string;
           content: string;
         }>(res);
-        assert.equal(body.filename, `todiste-example.eu-${tracker}.csv`);
+        assert.equal(body.filename, `auditforwhat-example.eu-${tracker}.csv`);
         assert.match(body.contentType, /text\/csv/);
         assert.ok(body.content.startsWith(header));
         assert.match(body.content, /GDPR-A5C/);

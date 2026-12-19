@@ -94,8 +94,8 @@ export const CRITICAL_PAGES: CriticalPage[] = [
  * The address a page is served at, given an origin that already carries the
  * mount path.
  *
- * The site is a project page: the origin ends in `/todiste` and the pages
- * hang below it, so joining the two naively produces `/todistecompliance/`
+ * The site is a project page: the origin ends in `/AuditForWhat` and the pages
+ * hang below it, so joining the two naively produces `/AuditForWhatcompliance/`
  * — a 404 that reads like a missing page rather than a missing slash.
  */
 export function pageUrl(origin: string, path: string): string {
@@ -264,7 +264,7 @@ async function read(url: string): Promise<{ status: number; body: string }> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: {
       "cache-control": "no-cache",
-      "user-agent": "todiste-live-verifier/1.0",
+      "user-agent": "auditforwhat-live-verifier/1.0",
     },
   });
   return { status: response.status, body: await response.text() };

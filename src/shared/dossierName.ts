@@ -1,6 +1,6 @@
 /**
  * The file name the dossier ships under: the audited domain, the product's
- * name, the day the audit ran — `selfhack.ai_Sovereign_Audit_Result_2026-10-16.pdf`.
+ * name, the day the audit ran — `selfhack.ai_AuditForWhat_Audit_Result_2026-10-16.pdf`.
  *
  * The domain rather than the audit id because that is what the file is
  * filed under weeks later ("the selfhack report") — the id is one string of
@@ -35,5 +35,5 @@ export function dossierFilename(
       .replace(/[-.]+$/, "") || "site";
   const day =
     /^\d{4}-\d{2}-\d{2}/.exec(String(finishedAt ?? ""))?.[0] ?? "undated";
-  return `${domain}_Sovereign_Audit_Result_${day}.pdf`;
+  return `${domain}_AuditForWhat_Audit_Result_${day}.pdf`;
 }

@@ -8,7 +8,7 @@ export const LOCALES: { id: Locale; label: string; native: string }[] = [
 type Dict = Record<string, string>;
 
 const en: Dict = {
-  "app.name": "Todiste",
+  "app.name": "AuditForWhat",
   "app.tagline":
     "Regulatory compliance and web telemetry for teams that have to prove it.",
   "app.description":
@@ -88,7 +88,7 @@ const en: Dict = {
   "masthead.duration": "Duration",
   "masthead.issuedBy": "Issued by",
 
-  "pdf.letterhead": "Todiste - regulatory compliance dossier",
+  "pdf.letterhead": "AuditForWhat - regulatory compliance dossier",
   "pdf.benchmark": "Median of the last {count} dossiers: {median}/100",
   "pdf.preparedBy": "Prepared by {provider}",
   "pdf.footer.brand": "{brand} - {id} - page {page} of {pages}",
@@ -124,7 +124,7 @@ const en: Dict = {
   "pdf.disallows": "disallow rule(s)",
   "pdf.trackersIntro":
     "{n} distinct third-party resource(s) were referenced by the crawled pages. {m} vendor(s) are established outside the Union and require a Chapter V transfer tool.",
-  "pdf.footer": "Todiste - {id} - page {page} of {pages}",
+  "pdf.footer": "AuditForWhat - {id} - page {page} of {pages}",
 
   /* The dossier's own vocabulary. These strings are longer than the screen's
      because paper has no tooltip, no hover and no expand: a section has to
@@ -1373,7 +1373,7 @@ const en: Dict = {
   "landing.shots.2.alt":
     "The findings section: a severity matrix per instrument, verdict filters, and rows such as GDPR-A13 Non-conforming.",
   "landing.shots.3.caption":
-    "The same dossier as PDF: eleven pages in print layout — the exact document the customer receives by email.",
+    "The same dossier as PDF: print layout — the exact document the customer receives by email.",
   "landing.shots.3.alt":
     "The first page of the PDF dossier: letterhead, the 47 out of 100 verdict, score bars by instrument and the territoriality section.",
   "landing.lightbox.expand": "Open full size",
@@ -1502,7 +1502,7 @@ const en: Dict = {
   "landing.footer.product": "Product",
   "landing.footer.legalHeading": "Legal",
   "landing.footer.contact": "Contact",
-  "landing.footer.rights": "© {year} Todiste*. All rights reserved.",
+  "landing.footer.rights": "© {year} AuditForWhat*. All rights reserved.",
   "landing.footer.status": "Evidence sealed locally",
   "landing.footer.place": "Built and operated in Berlin, Germany.",
   "landing.footer.cookies": "Cookies",
@@ -1511,7 +1511,7 @@ const en: Dict = {
   "landing.footer.price":
     "{price} all taxes included. Delivery within 24 hours to the address you give. Questions before you order:",
   "landing.footer.note":
-    "Todiste. The audit reads public pages only and never submits a form, signs in, or types into a field.",
+    "AuditForWhat. The audit reads public pages only and never submits a form, signs in, or types into a field.",
 
   "landing.preview.badge": "Non-conforming",
   "landing.preview.aria": "Overall score {score} out of 100",
@@ -1693,7 +1693,7 @@ const en: Dict = {
   "invoice.documentTitle": "Invoice",
   "invoice.billTo": "Billed to",
   "invoice.payment": "Payment details",
-  "invoice.footer": "Issued from the Todiste console",
+  "invoice.footer": "Issued from the AuditForWhat console",
   "invoice.taxId": "Tax ID",
   "invoice.sellerFallback": "Your company",
   "section.scope": "Scope and exclusions",

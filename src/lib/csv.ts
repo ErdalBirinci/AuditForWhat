@@ -73,7 +73,7 @@ export function findingsCsv(result: AuditResult): string {
 /** The dossier's file name with the product and the format swapped. */
 export function findingsFilename(result: AuditResult): string {
   return dossierFilename(result.target, result.finishedAt)
-    .replace(/_Sovereign_Audit_Result_/, "_Sovereign_Findings_")
+    .replace(/_AuditForWhat_Audit_Result_/, "_AuditForWhat_Findings_")
     .replace(/\.pdf$/, ".csv");
 }
 

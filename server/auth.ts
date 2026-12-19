@@ -236,7 +236,7 @@ export function requireOperator(
     next();
     return;
   }
-  res.setHeader("WWW-Authenticate", 'Bearer realm="todiste"');
+  res.setHeader("WWW-Authenticate", 'Bearer realm="auditforwhat"');
   res.status(401).json({
     error:
       "This audit service requires an operator token. Send it as `Authorization: Bearer <token>`; the token is SA_API_TOKEN on the server, or one of the tokens in SA_API_TOKENS.",

@@ -30,7 +30,7 @@ process.env.SA_API_TOKEN = "";
 
 const { serve } = await import("./testkit");
 
-const UI_DIR = join(tmpdir(), "todiste-proxy-guard-ui");
+const UI_DIR = join(tmpdir(), "auditforwhat-proxy-guard-ui");
 mkdirSync(UI_DIR, { recursive: true });
 writeFileSync(
   join(UI_DIR, "index.html"),

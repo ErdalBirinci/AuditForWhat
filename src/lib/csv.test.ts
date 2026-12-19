@@ -69,7 +69,7 @@ describe("findingsCsv", () => {
     const name = findingsFilename(sample);
     assert.match(
       name,
-      /^example\.com_Sovereign_Findings_\d{4}-\d{2}-\d{2}\.csv$/,
+      /^example\.com_AuditForWhat_Findings_\d{4}-\d{2}-\d{2}\.csv$/,
     );
   });
 });

@@ -241,7 +241,7 @@ function hud(ctx: Ctx, index: number, now: number): void {
   const blink = Math.floor(now / 500) % 2 === 0;
   if (blink) px(ctx, PIXEL_WIDTH - 32, 7, 4, 4, C.red);
   text(ctx, "REC", PIXEL_WIDTH - 24, 6, blink ? C.dim : C.faint);
-  text(ctx, "TODISTE", 8, PIXEL_HEIGHT - 10, C.faint);
+  text(ctx, "AUDITFORWHAT", 8, PIXEL_HEIGHT - 10, C.faint);
   text(ctx, "320X180", PIXEL_WIDTH - 50, PIXEL_HEIGHT - 10, C.faint);
 }
 

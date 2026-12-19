@@ -1101,7 +1101,7 @@ async function buildDossier(
   doc.setFontSize(7.5);
   doc.setTextColor(...LABEL);
   // `toUpperCase`, not the locale-aware variant: the letterhead carries the
-  // product's name, and a Turkish locale upper-cases the i in "Sovereign" into
+  // product's name, and a Turkish locale upper-cases the i in "AuditForWhat" into
   // an İ — a misspelled brand on the first line of a paid document.
   doc.text((customTitle ?? t("pdf.letterhead")).toUpperCase(), MARGIN, w.y);
   w.y += 22;
@@ -3497,13 +3497,13 @@ async function buildDossier(
   doc.setProperties({
     title: `${host} - ${customTitle ?? t("pdf.letterhead")}`,
     subject: `${result.id} - ${t("dossier.summary")}: ${result.scorecard.overall}/100 (${vLabel(result.scorecard.verdict)})`,
-    author: result.provider?.name?.trim() || "Todiste",
+    author: result.provider?.name?.trim() || "AuditForWhat",
     keywords: [
       result.canonicalUrl,
       ...result.territoriality.binding.map((id) => FRAMEWORK_SHORT[id]),
       result.seal.root,
     ].join(", "),
-    creator: `${result.provider?.name?.trim() || "Todiste"} ${result.version}`,
+    creator: `${result.provider?.name?.trim() || "AuditForWhat"} ${result.version}`,
   });
 
   // Footer on every page
@@ -3757,7 +3757,7 @@ export async function saveBlob(
 function downloadViaNavigation(blob: Blob, filename: string): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     try {
-      const frameName = `sovereign-dl-${Math.random().toString(36).slice(2, 10)}`;
+      const frameName = `auditforwhat-dl-${Math.random().toString(36).slice(2, 10)}`;
       const frame = document.createElement("iframe");
       // Hidden but not `display: none`: some engines refuse to load a frame that
       // is not rendered at all, and a download silently never happens.
@@ -3891,7 +3891,7 @@ export function exportJson(result: AuditResult): Promise<SaveOutcome> {
   );
   // Same save path as the dossier. One behaviour for two buttons, so neither
   // can regress into the other's bug.
-  return saveBlob(blob, `sovereign-audit-${result.id}.json`);
+  return saveBlob(blob, `auditforwhat-audit-${result.id}.json`);
 }
 
 /**

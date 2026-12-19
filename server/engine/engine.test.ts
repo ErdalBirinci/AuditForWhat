@@ -49,19 +49,19 @@ describe("robots.txt parsing", () => {
         "Disallow: /private/",
         "Disallow: /tmp",
         "",
-        "User-agent: Todiste",
+        "User-agent: AuditForWhat",
         "Disallow: /audit-only/",
         "Crawl-delay: 2",
         "",
         "Sitemap: https://example.com/sitemap.xml",
       ].join("\n"),
-      "Todiste/1.0",
+      "AuditForWhat/1.0",
     );
 
     assert.deepEqual(rules.disallow, ["/audit-only/"]);
     assert.equal(rules.crawlDelay, 2);
     assert.deepEqual(rules.sitemaps, ["https://example.com/sitemap.xml"]);
-    assert.equal(rules.matchedAgent, "todiste");
+    assert.equal(rules.matchedAgent, "auditforwhat");
   });
 
   test("falls back to the wildcard block and strips comments", () => {

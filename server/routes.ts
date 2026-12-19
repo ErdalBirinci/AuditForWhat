@@ -453,7 +453,7 @@ function deliveryBody(
     "observed — the report says so in its own limits section rather",
     "than leaving it to be inferred.",
     "",
-    "— Todiste",
+    "— AuditForWhat",
   ].join("\n");
 }
 
@@ -847,7 +847,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     {
       path: "/api/knowledge/trackers",
       csv: "/api/knowledge/trackers.csv",
-      file: "todiste-trackers.csv",
+      file: "auditforwhat-trackers.csv",
       rows: trackerKnowledge,
       csvBody: trackersCsv,
       key: "trackers" as const,
@@ -855,7 +855,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     {
       path: "/api/knowledge/cookies",
       csv: "/api/knowledge/cookies.csv",
-      file: "todiste-cookies.csv",
+      file: "auditforwhat-cookies.csv",
       rows: cookieKnowledge,
       csvBody: cookiesCsv,
       key: "cookies" as const,
@@ -2028,7 +2028,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader(
       "content-disposition",
-      `attachment; filename="todiste-store-${day}.json"`,
+      `attachment; filename="auditforwhat-store-${day}.json"`,
     );
     res.setHeader("cache-control", "no-store");
 
@@ -2949,7 +2949,7 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     files.push({
       name: "README.txt",
       data: [
-        "Todiste evidence bundle",
+        "AuditForWhat evidence bundle",
         "",
         "dossier.json  the sealed record: ledger, seal and findings.",
         "captures/     the rendered pages the record refers to.",
@@ -3172,12 +3172,12 @@ export function buildApp(deps: AppDeps = {}): express.Express {
     }
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="todiste-${audit.id}.json"`,
+      `attachment; filename="auditforwhat-${audit.id}.json"`,
     );
     const attestations = readAttestations(audit.id);
     res.json({
       exportedAt: new Date().toISOString(),
-      generator: `Todiste ${config.version}`,
+      generator: `AuditForWhat ${config.version}`,
       audit,
       ...(attestations && attestations.entries.length > 0
         ? { attestations }

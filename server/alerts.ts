@@ -163,7 +163,7 @@ export async function testAlertWebhook(override?: unknown): Promise<{
     return { sent: false, reason: "No webhook is configured." };
   }
   return postWebhook(endpoint, {
-    text: "Todiste alert test — the webhook is configured correctly.",
+    text: "AuditForWhat alert test — the webhook is configured correctly.",
     test: true,
     at: new Date().toISOString(),
   });
@@ -206,7 +206,7 @@ export async function notifyDueSoon(
       return `- ${entry.findingId}${entry.owner ? ` (${entry.owner})` : ""} — due ${entry.dueDate}${late ? " · overdue" : ""}`;
     });
   return postWebhook(endpoint, {
-    text: `Todiste due soon — ${audit.canonicalUrl}: ${due.length} accepted finding(s) due.\n${lines.join("\n")}`,
+    text: `AuditForWhat due soon — ${audit.canonicalUrl}: ${due.length} accepted finding(s) due.\n${lines.join("\n")}`,
     target: audit.canonicalUrl,
     auditId: audit.id,
     score: audit.scorecard.overall,

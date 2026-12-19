@@ -116,7 +116,7 @@ interface BrandingState {
   logo: string;
 }
 
-const BRANDING_KEY = "todiste:pdf-branding";
+const BRANDING_KEY = "auditforwhat:pdf-branding";
 
 function readBranding(): BrandingState {
   const fallback: BrandingState = {

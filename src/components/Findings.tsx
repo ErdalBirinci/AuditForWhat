@@ -585,7 +585,8 @@ export function Findings({
     }
     try {
       const raw = JSON.parse(
-        window.localStorage.getItem(`todiste:triage-views:${auditId}`) ?? "[]",
+        window.localStorage.getItem(`auditforwhat:triage-views:${auditId}`) ??
+          "[]",
       );
       setSavedViews(Array.isArray(raw) ? (raw as SavedView[]) : []);
     } catch {
@@ -599,7 +600,7 @@ export function Findings({
       if (!auditId || typeof window === "undefined") return;
       try {
         window.localStorage.setItem(
-          `todiste:triage-views:${auditId}`,
+          `auditforwhat:triage-views:${auditId}`,
           JSON.stringify(next),
         );
       } catch {

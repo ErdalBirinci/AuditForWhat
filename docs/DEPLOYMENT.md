@@ -80,7 +80,7 @@ the same either way.
 
    ```bash
    gh repo create ErdalBirinci/AuditForWhat --public \
-     --description "Codeforwhat — website compliance audit"
+     --description "AuditForWhat — website compliance audit"
    ```
 
    `AuditForWhat` is a _project_ page: it is served from

@@ -1,4 +1,4 @@
-# Todiste, documented
+# AuditForWhat, documented
 
 This is the map. It exists so that a question about the system has one place to
 land in, rather than being answered half from `README.md`, half from a code

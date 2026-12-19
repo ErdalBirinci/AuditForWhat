@@ -12,7 +12,7 @@
 services:
   auditor:
     build: .
-    image: todiste/engine:local
+    image: auditforwhat/engine:local
     restart: unless-stopped
     # A literal port on purpose: Cloady's compose parser refuses an interpolated
     # one ("ports must be port, published:port"), and the image listens on 5181

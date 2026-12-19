@@ -57,7 +57,7 @@ export function buildDigest(
     inside.reduce((sum, audit) => sum + audit.score, 0) / inside.length,
   );
   const lines = [
-    `Todiste - the last ${windowDays} day(s)`,
+    `AuditForWhat - the last ${windowDays} day(s)`,
     "",
     `${inside.length} audit(s) across ${byTarget.size} target(s). Average score ${average}/100.`,
     `${schedules.length} scheduled target(s) armed.`,
@@ -101,7 +101,7 @@ export function buildDigest(
   );
 
   return {
-    subject: `Todiste weekly digest - ${inside.length} audit(s), average ${average}/100`,
+    subject: `AuditForWhat weekly digest - ${inside.length} audit(s), average ${average}/100`,
     text: lines.join("\n"),
     audits: inside.length,
     targets: byTarget.size,

@@ -168,8 +168,9 @@ export function copyDue(
   let newest = 0;
   try {
     for (const name of readdirSync(dir)) {
-      if (!name.startsWith("todiste-store-") || !name.endsWith(".json"))
-        continue;
+      // Any engine backup prefix counts, including copies written before a
+      // rename: an older copy must still stop a second one from being taken.
+      if (!/^[a-z0-9][a-z0-9-]*-store-.*\.json$/.test(name)) continue;
       const at = statSync(join(dir, name)).mtimeMs;
       if (at > newest) newest = at;
     }
@@ -233,7 +234,7 @@ export function prune(
   maxBytes = MAX_BYTES,
 ): string[] {
   const copies = readdirSync(dir)
-    .filter((name) => /^todiste-store-.*\.json$/.test(name))
+    .filter((name) => /^[a-z0-9][a-z0-9-]*-store-.*\.json$/.test(name))
     .sort()
     .reverse();
   const removed: string[] = [];
@@ -276,7 +277,7 @@ export async function writeBackup(): Promise<BackupResult> {
   mkdirSync(dir, { recursive: true });
 
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const file = join(dir, `todiste-store-${stamp}.json`);
+  const file = join(dir, `auditforwhat-store-${stamp}.json`);
   // The file is truncated before the first append, so a failed run leaves an
   // obviously partial copy rather than a mixture of two.
   writeFileSync(file, "");

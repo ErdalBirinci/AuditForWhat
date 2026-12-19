@@ -12,7 +12,7 @@ import { after, test } from "node:test";
  * which is what makes that honest rather than a race with another suite.
  */
 
-const root = mkdtempSync(join(tmpdir(), "todiste-retention-"));
+const root = mkdtempSync(join(tmpdir(), "auditforwhat-retention-"));
 const audits = join(root, "audits");
 const data = join(root, "data");
 mkdirSync(audits, { recursive: true });

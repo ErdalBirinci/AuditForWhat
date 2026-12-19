@@ -115,31 +115,34 @@ export function Operations({ locale, t }: { locale: Locale; t: T }) {
       {
         label: t("operations.started"),
         value:
-          metrics.todiste_audits_started_total ?? status?.stats?.started ?? 0,
+          metrics.auditforwhat_audits_started_total ??
+          status?.stats?.started ??
+          0,
       },
       {
         label: t("operations.done"),
-        value: metrics.todiste_audits_done_total ?? status?.stats?.done ?? 0,
+        value:
+          metrics.auditforwhat_audits_done_total ?? status?.stats?.done ?? 0,
       },
       {
         label: t("operations.running"),
         value:
-          metrics.todiste_audits_running ??
-          metrics.todiste_queue_running ??
+          metrics.auditforwhat_audits_running ??
+          metrics.auditforwhat_queue_running ??
           status?.stats?.running ??
           0,
       },
       {
         label: t("operations.queued"),
-        value: metrics.todiste_queue_queued ?? status?.stats?.queued ?? 0,
+        value: metrics.auditforwhat_queue_queued ?? status?.stats?.queued ?? 0,
       },
       {
         label: t("operations.store"),
-        value: metrics.todiste_store_audits ?? 0,
+        value: metrics.auditforwhat_store_audits ?? 0,
       },
       {
         label: t("operations.uptime"),
-        value: metrics.todiste_uptime_seconds ?? 0,
+        value: metrics.auditforwhat_uptime_seconds ?? 0,
         seconds: true,
       },
     ],

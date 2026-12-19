@@ -226,12 +226,12 @@ describe("dossierAttachment", () => {
     const day = String(audit.finishedAt ?? "").slice(0, 10);
     assert.equal(
       filename,
-      `example.com_Sovereign_Audit_Result_${day}.pdf`,
+      `example.com_AuditForWhat_Audit_Result_${day}.pdf`,
       "the dossier's file name no longer carries the domain, the product and the audit day in that order",
     );
     assert.match(
       filename,
-      /^example\.com_Sovereign_Audit_Result_\d{4}-\d{2}-\d{2}\.pdf$/,
+      /^example\.com_AuditForWhat_Audit_Result_\d{4}-\d{2}-\d{2}\.pdf$/,
     );
     assert.equal(
       bytes.subarray(0, 5).toString("latin1"),

@@ -73,7 +73,7 @@ export async function buildInvoicePdf(
     title: `${t("invoice.documentTitle")} ${invoice.number}`,
     subject: invoice.buyer.name,
     author: invoice.seller.name,
-    creator: "Todiste",
+    creator: "AuditForWhat",
   });
 
   type TextOptions = {

@@ -27,7 +27,7 @@ import { after, describe, it } from "node:test";
  * the claim the product makes — chain, root and HMAC still verify — and that a
  * copy whose seal no longer matches its ledger is refused rather than stored.
  */
-const ROOT = mkdtempSync(join(tmpdir(), "todiste-restore-"));
+const ROOT = mkdtempSync(join(tmpdir(), "auditforwhat-restore-"));
 const KEY = "restore-drill-operator-key";
 
 process.env.SA_PERSIST = "1";
@@ -161,7 +161,7 @@ describe("restoring a scheduled backup", () => {
     mkdirSync(dir, { recursive: true });
     for (const day of ["01", "02", "03", "04"]) {
       writeFileSync(
-        join(dir, `todiste-store-2026-11-${day}T00-00-00.json`),
+        join(dir, `auditforwhat-store-2026-11-${day}T00-00-00.json`),
         Buffer.alloc(100),
       );
     }
@@ -170,8 +170,8 @@ describe("restoring a scheduled backup", () => {
 
     // Two 100-byte copies fit 250 bytes; the newest is kept regardless.
     assert.deepEqual(readdirSync(dir).sort(), [
-      "todiste-store-2026-11-03T00-00-00.json",
-      "todiste-store-2026-11-04T00-00-00.json",
+      "auditforwhat-store-2026-11-03T00-00-00.json",
+      "auditforwhat-store-2026-11-04T00-00-00.json",
     ]);
   });
   it("takes the boot copy only when the newest is older than the interval", () => {
@@ -184,7 +184,7 @@ describe("restoring a scheduled backup", () => {
     mkdirSync(dir, { recursive: true });
     assert.equal(copyDue(dir, day), true, "an empty directory owed no copy");
 
-    const copy = join(dir, "todiste-store-2026-11-17T00-00-00.json");
+    const copy = join(dir, "auditforwhat-store-2026-11-17T00-00-00.json");
     writeFileSync(copy, "{}");
     assert.equal(
       copyDue(dir, day),

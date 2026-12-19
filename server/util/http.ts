@@ -526,7 +526,7 @@ export async function request(
     ...config.crawl.extraHeaders,
     ...(auditCredentials()?.headers ?? {}),
     ...(opts.headers ?? {}),
-    "user-agent": opts.userAgent ?? "Todiste/1.0 (compliance-audit)",
+    "user-agent": opts.userAgent ?? "AuditForWhat/1.0 (compliance-audit)",
     accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
   };
   const operatorCookies = [

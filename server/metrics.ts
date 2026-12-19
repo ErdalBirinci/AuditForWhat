@@ -31,91 +31,91 @@ export function renderMetrics(options: { demoResults: number }): string {
   };
 
   metric(
-    "todiste_audits_started_total",
+    "auditforwhat_audits_started_total",
     "Audits started since this process booted.",
     "counter",
     counters.started,
   );
   metric(
-    "todiste_audits_done_total",
+    "auditforwhat_audits_done_total",
     "Audits finished successfully since this process booted.",
     "counter",
     counters.done,
   );
   metric(
-    "todiste_audits_failed_total",
+    "auditforwhat_audits_failed_total",
     "Audits that failed since this process booted.",
     "counter",
     counters.failed,
   );
   metric(
-    "todiste_audits_cancelled_total",
+    "auditforwhat_audits_cancelled_total",
     "Audits cancelled by the caller since this process booted.",
     "counter",
     counters.cancelled,
   );
   metric(
-    "todiste_audits_interrupted_total",
+    "auditforwhat_audits_interrupted_total",
     "Audits marked interrupted after a restart.",
     "counter",
     counters.interrupted,
   );
   metric(
-    "todiste_audits_running",
+    "auditforwhat_audits_running",
     "Audit status rows currently marked running.",
     "gauge",
     runs.running,
   );
   metric(
-    "todiste_queue_running",
+    "auditforwhat_queue_running",
     "Audits holding a queue slot.",
     "gauge",
     queue.running,
   );
   metric(
-    "todiste_queue_queued",
+    "auditforwhat_queue_queued",
     "Audits waiting for a queue slot.",
     "gauge",
     queue.queued,
   );
   metric(
-    "todiste_queue_concurrency",
+    "auditforwhat_queue_concurrency",
     "Configured audit concurrency.",
     "gauge",
     queue.concurrency,
   );
   metric(
-    "todiste_store_audits",
+    "auditforwhat_store_audits",
     "Audit records held by the store.",
     "gauge",
     store.audits,
   );
   metric(
-    "todiste_schedules",
+    "auditforwhat_schedules",
     "Scheduled re-audits armed.",
     "gauge",
     listSchedules().length,
   );
   metric(
-    "todiste_demo_results",
+    "auditforwhat_demo_results",
     "Finished demo records still readable.",
     "gauge",
     options.demoResults,
   );
   metric(
-    "todiste_uptime_seconds",
+    "auditforwhat_uptime_seconds",
     "Process uptime in seconds.",
     "gauge",
     Math.round(process.uptime()),
   );
   metric(
-    "todiste_memory_rss_bytes",
+    "auditforwhat_memory_rss_bytes",
     "Resident set size in bytes.",
     "gauge",
     memory.rss,
   );
   metric(
-    "todiste_memory_heap_used_bytes",
+    "auditforwhat_memory_heap_used_bytes",
     "V8 heap used in bytes.",
     "gauge",
     memory.heapUsed,

@@ -67,7 +67,7 @@ export function integrationSummary(audit: AuditResult): string {
   const open = openFindings(audit);
   const blocking = open.filter((finding) => finding.verdict === "fail").length;
   const lines = [
-    `Todiste audit summary — ${host}`,
+    `AuditForWhat audit summary — ${host}`,
     `Score: ${audit.scorecard.overall}/100 (${audit.scorecard.verdict})`,
     `Open findings: ${open.length}, blocking: ${blocking}`,
     `Audit: ${audit.id}`,
@@ -145,7 +145,7 @@ export function issueExport(
     ]);
   }
   return {
-    filename: `todiste-${slug}-${tracker}.csv`,
+    filename: `auditforwhat-${slug}-${tracker}.csv`,
     contentType: "text/csv; charset=utf-8",
     content: `${[header, ...rows].map(csvRow).join("\r\n")}\r\n`,
   };

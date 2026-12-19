@@ -25,7 +25,7 @@ export const DOSSIER_LANGUAGES: { id: DossierLanguage; native: string }[] = [
 ];
 
 const de: Record<string, string> = {
-  "pdf.letterhead": "Todiste – Dossier zur Regulierungskonformität",
+  "pdf.letterhead": "AuditForWhat – Dossier zur Regulierungskonformität",
   "pdf.findings": "Befunde",
   "pdf.blocking": "Blockierende Befunde",
   "pdf.applicability": "Anwendbarkeit",
@@ -33,7 +33,7 @@ const de: Record<string, string> = {
   "pdf.manualReview": "Manuelle Prüfung",
   "pdf.maxExposure": "Maximale Exposition",
   "pdf.controls": "Kontrolle(n)",
-  "pdf.footer": "Todiste – {id} – Seite {page} von {pages}",
+  "pdf.footer": "AuditForWhat – {id} – Seite {page} von {pages}",
   "pdf.footer.brand": "{brand} – {id} – Seite {page} von {pages}",
   "pdf.continued": "(Fortsetzung)",
   "pdf.tableContinued": "Fortsetzung von der vorherigen Seite",
@@ -98,7 +98,7 @@ const de: Record<string, string> = {
 };
 
 const tr: Record<string, string> = {
-  "pdf.letterhead": "Todiste – Uyum denetimi dosyası",
+  "pdf.letterhead": "AuditForWhat – Uyum denetimi dosyası",
   "pdf.findings": "bulgular",
   "pdf.blocking": "Engelleyici bulgular",
   "pdf.applicability": "Uygulanabilirlik",
@@ -106,7 +106,7 @@ const tr: Record<string, string> = {
   "pdf.manualReview": "Manuel inceleme",
   "pdf.maxExposure": "Azami maruziyet",
   "pdf.controls": "kontrol",
-  "pdf.footer": "Todiste – {id} – sayfa {page} / {pages}",
+  "pdf.footer": "AuditForWhat – {id} – sayfa {page} / {pages}",
   "pdf.footer.brand": "{brand} – {id} – sayfa {page} / {pages}",
   "pdf.continued": "(devam)",
   "pdf.tableContinued": "Önceki sayfadan devam",
