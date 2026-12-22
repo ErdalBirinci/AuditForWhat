@@ -16,7 +16,7 @@ import {
 
 /**
  * The Cloady deploy is the deployment this project actually runs, so the share
- * check has to be wired here as tightly as it is in the Fly workflow: mint a
+ * check has to be wired here as tightly as it is in the legacy workflow: mint a
  * link before the restart, wait for the new deploy to be live, and only then
  * run the live check with that token. These tests use a fake Cloady and a fake
  * verifier, so a broken order or a dropped token fails here instead of on the

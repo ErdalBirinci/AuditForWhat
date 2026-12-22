@@ -327,20 +327,19 @@ analysis.
 Consent to be written to later is a second, separate box, recorded as
 `marketing=yes|no` in the session metadata with the time of the approval beside
 it — agreeing to hear about later audits is not a condition of buying one. The
-two contract boxes are required: the terms, and the agreement under § 356(5) BGB
-that the audit starts at once and that full performance ends the right of
-withdrawal. Their timestamps ride in the same metadata.
+two contract boxes are required: the terms, and the agreement under Chapter 6
+of the Finnish Consumer Protection Act that the audit starts at once and that
+full performance ends the right of withdrawal. Their timestamps ride in the same
+metadata.
 
 `legal/` holds the documents those boxes point at: the imprint, the
 pre-contractual consumer information, the terms, the withdrawal notice, the
 Art. 13 privacy notice, the accessibility statement and the complaints route, in
-English at `legal/` and in German at `legal/de/`. Both are static files, because
-the one page that must render when the bundle does not is the imprint. Every
-bracketed field in them is the operator's own — legal name and postal address, a
-VAT identifier or the basis for not having one, the supervisory authority and the
-BFSG enforcement body — and each document marks that block with
-`data-fill="operator"`. `scripts/legal-pages.test.ts` fails if a section, a
-language or that marking disappears. The webhook
+English at `legal/`. The page is static, because the one page that must render
+when the bundle does not is the imprint. It names the operator in Espoo,
+Finland, and does not publish placeholder company or contact data;
+`scripts/legal-pages.test.ts` fails if a section, a language or a required
+contact link disappears. The webhook
 verifies Stripe's signature against the raw request body, which is why
 `bodyParser` is disabled for that function: a parsed body can never reproduce
 the bytes the signature was computed over.

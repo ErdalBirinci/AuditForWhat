@@ -1410,8 +1410,8 @@ function OrderForm({
   /* The two contract boxes. Separate from the approval above because they
      answer different questions: the approval is the operator's record of a
      basis for crawling the site; these are the consumer's agreement to the
-     terms and — § 356(5) BGB — to the audit starting at once and ending the
-     right of withdrawal with it. */
+     terms and — Chapter 6 of the Finnish Consumer Protection Act — to the
+     audit starting at once and ending the right of withdrawal with it. */
   const [terms, setTerms] = useState(false);
   const [withdrawal, setWithdrawal] = useState(false);
   const [termsError, setTermsError] = useState<string | null>(null);
@@ -1745,7 +1745,7 @@ function OrderForm({
             inputMode="text"
             spellCheck={false}
             maxLength={20}
-            placeholder="DE123456789"
+            placeholder="FI12345678"
             value={vatId}
             onChange={(event) => setVatId(event.target.value)}
             className="landing-field"
@@ -1981,9 +1981,9 @@ function OrderForm({
         </button>
       </div>
 
-      {/* § 312j(3) BGB: the button says the order carries a payment
-          obligation, and this line says it again in a sentence, beside the
-          total price the consumer will actually pay. */}
+      {/* Art. 8(2) of the EU Consumer Rights Directive: the button says the
+          order carries a payment obligation, and this line says it again in a
+          sentence, beside the total price the consumer will actually pay. */}
       <p
         style={{
           margin: `${INSET} 0 0`,
@@ -4355,13 +4355,6 @@ export function Landing() {
                 <a href={`${BASE}privacy/`}>{t("legal.privacy")}</a>
                 <a href={`${BASE}accessibility/`}>{t("legal.accessibility")}</a>
                 <a href={`${BASE}cookies/`}>{t("landing.footer.cookies")}</a>
-                {/* The sentence in the banner says the choice can be withdrawn
-                    through a control in the footer. This is that control, and
-                    keeping it in the footer is what makes withdrawal one click
-                    from any page rather than a storage reset. */}
-                <a href="#cookie-settings" data-consent-open>
-                  Cookie settings
-                </a>
                 <a href={`${BASE}compliance/`}>
                   {t("landing.footer.compliance")}
                 </a>

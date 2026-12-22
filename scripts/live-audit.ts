@@ -50,7 +50,8 @@ import { dossierAttachment } from "../src/lib/pdf.js";
 
 /** The published site: real pages, real crawl, and our own target. */
 export const DEFAULT_TARGET = "https://erdalbirinci.github.io/AuditForWhat/";
-export const DEFAULT_ENGINE = "https://codeforwhat-engine.fly.dev";
+export const DEFAULT_ENGINE =
+  "https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io";
 
 /**
  * The floor a passing run has to clear.

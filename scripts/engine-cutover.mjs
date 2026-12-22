@@ -2,14 +2,14 @@
 /**
  * Move the console off the tunnel and onto an engine that stays up.
  *
- *   node scripts/engine-cutover.mjs --origin https://auditor.codeforwhat.net
+ *   node scripts/engine-cutover.mjs --origin https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io
  *   node scripts/engine-cutover.mjs --origin https://… --check-only
  *
  * The temporary deployment (`engine:live`) is a process on this machine behind a
  * quick tunnel. It works, and it stops working when the machine does — which is
- * the one thing a console sold as a service cannot do. The permanent deployment
- * is `deploy/engine`: the same image on a host you control, behind Caddy, with
- * an address that does not change.
+ * the one thing a console sold as a service cannot do. The permanent deployments
+ * are the live Cloady engine and `deploy/engine` (the same image on a host you
+ * control, behind Caddy), with addresses that do not change.
  *
  * What this script is for is the cutover, because the interesting failures are
  * not in `docker compose up` — they are in the four things that have to be true

@@ -7,7 +7,7 @@ data
 .env.*
 .git
 .github
-# Downloaded operator binaries (cloudflared, flyctl): tools, not source, and
+# Downloaded operator binaries (cloudflared): tools, not source, and
 # together they are more than the image itself.
 .tools
 # Dossiers and screenshots pulled out of an engine while checking a change.

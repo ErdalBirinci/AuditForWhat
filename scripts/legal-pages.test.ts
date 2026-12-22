@@ -11,8 +11,8 @@ import { describe, it } from "node:test";
  * The check is structural rather than editorial. It does not proofread the
  * text — nobody's test can — it asserts that each language carries every
  * section a consumer or an authority looks for, that the document declares its
- * language, and that the operator block is still visibly marked as the one
- * place a human has to fill in.
+ * language, and that the published operator details stay free of placeholder
+ * data and retired contradictions.
  */
 const PAGES = [{ file: "legal/index.html", lang: "en" }] as const;
 
@@ -50,12 +50,22 @@ for (const page of PAGES) {
       });
     }
 
-    it("marks the operator's details as provisional for this build", () => {
-      assert.match(html, /data-fill="operator"/);
-      /* The demo build fills the fields rather than leaving brackets, so the
-         marking now has to say so itself: a document that reads like a real
-         imprint must carry the sentence that it is not one yet. */
-      assert.match(html, /provisional|vorläufig/i);
+    it("names the operator's Finnish establishment, without placeholder data", () => {
+      assert.match(html, /Espoo/);
+      assert.match(html, /Finland/);
+      assert.doesNotMatch(
+        html,
+        /DE123456789|Musterstraße|Torstraße|\+49 30 12345678/,
+      );
+    });
+
+    it("keeps the legal text free of the retired contradictions", () => {
+      assert.doesNotMatch(html, /Monthly plans|Recurring plans|monthly plan/i);
+      assert.doesNotMatch(
+        html,
+        /Fly\.io|Cloudflare|Berliner Beauftragte|VERBİS-registered/i,
+      );
+      assert.doesNotMatch(html, /until the buyer asks for deletion/i);
     });
 
     it("names the controller's email in both the imprint and the notice", () => {

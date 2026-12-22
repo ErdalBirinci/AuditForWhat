@@ -103,17 +103,21 @@
       <main id="main">
         <h1>Accessibility statement</h1>
         <p class="stamp">
-          Version 2.0. Last reviewed November 2026. This statement covers the
+          Version 2.1. Last reviewed December 2026. This statement covers the
           AuditForWhat website and the audit report it delivers.
         </p>
 
         <p>
-          This site is a commercial service offered to consumers and businesses
-          in the European Union, so the European Accessibility Act applies to it
-          through the German Barrierefreiheitsstärkungsgesetz (BFSG), in force
-          since 28 June 2025. This statement says what standard we hold
-          ourselves to, what we tested, where we still fall short, and how to
-          get a barrier fixed.
+          AuditForWhat is operated by a microenterprise: fewer than 10 employees
+          and annual turnover or balance sheet total no more than €2 million.
+          Article 4(5) of the European Accessibility Act (Directive (EU)
+          2019/882) exempts microenterprises providing services from its
+          accessibility requirements; the Finnish implementing rules contain the
+          same exemption (Act on the Provision of Digital Services 306/2019,
+          Chapter 3a, and Act 102/2023). We make the commitment below
+          voluntarily. This statement says what standard we hold ourselves to,
+          what we tested, where we still fall short, and how to get a barrier
+          fixed.
         </p>
 
         <h2 id="standard">1. The standard we target</h2>
@@ -123,18 +127,19 @@
         <p>
           We target <strong>WCAG 2.2 level AA</strong>, which is the level the
           harmonised standard <strong>EN 301 549</strong> incorporates by
-          reference for web content, and the level national laws — the BFSG in
-          Germany, the RGAA in France, the AgID guidelines in Italy, the
-          Accessibility Regulations in Austria — are enforced against. WCAG 2.1
-          AA is met as a consequence, since 2.2 is additive.
+          reference for web content, and the level used by national
+          accessibility laws and guidance, including Finland's Act on the
+          Provision of Digital Services and Traficom's guidance. WCAG 2.1 AA is
+          met as a consequence, since 2.2 is additive.
         </p>
 
         <h2 id="measures">2. What we did</h2>
         <ul>
           <li>
-            Every page is served as static HTML and renders without JavaScript.
-            The sales page, the legal documents, this statement and the cookie
-            policy are readable with scripting disabled.
+            The legal documents, this statement and the cookie policy are static
+            HTML and readable with scripting disabled. The sales page and the
+            audit tools need JavaScript; the no-script links at the top of the
+            sales page lead directly to the documents.
           </li>
           <li>
             A single <code>&lt;main&gt;</code> landmark and a skip link to it on
@@ -151,8 +156,9 @@
             or shape.
           </li>
           <li>
-            The layout reflows to 320 CSS pixels without horizontal scrolling,
-            and remains usable at 200% zoom (WCAG 1.4.4 and 1.4.10).
+            The public pages are designed to reflow to 320 CSS pixels without
+            horizontal scrolling and to remain usable at 200% zoom (WCAG 1.4.4
+            and 1.4.10).
           </li>
           <li>
             Visible focus indication on every focusable element, and no positive
@@ -171,12 +177,13 @@
 
         <h2 id="testing">3. How it was tested</h2>
         <p>
-          The site is checked with an automated pass on every deployment —
-          landmarks, headings, labels, alternative text, focus handling, zoom and
-          target size — and by hand with a keyboard-only run and a screen reader
-          (NVDA on Windows, VoiceOver on macOS) for each new page. Automated
-          testing finds a minority of barriers, which is why the manual pass is
-          part of the release rather than an annual event.
+          The build's browser smoke test loads the sales page, the recorded demo
+          and the operator console in Chrome at desktop, phone and 200% zoom
+          sizes, and fails on a page error or on content that is cut off or
+          unreachable. Automated testing cannot tell how a screen reader walks a
+          page, so a manual audit with NVDA and VoiceOver is the next step and is
+          scheduled annually. Any finding is added to the known limitations
+          below with the page it affects and the date it will be fixed.
         </p>
 
         <h2 id="limitations">4. Known limitations</h2>
@@ -195,10 +202,8 @@
           </li>
           <li>
             The site's own audit engine reports a static marker score rather
-            than a full conformance result. This statement is about the site, not
-            about a claim of complete conformance: a manual audit against
-            WCAG 2.2 AA is scheduled annually and its findings are folded into
-            the list above.
+            than a full conformance result. This statement is about the site,
+            not a claim of complete conformance.
           </li>
         </ul>
 
@@ -214,10 +219,11 @@
         </p>
         <p>
           If the answer does not resolve it, you can ask for the response to be
-          reviewed by the operator, and you can complain to the market
-          surveillance authority responsible under the BFSG — in Berlin, the
-          Landesamt für Gesundheit und Soziales — or to the authority in your own
-          member state under the European Accessibility Act.
+          reviewed by the operator. The Finnish Transport and Communications
+          Agency (Traficom, Liikenne- ja viestintävirasto) supervises
+          accessibility requirements for services in Finland; you can also
+          contact the authority in your own member state under the European
+          Accessibility Act.
         </p>
 
         <h2 id="enforcement">6. Enforcement and review</h2>
@@ -232,7 +238,7 @@
 
       <footer class="foot">
         <span>AuditForWhat · <a href="../">back to the audit</a></span>
-        <span>Version 2.0 · last reviewed November 2026</span>
+        <span>Version 2.1 · last reviewed December 2026</span>
       </footer>
     </div>
   </body>

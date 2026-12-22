@@ -38,7 +38,8 @@
 import { readFileSync } from "node:fs";
 
 /** The engine the live check talked to when nothing else is named. */
-export const DEFAULT_ENGINE = "https://codeforwhat-engine.fly.dev";
+export const DEFAULT_ENGINE =
+  "https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io";
 
 const REGISTRY = "compliance/attestations.json";
 const CONTROL = /^[A-Za-z0-9_.:-]{1,120}$/;

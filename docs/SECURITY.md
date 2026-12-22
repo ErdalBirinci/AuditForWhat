@@ -88,9 +88,10 @@ says which.
   personal data out of captures before the bytes are taken, and a capture whose
   blur could not be applied is not filed; a frame the browser will not hand over
   is counted and reported as unread.
-- GitHub Actions read four secrets at most (`SITE_DEPLOY_KEY` or
-  `SITE_PUBLISH_TOKEN`, `MPR_PASSPHRASE`, `FLY_API_TOKEN`); the deploy token is
-  app-scoped so a compromised runner reaches one app and no secrets of it.
+- GitHub Actions read three secrets at most (`SITE_DEPLOY_KEY` or
+  `SITE_PUBLISH_TOKEN`, `MPR_PASSPHRASE`); the live engine deploy token is not
+  stored in Actions. The Cloady token stays in a local file named by
+  `CLOADY_TOKEN_FILE` (or in `CLOADY_TOKEN`) outside the repository.
 
 ## Evidence integrity
 
@@ -128,7 +129,7 @@ the boundary, which is why it belongs in the environment on a deployed engine.
   `.github/dependabot.yml`.
 - The container carries Chromium because the transport needs it; on hosts that
   cannot provide the sandbox capabilities (`SA_BROWSER_NO_SANDBOX=1`, set in
-  `fly.toml`) the renderer runs unsandboxed. That is a property of the host, not
+  the deployment environment when needed) the renderer runs unsandboxed. That is a property of the host, not
   a default: an operator on a host that can sandbox should get the sandbox.
 - One instance per operator. The store, the queue and the rate limits are per
   process; running two against one volume is a data-integrity decision nobody

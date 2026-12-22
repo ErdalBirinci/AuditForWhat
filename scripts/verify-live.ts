@@ -47,7 +47,8 @@ export const DEFAULT_SITE_ORIGIN =
  * The engine the console calls. A cutover to a domain of the operator's own
  * moves this line; nothing else here depends on which host it is.
  */
-export const DEFAULT_ENGINE_ORIGIN = "https://codeforwhat-engine.fly.dev";
+export const DEFAULT_ENGINE_ORIGIN =
+  "https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io";
 
 /**
  * The pages a reader or an authority is expected to reach, each with a string
@@ -273,9 +274,9 @@ async function read(url: string): Promise<{ status: number; body: string }> {
 /**
  * Retry, because a deploy is not instantaneous.
  *
- * Fly replaces a machine by starting the next one beside it, and Pages moves a
- * tree through its own build queue, so the honest answer for a few seconds
- * after either is "not yet". A check that gave up on the first read would go
+ * Cloady replaces a deployment by starting the next one beside it, and Pages
+ * moves a tree through its own build queue, so the honest answer for a few
+ * seconds after either is "not yet". A check that gave up on the first read would go
  * red on every successful deploy and be muted within a week. A check that
  * retried forever would never tell anybody anything, so the attempts are
  * bounded and the last answer is the one reported.

@@ -1,8 +1,8 @@
 name: Back up the engine's store
 
-# A volume is one device attached to one machine. Fly keeps daily snapshots of
-# it, which covers an accidental delete; it does not cover the account, the
-# region, or a volume that has to be built again from nothing. This job keeps a
+# A volume is one device attached to one deployment. Platform snapshots cover
+# an accidental delete; they do not cover the account, the region, or a volume
+# that has to be built again from nothing. This job keeps a
 # copy somewhere else, once a day, and — the part that makes it worth having —
 # verifies every record's seal before it calls the copy good.
 

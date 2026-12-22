@@ -19,7 +19,7 @@ One audit engine, four ways to reach it.
 | Sales page at `/` | `src/Landing.tsx`, `index.html`, `legal/` | GitHub Pages from the public `dist/` mirror | No — it posts the order form and reads counters |
 | Auditor at `/demo/` | `src/App.tsx`, `src/components/` | The same static build | No server is attached; it opens the frozen sample in `src/sample/` and says so |
 | Operator console at `/MPR/` | `src/App.tsx` behind `src/lib/mpr.ts`, `MPR/index.html` | The same static build | Yes, by calling the engine — the passphrase derives the operator token in the browser |
-| The engine | `server/`, `server/engine/` | A container, `fly.toml`, or `npm start` on loopback | Yes — this is the only place a crawl, a score or a seal is produced |
+| The engine | `server/`, `server/engine/` | Cloady (`https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io`), Docker, or `npm start` on loopback | Yes — this is the only place a crawl, a score or a seal is produced |
 | The order functions | `api/checkout.ts`, `api/webhook.ts` | Vercel (serverless) | No — Stripe session and order mail only |
 
 Nothing in `dist/` can audit. That is the load-bearing design decision: the
@@ -38,7 +38,7 @@ live on the engine, and the published bundle only knows how to ask it.
 | [`TESTING.md`](TESTING.md) | The suites, what they hold, the bundle guard, the smoke run and the mutation run that proves the smoke can fail | Before a release, or when deciding whether a change needs a new test |
 | [`OPERATIONS.md`](OPERATIONS.md) | Runbook: publish, deploy, roll back, back up, restore, rotate, triage an alert | Something is live and something needs doing to it |
 | [`SECURITY.md`](SECURITY.md) | The auth model, SSRF and CORS guards, secret handling, evidence sealing, share links, deletion | Reviewing exposure, or handling a report about it |
-| [`DEPLOYMENT.md`](DEPLOYMENT.md) | The long-form setup: two repositories, Pages, the deploy key, the Fly machine, the tunnel, backups | First-time setup of the public site or the engine |
+| [`DEPLOYMENT.md`](DEPLOYMENT.md) | The long-form setup: two repositories, Pages from `gh-pages`, the deploy key, the Cloady engine, the self-hosted option, the tunnel, backups | First-time setup of the public site or the engine |
 
 ## Five minutes locally
 

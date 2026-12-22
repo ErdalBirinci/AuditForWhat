@@ -39,7 +39,7 @@ const MODULE = join(ROOT, "src", "data", "globalTop10.ts");
 const ENGINE = (
   process.env.GLOBAL_TOP10_ENGINE ||
   process.env.LIVE_AUDIT_ENGINE ||
-  "https://codeforwhat-engine.fly.dev"
+  "https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io"
 ).replace(/\/+$/, "");
 const TOKEN = (process.env.SA_API_TOKEN ?? "").trim();
 

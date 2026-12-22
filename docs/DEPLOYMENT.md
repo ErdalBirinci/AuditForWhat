@@ -6,7 +6,7 @@ them is the point of this document.
 |             | Public                                                                                                              | Private                                                                                   |
 | ----------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | **What**    | The marketing page, and the recorded demo at `/demo/`                                                               | The audit API, its rule tables, the audit store, the evidence ledger, the order functions |
-| **Where**   | GitHub Pages (`https://erdalbirinci.github.io/AuditForWhat/`), from a public repository that holds build output only | A container you control (`deploy/engine/docker-compose.yml`), or any host that runs Node  |
+| **Where**   | GitHub Pages (`https://erdalbirinci.github.io/AuditForWhat/`), from the public repository's `gh-pages` branch, which holds build output only | Cloady (`https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io`), or a self-hosted container (`deploy/engine/docker-compose.yml`) |
 | **Source**  | Nothing. The public repository receives `dist/` and never a file from `src/` or `server/`                           | This repository, private                                                                  |
 | **Secrets** | None. The publish credential (`SITE_DEPLOY_KEY`) lives in Actions, `SA_API_TOKEN` on the server                     | `SA_API_TOKEN`, `OPERATOR_HMAC_KEY`, `RESEND_API_KEY`, the order keys                     |
 
@@ -90,12 +90,12 @@ the same either way.
    from `https://<owner>.github.io/` with `SITE_BASE_PATH=/` — and nothing else
    differs between the two.
 
-2. **Turn on Pages** in that repository, publishing from the `main` branch at
+2. **Turn on Pages** in that repository, publishing from the `gh-pages` branch at
    `/`:
 
    ```bash
    gh api -X POST repos/ErdalBirinci/AuditForWhat/pages \
-     -f 'source[branch]=main' -f 'source[path]=/'
+     -f 'source[branch]=gh-pages' -f 'source[path]=/'
    ```
 
    The path here is `/` even though the site is served under `/AuditForWhat/`:
@@ -122,9 +122,10 @@ the same either way.
      --body ErdalBirinci/AuditForWhat
    gh variable set SITE_BASE_PATH --repo ErdalBirinci/AuditForWhat \
      --body /AuditForWhat/
-   # optional: where api/checkout is deployed
    gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/AuditForWhat \
-     --body https://<order-api-host>
+     --body https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io
+   gh variable set ENGINE_POINTER --repo ErdalBirinci/AuditForWhat \
+     --body https://gist.githubusercontent.com/ErdalBirinci/4dfc63f845cfe3daff6c2a04129dfc6f/raw/engine.json
    ```
 
    `SITE_BASE_PATH` becomes `VITE_BASE` at build time, so the bundle requests
@@ -150,44 +151,83 @@ the same either way.
    key when both exist. A PAT is a credential on the whole account with a scope
    attached; the key is a credential on one repository.
 
-4. **Deploy the engine.** It is not reachable from the public page, and it must
-   not be:
+4. **Deploy the engine through Cloady.** The live engine is the Cloady app
+   `erdal-birinci/auditforwhat-engine` in `production`, served at
+   `https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io`. It is not
+   reachable from the public page, and it must not be. In the Cloady app's
+   production environment set at least:
 
-   ```bash
-   cp .env.example .env
-   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # SA_API_TOKEN
-   docker compose up -d --build
+   ```
+   SA_API_TOKEN=<32 random bytes or the token derived from the console passphrase>
+   OPERATOR_HMAC_KEY=<fixed value>
+   ALLOWED_ORIGINS=https://erdalbirinci.github.io
    ```
 
-   `SA_API_TOKEN` is mandatory off loopback — the container refuses to start
+   Put the same `SA_API_TOKEN` in this repository's `.env` so the deploy script
+   can mint the pre-deploy share link. Keep the Cloady account token in a file
+   outside the repository (for example `~/Desktop/cloady-token.txt`) and deploy:
+
+   ```bash
+   CLOADY_TOKEN_FILE="$HOME/Desktop/cloady-token.txt" npm run engine:deploy:cloady
+   ```
+
+   `SA_API_TOKEN` is mandatory off loopback — the engine refuses to start
    without it. `OPERATOR_HMAC_KEY` should be set to a fixed value, or every
-   rebuild seals under a new key and the dossiers it signed become
-   unverifiable. `ALLOWED_ORIGINS` only matters if you add a browser surface
-   that talks to the API across origins; the container serves its own UI, so
-   that list is normally empty.
+   rebuild seals under a new key and the dossiers it signed become unverifiable.
+   `ALLOWED_ORIGINS` takes the Pages origin only — scheme and host, never the
+   `/AuditForWhat` path.
+
+   For a local or self-hosted engine instead, copy `.env.example` to `.env`, set
+   the same values, and run `docker compose up -d --build`; see “Deploying the
+   engine on a server you control” below.
 
 ## Publishing
 
-Push to `main`, or run the workflow by hand:
+The live Pages site is served from the `gh-pages` branch of the public
+repository. With Actions billing off, publish from a local checkout:
 
 ```bash
-gh workflow run site.yml
+export MSYS2_ARG_CONV_EXCL='*' MSYS2_ENV_CONV_EXCL='VITE_BASE' MSYS_NO_PATHCONV=1  # Git Bash on Windows
+VITE_BASE=/AuditForWhat/ \
+VITE_API_BASE=https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io \
+VITE_ENGINE_POINTER=https://gist.githubusercontent.com/ErdalBirinci/4dfc63f845cfe3daff6c2a04129dfc6f/raw/engine.json \
+  npm run build:site
+
+git clone --branch gh-pages --depth 1 https://github.com/ErdalBirinci/AuditForWhat.git /tmp/auditforwhat-site
+find /tmp/auditforwhat-site -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+cp -R dist/. /tmp/auditforwhat-site/
+touch /tmp/auditforwhat-site/.nojekyll
+git -C /tmp/auditforwhat-site add -A
+git -C /tmp/auditforwhat-site commit -m "site: publish $(date -u +%Y-%m-%dT%H:%MZ)"
+git -C /tmp/auditforwhat-site push origin gh-pages
 ```
 
-It installs, type-checks, lints, tests, builds, runs the bundle guard, opens the
-bundle in a real browser, and then replaces the contents of the public
-repository with `dist/`. The step that fails, fails loudly: a missing token, a
-bundle that contains a map file, a missing `404.html`, or a page that renders
-nothing stops the publish rather than shipping it.
+`npm run build:site` runs the bundle guard, and `node scripts/smoke-site.mjs dist`
+opens the bundle in a real browser. A missing token, a bundle that contains a
+map file, a missing `404.html`, or a page that renders nothing stops the publish
+rather than shipping it. When Actions billing is restored, `gh workflow run
+site.yml` does the same build and pushes `dist/` to `gh-pages`; after the push,
+wait for the live page to reference the new asset hashes before calling the
+publish done.
 
 ## Deploying the engine through Cloady
 
-The live engine is built and deployed by Cloady, not by the Fly workflow. One
-command starts that deploy and runs the same share check afterwards: it mints a
-share link on the running engine, starts a production deploy, waits until the
-deploy reports `live`, and then runs `verify:live` with the token minted before
-the restart. A deploy that forgets saved share links, or a share store with a
-saved error, fails the command.
+The live engine is built and deployed by Cloady; the workflow in
+`.github/workflows/engine-deploy.yml` is retired and must not be dispatched for
+live changes. The live coordinates are fixed in `scripts/cloady-deploy.ts`:
+
+| Setting | Live value |
+| --- | --- |
+| Workspace / app | `erdal-birinci` / `auditforwhat-engine` |
+| Environment | `production` |
+| Engine origin | `https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io` |
+| Site origin | `https://erdalbirinci.github.io/AuditForWhat` |
+
+One command starts the production deploy and runs the same share check
+afterwards: it mints a share link on the running engine, starts the deploy, waits
+until Cloady reports `live`, and then runs `verify:live` with the token minted
+before the restart. A deploy that forgets saved share links, or a share store
+with a saved error, fails the command.
 
 ```bash
 CLOADY_TOKEN_FILE=/path/to/cloady-token.txt npm run engine:deploy:cloady
@@ -195,9 +235,11 @@ CLOADY_TOKEN_FILE=/path/to/cloady-token.txt npm run engine:deploy:cloady
 CLOADY_TOKEN=... VERIFY_SHARE_TOKEN=share_v1_... npm run engine:deploy:cloady
 ```
 
-`SA_API_TOKEN` comes from `.env` for minting the link. Set
-`VERIFY_ENGINE_ORIGIN` to override the default Cloady engine origin, and
-`VERIFY_SITE_ORIGIN` to override the published site checked by `verify:live`.
+`SA_API_TOKEN` comes from `.env` for minting the link. A deploy can take roughly
+15–20 minutes; the script polls for 20 minutes by default
+(`CLOADY_TIMEOUT_MS` overrides the timeout). Set `VERIFY_ENGINE_ORIGIN` to
+override the default Cloady engine origin, and `VERIFY_SITE_ORIGIN` to override
+the published site checked by `verify:live`.
 
 ## What the public repository holds
 
@@ -288,12 +330,12 @@ the variable that decides whether the console can analyse anything at all:
 
 ```bash
 gh variable set ORDER_API_ORIGIN --repo ErdalBirinci/AuditForWhat \
-  --body https://<engine-host>
+  --body https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io
 ```
 
 `VITE_API_BASE` carries it into the bundle, and every audit call — including
 the `/api/health` probe that decides whether a server exists — resolves against
-it instead of against Pages. On the engine, three variables make the door open:
+it instead of against Pages. In the Cloady production environment, these variables make the door open:
 
 ```bash
 SA_API_TOKEN=<32 random bytes>      # required as soon as HOST is not loopback
@@ -330,7 +372,9 @@ to the first one:
 
 ```bash
 MPR_PASSPHRASE='the second passphrase' npm run token:derive
-flyctl secrets set SA_API_TOKENS=<printed value> -a codeforwhat-engine
+# Add the printed value to SA_API_TOKENS in the Cloady production environment,
+# then publish the engine:
+CLOADY_TOKEN_FILE="$HOME/Desktop/cloady-token.txt" npm run engine:deploy:cloady
 ```
 
 `SA_API_TOKEN` goes on working untouched, and `SA_API_TOKENS` is a list, so a
@@ -370,27 +414,24 @@ token behind for anyone who already had it.
    verifiers, 16 and 32 bytes), then publish. The passphrase now fails at the
    gate.
 
-3. Drop its token from the engine. `flyctl secrets set` replaces the whole
-   value, so name every token that stays:
+3. Drop its token from the engine. In the Cloady app's production environment,
+   set `SA_API_TOKENS` to every token that stays (comma-separated), or clear it
+   when none remain, then publish the engine so the restart reads the new list:
 
    ```bash
-   flyctl secrets set SA_API_TOKENS=<the remaining token(s), comma-separated> -a codeforwhat-engine
-   # or, when it was the only extra one:
-   flyctl secrets unset SA_API_TOKENS -a codeforwhat-engine
+   CLOADY_TOKEN_FILE="$HOME/Desktop/cloady-token.txt" npm run engine:deploy:cloady
    ```
 
-   `SA_API_TOKEN` is never part of this and is not touched, and a deploy cannot
-   undo the removal: `engine-deploy.yml` only runs `flyctl deploy` and never
-   touches secrets (`scripts/engine-deploy-workflow.test.ts`).
+   `SA_API_TOKEN` is never part of this and is not touched.
 
 4. Prove it, with the removed token and with one that stays:
 
    ```bash
    curl -s -o /dev/null -w '%{http_code}\n' \
-     -H "Authorization: Bearer <removed token>" https://codeforwhat-engine.fly.dev/api/schedules
+     -H "Authorization: Bearer <removed token>" https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io/api/schedules
    # 401
    curl -s -o /dev/null -w '%{http_code}\n' \
-     -H "Authorization: Bearer <remaining token>" https://codeforwhat-engine.fly.dev/api/schedules
+     -H "Authorization: Bearer <remaining token>" https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io/api/schedules
    # 200
    ```
 
@@ -475,58 +516,57 @@ while it crawls. A dossier produced there is sealed under
 before you rotate anything — the key and the dossiers it signed belong
 together.
 
-### The same image on Fly
+### The live Cloady deployment
 
-`fly.toml` is the version that needs no server and no domain of its own: Fly
-terminates TLS on `<app>.fly.dev`, and a volume holds the store. The four
-commands are the whole of it, from the repository root:
+The production engine runs on Cloady as `erdal-birinci/auditforwhat-engine`
+(`production`) at
+`https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io`. The deployment
+command and its pre/post checks are in “Deploying the engine through Cloady”
+above.
 
-```bash
-./.tools/flyctl.exe apps create codeforwhat-engine
-./.tools/flyctl.exe volumes create auditor_data --region fra --size 3 --yes -a codeforwhat-engine
-# SA_API_TOKEN, OPERATOR_HMAC_KEY and ALLOWED_ORIGINS, imported from stdin so
-# they never reach a command line or a shell history:
-printf 'SA_API_TOKEN=%s\nOPERATOR_HMAC_KEY=%s\nALLOWED_ORIGINS=https://erdalbirinci.github.io\n' "$TOKEN" "$KEY" \
-  | ././.tools/flyctl.exe secrets import -a codeforwhat-engine
-./.tools/flyctl.exe deploy --remote-only -a codeforwhat-engine
+Set these variables in the Cloady app's production environment:
+
+```
+SA_API_TOKEN=<operator token>
+OPERATOR_HMAC_KEY=<fixed seal key>
+ALLOWED_ORIGINS=https://erdalbirinci.github.io
+SA_RETENTION_DAYS=730
 ```
 
-The order form adds one secret to that list, because a buyer has no token:
-`STRIPE_SECRET_KEY`. Mail is separate and never gates a sale — an order that
-arrives without `RESEND_API_KEY` or a verified `ORDER_FROM` still lands in the
-Stripe dashboard with its metadata intact, and the webhook logs a warning
-instead of mailing. The report address is taken as typed: the buyer may have
-the dossier sent to any inbox, on any domain, so nothing pairs it with the site
-and no code is mailed.
+`SA_RETENTION_DAYS=730` enforces the 24-month audit retention stated in the
+privacy notice; without it the store keeps records until the count cap evicts
+them.
 
-`--remote-only` matters on a machine without Docker: Fly builds the image in its
-own builder, which is where the Chromium layer is installed anyway.
+The order form adds `STRIPE_SECRET_KEY`; order mail adds `RESEND_API_KEY` and a
+verified `ORDER_FROM`. Mail is separate and never gates a sale — an order that
+arrives without those still lands in the Stripe dashboard with its metadata
+intact, and the webhook logs a warning instead of mailing. The report address is
+taken as typed: the buyer may have the dossier sent to any inbox, on any domain,
+so nothing pairs it with the site and no code is mailed.
 
-Three settings in `fly.toml` are load-bearing and commented there: one machine
-(a Fly volume is attached to one machine, so a second would answer with an empty
-store), `auto_stop_machines = false` (a crawl that is running when the machine
-decides it is idle is killed mid-audit), and `SA_BROWSER_NO_SANDBOX=1` (the
-runtime cannot give Chromium the capabilities its sandbox needs, so the browser
-will not start without it). `--disable-dev-shm-usage` is in the launch flags for
-the same reason: there is no `shm_size` to raise here.
+`SERVE_UI=0` keeps the API from serving the UI because the console is served by
+Pages. Set `SA_BROWSER_NO_SANDBOX=1` if the Cloady runtime cannot give Chromium
+the capabilities its sandbox needs; `--disable-dev-shm-usage` is already in the
+launch flags for a host that cannot raise `/dev/shm`.
 
-A store that already exists elsewhere moves with `fly sftp put` of a tarball and
-one `ssh console` to unpack it into `/data`; the engine reads the directory at
-start, so `apps restart` after it.
-
-Then the same cutover as the server above:
+A store that already exists elsewhere moves by restoring its verified backup
+bundle after the Cloady deploy is live:
 
 ```bash
-npm run engine:cutover -- --origin https://<app>.fly.dev
+npm run engine:restore -- --bundle backups/…json \
+  --origin https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io
 ```
+
+Do not run `engine:cutover` for the live Cloady deployment: `ORDER_API_ORIGIN`
+and the pointer document already name the Cloady origin.
 
 ## Backup and restore
 
-A volume is one device attached to one machine in one region. Fly keeps five
-daily snapshots of it, which covers an accidental delete inside Fly; it does not
+A volume is one device attached to one deployment in one region. Cloady
+manages the live service and its storage, but a platform volume still does not
 cover the account, the region, or a volume that has to be built again from
-nothing. So a second copy is kept somewhere else, by the route the engine already
-has for it, and the copy is **verified before it is called good**.
+nothing. So a second copy is kept somewhere else, by the route the engine
+already has for it, and the copy is **verified before it is called good**.
 
 ### The copy the engine takes itself
 
@@ -547,27 +587,23 @@ backup whose schedule lives in a second service stops without anybody touching
 the engine. `engine-backup.yml` remains only for taking a copy from a host that
 does not hold the store — it is no longer the schedule.
 
-The other half of why nothing had ever been copied: this app still runs on the
-platform's trial, which stops the machine every five minutes (`Trial machine
-stopping. To run for longer than 5m0s, add a credit card`). A 24-hour in-process
-timer can never fire there, and neither could the old five-minute first delay.
-That is why the check runs on boot and compares against the copies on disk: one
-copy a day appears on whichever boot finds it due, whatever the platform does to
-the machine in between. Adding billing is still what makes the interval timer
-itself meaningful.
+The check runs on boot as well as on the interval timer, comparing against the
+copies already on disk. A restart or short-lived deployment therefore still
+produces one copy a day on whichever boot finds it due, whatever the platform
+does to the instance in between.
 
 Take one now, without waiting for the timer:
 
 ```bash
 curl -fsS -X POST -H "Authorization: Bearer $SA_API_TOKEN" \
-  https://<domain>/api/backup        # 503 when persistence is off
+  https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io/api/backup   # 503 when persistence is off
 ```
 
 By hand, from the repository root:
 
 ```bash
-npm run engine:backup -- --origin https://<domain>      # writes backups/…json
-npm run engine:backup -- --verify backups/…json          # check an old file
+npm run engine:backup -- --origin https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io   # writes backups/…json
+npm run engine:backup -- --verify backups/…json                                                   # check an old file
 ```
 
 `backups/` is gitignored: those files are customer dossiers with their exhibits.
@@ -604,25 +640,27 @@ sealed payload (or its canonical form) alongside the digest — a change to the
 ledger format and a migration for every existing dossier, and not something to
 do by the way.
 
-### If the volume is still there but its contents are wrong
+### If the store is still there but its contents are wrong
 
-The fast path is a snapshot:
+If the Cloady dashboard offers a data-volume snapshot restore, that is the fast
+path; after restoring it, redeploy and check `/api/health`. Otherwise restore the
+newest verified bundle over the broken store:
 
 ```bash
-./.tools/flyctl.exe volumes snapshots list <volume-id> -a codeforwhat-engine
-./.tools/flyctl.exe volumes create auditor_data --snapshot-id <snapshot> \
-  --region fra --size 3 -a codeforwhat-engine
+npm run engine:restore -- --bundle backups/…json \
+  --origin https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io
 ```
 
-Attach the new volume to the machine (`fly machine update … --volume`) or let
-`fly deploy` pick it up, then `curl /api/health` and check the count.
+Then `curl /api/health` and check the count.
 
-### If the volume is gone
+### If the store is gone
+
+Attach persistent storage to the Cloady app again and deploy:
 
 ```bash
-./.tools/flyctl.exe volumes create auditor_data --region fra --size 3 --yes -a codeforwhat-engine
-./.tools/flyctl.exe deploy --remote-only -a codeforwhat-engine
-npm run engine:restore -- --bundle backups/…json --origin https://<domain>
+CLOADY_TOKEN_FILE="$HOME/Desktop/cloady-token.txt" npm run engine:deploy:cloady
+npm run engine:restore -- --bundle backups/…json \
+  --origin https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io
 ```
 
 The restore is chunked because the engine's body limit is 12 MB and a real store
@@ -634,10 +672,10 @@ names it. Re-running a restore is safe: records already held are reported as
 Afterwards, the count is the check that matters:
 
 ```bash
-curl -s https://<domain>/api/health | jq '.store.audits'
-curl -s https://<domain>/api/health | jq '.credits'
+curl -s https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io/api/health | jq '.store.audits'
+curl -s https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io/api/health | jq '.credits'
 curl -s -H "Authorization: Bearer $SA_API_TOKEN" \
-  https://<domain>/api/audits/<id>/evidence/verify | jq '{chain, rootMatches, signatureVerified}'
+  https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io/api/audits/<id>/evidence/verify | jq '{chain, rootMatches, signatureVerified}'
 ```
 
 ## The temporary deployment, and why it needs a script
@@ -672,9 +710,9 @@ script: it then leaves that document alone, and whatever owns it must update it.
 
 Both halves still die with the machine, so after a reboot the console correctly
 reports that no engine is reachable until that command runs again. That is a
-development convenience, not a deployment; `deploy/engine` and `fly.toml` above
-are the deployments, and neither needs a pointer because their address does not
-change.
+development convenience, not a deployment: the live Cloady deployment and
+`deploy/engine` above have stable addresses, and the pointer document already
+names the Cloady origin.
 
-Once a cutover has been made, stop running this script: its whole job is to
-point the console back at a tunnel, which is exactly what the cutover undid.
+Do not run this script against a live deployment: its whole job is to point the
+console back at a tunnel, which is exactly what the cutover undid.

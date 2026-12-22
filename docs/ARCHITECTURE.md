@@ -29,7 +29,7 @@ Four deployments, one codebase:
 | Deployment | What runs | What it can do |
 | --- | --- | --- |
 | GitHub Pages | static files only | render the sales page, the auditor against a frozen sample, the console's UI (which then needs the engine), static legal pages |
-| Engine container (Fly, Docker, or `npm start`) | Node 22 + Chromium | everything: crawl, score, seal, store, mail, schedule, serve the UI if asked |
+| Engine container (Cloady, Docker, or `npm start`) | Node 22 + Chromium | everything: crawl, score, seal, store, mail, schedule, serve the UI if asked |
 | Vercel | two serverless functions | create a Stripe Checkout session, verify the webhook, mail the order |
 | Actions | CI and operators' scripts | type-check, test, publish, deploy, audit, verify, back up, alert |
 

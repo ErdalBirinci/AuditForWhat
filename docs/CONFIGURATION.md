@@ -4,8 +4,8 @@ Every variable this repository reads, what it defaults to, and which process
 reads it. `.env.example` is the annotated version of this list; the engine loads
 `.env` only when it is started through the npm scripts, which pass
 `--env-file-if-exists=.env`. A container gets its environment from the platform
-(`docker-compose.yml`, `fly.toml`, or `docker run -e`), not from a file inside
-the image.
+(`docker-compose.yml`, the Cloady production environment, or `docker run -e`),
+not from a file inside the image.
 
 Four readers exist: the **engine** (`server/`), the **Vite build**
 (`vite.config.ts` / `import.meta.env`), the **order functions** (`api/`, Vercel),
@@ -21,7 +21,7 @@ and the **scripts** under `scripts/` that an operator runs by hand.
 | `SA_API_TOKENS` | empty | engine | Additional operator tokens, comma-separated, admitted on the same footing |
 | `SA_ALLOW_INSECURE_BIND` | `0` | engine | Permit a public bind without a token. Only for an instance reachable by you alone |
 | `ALLOWED_ORIGINS` | `http://127.0.0.1:5180,http://localhost:5180` | engine | Browser origins allowed to call across origins, comma-separated, no trailing slash. The Pages origin belongs here |
-| `SERVE_UI` | `./dist` locally, `0` on Fly | engine | Serve the built UI from this process as well as the API |
+| `SERVE_UI` | `./dist` if present; `0` disables | engine | Serve the built UI from this process as well as the API |
 | `SA_BODY_LIMIT` | `12mb` | engine | Largest accepted request body |
 
 ## Where state lives
@@ -58,7 +58,7 @@ and the **scripts** under `scripts/` that an operator runs by hand.
 | `BROWSER_PATH` | discovered | Explicit Chrome/Edge/Chromium binary |
 | `BROWSER_TIMEOUT_MS` | `25000` | How long a challenge may take |
 | `BROWSER_MOBILE_WIDTH` · `BROWSER_MOBILE_HEIGHT` | `375` · `812` | The second viewport the consent probe measures the banner in; a decline control that exists only on the desktop layout is a finding |
-| `SA_BROWSER_NO_SANDBOX` | `0` (`1` on Fly) | Disable Chromium's sandbox where the host cannot provide it |
+| `SA_BROWSER_NO_SANDBOX` | `0` (`1` where the host cannot provide Chromium's sandbox) | Disable Chromium's sandbox where the host cannot provide it |
 | `REQUEST_USER_AGENT` | browser-shaped | Agent used when a site refuses the first request |
 | `CRAWL_EXTRA_HEADERS` | empty | `Header: value` pairs for an authorised audit of a protected target |
 | `CRAWL_EXTRA_COOKIES` | empty | `name=value` cookies for the same; values never reach the ledger |
@@ -138,7 +138,10 @@ The GitHub side is documented in [`WORKFLOWS.md`](WORKFLOWS.md): `SITE_REPO`,
 `SITE_BASE_PATH`, `ORDER_API_ORIGIN`, `ENGINE_POINTER`, `SITE_ORIGIN`,
 `ENGINE_ORIGIN`, `LIVE_AUDIT_MIN_SCORE`, `AUDIT_TARGET_URL`,
 `AUDIT_MIN_SCORE`, `AUDIT_FAIL_ON` as variables; `SITE_DEPLOY_KEY`,
-`SITE_PUBLISH_TOKEN`, `MPR_PASSPHRASE`, `FLY_API_TOKEN` as secrets.
+`SITE_PUBLISH_TOKEN`, `MPR_PASSPHRASE` as secrets. The live engine deploy
+token is not an Actions secret: put it in a local file outside the repository and
+name it with `CLOADY_TOKEN_FILE` (or set `CLOADY_TOKEN`) for
+`npm run engine:deploy:cloady`.
 
 ## Rules that are not variables
 

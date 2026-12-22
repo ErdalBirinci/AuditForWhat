@@ -11,8 +11,8 @@
 /**
  * Escape hatch for a host whose container runtime blocks Chromium's sandbox.
  *
- * Fly, and any runtime that drops the capabilities the setuid sandbox needs,
- * fail at launch with `No usable sandbox!` — which the transport reports as "no
+ * Cloady, Docker, and any runtime that drops the capabilities the setuid
+ * sandbox needs fail at launch with `No usable sandbox!` — which the transport reports as "no
  * page" and the dossier records as a target that refused. Off by default
  * because the sandbox is real protection when it works: it is the reason a
  * hostile page cannot read the whole container's filesystem through a renderer

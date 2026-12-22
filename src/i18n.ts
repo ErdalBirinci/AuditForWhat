@@ -868,10 +868,10 @@ const en: Dict = {
     "No. It sends a bounded number of GET requests, respects robots.txt beyond the landing page, submits no form and types nothing. Pages that refuse a plain fetch are re-read in a local browser, the way a visitor's browser reads them, and screenshots are taken of the pages that were fetched.",
   "landing.faq.3.q": "Where is my data kept, and for how long?",
   "landing.faq.3.a":
-    "The dossier lives on the operator's own engine, not in a third-party analytics service, and is mailed to the address you give. Payment data stays with the payment provider. Ask for deletion and the record and its screenshots are removed, with the deletion written to a log.",
+    "The dossier lives on the operator's own engine in the European Union, not in a third-party analytics service, and is mailed to the address you give. It is kept for 24 months from delivery; you can ask for earlier deletion and the record and its screenshots are removed, with the deletion written to a log. Payment data stays with the payment provider.",
   "landing.faq.4.q": "Can I get an invoice with my company and VAT number?",
   "landing.faq.4.a":
-    "Yes. Both fields are on the order form, optional, and they travel with the payment so the invoice carries them. The price of 29,99 € already includes VAT.",
+    "Yes. Both fields are on the order form, optional, and they travel with the payment so the invoice carries them. The price of 29,99 € already includes all applicable taxes.",
   "landing.faq.5.q": "What if the dossier never arrives?",
   "landing.faq.5.a":
     "Write to erdalbirinci@gmail.com. If the target could not be reached or the file did not arrive, the audit is re-run or the payment refunded — and a dossier that is late is not a dossier that was delivered.",
@@ -911,7 +911,7 @@ const en: Dict = {
   "pricing.heading": "One credit, one audit",
   "pricing.body":
     "Every audit costs one credit. Buy a single credit, or five or ten at a lower price each, and spend them on the sites you want measured. Nothing renews.",
-  "pricing.vat": "VAT included · Prices in euro (EUR)",
+  "pricing.vat": "All taxes included · Prices in euro (EUR)",
   "pricing.choose": "Choose",
   "pricing.chosen": "Chosen",
   "pricing.note":
@@ -1171,7 +1171,7 @@ const en: Dict = {
   "landing.pay.terms": "I accept the terms of service and the privacy notice.",
   "landing.pay.terms.error": "Accept the terms before ordering.",
   "landing.pay.withdrawal":
-    "I agree that the audit starts immediately and that my right of withdrawal ends once it has been fully performed (§ 356(5) BGB).",
+    "I agree that the audit starts immediately and that my right of withdrawal ends once it has been fully performed (Finnish Consumer Protection Act, Chapter 6).",
   "landing.pay.withdrawal.error":
     "Tick the withdrawal box before ordering: the audit starts at once.",
   "landing.pay.binding":
@@ -1504,7 +1504,7 @@ const en: Dict = {
   "landing.footer.contact": "Contact",
   "landing.footer.rights": "© {year} AuditForWhat*. All rights reserved.",
   "landing.footer.status": "Evidence sealed locally",
-  "landing.footer.place": "Built and operated in Berlin, Germany.",
+  "landing.footer.place": "Built and operated in Espoo, Finland.",
   "landing.footer.cookies": "Cookies",
   "landing.footer.compliance": "Compliance register",
   "landing.footer.optout": "Do Not Sell or Share",

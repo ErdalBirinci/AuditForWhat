@@ -63,13 +63,13 @@ const COUNTERPARTS: Counterpart[] = [
   {
     name: "withdrawal",
     copyKeys: ["landing.pay.withdrawal"],
-    copySays: ["withdrawal ends", "fully performed", "356(5) bgb"],
+    copySays: ["withdrawal ends", "fully performed", "consumer protection act"],
     anchor: "withdrawal",
     endTag: "</p>",
     legalSays: [
       "agreed before performance began",
       "fully performed",
-      "356(5) bgb",
+      "consumer protection act",
     ],
     links: ["withdrawal"],
     required: true,

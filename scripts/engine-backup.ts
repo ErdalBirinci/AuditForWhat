@@ -2,14 +2,14 @@
 /**
  * Take a copy of the store that is worth restoring from.
  *
- *   npm run engine:backup -- --origin https://codeforwhat-engine.fly.dev
+ *   npm run engine:backup -- --origin https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io
  *   npm run engine:backup -- --origin … --out /some/synced/dir
  *
  * The engine's volume holds every dossier this deployment has produced, and a
- * volume is not a backup: it is one device, attached to one machine, in one
- * region, and deleting it deletes what is on it. Fly keeps daily snapshots of a
- * volume, which covers an accidental `rm`, and does not cover the account, the
- * region or a volume that is rebuilt from nothing.
+ * volume is not a backup: it is one device, attached to one deployment, in one
+ * region, and deleting it deletes what is on it. A platform snapshot covers an
+ * accidental `rm`, and does not cover the account, the region or a volume that
+ * is rebuilt from nothing.
  *
  * So the copy is taken over the API, by the route the engine already has for it,
  * and — this is the part that makes it a backup rather than a download — it is

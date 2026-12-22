@@ -115,7 +115,7 @@
               "priceCurrency": "EUR",
               "availability": "https://schema.org/InStock",
               "url": "https://erdalbirinci.github.io/AuditForWhat/#order",
-              "description": "One audit of one site. Price includes VAT."
+              "description": "One audit of one site. Price includes all applicable taxes."
             }
           }
         ]
@@ -123,9 +123,8 @@
     </script>
 
     <style>
-      /* Two things have to render before the bundle does: the skip link a
-         keyboard user needs on the first keystroke, and the consent banner,
-         which must be answerable before anything non-essential is loaded. */
+      /* One thing has to render before the bundle does: the skip link a
+         keyboard user needs on the first keystroke. */
       .skip-to-main {
         position: absolute;
         left: -9999px;
@@ -164,109 +163,6 @@
         padding: 0;
         list-style: none;
       }
-      .cookie-banner {
-        position: fixed;
-        inset: auto 16px 16px 16px;
-        z-index: 30;
-        background: #12151f;
-        color: #e9edf8;
-        border: 1px solid #2b3247;
-        border-radius: 14px;
-        box-shadow: 0 18px 48px rgba(6, 8, 16, 0.45);
-        padding: 18px 20px;
-        font:
-          14px/1.55 system-ui,
-          -apple-system,
-          "Segoe UI",
-          sans-serif;
-      }
-      .cookie-banner[hidden] {
-        display: none;
-      }
-      .cookie-banner-in {
-        max-width: 1080px;
-        margin: 0 auto;
-      }
-      .cookie-banner h2 {
-        margin: 0 0 6px;
-        font-size: 15px;
-        letter-spacing: -0.01em;
-      }
-      .cookie-banner p {
-        margin: 0 0 10px;
-        color: #b3bcd4;
-      }
-      .cookie-banner a {
-        color: #8fa6ff;
-      }
-      .cookie-banner-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin: 0 0 10px;
-      }
-      .cb-btn {
-        font: inherit;
-        font-weight: 600;
-        cursor: pointer;
-        padding: 9px 16px;
-        border-radius: 9px;
-        border: 1px solid #3a4258;
-        background: #1b2030;
-        color: #e9edf8;
-      }
-      .cb-btn:hover {
-        background: #232a3d;
-      }
-      .cb-btn:focus-visible,
-      .cookie-banner a:focus-visible {
-        outline: 2px solid #8fa6ff;
-        outline-offset: 2px;
-      }
-      .cookie-banner-cats {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px 20px;
-        padding-top: 10px;
-        border-top: 1px solid #232a3d;
-        color: #b3bcd4;
-      }
-      .cookie-banner-cats label {
-        display: inline-flex;
-        gap: 8px;
-        align-items: center;
-      }
-      @media (max-width: 560px) {
-        .cookie-banner {
-          inset: auto 8px 8px 8px;
-          padding: 14px;
-        }
-        .cb-btn {
-          flex: 1 1 45%;
-        }
-      }
-      @media (prefers-color-scheme: light) {
-        .cookie-banner {
-          background: #ffffff;
-          color: #16192a;
-          border-color: #d9deeb;
-        }
-        .cookie-banner p,
-        .cookie-banner-cats {
-          color: #4a5170;
-        }
-        .cookie-banner a {
-          color: #3f5be0;
-        }
-        .cb-btn {
-          background: #f1f3f9;
-          color: #16192a;
-          border-color: #c9d0e2;
-        }
-        .cb-btn:hover {
-          background: #e6eaf4;
-        }
-      }
     </style>
   </head>
   <body>
@@ -292,9 +188,6 @@
           >
         </li>
         <li><a href="cookies/">Cookie policy</a></li>
-        <li>
-          <a href="#cookie-settings" data-consent-open>Cookie settings</a>
-        </li>
         <li><a href="accessibility/">Accessibility statement</a></li>
         <li><a href="compliance/">Compliance register</a></li>
         <li><a href="legal/">Legal notice and terms</a></li>
@@ -306,142 +199,10 @@
       <div id="root"></div>
     </div>
 
-    <!--
-      Consent is asked on the served page rather than after hydration: a
-      banner that waits for a bundle is a banner that loads whatever precedes
-      it before consent exists. This site sets no non-essential storage, so the
-      honest banner is the one that says so and still offers the refusal.
-    -->
-    <section
-      class="cookie-banner"
-      id="cookie-banner"
-      aria-labelledby="cookie-banner-title"
-      aria-describedby="cookie-banner-text"
-    >
-      <div class="cookie-banner-in">
-        <h2 id="cookie-banner-title">Cookies and consent</h2>
-        <p id="cookie-banner-text">
-          This site sets no advertising or analytics cookies. It stores your
-          consent choice, your theme and your language in your browser, and
-          nothing else. You can accept, refuse, or choose per purpose — and you
-          can withdraw your consent at any time through the cookie settings
-          control in the footer. We honour the Global Privacy Control signal.
-          Read the <a href="privacy/">privacy notice</a> or the
-          <a href="cookies/">cookie policy</a>.
-        </p>
-        <!--
-          Refusal first in the source order, not just beside acceptance. The
-          source order is what a screen reader and a keyboard reach first, and
-          the accept-before-reject order is a recognised visual-interference
-          pattern under DSA Art. 25(1)(b): a choice is only free if the way out
-          of it is as easy to find as the way in.
-        -->
-        <div class="cookie-banner-actions">
-          <button type="button" class="cb-btn" data-consent="reject">
-            Reject all
-          </button>
-          <button type="button" class="cb-btn" data-consent="accept">
-            Accept all
-          </button>
-          <button type="button" class="cb-btn" data-consent="save">
-            Save choices
-          </button>
-        </div>
-        <div class="cookie-banner-cats">
-          <label
-            ><input type="checkbox" checked disabled /> Strictly
-            necessary</label
-          >
-          <label
-            ><input type="checkbox" data-purpose="analytics" /> Analytics</label
-          >
-          <label
-            ><input type="checkbox" data-purpose="marketing" /> Marketing</label
-          >
-        </div>
-      </div>
-    </section>
-
     <script>
       (function () {
         var links = document.getElementById("no-script-links");
         if (links) links.hidden = true;
-
-        var banner = document.getElementById("cookie-banner");
-        if (!banner) return;
-
-        /* A choice given once has to be takeable back, and this is the control
-           the banner text promises: the footer's "Cookie settings" opens the
-           banner again instead of asking a visitor to clear storage by hand.
-           Registered before the stored-choice branch below, because that branch
-           returns and the opener has to exist on the page of a returning
-           visitor — exactly the reader who needs it. */
-        function openBanner() {
-          banner.hidden = false;
-          document.documentElement.removeAttribute("data-consent");
-          var first = banner.querySelector("[data-consent]");
-          if (first && first.focus) first.focus();
-        }
-        document.addEventListener("click", function (event) {
-          var opener =
-            event.target && event.target.closest
-              ? event.target.closest("[data-consent-open]")
-              : null;
-          if (!opener) return;
-          event.preventDefault();
-          openBanner();
-        });
-
-        var KEY = "cfw-consent-v1";
-        var stored = null;
-        try {
-          stored = JSON.parse(localStorage.getItem(KEY) || "null");
-        } catch (error) {
-          stored = null;
-        }
-        if (stored) {
-          banner.hidden = true;
-          document.documentElement.setAttribute("data-consent", stored.choice);
-          return;
-        }
-
-        function record(choice) {
-          var purposes = {};
-          var boxes = banner.querySelectorAll("[data-purpose]");
-          for (var i = 0; i < boxes.length; i += 1)
-            purposes[boxes[i].getAttribute("data-purpose")] = boxes[i].checked;
-          var value = {
-            choice: choice,
-            purposes: purposes,
-            at: new Date().toISOString(),
-            gpc: navigator.globalPrivacyControl === true,
-          };
-          try {
-            localStorage.setItem(KEY, JSON.stringify(value));
-          } catch (error) {
-            /* A browser that refuses storage still gets the banner dismissed. */
-          }
-          document.documentElement.setAttribute("data-consent", choice);
-          banner.hidden = true;
-        }
-
-        banner.addEventListener("click", function (event) {
-          var control = event.target.closest("[data-consent]");
-          if (!control) return;
-          var choice = control.getAttribute("data-consent");
-          if (choice === "save") {
-            var analytics = banner.querySelector('[data-purpose="analytics"]');
-            var marketing = banner.querySelector('[data-purpose="marketing"]');
-            choice =
-              (analytics && analytics.checked) ||
-              (marketing && marketing.checked)
-                ? "custom"
-                : "reject";
-          }
-          record(choice);
-        });
-
-        if (navigator.globalPrivacyControl === true) record("reject");
       })();
     </script>
 

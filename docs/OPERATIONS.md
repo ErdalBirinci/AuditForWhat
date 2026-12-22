@@ -1,15 +1,16 @@
 # Operations
 
 What to run, in what order, when something is live. First-time setup —
-repositories, the deploy key, Pages, the Fly machine, the tunnel — is in
-[`DEPLOYMENT.md`](DEPLOYMENT.md); this is the runbook for after that.
+repositories, the deploy key, Pages, the Cloady engine, the self-hosted option,
+the tunnel — is in [`DEPLOYMENT.md`](DEPLOYMENT.md); this is the runbook for
+after that.
 
 ## The two publishes, and why they are separate
 
 | What | Changes when | Goes live via | Takes |
 | --- | --- | --- | --- |
 | The public site | `src/`, `index.html`, `legal/` and the other shells | `Publish the public site` workflow, or the local build in the next section | ~1 min build, ~40–50 s for Pages to serve it |
-| The engine | `server/`, `server/engine/`, rules, scoring | `Deploy the engine` workflow, or `flyctl deploy` | minutes, plus a live audit |
+| The engine | `server/`, `server/engine/`, rules, scoring | `npm run engine:deploy:cloady` | minutes, plus a live audit |
 
 A change to `src/lib/pdf.ts` is a site publish. A change to
 `server/engine/frameworks.ts` is an engine deploy. A change to both is two
@@ -18,19 +19,24 @@ finishes — which is exactly why `verify-live.yml` compares the rule stamp.
 
 ## Publishing the site
 
-Canonical: dispatch **Publish the public site**. It builds with
-`SITE_BASE_PATH` (`/AuditForWhat/`), `ORDER_API_ORIGIN` and `ENGINE_POINTER`,
-refuses a bundle that is not static, smokes it in a browser, pushes `dist/` to
-the public repository and smokes the live result.
+The live site is served from the public repository's `gh-pages` branch. With
+Actions billing off, the working path is local; when billing is restored,
+dispatching **Publish the public site** runs the same build and pushes `dist/`
+to `gh-pages`, then smokes the live result.
 
-Locally, the same build:
+Locally, build with the live engine and pointer values:
 
 ```bash
-VITE_BASE=/AuditForWhat/ npm run build:site     # build + the public-bundle guard
+VITE_BASE=/AuditForWhat/ \
+VITE_API_BASE=https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io \
+VITE_ENGINE_POINTER=https://gist.githubusercontent.com/ErdalBirinci/4dfc63f845cfe3daff6c2a04129dfc6f/raw/engine.json \
+  npm run build:site     # build + the public-bundle guard
 node scripts/smoke-site.mjs dist
 ```
 
-then copy `dist/` into the public repository working copy and push it there.
+then copy `dist/` into a `gh-pages` checkout of
+`https://github.com/ErdalBirinci/AuditForWhat.git` (keeping its `.git`), add
+`.nojekyll`, commit and push `gh-pages`.
 
 **Windows/Git Bash note.** MSYS rewrites a leading-slash argument into a
 Windows path, so `VITE_BASE=/AuditForWhat/` becomes `C:/Program Files/Git/…` and
@@ -50,23 +56,29 @@ If that file answers 200 and contains the change you shipped, the publish took.
 
 ## Deploying the engine
 
-Canonical: dispatch **Deploy the engine**. It checks the commit, refuses when an
-audit is queued or running (a Fly volume is attached to one machine, so a
-rolling deploy kills the crawl), deploys on Fly's builder, asks the host what it
-is running, runs a real audit against it, and rolls back to the previous image
-if either live check is red.
+The live engine is the Cloady app `erdal-birinci/auditforwhat-engine` in
+`production` at
+`https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io`. The retired
+workflow in `.github/workflows/engine-deploy.yml` is not the live path and must
+not be dispatched for live changes.
 
-By hand, from the repository root:
+From the repository root, with the Cloady token in a local file and
+`SA_API_TOKEN` in `.env`:
 
 ```bash
-./.tools/flyctl.exe deploy --remote-only -a codeforwhat-engine   # Windows
-flyctl deploy --remote-only -a codeforwhat-engine                # elsewhere
+CLOADY_TOKEN_FILE="$HOME/Desktop/cloady-token.txt" npm run engine:deploy:cloady
 npm run verify:live
 npm run audit:live -- --min-score 70
 ```
 
-`SA_API_TOKEN`, `OPERATOR_HMAC_KEY` and `ALLOWED_ORIGINS` are imported as
-secrets, never on a command line — see `DEPLOYMENT.md` for the `stdin` form.
+The Cloady deploy script mints a share link before the restart, waits until the
+production deploy reports `live` (about 15–20 minutes; 20-minute default polling
+timeout), then runs `verify:live` with that link. A broken share link or a share
+store error fails the command. Set `VERIFY_ENGINE_ORIGIN` or `VERIFY_SITE_ORIGIN`
+only to check a different origin.
+
+`SA_API_TOKEN`, `OPERATOR_HMAC_KEY` and `ALLOWED_ORIGINS` live in the Cloady
+app's production environment — see `DEPLOYMENT.md`.
 
 ## Reading health
 
@@ -86,10 +98,10 @@ matter:
 
 | Need | Command |
 | --- | --- |
-| Take a verified copy | `npm run engine:backup -- --origin <engine> --out backups` or dispatch **Back up the engine's store** |
-| Prove the copy rebuilds a store | the workflow's `drill` job, or `npm run engine:restore -- --from <dir> --into <dir>` |
-| Restore onto a running engine | `npm run engine:restore -- --origin <engine> --from <file>` |
-| Put the previous image back | `npm run engine:rollback -- --app codeforwhat-engine` (the deploy workflow does this automatically) |
+| Take a verified copy | `npm run engine:backup -- --origin https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io --out backups` or dispatch **Back up the engine's store** |
+| Prove the copy rebuilds a store | the workflow's `drill` job |
+| Restore onto a running engine | `npm run engine:restore -- --bundle <file.json> --origin https://auditforwhat-engine-kj4fbwhe-erdal-birinci.cloady.io` |
+| Roll back the engine | Redeploy the previous commit with `npm run engine:deploy:cloady` (or use the Cloady dashboard's rollback if offered) |
 | Re-bind a migrated store to its seal | `npm run ledger:migrate` |
 
 Backups verify every record's seal before the copy is called good. A restore is
@@ -139,8 +151,8 @@ than from a backup taken before it.
 after every save, records finished longer ago than the window are removed with
 their captures, and `/api/health` reports the count. Zero keeps a record until
 `SA_MAX_AUDITS` evicts it. Set it to the period the operator's own notice
-promises — a compliance product that keeps evidence indefinitely is arguing
-against itself.
+promises — 730 days for the current 24-month retention — because a compliance
+product that keeps evidence indefinitely is arguing against itself.
 
 ## Triage: a red check means one specific thing
 
@@ -151,7 +163,7 @@ against itself.
 | Prove the smoke's claims | The smoke can no longer fail for a claim it makes | Fix the claim or the check; do not widen the claim |
 | Publish the public site | The bundle is not static, or the public repo push failed | Rerun after checking the deploy key and `SITE_REPO` |
 | Verify the live deployment | Pages serves an older tree, or the engine runs an older rule table | Publish or deploy — this check is the signal that one of them is behind |
-| Deploy the engine | Deploy failed, the live health stamp is wrong, the live audit is under the floor, or the seal did not verify | The job already rolled back if a live check was red; read which check, then fix forward |
+| Cloady engine deploy (`engine:deploy:cloady`) | The deploy failed, the share link or share store check failed, or live verification is red | Read which check failed; fix forward or redeploy the previous commit |
 | Audit the live engine | The product is broken end to end — crawl, score, seal, dossier, PDF or download | Run `npm run audit:live -- --verbose` against the engine and read the phase that failed |
 | Back up the engine's store | The copy did not verify, or the drill could not rebuild a store | Do not delete the previous artefact |
 | Watch the credit ledger | The ledger cap has deleted history | File the fact against the buyer who asks; the trim count is the evidence |

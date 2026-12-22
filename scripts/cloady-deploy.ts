@@ -2,10 +2,10 @@
 /**
  * Deploy the engine through Cloady and reopen a share link afterwards.
  *
- * The Fly workflow is not the deployment this project uses today: the live
- * engine is built and deployed by Cloady. A deploy that restarts the engine is
- * still a deploy that could forget saved share links, so the same check the Fly
- * workflow runs has to follow this one too.
+ * The legacy deployment workflow is not the deployment this project uses
+ * today: the live engine is built and deployed by Cloady. A deploy that restarts
+ * the engine is still a deploy that could forget saved share links, so the same
+ * check the legacy workflow ran has to follow this one too.
  *
  * The sequence, in order:
  *

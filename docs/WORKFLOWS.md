@@ -34,9 +34,9 @@ workflows read.
 | `ci.yml` | CI | `pull_request`, `workflow_dispatch` | `check` | The change type-checks, lints, tests, formats, audits dependencies, validates the deployment files, freezes the sample, builds and passes the bundle guard and the browser smoke |
 | `audit-gate.yml` | Audit gate | `pull_request`, `workflow_dispatch` | `audit` | The **deployed** surface did not get worse: score floor, blocking finding, or an observation moving the wrong way |
 | `claims.yml` | Prove the smoke's claims | `pull_request`, `workflow_dispatch` | `claims` | The smoke run can fail — each claim is broken on purpose and the run must go red for that claim |
-| `site.yml` | Publish the public site | `workflow_dispatch` | `publish` | `dist/` is a static bundle that carries nothing private, works in a browser, and lands in the public repository |
+| `site.yml` | Publish the public site | `workflow_dispatch` | `publish` | `dist/` is a static bundle that carries nothing private, works in a browser, and lands on the public repository's `gh-pages` branch |
 | `verify-live.yml` | Verify the live deployment | `workflow_run` (after publish), `workflow_dispatch` | `verify` | The deployed pages answer with their own documents and the engine reports the rule table this commit ships |
-| `engine-deploy.yml` | Deploy the engine | `workflow_dispatch` | `deploy` | The image built from this commit is live, and the product still works against it — or it is rolled back |
+| `engine-deploy.yml` | Deploy the engine | `workflow_dispatch` | `deploy` | Legacy workflow kept for history; not the live path. Live deploys use `npm run engine:deploy:cloady` |
 | `live-audit.yml` | Audit the live engine | `workflow_run` (after deploy), `workflow_dispatch` | `audit` | A real audit of the project's own site end to end: crawl, score, seal, dossier, chain, PDF, download |
 | `engine-backup.yml` | Back up the engine's store | `workflow_dispatch` | `backup`, `drill` | A verified copy exists somewhere else, and a store can be rebuilt from it |
 | `credit-ledger-watch.yml` | Watch the credit ledger | `workflow_dispatch` | `watch` | The credit ledger's cap has not silently deleted history |
@@ -100,7 +100,8 @@ indistinguishable from one that passes.
 `SITE_BASE_PATH`, `VITE_API_BASE` from `ORDER_API_ORIGIN` and
 `VITE_ENGINE_POINTER` from `ENGINE_POINTER`; refuse anything that is not a
 static bundle; smoke the bundle in a browser; push `dist/` to the public
-repository; then smoke the live site once Pages serves the build.
+repository's `gh-pages` branch; then smoke the live site once Pages serves the
+build. While Actions billing is off, the manual path is in `OPERATIONS.md`.
 
 Needs, once:
 
@@ -111,24 +112,32 @@ Needs, once:
 | `SITE_REPO` | variable | The public repository, e.g. `ErdalBirinci/AuditForWhat` |
 | `SITE_BASE_PATH` | variable | Where the site is mounted: `/AuditForWhat/` for a project page, `/` for a user page |
 | `MPR_PASSPHRASE` | secret | Opens the console for the smoke steps |
-| `ORDER_API_ORIGIN` | variable | The deployed order endpoints' origin, baked as `VITE_API_BASE` |
+| `ORDER_API_ORIGIN` | variable | The deployed engine origin, baked as `VITE_API_BASE` |
 | `ENGINE_POINTER` | variable | The pointer document holding the engine's current origin |
 
-## Deploy the engine — `engine-deploy.yml`
+## Deploy the engine — Cloady, and the legacy `engine-deploy.yml`
 
-Order matters and is the design: the same checks every pull request gets, then a
-queue check (a Fly volume is attached to one machine, so a rolling deploy kills
-an audit mid-crawl), a share link minted before the restart and reopened by
-`verify:live` after it, then `flyctl deploy --remote-only`, then `verify:live`,
-then `audit:live`, then — if either live check is red — a rollback to the image
-that was serving before the job started. `scripts/engine-rollback.ts` makes the
-two decisions the rollback depends on and is tested.
+The live engine is deployed through Cloady, not by `engine-deploy.yml`. From the
+repository root, with the Cloady token in a local file and `SA_API_TOKEN` in
+`.env`:
 
-| Name | Kind | Purpose |
-| --- | --- | --- |
-| `FLY_API_TOKEN` | secret | App-scoped deploy token: deploys this one app and nothing else |
-| `MPR_PASSPHRASE` | secret | Derives the operator token for the live audit |
-| `LIVE_AUDIT_MIN_SCORE` | variable | Score floor for the post-deploy audit (default 70) |
+```bash
+CLOADY_TOKEN_FILE="$HOME/Desktop/cloady-token.txt" npm run engine:deploy:cloady
+```
+
+That command mints a share link on the running engine, starts a production
+deploy of `erdal-birinci/auditforwhat-engine`, waits until Cloady reports `live`,
+and runs `verify:live` with the pre-restart link. It fails if the deploy fails,
+the old link no longer opens, or `/api/health` reports a share store error.
+`SA_API_TOKEN` comes from `.env`; the Cloady token stays outside the repository
+and is never an Actions secret. `VERIFY_ENGINE_ORIGIN` and `VERIFY_SITE_ORIGIN`
+override the live defaults for another target.
+
+`engine-deploy.yml` is the retired workflow retained in the repository while
+Actions billing is off. Its job, image rollback helper and old secret are not
+part of the live path; do not dispatch it for a live deploy. When Actions
+billing is restored it can be removed together with `scripts/engine-rollback.ts`
+and its tests.
 
 ## Audit the live engine — `live-audit.yml`
 

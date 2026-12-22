@@ -26,8 +26,6 @@
         --ink-3: #6c7492;
         --line: #e3e6ef;
         --accent: #3f5be0;
-        --warn: #8a4b00;
-        --warn-bg: #fff6e6;
       }
       @media (prefers-color-scheme: dark) {
         :root {
@@ -38,8 +36,6 @@
           --ink-3: #8b95af;
           --line: #232838;
           --accent: #8fa6ff;
-          --warn: #ffd08a;
-          --warn-bg: #241d10;
         }
       }
       * { box-sizing: border-box; }
@@ -84,13 +80,6 @@
         background: var(--surface); border: 1px solid var(--line);
         border-radius: 6px; padding: 1px 5px;
       }
-      .draft {
-        margin: 26px 0 0; padding: 14px 16px; border-radius: 12px;
-        background: var(--warn-bg); border: 1px solid var(--line);
-        font-size: 14px; color: var(--warn);
-      }
-      .draft b, .draft strong { color: var(--warn); }
-      .draft ul { margin: 8px 0 0; }
       section.card {
         background: var(--surface); border: 1px solid var(--line);
         border-radius: 16px; padding: 4px 22px 20px; margin-top: 18px;
@@ -144,58 +133,51 @@
           <span aria-current="page"><strong>English</strong></span>
         </p>
 
-        <p class="draft" data-fill="operator">
-          <strong>Demo deployment.</strong> The operator details on this page
-          are provisional sample data for the demonstration build. They are
-          replaced with the operator's registered name, address and tax details
-          before the site accepts its first real order — an imprint with sample
-          data in it is a demonstration, not an offer.
-        </p>
-
         <section class="card" aria-labelledby="imprint">
-          <h2 id="imprint">Imprint (Impressum)</h2>
+          <h2 id="imprint">Imprint (operator information)</h2>
           <p>
-            Information pursuant to § 5 of the German Digital Services Act
-            (Digitale-Dienste-Gesetz, DDG — formerly § 5 TMG) and § 18(2) of the
-            German Interstate Media Treaty (MStV).
+            Provider information under section 176 of the Finnish Act on
+            Electronic Communications Services (917/2014), which implements
+            Article 5 of the EU e-Commerce Directive (2000/31/EC), and the
+            provider information required by the Finnish Consumer Protection
+            Act (38/1978).
           </p>
           <address>
             <p>
-              <strong>Erdal Birinci — IT services, sole trader
-              (Einzelunternehmen)</strong><br />
-              Musterstraße 12<br />
-              10115 Berlin<br />
-              Germany
+              <strong>Erdal Birinci — IT services, sole trader (toiminimi /
+              AuditForWhat)</strong><br />
+              Espoo<br />
+              Finland
             </p>
             <p>
               Email: <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a><br />
-              Telephone: +49 30 12345678<br />
-              VAT identification number (§ 27a UStG): DE123456789 (sample
-              value)<br />
-              Commercial register: not registered — sole trader<br />
-              Responsible for the content pursuant to § 18(2) MStV: Erdal
-              Birinci, address as above
+              Business ID (Y-tunnus) and VAT identifier: stated on invoices and
+              order confirmations where applicable.
             </p>
           </address>
 
-          <h3>Trader information under the Digital Services Act</h3>
+          <h3>Trader information and the Digital Services Act</h3>
           <p>
-            The operator is a trader within the meaning of Art. 3(b) of
-            Regulation (EU) 2022/2065 (DSA) and offers the audit in that
-            capacity. The contact point for authorities, customers and other
-            recipients of the service is the email address above. The operator
-            is not established in the European Union; the trader information
-            required by Art. 30(1) DSA is the name, address and contact details
-            printed in this imprint.
+            The contact point for authorities, customers and other recipients
+            of the service is the email address above. The operator is a trader
+            within the meaning of Art. 3(b) of Regulation (EU) 2022/2065 (DSA)
+            and sells the audit in that capacity. This site is the operator's
+            own sales page and is not an online platform or marketplace, so the
+            trader-traceability duties in Art. 30 DSA do not apply to it; the
+            operator's identity and contact details are published here for
+            transparency. In Finland, the Finnish Transport and Communications
+            Agency (Traficom) is the national coordinator for the Digital
+            Services Act.
           </p>
         </section>
 
         <section class="card" aria-labelledby="information">
           <h2 id="information">Before you order</h2>
           <p>
-            The information the German Civil Code requires before a consumer
-            order (Art. 246a of the Introductory Act to the Civil Code, EGBGB).
-            It is repeated here in full so that it is not only in the checkout.
+            The information Finnish consumer law requires before a consumer
+            order (Chapter 6 of the Finnish Consumer Protection Act, 38/1978,
+            implementing the EU Consumer Rights Directive 2011/83/EU). It is
+            repeated here in full so that it is not only in the checkout.
           </p>
           <table>
             <caption>Pre-contractual information for consumers</caption>
@@ -221,9 +203,9 @@
                 <th scope="row">Total price</th>
                 <td>
                   One credit is €29.99, five credits €125.00 and ten credits
-                  €240.00. Every price includes statutory VAT at the applicable
-                  rate; there are no further costs, no delivery charge and no
-                  fee for the payment method.
+                  €240.00. Every price includes all applicable taxes; there are
+                  no further costs, no delivery charge and no fee for the
+                  payment method.
                 </td>
               </tr>
               <tr>
@@ -244,9 +226,9 @@
               <tr>
                 <th scope="row">Contract duration</th>
                 <td>
-                  One-off audits end with delivery. Monthly plans run until
-                  cancelled and may be cancelled at any time with effect from the
-                  end of the current billing month; no minimum term applies.
+                  One-off audits end with delivery. There is no subscription,
+                  no recurring charge and no minimum term. Credits bought in a
+                  pack remain available for later orders.
                 </td>
               </tr>
               <tr>
@@ -261,9 +243,8 @@
               <tr>
                 <th scope="row">Contract language</th>
                 <td>
-                  English and German. The language of the dossier is chosen
-                  separately at checkout and does not change the contract
-                  language.
+                  English. The language of the dossier is chosen separately at
+                  checkout and does not change the contract language.
                 </td>
               </tr>
               <tr>
@@ -311,9 +292,9 @@
 
           <h3>3. Price and payment</h3>
           <p>
-            The price shown at checkout is the total price, including statutory
-            VAT, and is charged once in advance. Prices for recurring plans are
-            monthly and are charged each month until cancelled. The payment
+            The price shown at checkout is the total price, including all
+            applicable taxes, and is charged once in advance. There is no
+            subscription, recurring charge or monthly billing. The payment
             provider named at checkout processes the payment; an invoice is
             issued for every payment, and a company name and VAT identification
             number supplied at checkout are printed on it.
@@ -329,11 +310,12 @@
 
           <h3>5. Credits and cancellation</h3>
           <p>
-            A purchase is a one-off payment for a pack of credits; nothing
-            renews and no monthly billing exists. One credit covers one audit of
-            one website, and it can be spent on a later order. An order can be
-            cancelled by email to the address in the imprint before its audit
-            has begun; no reason has to be given and no minimum term applies.
+            A purchase is a one-off payment for a pack of credits; there is no
+            subscription, nothing renews and no monthly billing exists. One
+            credit covers one audit of one website, and it can be spent on a
+            later order. An order can be cancelled by email to the address in
+            the imprint before its audit has begun; no reason has to be given
+            and no minimum term applies.
             Once an audit has started the price for that credit is not refunded,
             because the work has been performed.
           </p>
@@ -381,8 +363,8 @@
             what was ordered, or cannot be delivered, the buyer may require
             rectification within a reasonable period. If rectification fails,
             the buyer may reduce the price or terminate the contract and recover
-            the payment. Statutory rights for digital products (§§ 327 ff. BGB)
-            remain unaffected.
+            the payment. Statutory rights for digital content under the Finnish
+            Consumer Protection Act remain unaffected.
           </p>
 
           <h3>11. Liability</h3>
@@ -390,22 +372,22 @@
             Liability for intent and gross negligence is unlimited. For slight
             negligence the operator is liable only for breach of a cardinal
             duty, and limited to the foreseeable damage typical for this kind of
-            contract. Liability under the Product Liability Act and for injury
-            to life, body or health remains unaffected.
+            contract.             Liability under the Finnish Product Liability Act (694/1990) and
+            for injury to life, body or health remains unaffected.
           </p>
 
           <h3>12. Availability and changes</h3>
           <p>
             The operator may change the audit's scope where a legal or technical
-            reason requires it, and will say so before the next order or the next
-            billing month of a recurring plan. A change that materially reduces
-            what a running plan delivers entitles the buyer to cancel it with
-            effect from the change.
+            reason requires it, and will say so before the next order. A change
+            that materially reduces what an audit already paid for delivers
+            entitles the buyer to cancel that order or receive a refund for the
+            unused credit.
           </p>
 
           <h3>13. Applicable law</h3>
           <p>
-            German law applies, excluding the UN Convention on Contracts for the
+            Finnish law applies, excluding the UN Convention on Contracts for the
             International Sale of Goods. Mandatory consumer protection of the
             customer's habitual residence remains unaffected, including the
             rules on the place of jurisdiction.
@@ -439,9 +421,10 @@
             has run and the dossier has been delivered — and you expressly
             agreed before performance began that it should begin, and
             acknowledged that full performance ends your right of withdrawal.
-            § 356(5) BGB. The checkout asks for exactly that agreement, in a box
-            of its own, before payment; the time it was given is recorded with
-            the order.
+            This follows Chapter 6 of the Finnish Consumer Protection Act
+            (38/1978) and Article 16(m) of the EU Consumer Rights Directive. The
+            checkout asks for exactly that agreement, in a box of its own,
+            before payment; the time it was given is recorded with the order.
           </p>
 
           <h3>If you withdraw</h3>
@@ -452,14 +435,6 @@
             and then withdraw, you pay a proportionate amount for the part of
             the service already performed — for this audit, the share of the
             work done before the declaration, which the operator will state.
-          </p>
-
-          <h3>Recurring plans</h3>
-          <p>
-            Withdrawal ends the plan; it is not the same as cancelling it. A
-            monthly plan can also be cancelled at any time under clause 5 of the
-            terms, and cancelling is the simpler route once the first audit has
-            been delivered.
           </p>
 
           <h3>Model withdrawal form</h3>
@@ -484,8 +459,8 @@
             The operator named in the <a href="#imprint">imprint</a> is the
             controller. Contact for data protection questions:
             <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a>.
-            No data protection officer is appointed; the operator answers the
-            requests below directly.
+            No statutory data protection officer is appointed; the operator
+            answers the requests below directly.
           </p>
 
           <h3>What is processed and why</h3>
@@ -506,7 +481,7 @@
                 <td>
                   The address a six-digit code is mailed to, and the delivery
                   record of that message. The code itself is sealed into the
-                  page rather than stored, and expires after fifteen minutes.
+                  page rather than stored, and expires after ten minutes.
                   Art. 6(1)(b) and (f) GDPR — the address must receive the
                   document that is sold.
                 </td>
@@ -514,9 +489,10 @@
               <tr>
                 <th scope="row">Approval of the audit</th>
                 <td>
-                  That the buyer approved the analysis of the site, and when.
-                  Art. 6(1)(f) GDPR: the operator must be able to show that the
-                  site was examined with the operator's consent.
+                  That the buyer confirmed they are authorised to have the site
+                  analysed, and when. Art. 6(1)(f) GDPR: the operator must be
+                  able to show that the site was examined with the buyer's
+                  authorisation.
                 </td>
               </tr>
               <tr>
@@ -576,12 +552,12 @@
               order confirmation and the dossier.
             </li>
             <li>
-              <strong>GitHub, Inc. (GitHub Pages) and Cloudflare, Inc.</strong> —
-              serving this static page and its assets.
+              <strong>GitHub, Inc. (GitHub Pages)</strong> — serving this static
+              page and its assets.
             </li>
             <li>
-              <strong>Fly.io, Inc.</strong> — hosting the audit engine and the
-              audit store.
+              <strong>Cloady (NeptoLab LLC)</strong> — hosting the audit engine
+              and the audit store in the European Union.
             </li>
           </ul>
           <p>
@@ -592,25 +568,44 @@
 
           <h3>Transfers outside the European Economic Area</h3>
           <p>
-            The providers above are established in the United States or process
-            data there. Transfers rely on the European Commission's Standard
-            Contractual Clauses (Art. 46(2)(c) GDPR) and, where the provider is
-            certified, on the EU–US Data Privacy Framework (Art. 45 GDPR). A copy
-            of the safeguards can be requested at the address above.
+            Some providers above are established in the United States or process
+            data there: GitHub, Stripe and Resend, and the operator of Cloady
+            (NeptoLab LLC), while the audit engine itself runs in Cloady's
+            European Union region (EU1). Transfers rely on the European
+            Commission's Standard Contractual Clauses (Art. 46(2)(c) GDPR) and,
+            where the provider is certified, on the EU–US Data Privacy Framework
+            (Art. 45 GDPR). A copy of the safeguards can be requested at the
+            address above.
           </p>
 
           <h3>How long it is kept</h3>
           <ul>
             <li>
-              Order and invoice records: ten years, as required by § 147 of the
-              German Fiscal Code (AO) and § 257 of the Commercial Code (HGB).
+              Order and invoice records: six years from the end of the calendar
+              year in which the financial year ended, as required by Chapter 2,
+              Section 10 of the Finnish Accounting Act (1336/1997); books and
+              financial statements are kept for ten years where the Act applies.
             </li>
             <li>
-              Audit records and dossiers: until the buyer asks for deletion,
-              unless an invoice or a legal obligation requires them to be kept.
+              Audit records and dossiers: 24 months from delivery, so the
+              dossier can still be verified against its ledger. After that the
+              record is deleted unless an invoice or another legal obligation
+              requires it to be kept.
             </li>
             <li>
-              The verification code: fifteen minutes, and it is never stored
+              Support correspondence: 24 months after the last message in the
+              thread.
+            </li>
+            <li>
+              Server access logs: 30 days in the hosting provider's log
+              retention.
+            </li>
+            <li>
+              Language and theme preferences: in your browser until you clear
+              site data.
+            </li>
+            <li>
+              The verification code: ten minutes, and it is never stored
               server-side at all — it exists only in the sealed envelope the page
               carries.
             </li>
@@ -632,10 +627,10 @@
           <p>
             You may also complain to a supervisory authority, in particular in
             the member state where you live, work or where the alleged breach
-            happened. The authority responsible for the operator is the Berlin
-            Commissioner for Data Protection and Freedom of Information
-            (Berliner Beauftragte für Datenschutz und Informationsfreiheit),
-            Alt-Moabit 59–61, 10555 Berlin, Germany.
+            happened. The authority responsible for the operator in Finland is
+            the Office of the Data Protection Ombudsman
+            (Tietosuojavaltuutetun toimisto), Lintulahdenkuja 4, 00530 Helsinki,
+            Finland.
           </p>
 
           <h3>What is not done</h3>
@@ -651,12 +646,15 @@
           <h3>Cookies and storage on this device</h3>
           <p>
             This site sets no cookie and loads nothing from a third party — the
-            fonts, scripts and images are served from the same origin, which is
-            also why there is no consent banner. Two entries are written to your
-            browser's local storage and are strictly necessary for a function you
-            asked for: the language you picked and the light or dark theme. They
-            stay until you clear your browser's storage, and they are never sent
-            anywhere. The operator console — a separate page, not linked from
+            fonts, scripts and images are served from the same origin. It also
+            sets no analytics or marketing storage, so it shows no consent
+            banner. Two entries are written to your browser's local storage and
+            are strictly necessary for a function you asked for: the language
+            you picked and the light or dark theme. They stay until you clear
+            your browser's storage, and they are never sent anywhere. Under
+            section 205(2) of the Finnish Act on Electronic Communications
+            Services (917/2014) this strictly necessary storage needs no
+            consent. The operator console — a separate page, not linked from
             this site — keeps a session marker in session storage; nothing on the
             sales page does.
           </p>
@@ -665,9 +663,15 @@
         <section class="card" aria-labelledby="accessibility">
           <h2 id="accessibility">Accessibility statement</h2>
           <p>
-            This statement is the information required by § 14 of the German
-            Accessibility Strengthening Act (BFSG) and by the European
-            Accessibility Act.
+            AuditForWhat is a microenterprise: fewer than 10 employees and
+            annual turnover or balance sheet total no more than €2 million.
+            Article 4(5) of the European Accessibility Act (Directive (EU)
+            2019/882) exempts microenterprises providing services from its
+            accessibility requirements, as do the Finnish implementing rules
+            (Act on the Provision of Digital Services 306/2019, Chapter 3a, and
+            Act 102/2023). We make the accessibility commitment below
+            voluntarily and publish this statement in the same spirit as the
+            statutory model.
           </p>
 
           <h3>How accessible this site is</h3>
@@ -683,13 +687,13 @@
 
           <h3>Known limitations</h3>
           <p>
-            Every page that ships is loaded in Chrome by the build's own smoke
-            test, which fails on a console error, on text below a 4.5:1 contrast
-            ratio, and on anything cut off at 200% zoom — the checks a browser
-            can make on its own. What that pass cannot see is a screen reader
-            walking the page, so a manual audit with NVDA and VoiceOver is the
-            next step, and any finding from it is recorded here with the page it
-            affects and the date it will be fixed.
+            The build's browser smoke test loads the sales page, the recorded
+            demo and the operator console in Chrome at desktop, phone and 200%
+            zoom sizes, and fails on a page error or on content that is cut off
+            or unreachable. It does not cover the static legal pages and it
+            cannot tell how a screen reader walks a page, so a manual audit with
+            NVDA and VoiceOver is the next step. Any finding from it is recorded
+            here with the page it affects and the date it will be fixed.
           </p>
 
           <h3>Feedback and enforcement</h3>
@@ -697,9 +701,9 @@
             If something on this site is not accessible to you, write to
             <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a>
             with the page and what happened. The answer names what will change
-            and when. If the response does not resolve it, you may turn to the
-            market surveillance authority of the Land Berlin responsible for the
-            BFSG under § 28 BFSG.
+            and when. The supervisory authority for accessibility requirements
+            for services in Finland is the Finnish Transport and Communications
+            Agency (Traficom, Liikenne- ja viestintävirasto).
           </p>
         </section>
 
@@ -712,32 +716,24 @@
             domain that was audited and the email address used for the order.
           </p>
           <p>
-            The operator is neither obliged nor willing to take part in dispute
-            resolution proceedings before a consumer arbitration board within the
-            meaning of § 36 of the German Consumer Dispute Resolution Act (VSBG).
+            The operator is not obliged or willing to take part in alternative
+            dispute resolution proceedings before a consumer dispute board.
           </p>
           <p>
-            The European Commission's Online Dispute Resolution platform was
-            discontinued on 20 July 2025 and no longer accepts complaints; this
-            page therefore links to it no longer. Consumers in the European Union
-            may use the European Consumer Centre network, and consumers in
-            Germany may contact the Zentrum für Europäischen Verbraucherschutz.
+            The European Commission's Online Dispute Resolution platform no
+            longer accepts complaints. Consumers in Finland can get guidance from
+            the Consumer Advisory Services of the Finnish Competition and
+            Consumer Authority (Kilpailu- ja kuluttajavirasto, KKV); consumers in
+            the European Union can use the European Consumer Centre network,
+            including ECC Finland.
           </p>
         </section>
 
-        <p class="draft" data-fill="operator">
-          <strong>Sample data in this build.</strong> Name, postal address,
-          telephone number, VAT identifier and the two authorities named above
-          are provisional entries so that every document renders in full. The
-          deployment checklist records their replacement with the operator's
-          registered details, which is the step that turns this demonstration
-          into an offer that may lawfully be accepted.
-        </p>
       </main>
 
       <footer class="foot">
         <span>AuditForWhat · <a href="../">back to the audit</a></span>
-        <span>Version 2.0 · last updated 3 November 2026</span>
+        <span>Version 2.1 · last updated 19 December 2026</span>
       </footer>
     </div>
   </body>

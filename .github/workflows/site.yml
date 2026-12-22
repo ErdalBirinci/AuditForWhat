@@ -157,7 +157,8 @@ jobs:
             exit 1
           fi
 
-          git clone --depth 1 "${REMOTE}" out
+          # GitHub Pages serves the public repository from gh-pages.
+          git clone --branch gh-pages --depth 1 "${REMOTE}" out
           # Everything except the clone's own .git. A find rather than a glob,
           # because the bundle contains directories and the previous publish
           # may contain files this one does not.
