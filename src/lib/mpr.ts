@@ -54,6 +54,10 @@ export const GATE_KEYS: readonly { saltB64: string; verifierB64: string }[] = [
     saltB64: "tTYiJTUOF87Vki5dq9f8yw==",
     verifierB64: "VNNOpjHQz72AMpqUQ+O11n+Vpf8CP0HOf7xAAJBKlcs=",
   },
+  {
+    saltB64: "xYAw/VVTbxP/IDraHb8yAw==",
+    verifierB64: "UM5nJjRVy8YdD6gQAyL+cRcqb0Mo3/+5VcCFO9bjx/s=",
+  },
 ];
 
 /**
