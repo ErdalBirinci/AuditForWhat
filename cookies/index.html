@@ -10,7 +10,7 @@
     <title>Cookie policy — AuditForWhat</title>
     <meta
       name="description"
-      content="Cookie policy for the AuditForWhat website audit: the storage this site actually sets, why each entry exists, how long it lasts, and how to change or withdraw a choice."
+      content="Cookie policy for the AuditForWhat website audit: the storage this site actually sets, why each entry exists, how long it lasts, and how to clear local preferences."
     />
     <style>:root{--page:#f6f7fb;--surface:#fff;--ink:#16192a;--ink-2:#4a5170;--ink-3:#6c7492;--line:#e3e6ef;--accent:#3f5be0}@media (prefers-color-scheme:dark){:root{--page:#0b0d14;--surface:#12151f;--ink:#e9edf8;--ink-2:#b3bcd4;--ink-3:#8b95af;--line:#232838;--accent:#8fa6ff}}*{box-sizing:border-box}body{background:var(--page);color:var(--ink);-webkit-text-size-adjust:100%;margin:0;font:16px/1.65 Segoe UI,system-ui,-apple-system,sans-serif}.skip{background:var(--surface);color:var(--ink);z-index:5;border-radius:8px;padding:10px 14px;position:absolute;top:0;left:-9999px}.skip:focus{top:12px;left:12px}.wrap{max-width:860px;margin:0 auto;padding:32px 22px 72px}a{color:var(--accent)}a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}header.top{border-bottom:1px solid var(--line);flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:14px;padding-bottom:18px;display:flex}.mark{letter-spacing:-.02em;font-size:18px;font-weight:700}.mark a{color:var(--ink);text-decoration:none}nav.jump{flex-wrap:wrap;gap:14px;font-size:14px;display:flex}h1{letter-spacing:-.03em;margin:34px 0 6px;font-size:30px}.stamp{color:var(--ink-3);margin:0 0 8px;font-size:14px}h2{letter-spacing:-.02em;border-top:1px solid var(--line);margin:42px 0 10px;padding-top:20px;font-size:21px}p,li,td,th{color:var(--ink-2)}p{margin:10px 0}ul{padding-left:22px}li{margin:6px 0}table{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}th,td{text-align:left;border-bottom:1px solid var(--line);vertical-align:top;padding:10px 12px}th{color:var(--ink);font-weight:600}code{color:var(--ink);font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}footer.foot{color:var(--ink-3);border-top:1px solid var(--line);flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:44px;padding-top:18px;font-size:13px;display:flex}</style>
   </head>
@@ -28,13 +28,13 @@
 
       <main id="main">
         <h1>Cookie policy</h1>
-        <p class="stamp">Version 2.0. Last reviewed November 2026.</p>
+        <p class="stamp">Version 2.1. Last reviewed December 2026.</p>
 
         <p>
           This policy lists the storage this site actually sets. It is short
           because the list is short: there are no advertising cookies, no
-          analytics cookies and no third-party cookies on any page of this
-          service.
+          analytics cookies and no third-party cookies set by this site. Stripe
+          sets its payment session cookie only on its own checkout domain.
         </p>
 
         <h2 id="what">1. What is stored, and why</h2>
@@ -48,16 +48,6 @@
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <th scope="row"><code>cfw-consent-v1</code></th>
-              <td>Local storage</td>
-              <td>
-                Records the choice you made in the consent banner, so the banner
-                is not shown on every page. Strictly necessary to respect the
-                choice itself.
-              </td>
-              <td>12 months, or until you clear site data.</td>
-            </tr>
             <tr>
               <th scope="row"><code>cfw-theme</code></th>
               <td>Local storage</td>
@@ -89,9 +79,8 @@
           </tbody>
         </table>
         <p>
-          Nothing in the first three rows leaves your browser: the consent
-          choice, the theme and the language are read by the page and are not
-          sent to our server.
+          Nothing in the first two rows leaves your browser: the theme and the
+          language are read by the page and are not sent to our server.
         </p>
 
         <h2 id="not-used">2. What is not used</h2>
@@ -108,54 +97,52 @@
           <li>No fingerprinting, and no cookie syncing with a partner.</li>
         </ul>
 
-        <h2 id="choice">3. Accepting, refusing and withdrawing</h2>
+        <h2 id="choice">3. No consent banner, and what to do instead</h2>
         <p>
-          The banner on the first visit offers
-          <strong>accept all</strong> and <strong>reject all</strong> on the same
-          layer and with the same visual weight, plus a per-purpose choice for
-          anything that is not strictly necessary. Refusing costs you nothing:
-          every page and the audit itself work identically.
+          This site sets no non-essential cookie or similar storage, so it shows
+          no consent banner and asks for no cookie consent. The theme and
+          language preferences are strictly necessary for the interface you
+          chose and are allowed without consent under section 205(2) of the
+          Finnish Act on Electronic Communications Services (917/2014).
         </p>
         <p>
-          To change your mind, use the cookie settings control in the footer, or
-          clear the site data in your browser. Either route
-          <strong>withdraws your consent</strong> as easily as it was given, as
-          Art. 7(3) GDPR requires. The choice is stored for twelve months and
-          then asked again.
+          To remove those preferences, clear the site data for this site in your
+          browser. No consent choice is stored and there is nothing to withdraw.
         </p>
 
         <h2 id="signals">4. Opt-out preference signals</h2>
         <p>
-          If your browser sends the <strong>Global Privacy Control</strong>
-          signal (or the <code>Sec-GPC</code> header), this site treats it as a
-          refusal of every non-essential purpose and records it, without asking
-          you to create an account. The same applies to a "Do Not Track" style
-          signal where a browser implements it as GPC.
+          This site does not sell or share personal information and sets no
+          non-essential storage, so a <strong>Global Privacy Control</strong>
+          signal (or a <code>Sec-GPC</code> header) is already satisfied without
+          any action or opt-out record. The same applies where a browser sends a
+          "Do Not Track" style signal as GPC.
         </p>
 
         <h2 id="legal">5. The legal basis</h2>
         <p>
           Storage that is strictly necessary to provide the service you asked
-          for is permitted under § 25(2) TDDDG and needs no consent. Everything
-          else would rest on your consent under § 25(1) TDDDG and Art. 6(1)(a)
-          GDPR — and since there is nothing else, no consent is asked for
-          anything beyond the record of your choice. The
+          for is permitted under section 205(2) of the Finnish Act on Electronic
+          Communications Services (917/2014), which implements Article 5(3) of
+          the ePrivacy Directive, and needs no consent. Anything else would rest
+          on consent under section 205(1) and Art. 6(1)(a) GDPR — and since no
+          non-essential storage is used, no consent is asked for. The
           <a href="../privacy/">privacy notice</a> describes the processing in
           full.
         </p>
 
         <h2 id="contact">6. Questions</h2>
         <p>
-          Write to
-          <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a> and
-          ask for the Data Protection Officer. A question about a cookie is
-          answered like any other data protection request, within one month.
+          Write to the privacy contact, Erdal Birinci, at
+          <a href="mailto:erdalbirinci@gmail.com">erdalbirinci@gmail.com</a>. A
+          question about storage on this site is answered like any other data
+          protection request, within one month.
         </p>
       </main>
 
       <footer class="foot">
         <span>AuditForWhat · <a href="../">back to the audit</a></span>
-        <span>Version 2.0 · last reviewed November 2026</span>
+        <span>Version 2.1 · last reviewed December 2026</span>
       </footer>
     </div>
   </body>
