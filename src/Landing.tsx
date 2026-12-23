@@ -19,6 +19,7 @@ import {
 } from "./data/globalTop10";
 import { summary } from "./api";
 import { ThemeToggle } from "./components/Chrome";
+import { LaunchFilm } from "./components/LaunchFilm";
 import { SystemFilm } from "./components/SystemFilm";
 import { PixelTrailer } from "./components/PixelTrailer";
 import { normalizeSite, validEmail } from "./shared/url";
@@ -3860,6 +3861,22 @@ export function Landing() {
         </div>
 
         <div className="pl-main">
+          {/* The launch film, first under the hero: the two-minute picture of
+            the product, on its own dark stage. Only the poster loads until a
+            reader presses play; nothing here autoplays. */}
+          <section
+            id="launch-film"
+            aria-labelledby="launch-film-heading"
+            className="pl-section pl-film-section"
+          >
+            <p className="pl-kicker">{t("landing.launch.kicker")}</p>
+            <h2 id="launch-film-heading" className="pl-h2">
+              {t("landing.launch.heading")}
+            </h2>
+            <p className="pl-sub">{t("landing.launch.body")}</p>
+            <LaunchFilm t={t} />
+          </section>
+
           {/* A trailer before the diagram: the same audit told as a picture
             rather than as a layout. It is drawn on a canvas, so it costs no
             bytes of its own and becomes still frames when motion is

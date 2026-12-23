@@ -25,6 +25,11 @@ import { extname, join, relative } from "node:path";
 
 const root = process.argv[2] ?? "dist";
 const SIZE_BUDGET_BYTES = 8 * 1024 * 1024;
+/** The landing page ships a 120-second launch film. Video is held to its own
+ *  budget so the code and asset budget above still catches a bundle that grew;
+ *  the film is fetched only after a reader presses play. */
+const MEDIA_EXTENSIONS = new Set([".mp4", ".webm"]);
+const MEDIA_BUDGET_BYTES = 48 * 1024 * 1024;
 
 const FORBIDDEN_EXTENSIONS = new Set([
   ".map",
@@ -88,12 +93,14 @@ try {
 }
 
 let bytes = 0;
+let mediaBytes = 0;
 
 for (const file of files) {
   const rel = relative(root, file).split("\\").join("/");
   const ext = extname(file).toLowerCase();
   const size = statSync(file).size;
-  bytes += size;
+  if (MEDIA_EXTENSIONS.has(ext)) mediaBytes += size;
+  else bytes += size;
 
   if (FORBIDDEN_EXTENSIONS.has(ext)) {
     problems.push(`${rel}: a ${ext} file must not be published`);
@@ -139,6 +146,11 @@ if (bytes > SIZE_BUDGET_BYTES) {
     `the bundle is ${(bytes / 1024 / 1024).toFixed(1)} MB, over the ${SIZE_BUDGET_BYTES / 1024 / 1024} MB budget`,
   );
 }
+if (mediaBytes > MEDIA_BUDGET_BYTES) {
+  problems.push(
+    `the video is ${(mediaBytes / 1024 / 1024).toFixed(1)} MB, over the ${MEDIA_BUDGET_BYTES / 1024 / 1024} MB media budget`,
+  );
+}
 
 if (problems.length > 0) {
   console.error("Refusing to publish this bundle:\n");
@@ -150,5 +162,5 @@ if (problems.length > 0) {
 }
 
 console.log(
-  `Public bundle OK: ${files.length} files, ${(bytes / 1024).toFixed(0)} KB, no source, no maps, no secrets.`,
+  `Public bundle OK: ${files.length} files, ${(bytes / 1024).toFixed(0)} KB + ${(mediaBytes / 1024 / 1024).toFixed(1)} MB video, no source, no maps, no secrets.`,
 );

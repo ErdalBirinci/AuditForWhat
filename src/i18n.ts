@@ -1271,6 +1271,16 @@ const en: Dict = {
   "landing.pixel.scene.9.note":
     "A monthly re-run catches what changed, a webhook says so, and a token hands one dossier to one reader: read-only, revocable, expiring.",
 
+  "landing.launch.kicker": "Launch film",
+  "landing.launch.heading": "Know your risks. Prove your compliance.",
+  "landing.launch.body":
+    "Two minutes, one real audit: the compliance challenge, the live console, the evidence chain and the sealed dossier. Play it with sound on.",
+  "landing.launch.play": "Play the film",
+  "landing.launch.label":
+    "AuditForWhat launch film: Know your risks. Prove your compliance.",
+  "landing.launch.metaLeft": "AuditForWhat · Launch film",
+  "landing.launch.metaRight": "02:00 · American English voiceover · Sound on",
+
   "landing.film.kicker": "The whole system",
   "landing.film.heading": "One audit, end to end",
   "landing.film.body":
