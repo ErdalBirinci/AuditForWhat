@@ -100,6 +100,60 @@ function priceOf(plan: PlanId): string {
 /** One credit, which is the price the sticky bar and the hero quote. */
 const PRICE = priceOf("credit1");
 
+/**
+ * The Stripe Payment Link for one audit (€29.99), made in the Stripe dashboard.
+ *
+ * The single credit is paid through this link, which needs no payment key on
+ * the engine and prefills the report inbox. It charges the price it was made
+ * for, so only `credit1` goes there: sending a five- or ten-credit pack to it
+ * would collect €29.99 for a €125 or €240 order. The packs still ask the
+ * engine for a Checkout session priced from the catalogue.
+ */
+const PAYMENT_LINK_SINGLE = "https://buy.stripe.com/aFa8wQ4EncHs5p9bCJ1ZS03";
+
+/**
+ * What a Payment Link can record about the order in the one field it accepts:
+ * `client_reference_id` (letters, digits, `-`, `_`; up to 200 characters).
+ *
+ * The site, the sector, the jurisdiction and which boxes were ticked ride along
+ * so the payment in the Stripe dashboard still names the site to audit and the
+ * agreements given before it. Plain text cannot travel there, hence the slugs
+ * and the one-letter flags: `c1t1w1m0` is analysis consent, terms, immediate
+ * start, and no marketing.
+ */
+function paymentReference(input: {
+  site: string;
+  sector: string;
+  region: string;
+  consent: boolean;
+  terms: boolean;
+  withdrawal: boolean;
+  marketing: boolean;
+}): string {
+  let host = input.site;
+  try {
+    host = new URL(input.site).hostname.replace(/^www\./, "");
+  } catch {
+    /* keep the typed value */
+  }
+  const slug = (value: string) =>
+    value
+      .replace(/[^A-Za-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 100);
+  const flag = (on: boolean) => (on ? "1" : "0");
+  return [
+    "credit1",
+    slug(host),
+    slug(input.sector),
+    slug(input.region),
+    `c${flag(input.consent)}t${flag(input.terms)}w${flag(input.withdrawal)}m${flag(input.marketing)}`,
+  ]
+    .filter(Boolean)
+    .join("_")
+    .slice(0, 200);
+}
+
 /*
  * The four facts a buyer checks before reading the argument, drawn as chips
  * under the button: what scores, how the evidence is kept, how many
@@ -1471,6 +1525,28 @@ function OrderForm({
 
     setSending(true);
     count("order.submit");
+    /* The single audit pays through its Payment Link, prefilled with the
+       report inbox and carrying the site, sector and ticked boxes as the
+       reference. The packs keep the engine's Checkout session: they are not
+       what this link was priced for. */
+    if (plan === "credit1") {
+      const target = new URL(PAYMENT_LINK_SINGLE);
+      target.searchParams.set("prefilled_email", nextEmail);
+      target.searchParams.set(
+        "client_reference_id",
+        paymentReference({
+          site: nextSite,
+          sector,
+          region,
+          consent,
+          terms,
+          withdrawal,
+          marketing,
+        }),
+      );
+      window.location.assign(target.toString());
+      return;
+    }
     try {
       const response = await fetch(`${API_BASE}/api/checkout`, {
         method: "POST",
