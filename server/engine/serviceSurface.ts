@@ -182,6 +182,8 @@ async function probePath(
 ): Promise<SurfaceEndpoint> {
   const res = await request(`${base}${path}`, {
     timeoutMs: Math.min(config.crawl.timeoutMs, 8000),
+    retries: 1,
+    retryDelayMs: 300,
     redirects: 0,
     observer: ctx.observer,
     signal: ctx.signal,
@@ -201,9 +203,9 @@ async function probePath(
 /**
  * Read the machine-facing surface of one origin.
  *
- * Bounded by construction: a fixed list of paths, GET only, no retries, and a
- * timeout shorter than the crawl's. The probe is never allowed to be the thing
- * that pins an audit.
+ * Bounded by construction: a fixed list of paths, GET only, a timeout shorter
+ * than the crawl's, and one retry for a transient transport failure. The probe
+ * is never allowed to be the thing that pins an audit.
  */
 export async function probeServiceSurface(
   origin: string,
@@ -254,6 +256,8 @@ export async function probeServiceSurface(
       OIDC_PATHS.map(async (path) => {
         const res = await request(`${origin}${path}`, {
           timeoutMs: 6000,
+          retries: 1,
+          retryDelayMs: 300,
           redirects: 0,
           observer: ctx.observer,
           signal: ctx.signal,
@@ -285,6 +289,8 @@ export async function probeServiceSurface(
       const raw = (
         await request(`${origin}${securityTxt.path}`, {
           timeoutMs: 6000,
+          retries: 1,
+          retryDelayMs: 300,
           observer: ctx.observer,
           signal: ctx.signal,
         })
@@ -322,6 +328,8 @@ export async function probeServiceSurface(
       probe.searchParams.set("scope", "openid");
       const res = await request(probe.toString(), {
         timeoutMs: 6000,
+        retries: 1,
+        retryDelayMs: 300,
         redirects: 0,
         observer: ctx.observer,
         signal: ctx.signal,
@@ -350,6 +358,8 @@ export async function probeServiceSurface(
         ERROR_PROBE_PATHS.map(async (path) => {
           const res = await request(`${origin}${path}`, {
             timeoutMs: 6000,
+            retries: 1,
+            retryDelayMs: 300,
             redirects: 3,
             observer: ctx.observer,
             signal: ctx.signal,

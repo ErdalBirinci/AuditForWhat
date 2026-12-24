@@ -383,3 +383,106 @@ test("a passable rate limit still walks the cookie round-trip", async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+/**
+ * Transient transport failures are retried, and only the answer that stands
+ * reaches the timeline. This is the difference between one stalled socket
+ * costing a page and its error row, and costing a short backoff.
+ */
+test("a timed-out request is retried and the success is recorded once", async () => {
+  let hits = 0;
+  const server = http.createServer((_req, res) => {
+    hits += 1;
+    if (hits === 1) {
+      // Hold the first request open past the per-attempt timeout.
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.end("ok");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const observed: string[] = [];
+
+  try {
+    const res = await request(`http://127.0.0.1:${port}/slow`, {
+      timeoutMs: 150,
+      retries: 1,
+      retryDelayMs: 10,
+      redirects: 0,
+      observer: (event) => observed.push(`${event.outcome}:${event.status}`),
+    });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.ok, true);
+    assert.equal(hits, 2);
+    assert.equal(res.observation.outcome, "ok");
+    assert.ok(res.observation.detail?.includes("cleared-on-attempt-2"));
+    assert.deepEqual(observed, ["ok:200"]);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("a request that keeps failing is recorded once, after its bounded retries", async () => {
+  let hits = 0;
+  const server = http.createServer((_req, res) => {
+    hits += 1;
+    // Accept the request and never finish the response: a stalled body is the
+    // shape that used to outlive its own timeout.
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.write("partial");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const observed: { outcome: string; detail?: string }[] = [];
+
+  try {
+    const started = Date.now();
+    const res = await request(`http://127.0.0.1:${port}/stalled`, {
+      timeoutMs: 120,
+      retries: 2,
+      retryDelayMs: 5,
+      redirects: 0,
+      observer: (event) => observed.push(event),
+    });
+    const elapsed = Date.now() - started;
+
+    assert.equal(res.status, null);
+    assert.equal(res.observation.outcome, "timeout");
+    assert.equal(hits, 3);
+    assert.equal(observed.length, 1, JSON.stringify(observed));
+    assert.match(res.observation.detail ?? "", /after 3 attempts/);
+    // Three timeouts and two short backoffs, not an unbounded wait.
+    assert.ok(elapsed < 2000, `took ${elapsed}ms`);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("an HTTP answer is never retried as a transport failure", async () => {
+  let hits = 0;
+  const server = http.createServer((_req, res) => {
+    hits += 1;
+    res.writeHead(404, { "content-type": "text/plain" });
+    res.end("missing");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+
+  try {
+    const res = await request(`http://127.0.0.1:${port}/missing`, {
+      timeoutMs: 1000,
+      retries: 2,
+      retryDelayMs: 5,
+      redirects: 0,
+    });
+    assert.equal(res.status, 404);
+    assert.equal(hits, 1);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

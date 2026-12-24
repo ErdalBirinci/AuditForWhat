@@ -521,6 +521,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     maxDepth: config.crawl.maxDepth,
     concurrency: config.crawl.concurrency,
     timeoutMs: config.crawl.timeoutMs,
+    retries: config.crawl.requestRetries,
+    crawlBudgetMs: config.crawl.crawlBudgetMs,
     auditId,
     observer,
     signal,
@@ -572,9 +574,13 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     waf: crawlOutcome.waf,
     robots: crawlOutcome.robots,
   });
+  const unreachable = Math.max(
+    0,
+    crawlOutcome.requested - crawlOutcome.fetched,
+  );
   finishPhase(
     "crawl",
-    `${pages.length} page(s) retrieved${crawlOutcome.waf ? ` behind ${crawlOutcome.waf}` : ""}`,
+    `${pages.length} page(s) retrieved${unreachable > 0 ? `, ${unreachable} unreachable` : ""}${crawlOutcome.waf ? ` behind ${crawlOutcome.waf}` : ""}`,
   );
 
   /**
@@ -637,6 +643,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     async (url) => {
       const res = await request(url, {
         timeoutMs: 8000,
+        retries: 1,
+        retryDelayMs: 300,
         userAgent: config.crawl.userAgent,
         observer,
         signal,
@@ -693,6 +701,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       if (legalPages.length >= 2) break;
       const res = await request(candidate, {
         timeoutMs: Math.min(config.crawl.timeoutMs, 5_000),
+        retries: 1,
+        retryDelayMs: 300,
         userAgent: config.crawl.userAgent,
         observer,
         signal,

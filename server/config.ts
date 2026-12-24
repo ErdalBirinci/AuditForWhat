@@ -84,6 +84,20 @@ export const config = {
     sitemapPages: envInt("CRAWL_MAX_SITEMAP_PAGES", 15),
     maxDepth: envInt("CRAWL_MAX_DEPTH", 3),
     timeoutMs: envInt("CRAWL_TIMEOUT_MS", 12_000),
+    /**
+     * Retries for a page whose connection timed out or failed. A transient
+     * timeout on a reused socket or a temporarily throttled origin should cost
+     * one short backoff, not a page missing from the sample and an error row on
+     * the operator's timeline.
+     */
+    requestRetries: envInt("CRAWL_REQUEST_RETRIES", 2),
+    requestRetryDelayMs: envInt("CRAWL_REQUEST_RETRY_DELAY_MS", 500),
+    /**
+     * Wall-clock ceiling on the crawl phase. The audit must finish inside the
+     * stream's lifetime; a target that stalls every request is recorded as a
+     * bounded sample instead of holding the run open until the proxy cuts it.
+     */
+    crawlBudgetMs: envInt("CRAWL_BUDGET_MS", 120_000),
     concurrency: envInt("CRAWL_CONCURRENCY", 3),
     /**
      * The user agent that identifies us when we are turned away.

@@ -54,6 +54,9 @@ and the **scripts** under `scripts/` that an operator runs by hand.
 | `CRAWL_MAX_DEPTH` | `3` | Link depth from the landing page |
 | `CRAWL_TIMEOUT_MS` | `12000` | Per-request timeout |
 | `CRAWL_CONCURRENCY` | `3` | Parallel requests |
+| `CRAWL_REQUEST_RETRIES` | `2` | Extra attempts for a page whose connection timed out or failed |
+| `CRAWL_REQUEST_RETRY_DELAY_MS` | `500` | Base backoff between those retries; doubles each attempt |
+| `CRAWL_BUDGET_MS` | `120000` | Wall-clock ceiling for the crawl phase; pages left over are reported as uncrawled |
 | `CRAWL_BROWSER` | `1` | Use a browser already on the host as the transport |
 | `BROWSER_PATH` | discovered | Explicit Chrome/Edge/Chromium binary |
 | `BROWSER_TIMEOUT_MS` | `25000` | How long a challenge may take |

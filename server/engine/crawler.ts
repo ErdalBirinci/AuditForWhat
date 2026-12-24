@@ -339,6 +339,10 @@ export interface CrawlOptions {
   maxDepth: number;
   concurrency: number;
   timeoutMs: number;
+  /** Extra attempts per page after a timeout or network error. */
+  retries?: number;
+  /** Wall-clock ceiling for the crawl phase, so a slow target cannot outlive the stream. */
+  crawlBudgetMs?: number;
   observer?: Observer;
   signal?: AbortSignal;
   onProgress?: (done: number, total: number, url: string) => void;
@@ -397,6 +401,12 @@ export async function crawl(
 ): Promise<CrawlOutcome> {
   const observer = opts.observer;
   const onLog = opts.onLog ?? (() => undefined);
+  const crawlStartedAt = Date.now();
+  const crawlBudgetMs = Math.max(
+    0,
+    opts.crawlBudgetMs ?? config.crawl.crawlBudgetMs,
+  );
+  const budgetExpired = () => Date.now() - crawlStartedAt >= crawlBudgetMs;
   const start = new URL(startUrl);
   const origin = start.origin;
   const registrable = start.hostname.split(".").slice(-2).join(".");
@@ -471,6 +481,14 @@ export async function crawl(
   let backoffAnnounced = false;
   /** Wall-clock ceiling for browser transports in this crawl. */
   const browserBudget = createBrowserBudget(config.crawl.browserBudgetMs);
+  /**
+   * Parallel requests for the next batch. A batch that met a transport timeout
+   * lowers it by one: an origin that stalls under three parallel requests is
+   * usually throttling, and backing off gets more pages through in less time
+   * than retrying the same burst. Two clean batches restore it by one.
+   */
+  let effectiveConcurrency = Math.max(1, opts.concurrency);
+  let cleanBatches = 0;
 
   /**
    * Resolve a link the way a browser does: against the page that carried it.
@@ -629,6 +647,7 @@ export async function crawl(
 
   while (
     !opts.signal?.aborted &&
+    !budgetExpired() &&
     queue.length &&
     artifacts.length < opts.maxPages
   ) {
@@ -647,7 +666,7 @@ export async function crawl(
     const batch: { url: string; depth: number }[] = [];
     while (
       queue.length &&
-      batch.length < opts.concurrency &&
+      batch.length < effectiveConcurrency &&
       artifacts.length + batch.length < opts.maxPages
     ) {
       const next = queue.shift();
@@ -658,219 +677,251 @@ export async function crawl(
     }
     if (!batch.length) break;
 
-    const fetched = await mapLimit(batch, opts.concurrency, async (item) => {
-      if (opts.signal?.aborted) return null;
-      if (item.depth > 0) {
-        const blockedBy = isDisallowed(new URL(item.url).pathname, robots);
-        if (blockedBy) {
-          robotsReport.note += ` Skipped ${new URL(item.url).pathname} (disallowed by ${blockedBy}).`;
-          return null;
+    let batchTimedOut = false;
+    const fetched = await mapLimit(
+      batch,
+      effectiveConcurrency,
+      async (item) => {
+        if (opts.signal?.aborted || budgetExpired()) return null;
+        if (item.depth > 0) {
+          const blockedBy = isDisallowed(new URL(item.url).pathname, robots);
+          if (blockedBy) {
+            robotsReport.note += ` Skipped ${new URL(item.url).pathname} (disallowed by ${blockedBy}).`;
+            return null;
+          }
         }
-      }
-      requested++;
-      // The session the landing page established, not a cold default. Sending
-      // it is what keeps these requests inside the session that was already
-      // accepted; the landing page would otherwise hold a clearance cookie
-      // that nothing here ever presents, and the edge refuses a client with no
-      // session at all. `userAgent` stays off the first attempt — see the note
-      // in util/http.ts for why that got the crawler blocked outright.
-      const res = await request(item.url, {
-        timeoutMs: opts.timeoutMs,
-        observer,
-        signal: opts.signal,
-        headers:
-          sessionCookies.length > 0
-            ? { cookie: sessionCookies.join("; ") }
-            : {},
-      });
-      if (res.waf) waf = res.waf;
-      // Absorb whatever the edge set, so a cookie issued mid-crawl goes back
-      // out on the next request rather than being dropped.
-      if (res.setCookies.length > 0) {
-        for (const jar of res.setCookies) {
-          if (!sessionCookies.includes(jar)) sessionCookies.push(jar);
-        }
-      }
-      // Keep the classification of the first refusal. If the landing page is
-      // the thing that was refused, this is the whole diagnosis.
-      if (res.challenge && !landingChallenge) landingChallenge = res.challenge;
-
-      const httpLooksHtml = HTML.test(
-        res.headers["content-type"] ?? "text/html",
-      );
-      let html = res.ok && httpLooksHtml ? res.body : "";
-      let headers = res.headers;
-      let status = res.status ?? 0;
-      let ms = res.ms;
-      let bytes = res.bytes;
-      let finalUrl = res.finalUrl;
-      let transport: PageArtifact["transport"] = "http";
-      let challengeCleared = false;
-      let screenshot: CaptureShot | null = null;
-      // Undefined until the browser transport fills it in, and undefined for
-      // every page the plain fetch served: no one observed, which is not the
-      // same as nothing having been asked for.
-      let requests: string[] | undefined;
-      let cookies = (res.headers["set-cookie"] ?? "")
-        .split(/,(?=\s*[a-zA-Z0-9_-]+=)/)
-        .filter(Boolean);
-      let browserTried = false;
-
-      // The fetch transport was refused. A real browser runs the page's own
-      // JavaScript, which is precisely how a managed challenge is meant to be
-      // passed - nothing is solved, the gate is a JavaScript program and we
-      // have brought a JavaScript engine.
-      //
-      // Skipped when rung 3 already rendered this URL. Two launches per page is
-      // what an edge scores as rate limiting rather than gating, which trips
-      // the refusal guard below and leaves every page after it on the transport
-      // that was already refused - so the crawl fails from its third URL
-      // onwards for no reason that has anything to do with the target.
-      if (
-        !html &&
-        !res.clearedByBrowser &&
-        browserEnabled() &&
-        !isOriginBrowserBlocked(item.url) &&
-        !opts.signal?.aborted &&
-        !browserIsBeingRefused() &&
-        browserBudget.canStart()
-      ) {
-        browserTried = true;
-        // Once the edge has refused twice in a row it is rate limiting, not
-        // gating. A short pause is cheaper than another full challenge timeout,
-        // and it is what a human clicking through the same pages would do.
-        if (browserRefusedRecently())
-          await new Promise((r) => setTimeout(r, 2500));
-        onLog(
-          "info",
-          `Fetch transport refused ${item.url}; retrying with the browser transport.`,
-        );
-        let rendered = await renderPage(item.url, {
+        requested++;
+        // The session the landing page established, not a cold default. Sending
+        // it is what keeps these requests inside the session that was already
+        // accepted; the landing page would otherwise hold a clearance cookie
+        // that nothing here ever presents, and the edge refuses a client with no
+        // session at all. `userAgent` stays off the first attempt — see the note
+        // in util/http.ts for why that got the crawler blocked outright.
+        const res = await request(item.url, {
+          timeoutMs: opts.timeoutMs,
+          retries: opts.retries ?? config.crawl.requestRetries,
+          retryDelayMs: config.crawl.requestRetryDelayMs,
           observer,
           signal: opts.signal,
-          cookies: sessionCookies,
-          deadlineAt: browserBudget.until,
+          headers:
+            sessionCookies.length > 0
+              ? { cookie: sessionCookies.join("; ") }
+              : {},
         });
+        if (res.waf) waf = res.waf;
+        // Absorb whatever the edge set, so a cookie issued mid-crawl goes back
+        // out on the next request rather than being dropped.
+        if (res.setCookies.length > 0) {
+          for (const jar of res.setCookies) {
+            if (!sessionCookies.includes(jar)) sessionCookies.push(jar);
+          }
+        }
+        // Keep the classification of the first refusal. If the landing page is
+        // the thing that was refused, this is the whole diagnosis.
+        if (res.challenge && !landingChallenge)
+          landingChallenge = res.challenge;
 
-        // If the challenge did not clear AND nothing has cleared yet, the
-        // profile is holding a clearance the target has stopped accepting.
-        // Discard it and try once more from nothing - a fresh profile is the
-        // state that actually gets through. Once something HAS cleared, the
-        // profile is working; a refusal on another host is that host's policy,
-        // and throwing away the clearance the rest of the crawl depends on
-        // would be trading a known-good state for nothing.
+        const httpLooksHtml = HTML.test(
+          res.headers["content-type"] ?? "text/html",
+        );
+        let html = res.ok && httpLooksHtml ? res.body : "";
+        let headers = res.headers;
+        let status = res.status ?? 0;
+        let ms = res.ms;
+        let bytes = res.bytes;
+        let finalUrl = res.finalUrl;
+        let transport: PageArtifact["transport"] = "http";
+        let challengeCleared = false;
+        let screenshot: CaptureShot | null = null;
+        // Undefined until the browser transport fills it in, and undefined for
+        // every page the plain fetch served: no one observed, which is not the
+        // same as nothing having been asked for.
+        let requests: string[] | undefined;
+        let cookies = (res.headers["set-cookie"] ?? "")
+          .split(/,(?=\s*[a-zA-Z0-9_-]+=)/)
+          .filter(Boolean);
+        let browserTried = false;
+
+        // The fetch transport was refused. A real browser runs the page's own
+        // JavaScript, which is precisely how a managed challenge is meant to be
+        // passed - nothing is solved, the gate is a JavaScript program and we
+        // have brought a JavaScript engine.
+        //
+        // Skipped when rung 3 already rendered this URL. Two launches per page is
+        // what an edge scores as rate limiting rather than gating, which trips
+        // the refusal guard below and leaves every page after it on the transport
+        // that was already refused - so the crawl fails from its third URL
+        // onwards for no reason that has anything to do with the target.
         if (
-          !rendered?.ok &&
+          !html &&
+          // A browser can clear a refusal, not a timeout: paying a 25-second
+          // render after a dead connection only made the crawl slower and the
+          // worker heavier, and it was what pushed a slow target's audit into
+          // the proxy's silence. Only an HTTP answer is worth rescuing.
+          res.status !== null &&
+          !res.clearedByBrowser &&
+          browserEnabled() &&
+          !isOriginBrowserBlocked(item.url) &&
           !opts.signal?.aborted &&
-          !browserHasCleared() &&
           !browserIsBeingRefused() &&
-          browserBudget.canRetry()
+          browserBudget.canStart()
         ) {
+          browserTried = true;
+          // Once the edge has refused twice in a row it is rate limiting, not
+          // gating. A short pause is cheaper than another full challenge timeout,
+          // and it is what a human clicking through the same pages would do.
+          if (browserRefusedRecently())
+            await new Promise((r) => setTimeout(r, 2500));
           onLog(
             "info",
-            `Browser transport was itself challenged on ${item.url}; discarding the profile and retrying once.`,
+            `Fetch transport refused ${item.url}; retrying with the browser transport.`,
           );
-          await resetBrowser();
-          rendered = await renderPage(item.url, {
+          let rendered = await renderPage(item.url, {
             observer,
             signal: opts.signal,
             cookies: sessionCookies,
             deadlineAt: browserBudget.until,
           });
+
+          // If the challenge did not clear AND nothing has cleared yet, the
+          // profile is holding a clearance the target has stopped accepting.
+          // Discard it and try once more from nothing - a fresh profile is the
+          // state that actually gets through. Once something HAS cleared, the
+          // profile is working; a refusal on another host is that host's policy,
+          // and throwing away the clearance the rest of the crawl depends on
+          // would be trading a known-good state for nothing.
+          if (
+            !rendered?.ok &&
+            !opts.signal?.aborted &&
+            !browserHasCleared() &&
+            !browserIsBeingRefused() &&
+            browserBudget.canRetry()
+          ) {
+            onLog(
+              "info",
+              `Browser transport was itself challenged on ${item.url}; discarding the profile and retrying once.`,
+            );
+            await resetBrowser();
+            rendered = await renderPage(item.url, {
+              observer,
+              signal: opts.signal,
+              cookies: sessionCookies,
+              deadlineAt: browserBudget.until,
+            });
+          }
+
+          if (rendered?.ok) {
+            html = rendered.html;
+            headers = {
+              ...rendered.headers,
+              "content-type": "text/html; charset=utf-8",
+            };
+            status = rendered.status || 200;
+            ms = rendered.ms;
+            bytes = Buffer.byteLength(html, "utf8");
+            finalUrl = rendered.finalUrl;
+            transport = "browser";
+            challengeCleared = rendered.challengeCleared;
+            // Only meaningful with the browser transport: what the page asked a
+            // real browser to fetch, which is the part of the request picture a
+            // declarative list cannot see. Left undefined on the fetch path.
+            requests = rendered.requests;
+            screenshot = rendered.screenshot;
+            cookies = rendered.cookies.map((c) => `${c.name}=${c.value}`);
+            // A page the browser itself retrieved may hold cookies the fetch
+            // path never saw as headers — the clearance the challenge minted
+            // among them — and the identity that clearance is bound to. Both
+            // enter the origin session here so the sections after the crawl
+            // present a session the edge recognises, without another render.
+            seedOriginSession(item.url, cookies, rendered.userAgent);
+            // The refusal no longer stands; do not carry it into the report as
+            // though the site were still refusing us.
+            if (waf === res.waf) waf = null;
+            if (landingChallenge === res.challenge) landingChallenge = null;
+            onLog(
+              "info",
+              challengeCleared
+                ? `Browser transport cleared ${item.url} after ${rendered.attempts} attempt(s).`
+                : // Worth separating: the fetch UA was refused but a browser was not,
+                  // which means this was a user-agent or automation filter rather
+                  // than a JavaScript gate. That distinction changes what the
+                  // operator should do about it.
+                  `Browser transport retrieved ${item.url}; the fetch user agent was refused but a browser was not.`,
+            );
+          }
         }
 
-        if (rendered?.ok) {
-          html = rendered.html;
-          headers = {
-            ...rendered.headers,
-            "content-type": "text/html; charset=utf-8",
-          };
-          status = rendered.status || 200;
-          ms = rendered.ms;
-          bytes = Buffer.byteLength(html, "utf8");
-          finalUrl = rendered.finalUrl;
-          transport = "browser";
-          challengeCleared = rendered.challengeCleared;
-          // Only meaningful with the browser transport: what the page asked a
-          // real browser to fetch, which is the part of the request picture a
-          // declarative list cannot see. Left undefined on the fetch path.
-          requests = rendered.requests;
-          screenshot = rendered.screenshot;
-          cookies = rendered.cookies.map((c) => `${c.name}=${c.value}`);
-          // A page the browser itself retrieved may hold cookies the fetch
-          // path never saw as headers — the clearance the challenge minted
-          // among them — and the identity that clearance is bound to. Both
-          // enter the origin session here so the sections after the crawl
-          // present a session the edge recognises, without another render.
-          seedOriginSession(item.url, cookies, rendered.userAgent);
-          // The refusal no longer stands; do not carry it into the report as
-          // though the site were still refusing us.
-          if (waf === res.waf) waf = null;
-          if (landingChallenge === res.challenge) landingChallenge = null;
-          onLog(
-            "info",
-            challengeCleared
-              ? `Browser transport cleared ${item.url} after ${rendered.attempts} attempt(s).`
-              : // Worth separating: the fetch UA was refused but a browser was not,
-                // which means this was a user-agent or automation filter rather
-                // than a JavaScript gate. That distinction changes what the
-                // operator should do about it.
-                `Browser transport retrieved ${item.url}; the fetch user agent was refused but a browser was not.`,
-          );
-        }
-      }
-
-      if (!html) {
-        if (item.depth === 0 && browserTried) browserRefused = true;
-        if (
-          !browserTried &&
-          browserEnabled() &&
-          browserIsBeingRefused() &&
-          !backoffAnnounced
-        ) {
-          backoffAnnounced = true;
+        if (!html) {
+          if (res.status === null) batchTimedOut = true;
+          if (item.depth === 0 && browserTried) browserRefused = true;
+          if (
+            !browserTried &&
+            browserEnabled() &&
+            browserIsBeingRefused() &&
+            !backoffAnnounced
+          ) {
+            backoffAnnounced = true;
+            onLog(
+              "warn",
+              "The target has refused the browser transport repeatedly, which reads as rate limiting rather than a gate. Remaining pages are recorded as unreachable instead of each costing a full challenge timeout.",
+            );
+          }
+          const reason =
+            res.error ?? (res.status ? `HTTP ${res.status}` : "no response");
           onLog(
             "warn",
-            "The target has refused the browser transport repeatedly, which reads as rate limiting rather than a gate. Remaining pages are recorded as unreachable instead of each costing a full challenge timeout.",
+            `Could not read ${item.url}: ${reason}${res.waf ? ` (${res.waf})` : ""}; recorded as unreachable and the crawl continues.`,
           );
+          return null;
         }
-        onLog(
-          res.status && res.status >= 400 ? "warn" : "info",
-          `${res.status ?? "ERR"} ${item.url}${res.waf ? ` (${res.waf})` : ""}`,
-        );
-        return null;
-      }
 
-      const $ = cheerio.load(html);
-      const title = $("title").first().text().trim() || null;
-      const lang =
-        $("html").attr("lang")?.trim() ||
-        $("html").attr("xml:lang")?.trim() ||
-        null;
+        const $ = cheerio.load(html);
+        const title = $("title").first().text().trim() || null;
+        const lang =
+          $("html").attr("lang")?.trim() ||
+          $("html").attr("xml:lang")?.trim() ||
+          null;
 
-      opts.onProgress?.(artifacts.length + 1, opts.maxPages, item.url);
-      return {
-        url: item.url,
-        finalUrl,
-        depth: item.depth,
-        status,
-        headers,
-        body: html,
-        $,
-        title,
-        lang,
-        bytes,
-        ms,
-        waf: transport === "browser" ? null : res.waf,
-        contentType: headers["content-type"] ?? null,
-        cookies,
-        transport,
-        challengeCleared,
-        requests,
-        screenshot,
-      } satisfies PageArtifact;
-    });
+        opts.onProgress?.(artifacts.length + 1, opts.maxPages, item.url);
+        return {
+          url: item.url,
+          finalUrl,
+          depth: item.depth,
+          status,
+          headers,
+          body: html,
+          $,
+          title,
+          lang,
+          bytes,
+          ms,
+          waf: transport === "browser" ? null : res.waf,
+          contentType: headers["content-type"] ?? null,
+          cookies,
+          transport,
+          challengeCleared,
+          requests,
+          screenshot,
+        } satisfies PageArtifact;
+      },
+    );
     if (opts.signal?.aborted) break;
+    if (batchTimedOut) {
+      cleanBatches = 0;
+      if (effectiveConcurrency > 1) {
+        effectiveConcurrency -= 1;
+        onLog(
+          "info",
+          `Transport timeout in this batch; slowing the crawl to ${effectiveConcurrency} parallel request(s).`,
+        );
+      }
+    } else if (effectiveConcurrency < opts.concurrency) {
+      cleanBatches += 1;
+      if (cleanBatches >= 2) {
+        effectiveConcurrency += 1;
+        cleanBatches = 0;
+      }
+    }
 
     for (const artifact of fetched) {
       if (!artifact) continue;
@@ -948,7 +999,9 @@ export async function crawl(
   if (queue.length) {
     onLog(
       "info",
-      `${queue.length} candidate page(s) left uncrawled at the page limit; coverage is bounded by design.`,
+      budgetExpired()
+        ? `Crawl time budget of ${Math.round(crawlBudgetMs / 1000)}s reached; ${queue.length} candidate page(s) left uncrawled and the audit continues with the pages already read.`
+        : `${queue.length} candidate page(s) left uncrawled at the page limit; coverage is bounded by design.`,
     );
   }
 

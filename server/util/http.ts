@@ -174,6 +174,14 @@ export interface RequestOptions {
   body?: string;
   observer?: Observer;
   signal?: AbortSignal;
+  /**
+   * Extra attempts after a transport failure — a timeout or a network error —
+   * before the request is recorded as unreachable. HTTP answers are never
+   * retried here: a refusal walks the challenge ladder instead.
+   */
+  retries?: number;
+  /** Base delay between transport retries in ms; doubles after each attempt. */
+  retryDelayMs?: number;
 }
 
 export interface HttpResult {
@@ -217,6 +225,20 @@ export interface HttpResult {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Sleep between retries, waking early when the run is cancelled. */
+function waitBeforeRetry(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
 
 /**
  * The default fetch identity: a browser-shaped agent whose client hints
@@ -543,14 +565,39 @@ export async function request(
       .filter(Boolean);
   };
 
-  const attempt = async (
+  /** Marks a result that came back through a redirect hop and was already observed. */
+  const REDIRECTED = Symbol("redirected");
+
+  const attemptOnce = async (
     headers: Record<string, string>,
     cookies: string[] = [],
+    attemptNumber = 1,
+    recordFailure = true,
   ): Promise<HttpResult> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const externalAbort = () => controller.abort();
-    opts.signal?.addEventListener("abort", externalAbort, { once: true });
+    if (opts.signal?.aborted) controller.abort();
+    else opts.signal?.addEventListener("abort", externalAbort, { once: true });
+    /*
+     * The socket and the body both race this rejection, so a request can
+     * never outlive its timeout even when the runtime lets a body read hang on
+     * a stalled connection. That unbounded wait was what turned one slow page
+     * into a silence the proxy in front closed as a network error.
+     */
+    let rejectOnAbort: ((error: Error) => void) | null = null;
+    const aborted = new Promise<never>((_, reject) => {
+      rejectOnAbort = reject;
+    });
+    const onControllerAbort = () => {
+      const error = new Error("request timed out");
+      error.name = "AbortError";
+      rejectOnAbort?.(error);
+    };
+    controller.signal.addEventListener("abort", onControllerAbort, {
+      once: true,
+    });
+    if (controller.signal.aborted) onControllerAbort();
 
     // What this ladder just earned, what the origin has earned across the
     // audit, what the call site passed explicitly, and finally the operator's
@@ -583,13 +630,16 @@ export async function request(
       : [];
 
     try {
-      const res = await fetch(url, {
-        method: opts.method ?? "GET",
-        headers: requestHeaders,
-        redirect: "manual",
-        signal: controller.signal,
-        ...(opts.body !== undefined ? { body: opts.body } : {}),
-      });
+      const res = await Promise.race([
+        fetch(url, {
+          method: opts.method ?? "GET",
+          headers: requestHeaders,
+          redirect: "manual",
+          signal: controller.signal,
+          ...(opts.body !== undefined ? { body: opts.body } : {}),
+        }),
+        aborted,
+      ]);
       const ms = Math.round(performance.now() - started);
       const hdrs = headerMap(res);
       const setCookies = collectCookies(hdrs["set-cookie"]);
@@ -634,11 +684,13 @@ export async function request(
             observation,
           };
         }
-        return request(new URL(location, url).toString(), {
+        const nested = await request(new URL(location, url).toString(), {
           ...opts,
           redirects: redirectsLeft - 1,
           observer: opts.observer,
         });
+        (nested as HttpResult & { [REDIRECTED]?: boolean })[REDIRECTED] = true;
+        return nested;
       }
 
       const reader = res.body?.getReader();
@@ -646,7 +698,7 @@ export async function request(
       let bytes = 0;
       if (reader) {
         for (;;) {
-          const { done, value } = await reader.read();
+          const { done, value } = await Promise.race([reader.read(), aborted]);
           if (done) break;
           if (value) {
             bytes += value.byteLength;
@@ -690,6 +742,14 @@ export async function request(
           : undefined,
         finalUrl: url,
       };
+      if (attemptNumber > 1) {
+        observation.detail = [
+          observation.detail,
+          `cleared-on-attempt-${attemptNumber}`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+      }
       opts.observer?.(observation);
 
       return {
@@ -728,7 +788,7 @@ export async function request(
         detail: message,
         finalUrl: url,
       };
-      opts.observer?.(observation);
+      if (recordFailure) opts.observer?.(observation);
       return {
         ok: false,
         clearedByBrowser: false,
@@ -749,8 +809,55 @@ export async function request(
       };
     } finally {
       clearTimeout(timer);
+      controller.signal.removeEventListener("abort", onControllerAbort);
       opts.signal?.removeEventListener("abort", externalAbort);
     }
+  };
+
+  /**
+   * One fetch attempt, retried for transient transport failures only.
+   *
+   * A timeout or a refused connection is often transient — an edge dropping a
+   * reused keep-alive socket, a datacenter address being throttled for a
+   * moment — and retrying it once or twice with a short backoff is what keeps
+   * a page in the sample instead of turning it into a timeout row on the
+   * timeline. The failed intermediate attempts are kept off the timeline: only
+   * the answer that stands (success or the final failure) is recorded.
+   */
+  const attempt = async (
+    headers: Record<string, string>,
+    cookies: string[] = [],
+  ): Promise<HttpResult> => {
+    const retries = Math.max(0, Math.min(5, Math.floor(opts.retries ?? 0)));
+    const baseDelay = Math.max(0, opts.retryDelayMs ?? 500);
+    let last: HttpResult | null = null;
+    let attempts = 0;
+    for (let index = 0; index <= retries; index += 1) {
+      if (index > 0) {
+        if (opts.signal?.aborted) break;
+        await waitBeforeRetry(
+          Math.min(5_000, baseDelay * 2 ** (index - 1)),
+          opts.signal,
+        );
+        if (opts.signal?.aborted) break;
+      }
+      attempts += 1;
+      const finalAttempt = index === retries || Boolean(opts.signal?.aborted);
+      // The failure observation is emitted here, not inside the attempt, so a
+      // retried failure never reaches the timeline before its retry has run.
+      const result = await attemptOnce(headers, cookies, attempts, false);
+      if (result.status !== null) return result;
+      if ((result as HttpResult & { [REDIRECTED]?: boolean })[REDIRECTED])
+        return result;
+      last = result;
+      if (finalAttempt) break;
+    }
+    const final = last as HttpResult;
+    if (attempts > 1) {
+      final.observation.detail = `${final.observation.detail ?? "request failed"} (after ${attempts} attempts)`;
+    }
+    opts.observer?.(final.observation);
+    return final;
   };
 
   // Which rung last opened this origin, when one has. A gate is a property of
@@ -973,6 +1080,10 @@ export async function request(
       !isOriginBrowserBlocked(url) &&
       !browserIsBeingRefused() &&
       !result.ok &&
+      // Only an HTTP refusal is worth a browser. A timeout or a dead
+      // connection is a network fact, and paying a 25-second render for it
+      // only made the crawl slower and the worker heavier for nothing.
+      result.status !== null &&
       !opts.signal?.aborted
     ) {
       await sleep(500);
