@@ -97,7 +97,7 @@ export const config = {
      * stream's lifetime; a target that stalls every request is recorded as a
      * bounded sample instead of holding the run open until the proxy cuts it.
      */
-    crawlBudgetMs: envInt("CRAWL_BUDGET_MS", 150_000),
+    crawlBudgetMs: envInt("CRAWL_BUDGET_MS", 120_000),
     concurrency: envInt("CRAWL_CONCURRENCY", 3),
     /**
      * The user agent that identifies us when we are turned away.
@@ -170,7 +170,7 @@ export const config = {
      * could not be measured is reported as not measured, never as a pass.
      */
     consentProbeTimeoutMs: envInt("CONSENT_PROBE_TIMEOUT_MS", 45_000),
-    accessibilityScanTimeoutMs: envInt("A11Y_SCAN_TIMEOUT_MS", 70_000),
+    accessibilityScanTimeoutMs: envInt("A11Y_SCAN_TIMEOUT_MS", 95_000),
   },
 
   /**

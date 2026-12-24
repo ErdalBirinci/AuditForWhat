@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
-import * as cheerio from "cheerio";
 import { config } from "./config.js";
+import { loadHtml } from "./util/html.js";
 import { listAudits } from "./store.js";
 import { request } from "./util/http.js";
 
@@ -115,7 +115,7 @@ export function precheckChecks(input: PrecheckInput): PrecheckReport {
     : null;
   const { names, thirdParty } = readCookies(input.setCookies, host);
 
-  const $ = cheerio.load(input.body);
+  const $ = loadHtml(input.body);
   const consent = CONSENT_MARKER.test(input.body);
   const privacy = $("a[href]")
     .toArray()

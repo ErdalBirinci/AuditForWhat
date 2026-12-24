@@ -20,6 +20,7 @@ import {
   originSessionPairs,
 } from "../util/http.js";
 import { resetBrowser, warmBrowser } from "../util/browser.js";
+import { loadHtml } from "../util/html.js";
 import { BlockedTargetError, inspectTarget } from "../util/target.js";
 import { crawl, collectResources, type PageArtifact } from "./crawler.js";
 import {
@@ -634,6 +635,26 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     }
   };
 
+  // Start the rendered accessibility scan now and let it run while the
+  // remaining phases do their work. Its browser cold start is already hidden
+  // by warmBrowser(); this hides the render and axe-core run as well, so a
+  // heavy page is measured without pushing the audit past the stream window.
+  let axePhase: ReturnType<typeof linkedController> | null = null;
+  let axePromise: Promise<AxeScanResult | null> | null = null;
+  if (browserEnabled()) {
+    axePhase = linkedController(signal);
+    axePromise = bounded(
+      scanAccessibility(landing.url, {
+        onCapture: (shot) => attachCapture(landing.url, "a11y", shot),
+        signal: axePhase.controller.signal,
+      }),
+      config.crawl.accessibilityScanTimeoutMs,
+      "The accessibility scan",
+      log,
+      () => axePhase?.controller.abort(),
+    ).catch(() => null);
+  }
+
   // ------------------------------------------------- headers + security.txt
   startPhase("headers");
   progress("headers", 0.3, "Parsing response headers");
@@ -713,7 +734,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       });
       if (!res.ok || !/html/i.test(res.headers["content-type"] ?? "html"))
         continue;
-      const $ = res.body ? (await import("cheerio")).load(res.body) : null;
+      const $ = res.body ? loadHtml(res.body) : null;
       if (!$) continue;
       seenLegal.add(candidate);
       legalPages.push({
@@ -859,6 +880,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       : "No consent interface detected",
   );
 
+  // The machine-facing probes do not depend on the rendered page; run them
+  // alongside the accessibility scan so their sequential waves overlap it.
+  const surfacePromise = probeServiceSurface(origin, { observer, signal });
+
   // --------------------------------------------------------- accessibility
   startPhase("accessibility");
   // The measured scan runs before the static markers are reduced, in the same
@@ -867,22 +892,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // a browser existing, like the probe — a fetch-only run has no rendered
   // page to measure.
   let axeScan: AxeScanResult | null = null;
-  if (browserEnabled()) {
+  if (axePromise) {
     progress("accessibility", 0.4, "Running automated WCAG 2.2 AA checks");
-    const axePhase = linkedController(signal);
     try {
-      axeScan = await bounded(
-        scanAccessibility(landing.url, {
-          onCapture: (shot) => attachCapture(landing.url, "a11y", shot),
-          signal: axePhase.controller.signal,
-        }),
-        config.crawl.accessibilityScanTimeoutMs,
-        "The accessibility scan",
-        log,
-        () => axePhase.controller.abort(),
-      );
+      axeScan = await axePromise;
     } finally {
-      axePhase.dispose();
+      axePhase?.dispose();
     }
     throwIfAborted(signal);
   }
@@ -909,7 +924,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // surface: an authorization server that requires a valid client id answers
   // with its own error handling, which is still evidence.
   startPhase("services");
-  const surface = await probeServiceSurface(origin, { observer, signal });
+  const surface = await surfacePromise;
   throwIfAborted(signal);
   ledger.add("service-surface", origin, {
     reachable: surface.reachableCount,

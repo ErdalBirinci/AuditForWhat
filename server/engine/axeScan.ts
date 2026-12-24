@@ -160,47 +160,54 @@ export async function scanAccessibility(
             // serialiser in the build rewrites a named arrow with a `__name`
             // call, and the page has no `__name`, so the whole scan fails with
             // "__name is not defined" and would report an empty result instead.
-            return window.axe.run(document, {}).then((results) => {
-              // Passes and incomplete rules are read as well as violations:
-              // they are the evidence that a criterion was tested at all.
-              const evaluated = new Set<string>();
-              for (const rule of [
-                ...results.violations,
-                ...results.passes,
-                ...results.incomplete,
-              ]) {
-                if (!rule.tags.some((tag) => CONFORMANCE.includes(tag)))
-                  continue;
-                for (const tag of rule.tags) {
-                  const digits = tag.replace(/^wcag/, "");
-                  if (/^\d{3}$/.test(digits))
-                    evaluated.add(`${digits[0]}.${digits[1]}.${digits[2]}`);
+            // Only the conformance tags this control certifies: axe's default
+            // best-practice rule set is both irrelevant to the verdict and a
+            // large share of the run time on a heavy page.
+            return window.axe
+              .run(document, {
+                runOnly: { type: "tag", values: CONFORMANCE },
+              })
+              .then((results) => {
+                // Passes and incomplete rules are read as well as violations:
+                // they are the evidence that a criterion was tested at all.
+                const evaluated = new Set<string>();
+                for (const rule of [
+                  ...results.violations,
+                  ...results.passes,
+                  ...results.incomplete,
+                ]) {
+                  if (!rule.tags.some((tag) => CONFORMANCE.includes(tag)))
+                    continue;
+                  for (const tag of rule.tags) {
+                    const digits = tag.replace(/^wcag/, "");
+                    if (/^\d{3}$/.test(digits))
+                      evaluated.add(`${digits[0]}.${digits[1]}.${digits[2]}`);
+                  }
                 }
-              }
-              const violations: AxeViolation[] = [];
-              for (const violation of results.violations) {
-                if (!violation.tags.some((tag) => CONFORMANCE.includes(tag)))
-                  continue;
-                let criterion = "";
-                for (const tag of violation.tags) {
-                  const digits = tag.replace(/^wcag/, "");
-                  if (/^\d{3}$/.test(digits))
-                    criterion = `${digits[0]}.${digits[1]}.${digits[2]}`;
+                const violations: AxeViolation[] = [];
+                for (const violation of results.violations) {
+                  if (!violation.tags.some((tag) => CONFORMANCE.includes(tag)))
+                    continue;
+                  let criterion = "";
+                  for (const tag of violation.tags) {
+                    const digits = tag.replace(/^wcag/, "");
+                    if (/^\d{3}$/.test(digits))
+                      criterion = `${digits[0]}.${digits[1]}.${digits[2]}`;
+                  }
+                  violations.push({
+                    rule: violation.id,
+                    criterion,
+                    impact: violation.impact as AxeViolation["impact"],
+                    help: violation.help,
+                    nodes: violation.nodes.length,
+                    target: violation.nodes[0]?.target.join(" ") ?? "",
+                  });
                 }
-                violations.push({
-                  rule: violation.id,
-                  criterion,
-                  impact: violation.impact as AxeViolation["impact"],
-                  help: violation.help,
-                  nodes: violation.nodes.length,
-                  target: violation.nodes[0]?.target.join(" ") ?? "",
-                });
-              }
-              return {
-                violations,
-                evaluated: [...evaluated].sort(),
-              };
-            });
+                return {
+                  violations,
+                  evaluated: [...evaluated].sort(),
+                };
+              });
           })
           .catch((error: unknown) => {
             // A scan that ran and then failed to report is not a clean scan.

@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { loadHtml } from "../util/html.js";
 import type { SectorCheck, SectorReview } from "../types.js";
 import { sectorLabel, type Sector } from "../../src/shared/sectors.js";
 
@@ -457,7 +457,7 @@ export function gatherSectorEvidence(
   for (const page of pages.slice(0, 40)) {
     if (seen.has(page.url)) continue;
     seen.add(page.url);
-    const $ = cheerio.load(page.body);
+    const $ = loadHtml(page.body);
     $("script, style, noscript, svg").remove();
     const links = $("a[href]")
       .map((_, el) => String($(el).attr("href") ?? ""))

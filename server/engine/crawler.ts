@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import type { CrawlPage, RobotsReport } from "../types.js";
 import { saveScreenshot } from "../store.js";
 import { config } from "../config.js";
+import { loadHtml } from "../util/html.js";
 import { captureRecord } from "../util/capture.js";
 import { createBrowserBudget } from "./browserBudget.js";
 import type { CaptureShot } from "../util/capture.js";
@@ -875,7 +876,7 @@ export async function crawl(
           return null;
         }
 
-        const $ = cheerio.load(html);
+        const $ = loadHtml(html);
         const title = $("title").first().text().trim() || null;
         const lang =
           $("html").attr("lang")?.trim() ||
