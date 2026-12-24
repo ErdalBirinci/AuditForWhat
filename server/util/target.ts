@@ -234,14 +234,58 @@ function allow(addresses: string[] = []): TargetVerdict {
 /** How a name becomes addresses. Injectable so a test can stage a rebind. */
 export type TargetResolver = (hostname: string) => Promise<string[]>;
 
+/**
+ * Ceiling on one target-address lookup.
+ *
+ * `dns.lookup` runs getaddrinfo on the libuv threadpool and has no timeout of
+ * its own: on a container whose resolver stalls on AAAA queries it can hold a
+ * request for tens of seconds before the request's own timeout even starts.
+ * Three seconds is several times a healthy lookup and keeps a stalled resolver
+ * from turning every page into a hidden wait.
+ */
+export const TARGET_DNS_TIMEOUT_MS = 3_000;
+
+/** In-flight lookups, so parallel pages of one host share a single query. */
+const inFlightLookups = new Map<string, Promise<string[]>>();
+
 async function systemResolver(hostname: string): Promise<string[]> {
-  const records = await lookup(hostname, { all: true, verbatim: true });
-  return records.map((record) => record.address);
+  const pending = inFlightLookups.get(hostname);
+  if (pending) return pending;
+  const run = lookup(hostname, { all: true, verbatim: true }).then((records) =>
+    records.map((record) => record.address),
+  );
+  inFlightLookups.set(hostname, run);
+  try {
+    return await run;
+  } finally {
+    if (inFlightLookups.get(hostname) === run) inFlightLookups.delete(hostname);
+  }
+}
+
+function withLookupTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`DNS lookup timed out after ${ms}ms`)),
+      ms,
+    );
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
 }
 
 export interface TargetOptions {
   /** Test seam: answer DNS without a resolver. */
   resolve?: TargetResolver;
+  /** Test seam: shorten the lookup ceiling. */
+  timeoutMs?: number;
 }
 
 /**
@@ -291,7 +335,10 @@ export async function inspectTarget(
 
   let addresses: string[] = [];
   try {
-    addresses = await (opts.resolve ?? systemResolver)(hostname);
+    addresses = await withLookupTimeout(
+      (opts.resolve ?? systemResolver)(hostname),
+      opts.timeoutMs ?? TARGET_DNS_TIMEOUT_MS,
+    );
   } catch {
     // Unresolvable: the crawl says so, with the resolver's own message.
     return allow();

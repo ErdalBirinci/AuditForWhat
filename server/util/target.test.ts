@@ -254,4 +254,17 @@ describe("DNS rebinding", () => {
     });
     assert.equal(verdict.allowed, true);
   });
+
+  it("does not wait on a resolver that never answers", async () => {
+    const started = Date.now();
+    const verdict = await inspectTarget("https://stalled.test/", {
+      resolve: () => new Promise<string[]>(() => {}),
+      timeoutMs: 40,
+    });
+    assert.equal(verdict.allowed, true);
+    assert.ok(
+      Date.now() - started < 1_000,
+      "a stalled lookup must not become a hidden wait before the request timeout",
+    );
+  });
 });
