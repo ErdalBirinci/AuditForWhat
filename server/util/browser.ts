@@ -371,6 +371,27 @@ async function browser(): Promise<Browser> {
 }
 
 /**
+ * Start the shared browser before a phase needs it.
+ *
+ * Chromium's cold start on a small container is tens of seconds, and the
+ * accessibility scan used to pay all of it after the crawl had already spent
+ * its wall clock — which is how a heavy target pushed the scan past its
+ * ceiling and into "not measured". Launching at the start of the audit overlaps
+ * that start with the crawl, so the scan meets a browser that is already up.
+ *
+ * Failure is left to the next real call: nothing here is a promise that the
+ * browser will work, only that it is starting. A rejected launch is cleared so
+ * the accessibility scan retries it rather than inheriting a dead promise.
+ */
+export function warmBrowser(): void {
+  if (!browserEnabled() || browserPromise) return;
+  const pending = browser();
+  void pending.catch(() => {
+    if (browserPromise === pending) browserPromise = null;
+  });
+}
+
+/**
  * Discard the browser and its profile entirely.
  *
  * Called when a challenge did not clear: the profile now holds a clearance the

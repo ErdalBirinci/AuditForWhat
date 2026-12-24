@@ -19,7 +19,7 @@ import {
   seedOriginSession,
   originSessionPairs,
 } from "../util/http.js";
-import { resetBrowser } from "../util/browser.js";
+import { resetBrowser, warmBrowser } from "../util/browser.js";
 import { BlockedTargetError, inspectTarget } from "../util/target.js";
 import { crawl, collectResources, type PageArtifact } from "./crawler.js";
 import {
@@ -400,6 +400,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
 
   progress("resolve", 0.2, `Resolving ${target.hostname}`);
   log("info", `Audit started against ${target.toString()}`);
+  // Start Chromium now so its cold start overlaps the crawl instead of
+  // delaying the accessibility scan past its ceiling at the end of the run.
+  warmBrowser();
   // The operator's standing credentials (CRAWL_EXTRA_COOKIES) belong to this
   // origin from the very first request — robots.txt included — rather than
   // reaching only whichever retry rung happened to remember them.

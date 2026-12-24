@@ -1,3 +1,4 @@
+import { setDefaultResultOrder } from "node:dns";
 import { buildApp } from "./routes.js";
 import { startBackupSchedule } from "./backupSchedule.js";
 import { startScheduler } from "./schedules.js";
@@ -6,6 +7,12 @@ import { closeBrowser, findBrowser } from "./util/browser.js";
 import { assertSafeBind, tokenConfigured } from "./auth.js";
 import { auditQueue } from "./queue.js";
 import { recoverInterrupted } from "./auditStatus.js";
+
+// Prefer IPv4 when a host publishes both A and AAAA records. A container with
+// an IPv6 default route but no working IPv6 egress otherwise spends seconds
+// on each new connection waiting for an IPv6 handshake before the IPv4 one
+// wins, which reads on the audit timeline as a slow page or a timeout.
+setDefaultResultOrder("ipv4first");
 
 /**
  * Refuse to become a public unauthenticated service by accident.
